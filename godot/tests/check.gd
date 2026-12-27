@@ -18,5 +18,25 @@ func ok(passed: bool, message: String) -> void:
 
 
 func equal(actual: Variant, expected: Variant, message: String) -> void:
-	var same: bool = typeof(actual) == typeof(expected) and actual == expected
-	ok(same, "%s (expected %s, got %s)" % [message, expected, actual])
+	ok(same(actual, expected), "%s (expected %s, got %s)" % [message, expected, actual])
+
+
+## Equality in which types count all the way down: == alone says [1.0] is [1].
+static func same(a: Variant, b: Variant) -> bool:
+	if typeof(a) != typeof(b):
+		return false
+	if a is Array:
+		if a.size() != b.size():
+			return false
+		for i: int in a.size():
+			if not same(a[i], b[i]):
+				return false
+		return true
+	if a is Dictionary:
+		if a.size() != b.size():
+			return false
+		for key: Variant in a:
+			if not b.has(key) or not same(a[key], b[key]):
+				return false
+		return true
+	return a == b
