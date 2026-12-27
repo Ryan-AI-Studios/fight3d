@@ -9,6 +9,8 @@ const Hub := preload("res://input/hub.gd")
 const Labels := preload("res://input/labels.gd")
 const MenuInput := preload("res://ui/menu_input.gd")
 const Presets := preload("res://input/presets.gd")
+const Rows := preload("res://ui/controls_rows.gd")
+const Words := preload("res://ui/controls_text.gd")
 
 signal closed
 
@@ -36,33 +38,40 @@ var _joined_now: bool = false
 func _init(input_hub: Hub) -> void:
 	hub = input_hub
 	message = " ".join(hub.messages)
-	hub.router.joined.connect(_on_joined)
-	hub.router.device_lost.connect(_on_lost)
+	attach()
+
+
+# Listens to the hub. The screen calls this again if it is shown once more.
+func attach() -> void:
+	if not hub.router.joined.is_connected(_on_joined):
+		hub.router.joined.connect(_on_joined)
+		hub.router.device_lost.connect(_on_lost)
+
+
+# Drops whatever was waiting: a capture, a question, joining or test mode.
+func leave() -> void:
+	capture = null
+	testing = false
+	hub.joining = false
+	menu.held.clear()
+	if not dialog.is_empty():
+		_close_dialog("Nothing changed.")
+
+
+# Leaves, and stops listening to the hub, so that a closed screen hears nothing.
+func detach() -> void:
+	leave()
+	if hub.router.joined.is_connected(_on_joined):
+		hub.router.joined.disconnect(_on_joined)
+		hub.router.device_lost.disconnect(_on_lost)
 
 
 func rows() -> Array:
-	if not dialog.is_empty():
-		return [dialog["options"].map(func(option: Array) -> String: return option[0])]
-	var result: Array = [["player:0", "player:1", "layout:pad", "layout:kb_solo", "layout:kb_shared"],
-		Array(Presets.NAMES).map(func(name: String) -> String: return "preset:" + name)]
-	for action: String in Actions.ALL:
-		result.append(["change:" + action, "add:" + action, "clear:" + action])
-	result.append(["join", "test", "reset", "done"])
-	return result
-
-
-# The button names the menus use, on this player's kind of controller.
-func pad_name(button: int) -> String:
-	return Labels.text(Codes.button(button), pad_style)
+	return Rows.of(dialog)
 
 
 func hint() -> String:
-	return "Move with the D-pad, stick or arrows. %s or Enter chooses. %s or Backspace goes back." \
-			% [pad_name(MenuInput.accept_button(pad_style)), pad_name(MenuInput.back_button(pad_style))]
-
-
-func _cancel_key() -> String:
-	return pad_name(JOY_BUTTON_START) if layout == "pad" else "Escape"
+	return Words.hint(pad_style)
 
 
 func current() -> String:
@@ -159,7 +168,7 @@ func activate(id: String) -> void:
 			capture = Capture.new("pad" if layout == "pad" else "key", menu.held)
 			var thing: String = "a controller button" if layout == "pad" else "a key"
 			message = "Press %s for %s. Two together also work. %s cancels." % [thing,
-					Actions.title(_target), _cancel_key()]
+					Actions.title(_target), Words.cancel_key(layout, pad_style)]
 		"clear":
 			_report(hub.profiles[player].remove_last(layout, parts[1]),
 					"Removed the last input listed for %s." % Actions.title(parts[1]))
@@ -167,11 +176,11 @@ func activate(id: String) -> void:
 			hub.router.leave_all()
 			hub.joining = true
 			message = ("Press any button on each player's device. A second player on the keyboard "
-					+ "presses an arrow key. %s or Escape stops.") % pad_name(JOY_BUTTON_START)
+					+ "presses an arrow key. %s or Escape stops.") % Words.pad_name(JOY_BUTTON_START, pad_style)
 		"test":
 			testing = true
 			message = "Test mode: buttons only light up. Press %s or Escape to leave." \
-					% pad_name(JOY_BUTTON_START)
+					% Words.pad_name(JOY_BUTTON_START, pad_style)
 		"done":
 			closed.emit()
 		"move", "both":
@@ -201,7 +210,7 @@ func _feed_capture(event: InputEvent) -> void:
 		"cancel":
 			_end_capture("Nothing changed.")
 		"wrong":
-			message = "That is the wrong kind of device for this list. %s cancels." % _cancel_key()
+			message = "That is the wrong kind of device for this list. %s cancels." % Words.cancel_key(layout, pad_style)
 		"done":
 			var binding: Array = Array(capture.inputs)
 			capture = null
@@ -250,7 +259,7 @@ func _report(missing: PackedStringArray, success: String) -> void:
 func _open_dialog(content: Dictionary) -> void:
 	content["return"] = current()
 	dialog = content
-	message = "%s, Backspace or Cancel changes nothing." % pad_name(MenuInput.back_button(pad_style))
+	message = "%s, Backspace or Cancel changes nothing." % Words.pad_name(MenuInput.back_button(pad_style), pad_style)
 	row = 0
 	col = content["options"].size() - 1
 

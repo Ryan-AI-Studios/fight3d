@@ -40,6 +40,8 @@ func _ready() -> void:
 
 
 func _enter_tree() -> void:
+	if model != null:
+		model.attach()
 	if not Input.joy_connection_changed.is_connected(_on_connection):
 		Input.joy_connection_changed.connect(_on_connection)
 
@@ -47,9 +49,8 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if Input.joy_connection_changed.is_connected(_on_connection):
 		Input.joy_connection_changed.disconnect(_on_connection)
-	if hub != null:
-		hub.joining = false
-		model.menu.held.clear()
+	if model != null:
+		model.detach()
 
 
 func handle(event: InputEvent) -> void:
@@ -67,6 +68,8 @@ func tick() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		handle(event)
 		if is_inside_tree():
@@ -74,12 +77,16 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	tick()
+	if is_visible_in_tree():
+		tick()
 
 
 func _notification(what: int) -> void:
 	if model == null:
 		return
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		model.leave()
+		view.refresh()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		model.set_focus(what == NOTIFICATION_APPLICATION_FOCUS_IN)
 		view.refresh()
@@ -101,6 +108,7 @@ func _update_style() -> void:
 
 
 func _on_closed() -> void:
+	model.detach()
 	closed.emit()
 	if is_inside_tree() and get_tree().current_scene == self:
 		get_tree().quit()

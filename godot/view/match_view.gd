@@ -7,7 +7,8 @@ const StandIn := preload("res://view/stand_in.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 const DebugView := preload("res://view/debug_view.gd")
 
-const COLORS: Array[Color] = [Color(0.12, 0.32, 0.85), Color(0.1, 0.62, 0.42)]
+## Two shades of Itsuki's blue, told apart at a glance.
+const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
 
 var debug: Node3D
 var _rules: Dictionary
@@ -20,20 +21,19 @@ func build(rules: Dictionary) -> void:
 	var arena := ArenaView.new()
 	add_child(arena)
 	arena.build(float(rules.arena.radius) / Units.METER)
-	var duck: float = float(rules.movement.duck_height) / Units.METER
 	var heights: Array[float] = []
 	for i: int in 2:
 		var height: float = float(rules.fighters[i].height) / Units.METER
 		var body := StandIn.new()
 		add_child(body)
-		body.build(height, duck, COLORS[i])
+		body.build(height, COLORS[i])
 		_bodies.append(body)
 		heights.append(height)
 	_camera = FightCamera.new()
 	add_child(_camera)
 	debug = DebugView.new()
 	add_child(debug)
-	debug.build(float(rules.movement.body_radius) / Units.METER, heights, duck)
+	debug.build(rules, heights)
 	debug.visible = false
 
 
@@ -48,8 +48,10 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		points.append(at)
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
-		var time: float = float(to.action_tick) - 1.0 + blend
-		_bodies[i].call("pose", to.action, time, int(_rules.movement.air_ticks))
+		var tick: int = to.attack_tick if to.attack != "" else to.action_tick
+		# Nothing moves in a hit's freeze, so nothing is drawn moving either.
+		var time: float = float(tick) - 1.0 + (0.0 if int(newer.freeze) > 0 else blend)
+		_bodies[i].call("pose", to, _rules, time)
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)

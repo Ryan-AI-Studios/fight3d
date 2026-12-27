@@ -1,0 +1,80 @@
+# The pose of everything that is not an attack. See attack_pose.gd for the shape
+# of a pose. tip tilts the whole body back and lift raises it off its back.
+extends RefCounted
+
+const AttackPose := preload("res://view/attack_pose.gd")
+
+
+## time is the action tick with the fraction between ticks.
+static func of(action: String, time: float, rules: Dictionary, height: float) -> Dictionary:
+	var pose: Dictionary = AttackPose.guard(height)
+	pose.tip = 0.0
+	pose.lift = 0.0
+	match action:
+		"step", "run":
+			var swing: float = sin(time * (0.42 if action == "run" else 0.2)) * 0.7
+			pose.legs = [Vector2(swing, -0.3 - maxf(-swing, 0.0)), Vector2(-swing, -0.3 - maxf(swing, 0.0))]
+			pose.lean = 0.18 if action == "run" else 0.1
+		"guard", "blockstun":
+			_block(pose, height)
+			if action == "blockstun":
+				pose.lean = -0.12
+		"duck":
+			_block(pose, height)
+			_crouch(pose, height, float(rules.movement.duck_height) / 10000.0)
+		"takeoff", "land":
+			pose.legs = [Vector2(0.7, -1.3), Vector2(0.6, -1.2)]
+			pose.hip = height * 0.37
+			pose.lean = 0.25
+		"air":
+			var rise: float = sin(PI * clampf(time / float(rules.movement.air_ticks + 1), 0.0, 1.0))
+			pose.legs = [Vector2(1.3 * rise, -1.9 * rise), Vector2(0.6 * rise, -1.4 * rise)]
+		"stagger":
+			pose.lean = -0.35
+			pose.hand = Vector3(0.05, height * 0.62, 0.45)
+			pose.blade = Vector3(0.1, -0.7, 0.7)
+			pose.legs = [Vector2(0.5, -0.5), Vector2(-0.45, -0.3)]
+		"launched":
+			_limp(pose, height)
+			pose.tip = 1.1
+			pose.lift = 0.5
+		"fall":
+			_limp(pose, height)
+			var part: float = clampf(time / float(rules.combat.fall_ticks), 0.0, 1.0)
+			pose.tip = PI * 0.5 * part
+			pose.lift = 0.15 * part
+		"lie":
+			_limp(pose, height)
+			pose.tip = PI * 0.5
+			pose.lift = 0.15
+		"roll":
+			_limp(pose, height)
+			pose.tip = PI * 0.5 + TAU * clampf(time / float(rules.combat.roll_ticks), 0.0, 1.0)
+			pose.lift = 0.35
+		"rise":
+			var up: float = clampf(time / float(rules.combat.rise_ticks), 0.0, 1.0)
+			pose.tip = PI * 0.5 * (1.0 - up)
+			pose.lift = 0.15 * (1.0 - up)
+			pose.hip = height * lerpf(0.25, 0.45, up)
+	return pose
+
+
+# The sword upright across the body.
+static func _block(pose: Dictionary, height: float) -> void:
+	pose.hand = Vector3(0.42, height * 0.5, -0.12)
+	pose.blade = Vector3(0.1, 1.0, 0.25)
+
+
+static func _crouch(pose: Dictionary, height: float, tall: float) -> void:
+	pose.lean = 0.6
+	var leg: float = height * 0.47
+	pose.hip = maxf(tall - (height - leg) * cos(0.6), leg * 0.25)
+	var bend: float = acos(clampf(float(pose.hip) / leg, 0.0, 1.0))
+	pose.legs = [Vector2(bend, -2.0 * bend), Vector2(bend, -2.0 * bend)]
+	pose.hand.y = float(pose.hip) + height * 0.15
+
+
+static func _limp(pose: Dictionary, height: float) -> void:
+	pose.hand = Vector3(0.2, height * 0.55, 0.5)
+	pose.blade = Vector3(0.3, -0.5, 0.8)
+	pose.legs = [Vector2(0.35, -0.5), Vector2(0.05, -0.2)]

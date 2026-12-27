@@ -82,9 +82,12 @@ func _change(id: String, from: String, pressed: bool, held_as: String) -> String
 	if not pressed:
 		_ignored.erase(held_as)
 		return "done" if inputs.has(id) else ""
+	# A stick already held keeps sending motion, which is not a new press.
+	if _ignored.has(held_as):
+		return ""
 	if from != kind:
 		return "wrong"
-	if _ignored.has(held_as) or inputs.has(id) or not Codes.is_valid(id, kind):
+	if inputs.has(id) or not Codes.is_valid(id, kind):
 		return ""
 	inputs.append(id)
 	return "done" if inputs.size() == 2 else ""
