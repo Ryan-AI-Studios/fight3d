@@ -1,5 +1,6 @@
 # Draws the controls screen in a window, drives it through the real input route
-# and saves pictures. Not a suite. Run with: -- <folder for the pictures>
+# and saves pictures. Not a suite. Run Godot with --fullscreen for a full
+# 1080p picture, and pass: -- <folder for the pictures>
 extends SceneTree
 
 const Events := preload("res://tests/input_events.gd")
@@ -45,9 +46,6 @@ func _save(name: String) -> void:
 
 
 func _run() -> void:
-	root.borderless = true
-	root.position = Vector2i.ZERO
-	root.size = Vector2i(1920, 1080)
 	_screen = (load("res://ui/controls_screen.tscn") as PackedScene).instantiate() as Screen
 	_screen.setup(Hub.new(Events.clean_folder("shot")))
 	root.add_child(_screen)

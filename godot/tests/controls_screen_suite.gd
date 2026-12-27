@@ -26,6 +26,7 @@ func run(t: Check) -> void:
 	_stick_navigation(t)
 	_join_and_test(t)
 	_keyboard_and_focus(t)
+	_hints(t)
 	var reloaded := Hub.new(folder)
 	t.equal(reloaded.profiles[1].preset, "arcade", "changes were saved")
 	_go(t, "done")
@@ -243,6 +244,18 @@ func _keyboard_and_focus(t: Check) -> void:
 	_type(KEY_BACKSPACE)
 	t.equal(_closed, 1, "Backspace leaves")
 	_closed = 0
+
+
+# Hints name the buttons as the shown controller does.
+func _hints(t: Check) -> void:
+	_screen.model.pad_style = "nintendo"
+	t.ok(_screen.model.hint().contains("B or Enter chooses. A or Backspace"), "Nintendo names")
+	_screen.model.activate("test")
+	t.ok(_screen.model.message.contains("Plus"), "Nintendo Start is Plus")
+	_screen.model.testing = false
+	_screen.model.pad_style = "playstation"
+	t.ok(_screen.model.hint().contains("Cross or Enter"), "PlayStation names")
+	_screen.model.pad_style = "xbox"
 
 
 func _lit(action: String) -> bool:

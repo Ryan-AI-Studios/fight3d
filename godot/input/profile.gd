@@ -59,9 +59,9 @@ func assign(layout: String, action: String, binding: Array, replace: bool, take:
 	return _commit(layout, next)
 
 
-func clear(layout: String, action: String) -> PackedStringArray:
+func remove_last(layout: String, action: String) -> PackedStringArray:
 	var next: Dictionary = (layouts[layout] as Dictionary).duplicate(true)
-	next[action] = []
+	(next[action] as Array).pop_back()
 	return _commit(layout, next)
 
 

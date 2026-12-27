@@ -18,6 +18,7 @@ var bindings: Dictionary = {} # action -> Label
 var title: Label
 var message: Label
 var dialog: PanelContainer
+var shade: ColorRect # hides the list behind a warning
 var dialog_text: Label
 var dialog_row: HBoxContainer
 var panel: TestPanel
@@ -60,6 +61,9 @@ func build(screen_model: Model) -> void:
 
 
 func _build_dialog() -> void:
+	shade = ColorRect.new()
+	shade.color = Color(Styles.BACKGROUND, 0.9)
+	add_child(shade)
 	dialog = PanelContainer.new()
 	var backing := Styles.box(Styles.BACKGROUND, true)
 	backing.set_content_margin_all(32)
@@ -121,8 +125,7 @@ func refresh() -> void:
 			held = "controller %d" % (device + 1)
 		devices.append("P%d %s" % [slot + 1, held])
 	title.text = "Controls   |   Player %d: %s   |   %s" % [model.player + 1, preset, ",  ".join(devices)]
-	message.text = model.message if model.message != "" else \
-			"Move with the D-pad, stick or arrows. A or Enter chooses. B or Backspace goes back."
+	message.text = model.message if model.message != "" else model.hint()
 	for action: String in bindings:
 		bindings[action].text = _binding_text(profile, action)
 	_sync_dialog()
@@ -147,6 +150,7 @@ func _binding_text(profile: RefCounted, action: String) -> String:
 
 func _sync_dialog() -> void:
 	dialog.visible = not model.dialog.is_empty()
+	shade.visible = dialog.visible
 	var wanted: Array = model.dialog.get("options", [])
 	var shown: Array = dialog_row.get_children().map(
 			func(child: Node) -> Array: return child.get_meta("option"))
@@ -177,7 +181,7 @@ func _paint(id: String, focused: bool, preset: String) -> void:
 			button.text = Presets.TITLES[parts[1]]
 			chosen = parts[1] == model.hub.profiles[model.player].preset
 		"change", "add", "clear":
-			button.text = parts[0].capitalize()
+			button.text = "Remove" if parts[0] == "clear" else parts[0].capitalize()
 		"reset":
 			button.text = "Reset to " + preset.trim_suffix(" (changed)")
 		_:

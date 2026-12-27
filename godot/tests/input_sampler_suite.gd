@@ -5,6 +5,7 @@ const Bits := preload("res://input/bits.gd")
 const Check := preload("res://tests/check.gd")
 const Events := preload("res://tests/input_events.gd")
 const Hub := preload("res://input/hub.gd")
+const HubNode := preload("res://input/hub_node.gd")
 const Labels := preload("res://input/labels.gd")
 const Stick := preload("res://input/stick.gd")
 
@@ -21,6 +22,7 @@ func run(t: Check) -> void:
 	_players(t)
 	_devices(t)
 	_labels(t)
+	_node(t)
 
 
 func _hub(first: int = 0, second: int = -2) -> Hub:
@@ -220,3 +222,13 @@ func _labels(t: Check) -> void:
 	t.equal(Labels.text("btn:0", "nintendo"), "B", "bottom button on Nintendo")
 	t.equal(Labels.text("trig:5", "nintendo"), "ZR", "right trigger on Nintendo")
 	t.equal(Labels.text("key:%d" % KEY_KP_4, "xbox"), "Num 4", "number pad key")
+
+
+func _node(t: Check) -> void:
+	var node := HubNode.new()
+	node.hub = _hub()
+	node._input(Events.button(JOY_BUTTON_X, true))
+	t.equal(node.hub.sample()[0], Bits.HORIZONTAL, "the scene node forwards events")
+	node._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	t.ok(not node.hub.sampler.focused, "and focus loss")
+	node.free()

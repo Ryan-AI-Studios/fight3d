@@ -4,6 +4,7 @@ extends RefCounted
 
 const Actions := preload("res://input/actions.gd")
 const Capture := preload("res://ui/capture.gd")
+const Codes := preload("res://input/codes.gd")
 const Hub := preload("res://input/hub.gd")
 const Labels := preload("res://input/labels.gd")
 const MenuInput := preload("res://ui/menu_input.gd")
@@ -45,6 +46,20 @@ func rows() -> Array:
 		result.append(["change:" + action, "add:" + action, "clear:" + action])
 	result.append(["join", "test", "reset", "done"])
 	return result
+
+
+# The button names the menus use, on this player's kind of controller.
+func pad_name(button: int) -> String:
+	return Labels.text(Codes.button(button), pad_style)
+
+
+func hint() -> String:
+	return "Move with the D-pad, stick or arrows. %s or Enter chooses. %s or Backspace goes back." \
+			% [pad_name(JOY_BUTTON_A), pad_name(JOY_BUTTON_B)]
+
+
+func _cancel_key() -> String:
+	return pad_name(JOY_BUTTON_START) if layout == "pad" else "Escape"
 
 
 func current() -> String:
@@ -129,17 +144,19 @@ func activate(id: String) -> void:
 			capture = Capture.new("pad" if layout == "pad" else "key", menu.held)
 			var thing: String = "a controller button" if layout == "pad" else "a key"
 			message = "Press %s for %s. Two together also work. %s cancels." % [thing,
-					Actions.title(_target), "Start" if layout == "pad" else "Escape"]
+					Actions.title(_target), _cancel_key()]
 		"clear":
-			_report(hub.profiles[player].clear(layout, parts[1]),
-					"%s has no input now." % Actions.title(parts[1]))
+			_report(hub.profiles[player].remove_last(layout, parts[1]),
+					"Removed the last input listed for %s." % Actions.title(parts[1]))
 		"join":
 			hub.router.leave_all()
 			hub.joining = true
-			message = "Press any button on each player's device. Start or Escape stops."
+			message = ("Press any button on each player's device. A second player on the keyboard "
+					+ "presses an arrow key. %s or Escape stops.") % pad_name(JOY_BUTTON_START)
 		"test":
 			testing = true
-			message = "Test mode: buttons only light up. Press Start or Escape to leave."
+			message = "Test mode: buttons only light up. Press %s or Escape to leave." \
+					% pad_name(JOY_BUTTON_START)
 		"done":
 			closed.emit()
 		"move", "both":
@@ -169,8 +186,7 @@ func _feed_capture(event: InputEvent) -> void:
 		"cancel":
 			_end_capture("Nothing changed.")
 		"wrong":
-			message = "That is the wrong kind of device for this list. %s cancels." \
-					% ("Start" if layout == "pad" else "Escape")
+			message = "That is the wrong kind of device for this list. %s cancels." % _cancel_key()
 		"done":
 			var binding: Array = Array(capture.inputs)
 			capture = null
@@ -217,7 +233,7 @@ func _report(missing: PackedStringArray, success: String) -> void:
 func _open_dialog(content: Dictionary) -> void:
 	content["return"] = current()
 	dialog = content
-	message = "B, Backspace or Cancel changes nothing."
+	message = "%s, Backspace or Cancel changes nothing." % pad_name(JOY_BUTTON_B)
 	row = 0
 	col = content["options"].size() - 1
 

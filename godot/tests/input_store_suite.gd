@@ -14,6 +14,7 @@ func run(t: Check) -> void:
 	_rebinding(t)
 	_saving(t)
 	_damaged(t)
+	_user_folder(t)
 
 
 func _rebinding(t: Check) -> void:
@@ -25,7 +26,7 @@ func _rebinding(t: Check) -> void:
 	t.equal(profile.assign("pad", "horizontal", ["btn:3"], true, true), PackedStringArray(["vertical"]),
 			"taking the only input of a required action is refused")
 	t.ok(not profile.is_changed(), "and changes nothing")
-	t.equal(profile.clear("pad", "guard"), PackedStringArray(["guard"]), "clearing a required action")
+	t.equal(profile.remove_last("pad", "guard"), PackedStringArray(["guard"]), "removing the only input")
 	t.equal(profile.assign("pad", "horizontal", ["btn:3"], true, false), PackedStringArray(), "keep both")
 	t.equal(profile.layouts["pad"]["vertical"], [["btn:3"]], "the other keeps it")
 	t.equal(profile.assign("pad", "up", ["btn:4"], false, false), PackedStringArray(), "second binding")
@@ -33,7 +34,9 @@ func _rebinding(t: Check) -> void:
 	t.equal(profile.assign("pad", "kick", ["ls:up"], true, true), PackedStringArray(),
 			"taking one of several is allowed")
 	t.equal(profile.layouts["pad"]["up"], [["btn:11"], ["rs:up"], ["btn:4"]], "only that one removed")
-	t.equal(profile.clear("pad", "toward"), PackedStringArray(), "toward is optional")
+	t.equal(profile.remove_last("pad", "toward"), PackedStringArray(), "toward is optional")
+	profile.remove_last("pad", "up")
+	t.equal(profile.layouts["pad"]["up"], [["btn:11"], ["rs:up"]], "Remove takes the last one only")
 	t.ok(profile.is_changed(), "changed")
 	profile.use_preset("standard")
 	t.ok(not profile.is_changed(), "reset")
@@ -51,6 +54,16 @@ func _saving(t: Check) -> void:
 	t.ok(again.is_changed(), "still marked changed")
 	var other: Profile = Store.load_profile(_folder, 0)["profile"]
 	t.equal(other.preset, "standard", "the other player has their own file")
+
+
+# The game saves straight into user://. Never touches a save already there.
+func _user_folder(t: Check) -> void:
+	var file_path: String = Store.path("user://", 1)
+	if FileAccess.file_exists(file_path):
+		return
+	t.ok(Store.save_profile("user://", Profile.new(1)), "saves into user://")
+	t.equal(Store.load_profile("user://", 1)["message"], "", "and loads")
+	DirAccess.remove_absolute(file_path)
 
 
 func _write(text: String) -> void:
