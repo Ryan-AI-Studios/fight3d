@@ -16,6 +16,8 @@ const HOLDS: Dictionary = {"": 0, "toward": Kit.R, "away": Kit.L, "up": Kit.U, "
 const RADIUS: int = 3500
 
 var k := Kit.new()
+## Set when a move could not be performed. Tests check that it stays empty.
+var error: String = ""
 var moves: Dictionary = k.rules.fighters[0].moves
 
 
@@ -64,6 +66,9 @@ func _follow(name: String, distance: int, dummy: int) -> int:
 	k.hold(0, dummy)
 	k.hold(BUTTONS[moves[name].button], dummy)
 	while int(k.fighter(0).attack_tick) < last:
+		if k.fighter(0).attack != parent:
+			error = "%s ended before %s could follow it" % [parent, name]
+			break
 		k.hold(0, dummy)
 	apart(distance)
 	k.hold(0, dummy)
@@ -107,14 +112,22 @@ func free_ticks(dummy: int, limit: int = 200) -> Array[int]:
 func route(names: Array, distance: int) -> Array:
 	begin(names[0], distance)
 	for name: String in names.slice(1):
-		var taps: int = 0
-		for i: int in 200:
-			if k.fighter(0).attack == name or k.fighter(0).queued == name:
-				break
-			# Tapped on every other tick, so the move starts the moment it can.
-			taps += 1
-			k.hold(press(name) if taps % 2 == 0 else 0)
+		if not tap(name):
+			error = "%s never started" % name
+			return []
 		while k.fighter(0).attack != name and k.fighter(0).attack != "":
 			k.hold(0)
 	k.hold(0, 0, 150)
 	return k.events.filter(func(e: Dictionary) -> bool: return e.kind == "hit" and e.who == 0)
+
+
+## Taps a move's input on every other tick until it starts or is queued, so it
+## comes out through the buffer on the first tick it can.
+func tap(name: String, limit: int = 200) -> bool:
+	for i: int in limit:
+		k.hold(press(name) if i % 2 == 0 else 0)
+		var f: Dictionary = k.fighter(0)
+		# The same move again counts only from its new first tick.
+		if f.queued == name or (f.attack == name and int(f.attack_tick) == 1):
+			return true
+	return false

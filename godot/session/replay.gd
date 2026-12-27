@@ -19,6 +19,8 @@ static func save(path: String, rules: Dictionary, start: Dictionary, inputs: Arr
 	# Built before the file is opened, so a failure cannot leave an empty file.
 	var text: String = JSON.stringify({"version": VERSION, "data_hash": data_hash,
 			"start": start, "inputs": inputs})
+	if text.is_empty():
+		return path + ": the match cannot be written as text"
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return "%s: cannot write (%s)" % [path, error_string(FileAccess.get_open_error())]

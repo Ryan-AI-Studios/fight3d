@@ -1,8 +1,8 @@
 # Tries combo routes and reports the best damage found and how often the limit
 # was reached. A beam search: at each length it keeps the most damaging states,
-# so it can miss a route. It tries every standing move and follow-up, pressed as
-# early as possible and a few ticks later, after each hit. It does not try
-# running or air attacks.
+# so it can miss a route. It tries every standing move and follow-up after each
+# hit, first pressed through the buffer so it starts on the first tick it can,
+# and if that does not combo, later. It does not try running or air attacks.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -11,7 +11,8 @@ const Kit := preload("res://tests/sim_kit.gd")
 
 const BEAM: int = 24
 const DEPTH: int = 5
-const DELAYS: Array[int] = [0, 5]
+## Ticks after the earliest start. 0 is the tightest link there is.
+const DELAYS: Array[int] = [0, 3, 7]
 ## Distances a combo is opened from.
 const RANGES: Array[int] = [9000, 14000, 19000]
 
@@ -100,20 +101,24 @@ func _children(node: Dictionary) -> Array:
 	var target: Dictionary = node.state.fighters[1]
 	if target.action in ["fall", "lie"]:
 		return found
-	var busy: int = int(last.total) - int(node.state.fighters[0].attack_tick)
+	# Ticks left after the captured hit, which need not be the first live one.
+	var hit_tick: int = node.state.fighters[0].attack_tick
+	var busy: int = int(last.total) - hit_tick
+	var live: int = int(last.start) + int(last.live) - 1 - hit_tick
 	for name: String in s.moves:
 		var move: Dictionary = s.moves[name]
 		var follows: bool = (last.follow as Array).has(name)
 		if not follows and not _standing(name):
 			continue
 		# A staggered target is free before a slow move could reach it.
-		var wait: int = int(last.live) - 1 if follows else busy
-		if target.action == "stagger" and wait + int(move.start) > int(target.stun):
+		var wait: int = live if follows else busy
+		if target.action == "stagger" \
+				and wait + int(move.start) > int(target.stun) - int(target.action_tick):
 			continue
 		for delay: int in DELAYS:
 			k.state = (node.state as Dictionary).duplicate(true)
 			k.events = []
-			if not _press_after(name, move, follows, delay):
+			if not _press_after(name, delay):
 				continue
 			var child: Dictionary = _until_hit(name, node.hits, node.route + [name])
 			if not child.is_empty():
@@ -123,22 +128,17 @@ func _children(node: Dictionary) -> Array:
 	return found
 
 
-# Presses a follow-up, or waits until free and taps the move's input.
-func _press_after(name: String, move: Dictionary, follows: bool, delay: int) -> bool:
-	var f: Dictionary = k.fighter(0)
-	if not follows:
-		while k.fighter(0).attack != "" or k.state.freeze > 0:
-			k.hold(0)
-	k.hold(0, 0, delay + 1)
-	for tap: int in 6:
-		k.hold(Strike.BUTTONS[move.button] if follows else s.press(name))
-		f = k.fighter(0)
-		if f.attack == name or f.queued == name:
-			return true
-		k.hold(0)
-		if k.fighter(0).attack == name:
-			return true
-	return false
+# With no delay the button is tapped from the moment of the hit, so the buffer
+# or the string takes it at the first chance. A delay waits until player 1 is
+# free, or for a follow-up simply lets ticks pass, before pressing.
+func _press_after(name: String, delay: int) -> bool:
+	if delay > 0:
+		var last: Dictionary = s.moves[k.fighter(0).attack]
+		if not (last.follow as Array).has(name):
+			while k.fighter(0).attack != "" or k.state.freeze > 0:
+				k.hold(0)
+		k.hold(0, 0, delay)
+	return s.tap(name, 80)
 
 
 # Plays on until this move's hit, while the combo still holds. {} if it does not.

@@ -23,6 +23,7 @@ func run(t: Check) -> void:
 	_travel(t)
 	_turning(t)
 	_air(t)
+	_routes(t)
 
 
 func _attack() -> String:
@@ -179,3 +180,10 @@ func _air(t: Check) -> void:
 			k.hold(0)
 			landed += 1
 		t.equal(landed, case[1], "landing ticks with the attack on air tick %d" % case[0])
+
+
+# The test helper performs a move twice in a row, and says when it cannot.
+func _routes(t: Check) -> void:
+	s.route(["Heel", "Heel"], 30000)
+	t.equal(k.events.filter(_swings).size(), 2, "a repeated move is performed again")
+	t.equal(s.error, "", "with no complaint")

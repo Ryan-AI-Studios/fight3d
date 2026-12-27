@@ -99,6 +99,10 @@ static func check_rules(rules: Dictionary) -> String:
 	var table: String = check_movement(movement)
 	if table != "":
 		return table
+	# A button looks back for a direction, and a sequence further back again.
+	if int(movement.press_memory_ticks) < int(movement.directional_window_ticks) \
+			+ int(movement.sequence_window_ticks):
+		return "movement: press_memory_ticks must cover both direction windows"
 	if int(movement.step_restart_tick) > int(movement.step_ticks):
 		return "movement: step_restart_tick must fall within the step"
 	var arena: Dictionary = rules.arena

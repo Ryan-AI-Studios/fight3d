@@ -41,9 +41,10 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 static func _run_past(attacker: Dictionary, target: Dictionary, combat: Dictionary) -> void:
 	var dx: int = int(target.x) - int(attacker.x)
 	var dz: int = int(target.z) - int(attacker.z)
-	attacker.push_dir = Fx.angle_of(dx, dz)
-	attacker.push_left = Fx.isqrt(dx * dx + dz * dz) + int(combat.stagger_push) \
-			+ int(combat.run_past_gap)
+	attacker.push_dir = Fx.angle_of(dx, dz) if dx != 0 or dz != 0 else int(attacker.facing)
+	# A target already launched only drifts.
+	var moved: int = combat.air_drift if target.action == Reactions.LAUNCHED else combat.stagger_push
+	attacker.push_left = Fx.isqrt(dx * dx + dz * dz) + moved + int(combat.run_past_gap)
 	attacker.push_ticks = combat.run_past_ticks
 	attacker.pass_ticks = combat.run_past_ticks
 
