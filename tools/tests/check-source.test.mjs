@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { checkFiles, checkSim, MAX_LINES } from '../check-source.mjs';
+
+const sim = source => checkSim('godot/sim/x.gd', source);
+
+test('rejects what the simulation must not use', () => {
+  const bad = [
+    'var a := 1.5', 'var a := 2.', 'var a := .5', 'var a := 1e3',
+    'var a: float', 'var a: Vector2', 'var a := Vector3.ZERO', 'var a := PI',
+    'var a := sin(1)', 'var a := cos(a)', 'var a := sqrt(4)', 'var a := atan2(1, 2)',
+    'var a := Input.is_action_pressed("x")', 'var a := Time.get_ticks_msec()',
+    'var a := OS.get_name()', 'var a := Engine.get_physics_frames()',
+    'var f := FileAccess.open("x", 1)', 'var r := load("res://sim/y.gd")',
+    'extends Node3D', 'class A extends Resource', 'var n := get_node("x")', 'var n := $Child',
+    'randomize()', 'var a := randi() % 4', 'var a := rand_from_seed(1)', 'list.shuffle()',
+    'const A := preload("res://view/main.gd")', 'extends "res://tests/check.gd"'
+  ];
+  for (const source of bad) assert.notDeepEqual(sim(source), [], source);
+});
+
+test('accepts exact code, comments and text', () => {
+  const good = [
+    'extends RefCounted', 'const T := preload("res://sim/sine_table.gd")', 'extends "res://sim/fx.gd"',
+    'var a: int = 10_000 + 0x1E5', 'var v := Vector2i(1, 2)', 'var a := Fx.isqrt(4) + Fx.sine(1)',
+    '# sin(1.5) and Time are fine in a comment', 'var s := "Input 1.5 sqrt()"', 'for i: int in range(3):'
+  ];
+  for (const source of good) assert.deepEqual(sim(source), [], source);
+  assert.match(sim('var a := 1\nvar b := 1.5')[0], /x\.gd:2: float literal/);
+});
+
+test('limits script length', () => {
+  const lines = count => new Map([['tools/a.mjs', '//\n'.repeat(count)]]);
+  assert.deepEqual(checkFiles(lines(MAX_LINES)), []);
+  assert.match(checkFiles(lines(MAX_LINES + 1))[0], /301 lines/);
+});
+
+test('rejects private art and stray simulation files', () => {
+  for (const path of ['godot/a.glb', 'b.FBX', 'c.blend', 'c.blend1', 'godot/sim/rules.json']) {
+    assert.equal(checkFiles(new Map([[path, '']])).length, 1, path);
+  }
+});
+
+test('rejects likely tokens', () => {
+  // Assembled here so this file does not trip the check itself.
+  const fakes = ['gh' + 'p_' + 'a'.repeat(36), 'github' + '_pat_' + 'b'.repeat(40), 'AK' + 'IA' + 'C'.repeat(16),
+    'AI' + 'za' + 'd'.repeat(35), 'sk' + '-ant-' + 'e'.repeat(30), '-----BEGIN ' + 'RSA PRIVATE KEY-----'];
+  for (const fake of fakes) assert.match(checkFiles(new Map([['notes.txt', fake]]))[0], /token/, fake.slice(0, 6));
+});
