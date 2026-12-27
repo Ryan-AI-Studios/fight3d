@@ -1,0 +1,99 @@
+# The controls screen. It runs alone, or inside a menu that listens for closed.
+extends Control
+
+const Hub := preload("res://input/hub.gd")
+const Labels := preload("res://input/labels.gd")
+const Model := preload("res://ui/controls_model.gd")
+const Styles := preload("res://ui/styles.gd")
+const TestState := preload("res://ui/test_state.gd")
+const View := preload("res://ui/controls_view.gd")
+
+signal closed
+
+var hub: Hub
+var model: Model
+var view: View
+var lights := TestState.new()
+
+
+# Call before adding to the tree to share a hub or to save somewhere else.
+func setup(input_hub: Hub) -> void:
+	hub = input_hub
+	model = Model.new(hub)
+	model.closed.connect(_on_closed)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var background := ColorRect.new()
+	background.color = Styles.BACKGROUND
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
+	view = View.new()
+	add_child(view)
+	view.build(model)
+	view.refresh()
+
+
+func _ready() -> void:
+	if hub == null:
+		setup(Hub.new())
+	Input.set_ignore_joypad_on_unfocused_application(true)
+	Input.joy_connection_changed.connect(_on_connection)
+	_update_style()
+
+
+func _exit_tree() -> void:
+	Input.joy_connection_changed.disconnect(_on_connection)
+	hub.joining = false
+
+
+func handle(event: InputEvent) -> void:
+	model.handle(event)
+	_update_style()
+
+
+# One physics tick: the capture timeout and the test panel.
+func tick() -> void:
+	var before: String = model.message
+	model.tick()
+	view.panel.show_lit(lights.update(hub, model.player, model.layout))
+	if model.message != before:
+		view.refresh()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		handle(event)
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+
+
+func _physics_process(_delta: float) -> void:
+	tick()
+
+
+func _notification(what: int) -> void:
+	if model == null:
+		return
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		model.set_focus(what == NOTIFICATION_APPLICATION_FOCUS_IN)
+		view.refresh()
+
+
+func _on_connection(device: int, connected: bool) -> void:
+	hub.connection_changed(device, connected)
+	_update_style()
+
+
+# Names buttons after the controller the shown player holds, or the first one.
+func _update_style() -> void:
+	var device: int = hub.router.devices[model.player]
+	if device < 0:
+		var pads: Array[int] = Input.get_connected_joypads()
+		device = pads[0] if not pads.is_empty() else -1
+	model.pad_style = Labels.style_for(Input.get_joy_name(device)) if device >= 0 else "xbox"
+	view.refresh()
+
+
+func _on_closed() -> void:
+	closed.emit()
+	if is_inside_tree() and get_tree().current_scene == self:
+		get_tree().quit()
