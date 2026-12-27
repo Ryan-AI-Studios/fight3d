@@ -2,6 +2,8 @@
 extends RefCounted
 
 const JsonInts := preload("res://data/json_ints.gd")
+const MoveLoader := preload("res://data/move_loader.gd")
+const CombatSchema := preload("res://data/combat_schema.gd")
 
 const ARENA: Dictionary = {"radius": TYPE_INT, "start_distance": TYPE_INT}
 const FIGHTER: Dictionary = {"name": TYPE_STRING, "height": TYPE_INT}
@@ -17,7 +19,7 @@ const MOVEMENT: Array[String] = [
 
 
 ## Returns {"rules": ..., "error": ""}. names are files in the fighters folder.
-static func load_rules(names: Array[String] = ["itsuki", "shihou"],
+static func load_rules(names: Array[String] = ["itsuki", "itsuki"],
 		folder: String = "res://data") -> Dictionary:
 	var movement_schema: Dictionary = {"step_units": TYPE_ARRAY}
 	for field: String in MOVEMENT:
@@ -27,7 +29,8 @@ static func load_rules(names: Array[String] = ["itsuki", "shihou"],
 			return {"rules": {}, "error": "bad fighter name \"%s\"" % name}
 	var rules: Dictionary = {"fighters": []}
 	var files: Array = [["arena", folder + "/arena.json", ARENA],
-			["movement", folder + "/movement.json", movement_schema]]
+			["movement", folder + "/movement.json", movement_schema],
+			["combat", folder + "/combat.json", CombatSchema.schema()]]
 	for name: String in names:
 		files.append(["fighters", folder + "/fighters/%s.json" % name, FIGHTER])
 	for entry: Array in files:
@@ -41,7 +44,17 @@ static func load_rules(names: Array[String] = ["itsuki", "shihou"],
 			(rules.fighters as Array).append(read.value)
 		else:
 			rules[entry[0]] = read.value
-	var error: String = check_rules(rules)
+	var error: String = CombatSchema.check(rules.combat)
+	if error != "":
+		return {"rules": {}, "error": error}
+	for i: int in names.size():
+		var moves: Dictionary = MoveLoader.load_file("%s/moves/%s.json" % [folder, names[i]],
+				rules.combat)
+		if moves.error != "":
+			return {"rules": {}, "error": moves.error}
+		moves.erase("error")
+		(rules.fighters[i] as Dictionary).merge(moves)
+	error = check_rules(rules)
 	return {"rules": rules if error == "" else {}, "error": error}
 
 

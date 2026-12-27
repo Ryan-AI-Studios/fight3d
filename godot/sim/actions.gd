@@ -1,8 +1,10 @@
-# Chooses what a fighter is doing on this tick. Attacks will be added here.
+# Chooses what a fighter is doing on this tick.
 extends RefCounted
 
 const InputWord := preload("res://sim/input_word.gd")
 const Intent := preload("res://sim/intent.gd")
+const Attacks := preload("res://sim/attacks.gd")
+const Reactions := preload("res://sim/reactions.gd")
 
 const IDLE: String = "idle"
 const STEP: String = "step"
@@ -37,21 +39,38 @@ static func age_buffers(fighter: Dictionary) -> void:
 	fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
 
 
-## Sets action and action_tick. Returns the name of an action that began, or "".
-static func choose(fighter: Dictionary, rules: Dictionary, read: Dictionary) -> String:
+## Sets action, action_tick and any attack. Returns the name of a movement
+## action that began, "land" for a landing, or "".
+static func choose(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
+		read: Dictionary, now: int) -> String:
 	var action: String = fighter.action
 	var tick: int = fighter.action_tick
 	var movement: Dictionary = rules.movement
 	match action:
 		TAKEOFF:
-			return _sequence(fighter, tick, movement.takeoff_ticks, AIR)
+			var left: String = _sequence(fighter, tick, movement.takeoff_ticks, AIR)
+			# A press remembered from takeoff is used on the first tick in the air.
+			if left == AIR:
+				Attacks.try_start(fighter, opponent, rules, now, true)
+			return left
 		AIR:
-			return _sequence(fighter, tick, movement.air_ticks, LAND)
+			return _air(fighter, opponent, rules, now)
 		LAND:
-			if tick < int(movement.land_ticks):
+			if tick < int(fighter.stun):
 				fighter.action_tick = tick + 1
 				return ""
-	return _free(fighter, movement, read)
+		Attacks.ACTION:
+			if Attacks.advance(fighter, opponent, rules):
+				return ""
+	if Reactions.is_reaction(action):
+		var next: String = Reactions.advance(fighter, rules)
+		if next == "":
+			return ""
+		if next != "free":
+			var began: String = _begin(fighter, next)
+			# A launched fighter lands here; the other steps are silent.
+			return LAND if action == Reactions.LAUNCHED else ("" if began == next else began)
+	return _free(fighter, opponent, rules, read, now)
 
 
 static func _sequence(fighter: Dictionary, tick: int, length: int, next: String) -> String:
@@ -61,7 +80,31 @@ static func _sequence(fighter: Dictionary, tick: int, length: int, next: String)
 	return _begin(fighter, next)
 
 
-static func _free(fighter: Dictionary, movement: Dictionary, read: Dictionary) -> String:
+# A jump goes on, with at most one attack in it, until it lands.
+static func _air(fighter: Dictionary, opponent: Dictionary, rules: Dictionary, now: int) -> String:
+	var movement: Dictionary = rules.movement
+	var busy: bool = false
+	if fighter.attack == "":
+		busy = Attacks.try_start(fighter, opponent, rules, now, true)
+	else:
+		fighter.attack_tick = int(fighter.attack_tick) + 1
+		busy = int(fighter.attack_tick) <= int(Attacks.move_of(fighter, rules).total)
+	if int(fighter.action_tick) < int(movement.air_ticks):
+		fighter.action_tick = int(fighter.action_tick) + 1
+		return ""
+	# Landing in the middle of the attack costs longer.
+	var ticks: int = rules.combat.air_attack_land_ticks if busy else movement.land_ticks
+	Attacks.clear(fighter)
+	fighter.stun = ticks
+	return _begin(fighter, LAND)
+
+
+static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
+		read: Dictionary, now: int) -> String:
+	# Able to act, so whatever combo there was is over.
+	fighter.combo_hits = 0
+	fighter.combo_damage = 0
+	var movement: Dictionary = rules.movement
 	var action: String = fighter.action
 	var tick: int = fighter.action_tick
 	var held: int = fighter.held
@@ -70,6 +113,9 @@ static func _free(fighter: Dictionary, movement: Dictionary, read: Dictionary) -
 		if int(fighter.jump_buffer) > 0:
 			fighter.jump_buffer = 0
 			return _begin(fighter, TAKEOFF)
+	if Attacks.try_start(fighter, opponent, rules, now, false):
+		return ""
+	if int(fighter.word) & InputWord.GUARD != 0:
 		return _keep(fighter, DUCK if held & Intent.DOWN != 0 else GUARD)
 	if action == STEP:
 		if pressed != 0 and tick + 1 >= int(movement.step_restart_tick):

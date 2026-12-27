@@ -10,9 +10,10 @@ const Actions := preload("res://sim/actions.gd")
 const Movement := preload("res://sim/movement.gd")
 const Bodies := preload("res://sim/bodies.gd")
 const ViewAngle := preload("res://sim/view_angle.gd")
-
-## Event ids are the tick times this, plus the order within the tick.
-const EVENTS_PER_TICK: int = 256
+const Attacks := preload("res://sim/attacks.gd")
+const Contact := preload("res://sim/contact.gd")
+const Results := preload("res://sim/results.gd")
+const Events := preload("res://sim/events.gd")
 
 
 static func new_state(rules: Dictionary) -> Dictionary:
@@ -24,15 +25,16 @@ static func new_state(rules: Dictionary) -> Dictionary:
 		"view_turn": 0,
 		"freeze": 0,
 		"projectiles": [],
-		"fighters": [_fighter(rules, -half, 1), _fighter(rules, half, -1)],
+		"fighters": [_fighter(rules, 0, -half, 1), _fighter(rules, 1, half, -1)],
 	}
 
 
-static func _fighter(rules: Dictionary, x: int, side: int) -> Dictionary:
+static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictionary:
 	var buffers: Array = []
 	buffers.resize(InputWord.BUTTONS.size())
 	buffers.fill(0)
 	return {
+		"who": who,
 		"x": x, "y": 0, "z": 0,
 		"vx": 0, "vy": 0, "vz": 0,
 		"facing": 0 if side > 0 else Fx.HALF_TURN,
@@ -48,6 +50,10 @@ static func _fighter(rules: Dictionary, x: int, side: int) -> Dictionary:
 		"buffers": buffers,
 		"jump_buffer": 0,
 		"presses": [],
+		"attack": "", "attack_tick": 0, "hit": 0, "queued": "",
+		"stun": 0, "combo_hits": 0, "combo_damage": 0,
+		"push_left": 0, "push_ticks": 0, "push_dir": 0, "pass_ticks": 0,
+		"rise": 0, "gravity": 0, "air_hits": 0,
 	}
 
 
@@ -72,11 +78,20 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 	else:
 		# 2. Turn intents into actions.
 		for i: int in 2:
-			var began: String = Actions.choose(fighters[i], rules, reads[i])
+			var began: String = Actions.choose(fighters[i], fighters[1 - i], rules, reads[i], tick)
 			if began != "":
-				_emit(events, tick, began, i)
+				Events.emit(events, tick, began, i, Events.place(fighters[i]))
 		_move(state, rules)
-		# 4. to 6. Projectiles and contacts arrive with attacks.
+		_swings(state, rules, tick, events)
+		# 4. Projectiles arrive with Energy attacks.
+		# 5. Find every contact for both fighters from the same positions.
+		var contacts: Array = []
+		for i: int in 2:
+			var contact: Dictionary = Contact.find(state, rules, i)
+			if not contact.is_empty():
+				contacts.append(contact)
+		# 6. Resolve them together.
+		Results.apply(state, rules, contacts, tick, events)
 		# 7. Timers, the view angle and match flow.
 		for fighter: Dictionary in fighters:
 			Actions.age_buffers(fighter)
@@ -103,6 +118,12 @@ static func _move(state: Dictionary, rules: Dictionary) -> void:
 	Movement.face(second, first, rules)
 
 
-static func _emit(events: Array, tick: int, kind: String, who: int) -> void:
-	events.append({"id": tick * EVENTS_PER_TICK + events.size(), "tick": tick,
-			"kind": kind, "who": who})
+# A swing begins on the first live tick.
+static func _swings(state: Dictionary, rules: Dictionary, tick: int, events: Array) -> void:
+	for i: int in 2:
+		var fighter: Dictionary = state.fighters[i]
+		if fighter.attack == "":
+			continue
+		var move: Dictionary = Attacks.move_of(fighter, rules)
+		if int(fighter.attack_tick) == int(move.start):
+			Events.emit(events, tick, "swing", i, Events.place(fighter), move.damage, move.name)

@@ -28,14 +28,18 @@ func run(t: Check) -> void:
 
 func _record(t: Check) -> void:
 	k.seed_with(41)
-	var state: Dictionary = Match.new_state(k.rules)
+	k.reset()
+	var state: Dictionary = k.state
 	for tick: int in TICKS:
-		var words: Array = [k.random_word(0), k.random_word(1)]
+		var words: Array = [k.fight_word(0), k.fight_word(1)]
 		_words.append(words)
 		_hashes.append(StateHash.of(state))
 		_events.append_array(Match.advance(state, k.rules, words))
 	_hashes.append(StateHash.of(state))
 	t.ok(_events.size() > 100, "the clean match made %d events" % _events.size())
+	for kind: String in ["hit", "block", "launch", "knockdown"]:
+		t.ok(_events.any(func(e: Dictionary) -> bool: return e.kind == kind),
+				"the clean match had a " + kind)
 
 
 # Every input of player 2, and some of player 1, arrives late, so that each

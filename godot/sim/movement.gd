@@ -4,6 +4,7 @@ extends RefCounted
 const Fx := preload("res://sim/fx.gd")
 const Intent := preload("res://sim/intent.gd")
 const Actions := preload("res://sim/actions.gd")
+const Motion := preload("res://sim/motion.gd")
 
 
 ## Sets vx, vy and vz from the action. Positions are not changed here.
@@ -24,12 +25,16 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 			if tick > 1:
 				# The flight keeps the speed it took off with.
 				fighter.vy = height - int(fighter.y)
+				Motion.add_push(fighter)
 				return
 			held = int(fighter.held) & (Intent.TOWARD | Intent.AWAY)
 			if held & Intent.TOWARD != 0:
 				distance = movement.jump_toward_speed
 			elif held & Intent.AWAY != 0:
 				distance = movement.jump_away_speed
+		_:
+			if Motion.set_velocity(fighter, opponent, rules):
+				return
 	var velocity: Array[int] = [0, 0]
 	if distance != 0:
 		var toward: int = angle_to(fighter, opponent)
@@ -37,6 +42,7 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 	fighter.vx = velocity[0]
 	fighter.vy = height - int(fighter.y)
 	fighter.vz = velocity[1]
+	Motion.add_push(fighter)
 
 
 ## Height on a tick of the flight, a parabola that reaches the peak exactly.

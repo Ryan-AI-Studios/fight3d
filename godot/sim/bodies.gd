@@ -17,6 +17,11 @@ static func resolve(first: Dictionary, second: Dictionary, rules: Dictionary,
 		var order: int = _order(first, second)
 		old_dx = order * Fx.cosine(view)
 		old_dz = order * Fx.sine(view)
+	# A fighter running past goes through the other one.
+	if int(first.pass_ticks) > 0 or int(second.pass_ticks) > 0:
+		_clamp(first, limit)
+		_clamp(second, limit)
+		return
 	_push(first, second, need, old_dx, old_dz, true, true)
 	var first_pinned: bool = _clamp(first, limit)
 	var second_pinned: bool = _clamp(second, limit)

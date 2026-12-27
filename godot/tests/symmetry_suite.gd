@@ -30,16 +30,20 @@ func _mirrored(t: Check) -> void:
 	k.seed_with(11)
 	var bad: int = -1
 	for tick: int in 4000:
-		var word: int = k.random_word(0)
+		var word: int = k.fight_word(0)
 		k.hold(word, _mirror(word))
 		var a: Dictionary = k.fighter(0)
 		var b: Dictionary = k.fighter(1)
 		var same: bool = b.x == -a.x and b.y == a.y and b.z == a.z and b.action == a.action \
 				and b.facing == ((2048 - int(a.facing)) & 4095) and b.side == -int(a.side) \
 				and b.held == a.held and k.state.view == 0
+		for key: String in ["health", "attack", "attack_tick", "hit", "queued", "stun",
+				"combo_hits", "combo_damage", "push_left", "push_ticks", "rise", "air_hits"]:
+			same = same and a[key] == b[key]
 		if not same and bad < 0:
 			bad = tick
 	t.equal(bad, -1, "first tick where mirrored inputs gave an unmirrored match")
+	_met(t, k, "the mirrored match", ["hit", "launch", "knockdown"])
 
 
 func _swapped(t: Check) -> void:
@@ -54,8 +58,8 @@ func _swapped(t: Check) -> void:
 		var bad: int = -1
 		var turned: bool = false
 		for tick: int in 3000:
-			var first: int = k.random_word(0)
-			var second: int = k.random_word(1)
+			var first: int = k.fight_word(0)
+			var second: int = k.fight_word(1)
 			k.hold(first, second)
 			other.hold(second, first)
 			turned = turned or k.state.view != 0
@@ -64,6 +68,7 @@ func _swapped(t: Check) -> void:
 				bad = tick
 		t.equal(bad, -1, "first tick where swapping players changed match %d" % match_seed)
 		t.ok(turned, "the view turned in match %d" % match_seed)
+		_met(t, k, "match %d" % match_seed, ["hit", "block", "knockdown"])
 
 
 func _soak(t: Check) -> void:
@@ -75,7 +80,7 @@ func _soak(t: Check) -> void:
 	var touching: int = 0
 	var airborne: int = 0
 	for tick: int in 20000:
-		k.hold(k.random_word(0), k.random_word(1))
+		k.hold(k.fight_word(0), k.fight_word(1))
 		var a: Dictionary = k.fighter(0)
 		var b: Dictionary = k.fighter(1)
 		for f: Dictionary in [a, b]:
@@ -84,8 +89,22 @@ func _soak(t: Check) -> void:
 			at_rim += int(square > (RIM - 100) * (RIM - 100))
 			airborne += int(f.y > 0)
 		var gap: int = (b.x - a.x) ** 2 + (b.z - a.z) ** 2
-		overlapping += int(gap < 7000 * 7000)
+		# A fighter running past goes through the other one.
+		if a.pass_ticks == 0 and b.pass_ticks == 0:
+			overlapping += int(gap < 7000 * 7000)
 		touching += int(gap < 7100 * 7100)
 	t.equal([outside, overlapping], [0, 0], "ticks outside the arena or overlapping")
+	_met(t, k, "the long run", ["hit", "block", "counter", "launch", "knockdown", "land"])
 	t.ok(at_rim > 100 and touching > 100 and airborne > 100,
 			"the run met the edge %d times, the other body %d and the air %d" % [at_rim, touching, airborne])
+
+
+# A test with attacks in it proves nothing unless they met.
+static func _met(t: Check, kit: Kit, label: String, kinds: Array) -> void:
+	var counts: Dictionary = {}
+	for event: Dictionary in kit.events:
+		counts[event.kind] = int(counts.get(event.kind, 0)) + 1
+	for kind: String in kinds:
+		t.ok(int(counts.get(kind, 0)) > 0, "%s had a %s" % [label, kind])
+	print("%s: %s" % [label, kinds.map(
+			func(kind: String) -> String: return "%s %d" % [kind, int(counts.get(kind, 0))])])

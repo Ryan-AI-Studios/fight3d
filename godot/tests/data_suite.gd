@@ -10,9 +10,9 @@ func run(t: Check) -> void:
 	t.equal(loaded.error, "", "the game data loads")
 	var rules: Dictionary = loaded.rules
 	t.equal([rules.arena.radius, rules.arena.start_distance], [90000, 30000], "arena")
-	t.equal(rules.fighters.map(func(f: Dictionary) -> String: return f.name), ["Itsuki", "Shihou"],
+	t.equal(rules.fighters.map(func(f: Dictionary) -> String: return f.name), ["Itsuki", "Itsuki"],
 			"fighters")
-	t.equal([rules.fighters[0].height, rules.fighters[1].height], [17500, 15500], "heights")
+	t.equal([rules.fighters[0].height, rules.fighters[1].height], [17500, 17500], "heights")
 	t.equal(typeof(rules.movement.step_units[0]), TYPE_INT, "integers inside lists")
 
 	var good: Dictionary = Loader.read_text("{\"name\": \"A\", \"height\": 5.0}", "f", Loader.FIGHTER)

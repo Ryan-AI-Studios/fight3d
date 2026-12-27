@@ -1,0 +1,88 @@
+# Whether an attack lands on this tick, and whether it is blocked. Nothing is
+# changed here, so both fighters are judged from the same moment.
+extends RefCounted
+
+const InputWord := preload("res://sim/input_word.gd")
+const Intent := preload("res://sim/intent.gd")
+const Actions := preload("res://sim/actions.gd")
+const Attacks := preload("res://sim/attacks.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const Shapes := preload("res://sim/shapes.gd")
+
+
+## {} or {"attacker", "move", "blocked", "counter"}.
+static func find(state: Dictionary, rules: Dictionary, index: int) -> Dictionary:
+	var attacker: Dictionary = state.fighters[index]
+	var target: Dictionary = state.fighters[1 - index]
+	if attacker.attack == "" or int(attacker.hit) != 0 or not is_live(attacker, rules):
+		return {}
+	if Reactions.is_down(target.action) \
+			or int(target.combo_hits) >= int(rules.combat.combo_hit_limit):
+		return {}
+	var move: Dictionary = Attacks.move_of(attacker, rules)
+	if not _height_allows(target, rules, move):
+		return {}
+	if not Shapes.touches(move.kind, move.reach, move.cover, attacker.facing,
+			int(target.x) - int(attacker.x), int(target.z) - int(attacker.z),
+			rules.movement.body_radius):
+		return {}
+	var blocked: bool = _blocks(target, move)
+	var counter: bool = not blocked and target.attack != "" \
+			and int(target.attack_tick) < int(Attacks.move_of(target, rules).start)
+	return {"attacker": index, "move": move, "blocked": blocked, "counter": counter}
+
+
+static func is_live(fighter: Dictionary, rules: Dictionary) -> bool:
+	var move: Dictionary = Attacks.move_of(fighter, rules)
+	var tick: int = fighter.attack_tick
+	return tick >= int(move.start) and tick < int(move.start) + int(move.live)
+
+
+## Holding the body low: a duck, a low guard, or a kick that ducks under highs.
+static func is_ducking(fighter: Dictionary, rules: Dictionary) -> bool:
+	match String(fighter.action):
+		Actions.DUCK:
+			return true
+		Reactions.BLOCKSTUN:
+			return int(fighter.word) & InputWord.GUARD != 0 and int(fighter.held) & Intent.DOWN != 0
+		Attacks.ACTION:
+			var move: Dictionary = Attacks.move_of(fighter, rules)
+			return int(move.low_profile) != 0 \
+					and int(fighter.attack_tick) >= int(rules.combat.low_profile_from) \
+					and int(fighter.attack_tick) < int(move.start) + int(move.live)
+	return false
+
+
+# A launched fighter has no heights, only a window its middle must be in. One
+# who jumps or hops is also in that window, but still jumps over lows.
+static func _height_allows(target: Dictionary, rules: Dictionary, move: Dictionary) -> bool:
+	var combat: Dictionary = rules.combat
+	var feet: int = target.y
+	if target.action != Reactions.LAUNCHED:
+		if move.height == "low" and feet >= int(combat.low_clear_height):
+			return false
+		if move.height == "high" and is_ducking(target, rules):
+			return false
+		if feet <= 0:
+			return true
+	var middle: int = feet + (int(rules.fighters[target.who].height) >> 1)
+	var top: int = combat.body_high_launcher if move.on_hit == "launch" or move.direction == "up" \
+			else combat.body_high
+	return middle >= int(combat.body_low) and middle <= top
+
+
+# Standing guard stops high and mid, ducking guard stops low. No guard in the air.
+static func _blocks(target: Dictionary, move: Dictionary) -> bool:
+	if int(target.word) & InputWord.GUARD == 0 or int(target.y) > 0:
+		return false
+	var low: bool = false
+	match String(target.action):
+		Actions.GUARD:
+			pass
+		Actions.DUCK:
+			low = true
+		Reactions.BLOCKSTUN:
+			low = int(target.held) & Intent.DOWN != 0
+		_:
+			return false
+	return (move.height == "low") == low
