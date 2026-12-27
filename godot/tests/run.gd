@@ -19,6 +19,10 @@ func _init() -> void:
 		if script == null or not script.can_instantiate():
 			t.ok(false, "suite does not load")
 			continue
+		# Assigning any other base type would stop this function before it could quit.
+		if not ClassDB.is_parent_class(script.get_instance_base_type(), "RefCounted"):
+			t.ok(false, "suite must extend RefCounted")
+			continue
 		var before: int = t.checks
 		var suite: RefCounted = script.new()
 		suite.call("run", t)

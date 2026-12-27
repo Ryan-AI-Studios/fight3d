@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { main, parseArgs, reviewable, splitDiffs, validateMetadata, MAX_PROMPT, REPO } from '../review-pr.mjs';
+import { main, parseArgs, reviewable, splitDiffs, validateMetadata, failureText, REPO } from '../review-pr.mjs';
 
 const HEAD = 'a'.repeat(40);
 const metadata = {
@@ -76,12 +76,21 @@ test('a file larger than one prompt and a binary make the coverage partial', t =
   assert.match(run.text, /PARTIAL.*art\.png.*tools\/big\.mjs/);
 });
 
-test('a long list of files still fits the command line', t => {
-  const diffs = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`tools/some_longer_name_${i}.mjs`, '+x\n']));
-  const prompts = [];
-  const run = review(t, { diffs, agy: prompt => { prompts.push(prompt); return 'fine'; } });
-  assert.deepEqual(run.result.missing, []);
-  assert.ok(prompts.every(prompt => JSON.stringify(prompt).length <= MAX_PROMPT));
+test('a file list that leaves no room for a diff fails clearly, before any reviewer', t => {
+  const diffs = Object.fromEntries(Array.from({ length: 900 }, (_, i) => [`tools/some_longer_name_${i}.mjs`, '+x\n']));
+  const run = review(t, { diffs });
+  assert.match(run.error.message, /900 changed files leave no room/);
+  assert.deepEqual(run.asked, []);
+});
+
+test('a child process failure never shows its message, which holds the prompt', () => {
+  for (const extra of [{ status: null, signal: 'SIGKILL' }, { status: null, signal: 'SIGTERM', code: 'ETIMEDOUT' },
+    { status: 1 }, { code: 'ENOBUFS' }]) {
+    const text = failureText(Object.assign(Error('Command failed: agy --print SECRET-DIFF'), extra));
+    assert.doesNotMatch(text, /SECRET-DIFF/);
+    assert.match(text, /Nothing was posted/);
+  }
+  assert.equal(failureText(Error('Expected the public repository.')), 'Expected the public repository.');
 });
 
 test('a failed command is reported without its command line', t => {

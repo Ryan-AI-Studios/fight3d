@@ -17,18 +17,18 @@ export const SECRET = new RegExp([
 const SIM_RULES = [
   ['float literal', /(?<![\w.])(?:\d[\d_]*\.(?:\d[\d_]*)?(?:[eE][+-]?\d+)?|\.\d[\d_]*|\d[\d_]*[eE][+-]?\d+)/],
   ['float type', /\b(?:float|Vector[234]|Transform[23]D|Basis|Quaternion|Rect2|AABB|Plane|Projection|Color|PackedFloat(?:32|64)Array|PackedVector[234]Array|PI|TAU|INF|NAN)\b/],
-  ['float math', /(?<![.\w])(?:a?sinh?|a?cosh?|a?tanh?|atan2|sqrt|pow|exp|log|lerp(?:_angle|f)?|inverse_lerp|remap|smoothstep|ease|move_toward|rotate_toward|angle_difference|pingpong|cubic_interpolate\w*|bezier_\w+|snappedf|wrapf|absf|signf|clampf|minf|maxf|floorf|ceilf|roundf|fmod|fposmod|is_equal_approx|is_zero_approx|linear_to_db|db_to_linear|deg_to_rad|rad_to_deg)\s*\(/],
-  ['randomness', /(?<![.\w])(?:randomize|rand[if](?:_range)?|randfn|rand_from_seed|seed)\s*\(|\bRandomNumberGenerator\b|\.(?:shuffle|pick_random)\s*\(/],
+  ['float math', /(?<![.\w])(?:a?sinh?|a?cosh?|a?tanh?|atan2|sqrt|pow|exp|log|lerp(?:_angle|f)?|inverse_lerp|remap|smoothstep|ease|move_toward|rotate_toward|angle_difference|pingpong|cubic_interpolate\w*|bezier_\w+|wrapf|absf|signf|clampf|minf|maxf|floor[fi]?|ceil[fi]?|round[fi]?|snapped[fi]?|is_nan|is_inf|is_finite|step_decimals|fmod|fposmod|is_equal_approx|is_zero_approx|linear_to_db|db_to_linear|deg_to_rad|rad_to_deg)\s*\(/],
+  ['randomness', /(?<![.\w])(?:randomize|rand[if](?:_range)?|randfn|rand_from_seed|seed)\b|\bRandomNumberGenerator\b|\.(?:shuffle|pick_random)\s*\(/],
   ['engine service', /\b(?:Input|InputMap|Time|OS|Engine|DisplayServer|RenderingServer|PhysicsServer[23]D|AudioServer|ProjectSettings|Performance)\b/],
   ['file access', /\b(?:FileAccess|DirAccess|ResourceLoader|ResourceSaver|ConfigFile)\b|(?<![.\w])load\s*\(/],
-  ['scene node', /\$|\bget_(?:node|tree|viewport|parent)\b|\bNode(?:2D|3D)?\b|\bSceneTree\b|^\s*(?:class(?:_name)?\s+\w+\s+)?extends\s+(?!RefCounted\b)[A-Za-z_]/]
+  ['scene node', /\$|\bget_(?:node|tree|viewport|parent)\b|\bNode(?:2D|3D)?\b|\bSceneTree\b/]
 ];
 
-// Comments and quoted text become spaces, so line numbers stay true.
-function codeOnly(source) {
-  return source.replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g,
-    text => text.replace(/[^\n]/g, ' '));
-}
+const TOKENS = /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g;
+const blank = text => text.replace(/[^\n]/g, ' ');
+// Both keep every character's position, so offsets and line numbers match the source.
+const codeOnly = source => source.replace(TOKENS, blank);
+const withoutComments = source => source.replace(TOKENS, text => text.startsWith('#') ? blank(text) : text);
 
 export function checkSim(path, source) {
   const errors = [];
@@ -40,10 +40,11 @@ export function checkSim(path, source) {
       if (found) errors.push(`${path}:${i + 1}: ${name} in the simulation: ${found[0].trim()}`);
     }
   }
-  // The only outside code the simulation may name is other simulation files. Comments and
-  // text are blanked without moving anything, so offsets match the source.
+  // The only outside code the simulation may name is other simulation files. The keyword is
+  // found in code alone; what follows it keeps its quoted path but not its comments.
+  const quoted = withoutComments(source);
   for (const found of stripped.matchAll(/\b(preload|extends)\b/g)) {
-    const rest = source.slice(found.index + found[0].length);
+    const rest = quoted.slice(found.index + found[0].length);
     const allowed = found[1] === 'preload'
       ? /^\s*\(\s*(["'])res:\/\/sim\/(?![^"'\n]*\.\.)[^"'\n]*\1\s*,?\s*\)/
       : /^[ \t]+(?:RefCounted\b|(["'])res:\/\/sim\/(?![^"'\n]*\.\.)[^"'\n]*\1)/;

@@ -33,6 +33,29 @@ test('accepts exact code, comments and text', () => {
   assert.match(sim('var a := 1\nvar b := 1.5')[0], /x\.gd:2: float literal/);
 });
 
+test('rejects float built-ins, randomness in any use and hidden extends', () => {
+  const names = ('round floor ceil roundi floori ceili snapped snappedi asinh acosh atanh inverse_lerp remap ' +
+    'smoothstep ease wrapf clampf absf minf maxf signf move_toward rotate_toward angle_difference ' +
+    'linear_to_db db_to_linear is_equal_approx is_zero_approx is_nan is_inf is_finite step_decimals').split(' ');
+  for (const name of names) assert.notDeepEqual(sim(`var a := ${name}(1)`), [], name);
+  const bad = [
+    'var r: RandomNumberGenerator', 'var f := randf', 'var f := randi', 'var f := randomize',
+    'list.sort_custom(randi_range)', 'var f := seed', 'class_name A; extends Node', 'var a := 1; extends Resource'
+  ];
+  for (const source of bad) assert.notDeepEqual(sim(source), [], source);
+});
+
+test('accepts our own helpers, integer built-ins and comments around preload', () => {
+  const good = [
+    'var a := Fx.round(1) + FX.floor(2)', 'var a := roundup(1) + my_ease(2)',
+    'var a := wrapi(1, 0, 2) + clampi(1, 0, 2) + absi(1) + mini(1, 2) + maxi(1, 2) + signi(1) + posmod(1, 2)',
+    'const T := preload( # the table\n\t"res://sim/fx.gd" # exact math\n)',
+    'const T := preload("res://sim/fx.gd") # not preload("res://view/a.gd")',
+    'var s := "a # b"; const T := preload("res://sim/fx.gd")'
+  ];
+  for (const source of good) assert.deepEqual(sim(source), [], source);
+});
+
 test('limits script length', () => {
   const lines = count => new Map([['tools/a.mjs', '//\n'.repeat(count)]]);
   assert.deepEqual(checkFiles(lines(MAX_LINES)), []);

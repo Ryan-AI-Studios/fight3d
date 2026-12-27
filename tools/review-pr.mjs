@@ -14,6 +14,12 @@ const URL_BASE = `https://github.com/${REPO}`;
 export const MAX_PROMPT = 24000;
 // The escaped length is a safe over-estimate of what the text costs on a command line.
 const cost = text => JSON.stringify(text).length;
+// Less space than this for diffs, after the instructions and file list, is no use.
+const MIN_ROOM = 1000;
+
+// A child process error carries its command line, which for a reviewer includes the diff.
+export const failureText = error => error.status !== undefined || error.signal || error.code
+  ? `A command failed (${error.signal ?? error.status ?? error.code}). Nothing was posted.` : error.message;
 
 export function parseArgs(args) {
   const [number, ...flags] = args;
@@ -63,16 +69,9 @@ export function splitDiffs(diffs, limit) {
   return { parts, tooLarge };
 }
 
-// A very long list of names must not crowd the diff out of the prompt.
-function nameList(paths) {
-  let shown = paths.length;
-  while (shown > 1 && cost(paths.slice(0, shown).join(', ')) > 4000) shown--;
-  return paths.slice(0, shown).join(', ') + (shown < paths.length ? ` and ${paths.length - shown} more` : '');
-}
-
 function prompt(number, head, part, index, total, changed) {
   return `Review part ${index} of ${total} of pull request #${number} of ${REPO}, a Godot 4.8 game with Node tooling. Head ${head}.
-All changed files: ${nameList(changed)}. This part shows only: ${part.paths.join(', ')}.
+All changed files: ${changed.join(', ')}. This part shows only: ${part.paths.join(', ')}.
 Report real defects only: wrong behaviour, security holes, or checks that pass when they should fail.
 Each needs the file, the line, a concrete triggering case and a fix. Rank them, most serious first.
 If there are none, say plainly "No defects found". Do not report style. Do not claim you ran anything.
@@ -132,6 +131,10 @@ export function main(argv, { execute = run, out = fileURLToPath(new URL('../.loc
     // Every file is checked for credentials before any reviewer is contacted.
     const { base, changed, diffs, skipped } = publishedDiffs(execute, folder, pr);
     const room = MAX_PROMPT - cost(prompt(number, pr.headRefOid, { paths: [], diff: '' }, 99, 99, changed));
+    if (room < MIN_ROOM) {
+      throw Error(`The names of ${changed.length} changed files leave no room for a diff in one prompt. ` +
+        'Split the pull request.');
+    }
     const { parts, tooLarge } = splitDiffs(diffs, room);
     const missing = [...skipped.map(path => path + ' (not reviewable text)'),
       ...tooLarge.map(path => path + ' (larger than one prompt)')];
@@ -175,7 +178,7 @@ export function main(argv, { execute = run, out = fileURLToPath(new URL('../.loc
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   try { main(process.argv.slice(2)); }
   catch (error) {
-    console.error(error.status != null || error.signal ? 'A command failed. Nothing was posted.' : error.message);
+    console.error(failureText(error));
     process.exitCode = 1;
   }
 }
