@@ -14,7 +14,9 @@ test('rejects what the simulation must not use', () => {
     'var f := FileAccess.open("x", 1)', 'var r := load("res://sim/y.gd")',
     'extends Node3D', 'class A extends Resource', 'var n := get_node("x")', 'var n := $Child',
     'randomize()', 'var a := randi() % 4', 'var a := rand_from_seed(1)', 'list.shuffle()',
-    'const A := preload("res://view/main.gd")', 'extends "res://tests/check.gd"'
+    'const A := preload("res://view/main.gd")', 'extends "res://tests/check.gd"',
+    'const A := preload(\n\t"res://view/main.gd"\n)', 'const A := preload(("res://view/main.gd"))',
+    'class_name Bad extends Resource', 'var a := lerpf(0, 1, 1)', 'var a := absf(1)', 'var a := asinh(1)'
   ];
   for (const source of bad) assert.notDeepEqual(sim(source), [], source);
 });
@@ -23,7 +25,9 @@ test('accepts exact code, comments and text', () => {
   const good = [
     'extends RefCounted', 'const T := preload("res://sim/sine_table.gd")', 'extends "res://sim/fx.gd"',
     'var a: int = 10_000 + 0x1E5', 'var v := Vector2i(1, 2)', 'var a := Fx.isqrt(4) + Fx.sine(1)',
-    '# sin(1.5) and Time are fine in a comment', 'var s := "Input 1.5 sqrt()"', 'for i: int in range(3):'
+    '# sin(1.5) and Time are fine in a comment', 'var s := "Input 1.5 sqrt()"', 'for i: int in range(3):',
+    'return state.seed', 'var random := state.random', 'var h := fighters[0].health', 'var r := randomness.value',
+    'const T := preload(\n\t"res://sim/fx.gd"\n)', 'class_name Good extends RefCounted'
   ];
   for (const source of good) assert.deepEqual(sim(source), [], source);
   assert.match(sim('var a := 1\nvar b := 1.5')[0], /x\.gd:2: float literal/);

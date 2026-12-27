@@ -15,7 +15,13 @@ export function run(bin, args, {cwd, env = process.env, timeout = 180000} = {}) 
     let timedOut = false;
     child.stdout.on('data', chunk => chunks.push(chunk));
     child.stderr.on('data', chunk => chunks.push(chunk));
-    const timer = setTimeout(() => { timedOut = true; stop(child); }, timeout);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop(child);
+      // A surviving grandchild must not hold the pipes, and this promise, open.
+      child.stdout.destroy();
+      child.stderr.destroy();
+    }, timeout);
     child.on('error', error => { clearTimeout(timer); fail(error); });
     child.on('close', code => {
       clearTimeout(timer);

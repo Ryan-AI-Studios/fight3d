@@ -65,8 +65,8 @@ static func cosine(angle: int) -> int:
 	return sine((angle & MASK) + QUARTER_TURN)
 
 
-## Direction of (x, z) in steps, from 0 to TURN - 1, within one step of exact.
-## 0 points along +x and grows toward +z. The zero vector gives 0.
+## Heading of the vector (x, z) as a step from 0 to TURN - 1, at most one step
+## off. Step 0 is +x and step QUARTER_TURN is +z. A zero vector gives 0.
 ## Both coordinates must be within COORD_LIMIT.
 static func angle_of(x: int, z: int) -> int:
 	if x == 0 and z == 0:

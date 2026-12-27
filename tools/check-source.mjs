@@ -17,11 +17,11 @@ export const SECRET = new RegExp([
 const SIM_RULES = [
   ['float literal', /(?<![\w.])(?:\d[\d_]*\.(?:\d[\d_]*)?(?:[eE][+-]?\d+)?|\.\d[\d_]*|\d[\d_]*[eE][+-]?\d+)/],
   ['float type', /\b(?:float|Vector[234]|Transform[23]D|Basis|Quaternion|Rect2|AABB|Plane|Projection|Color|PackedFloat(?:32|64)Array|PackedVector[234]Array|PI|TAU|INF|NAN)\b/],
-  ['float math', /(?<![.\w])(?:sinh?|cosh?|tanh?|asin|acos|atan2?|sqrt|pow|exp|log|lerp(?:_angle)?|fmod|fposmod|deg_to_rad|rad_to_deg)\s*\(/],
-  ['randomness', /\b(?:rand\w*|seed|RandomNumberGenerator)\s*(?:\(|\.|$)|\.(?:shuffle|pick_random)\s*\(/],
+  ['float math', /(?<![.\w])(?:a?sinh?|a?cosh?|a?tanh?|atan2|sqrt|pow|exp|log|lerp(?:_angle|f)?|inverse_lerp|remap|smoothstep|ease|move_toward|rotate_toward|angle_difference|pingpong|cubic_interpolate\w*|bezier_\w+|snappedf|wrapf|absf|signf|clampf|minf|maxf|floorf|ceilf|roundf|fmod|fposmod|is_equal_approx|is_zero_approx|linear_to_db|db_to_linear|deg_to_rad|rad_to_deg)\s*\(/],
+  ['randomness', /(?<![.\w])(?:randomize|rand[if](?:_range)?|randfn|rand_from_seed|seed)\s*\(|\bRandomNumberGenerator\b|\.(?:shuffle|pick_random)\s*\(/],
   ['engine service', /\b(?:Input|InputMap|Time|OS|Engine|DisplayServer|RenderingServer|PhysicsServer[23]D|AudioServer|ProjectSettings|Performance)\b/],
   ['file access', /\b(?:FileAccess|DirAccess|ResourceLoader|ResourceSaver|ConfigFile)\b|(?<![.\w])load\s*\(/],
-  ['scene node', /\$|\bget_(?:node|tree|viewport|parent)\b|\bNode(?:2D|3D)?\b|\bSceneTree\b|^\s*(?:class\s+\w+\s+)?extends\s+(?!RefCounted\b)[A-Za-z]/]
+  ['scene node', /\$|\bget_(?:node|tree|viewport|parent)\b|\bNode(?:2D|3D)?\b|\bSceneTree\b|^\s*(?:class(?:_name)?\s+\w+\s+)?extends\s+(?!RefCounted\b)[A-Za-z_]/]
 ];
 
 // Comments and quoted text become spaces, so line numbers stay true.
@@ -32,20 +32,24 @@ function codeOnly(source) {
 
 export function checkSim(path, source) {
   const errors = [];
-  const code = codeOnly(source).split('\n');
-  const raw = source.split('\n');
+  const stripped = codeOnly(source);
+  const code = stripped.split('\n');
   for (const [i, line] of code.entries()) {
     for (const [name, rule] of SIM_RULES) {
       const found = rule.exec(line);
       if (found) errors.push(`${path}:${i + 1}: ${name} in the simulation: ${found[0].trim()}`);
     }
-    // The only outside code the simulation may name is other simulation files.
-    if (/\b(?:preload|extends)\b/.test(line)) {
-      for (const [, target] of raw[i].matchAll(/(?:preload\s*\(\s*|extends\s+)["']([^"']*)["']/g)) {
-        if (!target.startsWith('res://sim/') || target.includes('..')) {
-          errors.push(`${path}:${i + 1}: simulation may only load res://sim/ files: ${target}`);
-        }
-      }
+  }
+  // The only outside code the simulation may name is other simulation files. Comments and
+  // text are blanked without moving anything, so offsets match the source.
+  for (const found of stripped.matchAll(/\b(preload|extends)\b/g)) {
+    const rest = source.slice(found.index + found[0].length);
+    const allowed = found[1] === 'preload'
+      ? /^\s*\(\s*(["'])res:\/\/sim\/(?![^"'\n]*\.\.)[^"'\n]*\1\s*,?\s*\)/
+      : /^[ \t]+(?:RefCounted\b|(["'])res:\/\/sim\/(?![^"'\n]*\.\.)[^"'\n]*\1)/;
+    if (!allowed.test(rest)) {
+      const line = source.slice(0, found.index).split('\n').length;
+      errors.push(`${path}:${line}: simulation may only ${found[1]} res://sim/ files`);
     }
   }
   return errors;

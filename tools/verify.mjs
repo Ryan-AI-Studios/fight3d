@@ -48,7 +48,7 @@ async function main() {
   // One Godot process at a time.
   const engine = (name, args, required, timeout) => phase(name, async () =>
     judge(name, await run(godot, ['--headless', ...args], {cwd: root, env, timeout}), required));
-  await engine('engine version', ['--version'], new RegExp('^' + VERSION.replace('-', '\\.') + '\\.official\\.'), 60000);
+  await engine('engine version', ['--version'], new RegExp('^' + VERSION.replaceAll(/[.-]/g, '\\.') + '\\.official\\.'), 60000);
   await engine('import', ['--path', 'godot', '--import'], null, 600000);
   await engine('simulation tests', ['--path', 'godot', '--script', 'res://tests/run.gd'],
     /^Checks: [1-9]\d*, failures: 0$/, 300000);

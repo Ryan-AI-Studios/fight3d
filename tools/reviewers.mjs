@@ -16,9 +16,12 @@ export const OPENCODE_CONFIG = {
   policies: [{ action: 'tool.use', resource: '*', effect: 'deny' }]
 };
 
+// A reason written here, so its message is safe to print.
+class Unavailable extends Error {}
+
 // The npm launcher on Windows is a .cmd file, which cannot be run without a shell.
-export function opencodeBinary(env = process.env, platform = process.platform) {
-  if (platform !== 'win32') return 'opencode';
+export function opencodeBinary(env = process.env) {
+  if (process.platform !== 'win32') return 'opencode';
   for (const folder of (env.PATH ?? env.Path ?? '').split(delimiter).filter(Boolean)) {
     for (const file of [join(folder, 'opencode.exe'),
       join(folder, 'node_modules', '@opencode', 'cli', 'bin', 'opencode.exe')]) {
@@ -32,8 +35,8 @@ function checkQuota(usage) {
   const rows = usage.split(/\r?\n/).map(line => line.split('\t'));
   for (const window of ['Weekly', 'Five Hour']) {
     const row = rows.find(([group, label]) => group === 'Gemini Models' && label === window + ' Limit Remaining');
-    if (!row || !/^(?:100|[1-9]?\d)%$/.test(row[2])) throw Error('included usage cannot be confirmed');
-    if (row[2] === '0%') throw Error(`no included ${window.toLowerCase()} quota remains`);
+    if (!row || !/^(?:100|[1-9]?\d)%$/.test(row[2])) throw new Unavailable('included usage cannot be confirmed');
+    if (row[2] === '0%') throw new Unavailable(`no included ${window.toLowerCase()} quota remains`);
   }
 }
 
@@ -47,7 +50,7 @@ const opencode = model => (execute, cwd, prompt) => {
   writeFileSync(join(cwd, 'opencode.jsonc'), JSON.stringify(OPENCODE_CONFIG));
   const binary = opencodeBinary();
   if (!execute(binary, ['--standalone', 'models'], cwd).split(/\r?\n/).includes(model)) {
-    throw Error('model is not listed');
+    throw new Unavailable('model is not listed');
   }
   return execute(binary, ['--standalone', 'run', '--model', model, '--archived', '--', prompt], cwd);
 };
@@ -58,10 +61,11 @@ export const REVIEWERS = [
   { name: 'OpenCode opencode-go/deepseek-v4.1-flash', ask: opencode('opencode-go/deepseek-v4.1-flash') }
 ];
 
-// Never print the error itself: it can contain the whole command line, diff included.
 const reason = error => error.code === 'ENOENT' ? 'not installed'
   : error.code === 'ETIMEDOUT' ? 'timed out'
-  : error.status != null ? `command failed with exit ${error.status}` : error.message;
+  : error instanceof Unavailable ? error.message
+  // Other messages can contain the whole command line, diff included.
+  : `command failed (${error.status ?? error.signal ?? error.code ?? 'unknown'})`;
 
 // Returns a function that asks the first reviewer still working. A reviewer that
 // fails is dropped for the rest of the run.
@@ -72,7 +76,7 @@ export function reviewChain(execute, cwd, say = console.log) {
       const { name, ask } = REVIEWERS[next];
       try {
         const answer = ask(execute, cwd, prompt).trim();
-        if (!answer) throw Error('no answer returned');
+        if (!answer) throw new Unavailable('no answer returned');
         return { name, answer };
       } catch (error) {
         say(`${name} unavailable: ${reason(error)}`);

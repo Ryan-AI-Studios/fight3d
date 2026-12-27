@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { main, parseArgs, reviewable, splitDiffs, validateMetadata, REPO } from '../review-pr.mjs';
+import { main, parseArgs, reviewable, splitDiffs, validateMetadata, MAX_PROMPT, REPO } from '../review-pr.mjs';
 
 const HEAD = 'a'.repeat(40);
 const metadata = {
@@ -76,13 +76,28 @@ test('a file larger than one prompt and a binary make the coverage partial', t =
   assert.match(run.text, /PARTIAL.*art\.png.*tools\/big\.mjs/);
 });
 
+test('a long list of files still fits the command line', t => {
+  const diffs = Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`tools/some_longer_name_${i}.mjs`, '+x\n']));
+  const prompts = [];
+  const run = review(t, { diffs, agy: prompt => { prompts.push(prompt); return 'fine'; } });
+  assert.deepEqual(run.result.missing, []);
+  assert.ok(prompts.every(prompt => JSON.stringify(prompt).length <= MAX_PROMPT));
+});
+
+test('a failed command is reported without its command line', t => {
+  const killed = Object.assign(Error('Command failed: agy --print SECRET-DIFF'), { status: null, signal: 'SIGKILL' });
+  const run = review(t, { agy: killed });
+  assert.match(run.text, /command failed \(SIGKILL\)/);
+  assert.doesNotMatch(run.text, /SECRET-DIFF/);
+});
+
 test('credentials stop the review before any reviewer is contacted', t => {
   const token = 'gh' + 'p_' + 'a'.repeat(36);
   for (const diffs of [{ 'tools/a.mjs': '+one\n', 'tools/b.mjs': `+${token}\n` }, { 'tools/.env': '+A=1\n' },
     { 'godot/secret.json': '+{}\n' }]) {
     const run = review(t, { diffs });
     assert.match(run.error.message, /Refusing/);
-    assert.ok(!run.error.message.includes(token));
+    assert.ok(!run.error.message.includes(token) && !run.text.includes(token));
     assert.deepEqual(run.asked, []);
   }
 });
