@@ -1,0 +1,18 @@
+.local/
+.godot/
+build/
+dist/
+export_credentials.cfg
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+steam_appid.txt
+# Private art is never committed here
+/godot/private/
+*.blend
+*.blend[0-9]*
+*.fbx
+.DS_Store
+Thumbs.db
