@@ -197,7 +197,8 @@ func _keyboard_join(t: Check) -> void:
 	t.equal(hub.router.devices, [-1, -2] as Array[int], "player 1's keys do not add player 2")
 	_send(hub, [Events.key(KEY_KP_1, true)])
 	t.equal(hub.router.devices, [-1, -1] as Array[int], "a key from the right half adds player 2")
-	t.equal(hub.router.layout_for(0), "kb_shared", "both switch to the shared layout")
+	t.equal(hub.router.layout_for(0), "kb_shared", "player 1 switches to the shared layout")
+	t.equal(hub.router.layout_for(1), "kb_shared", "player 2 uses it too")
 
 
 func _focus(t: Check) -> void:

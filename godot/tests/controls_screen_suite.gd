@@ -31,8 +31,9 @@ func run(t: Check) -> void:
 	t.equal(reloaded.profiles[1].preset, "arcade", "changes were saved")
 	_go(t, "done")
 	_press(JOY_BUTTON_A)
+	t.equal(_closed, 1, "Done leaves")
 	_press(JOY_BUTTON_B)
-	t.equal(_closed, 2, "Done and B both leave")
+	t.equal(_closed, 2, "B leaves")
 	_screen.free()
 
 
@@ -67,13 +68,13 @@ func _bound(action: String, player: int = 0, layout: String = "pad") -> Array:
 
 
 func _reach_everything(t: Check) -> void:
-	var seen: int = 0
+	var seen: Dictionary = {}
 	for line: Array in _screen.model.rows():
 		for id: String in line:
 			_go(t, id)
 			t.ok(_screen.view.buttons[id].get_meta("focused"), "focus shows on " + id)
-			seen += 1
-	t.equal(seen, _screen.view.buttons.size(), "every button is in the cursor's path")
+			seen[id] = true
+	t.equal(seen.size(), _screen.view.buttons.size(), "every button is in the cursor's path")
 
 
 func _choose(t: Check) -> void:
@@ -249,7 +250,7 @@ func _keyboard_and_focus(t: Check) -> void:
 # Hints name the buttons as the shown controller does.
 func _hints(t: Check) -> void:
 	_screen.model.pad_style = "nintendo"
-	t.ok(_screen.model.hint().contains("B or Enter chooses. A or Backspace"), "Nintendo names")
+	t.ok(_screen.model.hint().contains("A or Enter chooses. B or Backspace"), "Nintendo names")
 	_screen.model.activate("test")
 	t.ok(_screen.model.message.contains("Plus"), "Nintendo Start is Plus")
 	_screen.model.testing = false

@@ -41,8 +41,11 @@ func conflicts(layout: String, action: String, binding: Array) -> PackedStringAr
 
 # Gives an action a binding. replace drops its old ones. take removes the
 # inputs from other actions. Returns the required actions this would leave
-# with nothing: when there are any, nothing is changed.
+# with nothing, or the action itself for a binding that is not one input or two
+# different ones: when anything is returned, nothing is changed.
 func assign(layout: String, action: String, binding: Array, replace: bool, take: bool) -> PackedStringArray:
+	if binding.size() < 1 or binding.size() > 2 or (binding.size() == 2 and binding[0] == binding[1]):
+		return PackedStringArray([action])
 	var next: Dictionary = (layouts[layout] as Dictionary).duplicate(true)
 	if take:
 		for other: String in Actions.ALL:
@@ -80,7 +83,8 @@ static func _shares(a: Array, b: Array) -> bool:
 
 
 static func _same(a: Array, b: Array) -> bool:
-	return a.size() == b.size() and a.all(func(id: String) -> bool: return b.has(id))
+	return a.size() == b.size() and a.all(func(id: String) -> bool: return b.has(id)) \
+			and b.all(func(id: String) -> bool: return a.has(id))
 
 
 func to_data() -> Dictionary:

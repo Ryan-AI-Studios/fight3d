@@ -27,6 +27,9 @@ var menu := MenuInput.new()
 var pad_style: String = "xbox"
 var _adding: bool = false
 var _target: String = ""
+# Where a captured input goes, fixed when listening begins.
+var _target_player: int = 0
+var _target_layout: String = ""
 var _joined_now: bool = false
 
 
@@ -55,7 +58,7 @@ func pad_name(button: int) -> String:
 
 func hint() -> String:
 	return "Move with the D-pad, stick or arrows. %s or Enter chooses. %s or Backspace goes back." \
-			% [pad_name(JOY_BUTTON_A), pad_name(JOY_BUTTON_B)]
+			% [pad_name(MenuInput.accept_button(pad_style)), pad_name(MenuInput.back_button(pad_style))]
 
 
 func _cancel_key() -> String:
@@ -120,8 +123,18 @@ func tick() -> void:
 
 func set_focus(value: bool) -> void:
 	hub.set_focus(value)
+	if not value:
+		menu.held.clear() # releases are not heard while unfocused
 	if not value and capture != null:
 		_end_capture("The window lost focus. Nothing changed.")
+
+
+func connection_changed(device: int, connected: bool) -> void:
+	if not connected:
+		menu.drop(device)
+		if capture != null and capture.device == device:
+			_end_capture("Controller disconnected. Nothing changed.")
+	hub.connection_changed(device, connected)
 
 
 func activate(id: String) -> void:
@@ -141,6 +154,8 @@ func activate(id: String) -> void:
 		"change", "add":
 			_adding = parts[0] == "add"
 			_target = parts[1]
+			_target_player = player
+			_target_layout = layout
 			capture = Capture.new("pad" if layout == "pad" else "key", menu.held)
 			var thing: String = "a controller button" if layout == "pad" else "a key"
 			message = "Press %s for %s. Two together also work. %s cancels." % [thing,
@@ -190,7 +205,7 @@ func _feed_capture(event: InputEvent) -> void:
 		"done":
 			var binding: Array = Array(capture.inputs)
 			capture = null
-			var others: PackedStringArray = hub.profiles[player].conflicts(layout, _target, binding)
+			var others: PackedStringArray = hub.profiles[_target_player].conflicts(_target_layout, _target, binding)
 			if others.is_empty():
 				_assign(binding, false)
 				return
@@ -213,6 +228,8 @@ func _resolve(take: bool) -> void:
 
 
 func _assign(binding: Array, take: bool) -> void:
+	player = _target_player
+	layout = _target_layout
 	var missing: PackedStringArray = hub.profiles[player].assign(layout, _target, binding,
 			not _adding, take)
 	_report(missing, "%s is now %s." % [Actions.title(_target), Labels.binding(binding, pad_style)])
@@ -233,7 +250,7 @@ func _report(missing: PackedStringArray, success: String) -> void:
 func _open_dialog(content: Dictionary) -> void:
 	content["return"] = current()
 	dialog = content
-	message = "%s, Backspace or Cancel changes nothing." % pad_name(JOY_BUTTON_B)
+	message = "%s, Backspace or Cancel changes nothing." % pad_name(MenuInput.back_button(pad_style))
 	row = 0
 	col = content["options"].size() - 1
 
@@ -260,11 +277,10 @@ func _on_joined(slot: int, device: int) -> void:
 	message = "Player %d joined with the %s." % [slot + 1, who]
 	if hub.router.devices[0] != hub.router.NONE and hub.router.devices[1] != hub.router.NONE:
 		hub.joining = false
-	var own: String = hub.router.layout_for(player)
-	if own != "":
-		layout = own
+	# Only the shown player's own join changes the list, and never mid-choice.
+	if slot == player and capture == null and dialog.is_empty():
+		layout = hub.router.layout_for(player)
 
 
 func _on_lost(slot: int) -> void:
-	capture = null
 	message = "Player %d's controller disconnected. Press any button on a device to rejoin." % (slot + 1)

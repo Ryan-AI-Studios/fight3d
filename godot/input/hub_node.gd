@@ -7,11 +7,17 @@ const Hub := preload("res://input/hub.gd")
 var hub: Hub
 
 
-func _ready() -> void:
+func _enter_tree() -> void:
 	if hub == null:
 		hub = Hub.new()
 	Input.set_ignore_joypad_on_unfocused_application(true)
-	Input.joy_connection_changed.connect(hub.connection_changed)
+	if not Input.joy_connection_changed.is_connected(hub.connection_changed):
+		Input.joy_connection_changed.connect(hub.connection_changed)
+
+
+func _exit_tree() -> void:
+	if hub != null and Input.joy_connection_changed.is_connected(hub.connection_changed):
+		Input.joy_connection_changed.disconnect(hub.connection_changed)
 
 
 func _input(event: InputEvent) -> void:

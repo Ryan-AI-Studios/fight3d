@@ -44,7 +44,12 @@ static func save_profile(folder: String, profile: Profile) -> bool:
 	var file: FileAccess = FileAccess.open(file_path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(profile.to_data(), "\t"))
-	var written: bool = file.get_error() == OK
+	var stored: bool = file.store_string(JSON.stringify(profile.to_data(), "\t"))
+	# Flush first: a full disk may only show up now.
+	file.flush()
+	var written: bool = stored and file.get_error() == OK
 	file.close()
-	return written and DirAccess.rename_absolute(file_path + ".tmp", file_path) == OK
+	if not written:
+		DirAccess.remove_absolute(file_path + ".tmp")
+		return false
+	return DirAccess.rename_absolute(file_path + ".tmp", file_path) == OK

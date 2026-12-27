@@ -13,7 +13,12 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
-	_folder = OS.get_cmdline_user_args()[0]
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.is_empty():
+		print("Usage: ... -- <folder for the pictures>")
+		quit(1)
+		return
+	_folder = args[0]
 	_run()
 
 
@@ -41,8 +46,8 @@ func _save(name: String) -> void:
 	await _frames(3)
 	await RenderingServer.frame_post_draw
 	var image: Image = root.get_texture().get_image()
-	image.save_png(_folder.path_join(name + ".png"))
-	print("saved %s %dx%d" % [name, image.get_width(), image.get_height()])
+	_expect(image.save_png(_folder.path_join(name + ".png")) == OK, "save " + name)
+	print("size %s %dx%d" % [name, image.get_width(), image.get_height()])
 
 
 func _run() -> void:

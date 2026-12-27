@@ -66,9 +66,10 @@ func _user_folder(t: Check) -> void:
 	DirAccess.remove_absolute(file_path)
 
 
-func _write(text: String) -> void:
+# Takes text, or raw bytes for what text cannot say.
+func _write(content: Variant) -> void:
 	var file: FileAccess = FileAccess.open(Store.path(_folder, 0), FileAccess.WRITE)
-	file.store_string(text)
+	file.store_buffer(content if content is PackedByteArray else (content as String).to_utf8_buffer())
 	file.close()
 
 
@@ -82,7 +83,7 @@ func _damaged(t: Check) -> void:
 	foreign["layouts"]["pad"]["guard"] = [["key:65"]]
 	var reserved: Dictionary = good.duplicate(true)
 	reserved["layouts"]["pad"]["guard"] = [["btn:6"]]
-	var texts: Array = ["", "{not json", "[1, 2]", "\u00ff\u0001", JSON.stringify(older),
+	var texts: Array = ["", "{not json", "[1, 2]", PackedByteArray([0xff, 0xfe, 0x01]), JSON.stringify(older),
 			JSON.stringify(missing), JSON.stringify(foreign), JSON.stringify(reserved),
 			JSON.stringify({"version": 1, "preset": "none", "layouts": {}}),
 			JSON.stringify(good) + " ".repeat(Store.MAX_BYTES)]

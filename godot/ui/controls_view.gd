@@ -158,7 +158,7 @@ func _sync_dialog() -> void:
 		for child: Node in dialog_row.get_children():
 			buttons.erase((child.get_meta("option") as Array)[0])
 			dialog_row.remove_child(child)
-			child.free()
+			child.queue_free() # it may be the button being clicked
 		for option: Array in wanted:
 			var button: Button = _button(dialog_row, option[0])
 			button.text = option[1]

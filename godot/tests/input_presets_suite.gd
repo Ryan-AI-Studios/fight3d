@@ -94,12 +94,13 @@ func _tables(t: Check) -> void:
 		var left: Array = _ids(Presets.build(preset, 0)["kb_shared"])
 		var right: Array = _ids(Presets.build(preset, 1)["kb_shared"])
 		t.ok(not left.any(func(id: String) -> bool: return right.has(id)), preset + " halves are apart")
-		for layout: String in Presets.LAYOUTS:
-			var ids: Array = _ids(Presets.build(preset, 0)[layout])
-			var seen: Dictionary = {}
-			for id: String in ids:
-				seen[id] = true
-			t.equal(seen.size(), ids.size(), "%s %s uses no input twice" % [preset, layout])
+		for slot: int in 2:
+			for layout: String in Presets.LAYOUTS:
+				var ids: Array = _ids(Presets.build(preset, slot)[layout])
+				var seen: Dictionary = {}
+				for id: String in ids:
+					seen[id] = true
+				t.equal(seen.size(), ids.size(), "%s %s P%d uses no input twice" % [preset, layout, slot + 1])
 
 
 func _ids(layout: Dictionary) -> Array:

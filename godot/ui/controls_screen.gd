@@ -36,13 +36,20 @@ func _ready() -> void:
 	if hub == null:
 		setup(Hub.new())
 	Input.set_ignore_joypad_on_unfocused_application(true)
-	Input.joy_connection_changed.connect(_on_connection)
 	_update_style()
 
 
+func _enter_tree() -> void:
+	if not Input.joy_connection_changed.is_connected(_on_connection):
+		Input.joy_connection_changed.connect(_on_connection)
+
+
 func _exit_tree() -> void:
-	Input.joy_connection_changed.disconnect(_on_connection)
-	hub.joining = false
+	if Input.joy_connection_changed.is_connected(_on_connection):
+		Input.joy_connection_changed.disconnect(_on_connection)
+	if hub != null:
+		hub.joining = false
+		model.menu.held.clear()
 
 
 func handle(event: InputEvent) -> void:
@@ -79,7 +86,7 @@ func _notification(what: int) -> void:
 
 
 func _on_connection(device: int, connected: bool) -> void:
-	hub.connection_changed(device, connected)
+	model.connection_changed(device, connected)
 	_update_style()
 
 

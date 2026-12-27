@@ -11,7 +11,8 @@ const TRIGGER_RELEASE: float = 0.25
 var kind: String # "pad" or "key"
 var inputs: Array[String] = []
 var ticks_left: int = TIMEOUT_TICKS
-var _device: int = -1
+# The controller being read, once it has pressed something.
+var device: int = -1
 # Pushed already when listening began, so ignored until let go.
 var _ignored: Dictionary = {}
 
@@ -30,7 +31,7 @@ func feed(event: InputEvent) -> String:
 		var code: int = Codes.physical(key)
 		if key.pressed and Codes.RESERVED_KEYS.has(code):
 			return "cancel"
-		return _change(Codes.key(code), "key", key.pressed)
+		return _change(Codes.key(code), "key", key.pressed, Codes.key(code))
 	if event is InputEventJoypadButton:
 		var button := event as InputEventJoypadButton
 		if button.pressed and Codes.RESERVED_BUTTONS.has(int(button.button_index)):
@@ -66,21 +67,24 @@ func _motion(event: InputEventJoypadMotion) -> String:
 	return result
 
 
-func _from_pad(device: int, id: String, pressed: bool) -> String:
-	if not inputs.is_empty() and device != _device:
+func _from_pad(from: int, id: String, pressed: bool) -> String:
+	if not inputs.is_empty() and from != device:
 		return ""
-	if inputs.is_empty() and pressed:
-		_device = device
-	return _change(id, "pad", pressed)
+	var held_as: String = "%d:%s" % [from, id]
+	var result: String = _change(id, "pad", pressed, held_as)
+	if pressed and inputs.size() == 1 and inputs[0] == id:
+		device = from
+	return result
 
 
-func _change(id: String, from: String, pressed: bool) -> String:
+# held_as is the name this input has in the menu's held inputs.
+func _change(id: String, from: String, pressed: bool, held_as: String) -> String:
 	if not pressed:
-		_ignored.erase(id)
+		_ignored.erase(held_as)
 		return "done" if inputs.has(id) else ""
 	if from != kind:
 		return "wrong"
-	if _ignored.has(id) or inputs.has(id) or not Codes.is_valid(id, kind):
+	if _ignored.has(held_as) or inputs.has(id) or not Codes.is_valid(id, kind):
 		return ""
 	inputs.append(id)
 	return "done" if inputs.size() == 2 else ""

@@ -44,7 +44,7 @@ func try_join(event: InputEvent, profiles: Array) -> int:
 
 func disconnect_device(device: int) -> void:
 	var slot: int = devices.find(device)
-	if device == KEYBOARD or slot == -1:
+	if device < 0 or slot == -1: # only controllers can be lost
 		return
 	devices[slot] = NONE
 	lost[slot] = true
