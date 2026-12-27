@@ -6,6 +6,7 @@ const Strike := preload("res://tests/strike_kit.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Fx := preload("res://sim/fx.gd")
+const Shapes := preload("res://sim/shapes.gd")
 
 const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
@@ -24,6 +25,7 @@ func run(t: Check) -> void:
 	_clash(t)
 	_punish(t)
 	_sidestep(t)
+	_cover(t)
 	_events(t)
 
 
@@ -176,8 +178,10 @@ func _punish(t: Check) -> void:
 
 
 func _sidestep(t: Check) -> void:
-	for case: Array in [["Straight Cut", 7, 0], ["Straight Cut", 8, 0], ["First Wind", 7, 1],
-			["First Wind", 8, 1]]:
+	# A step begun n ticks before the first live tick has moved for n + 1 ticks
+	# by then: 8 clears a Vertical, 7 does not.
+	for case: Array in [["Straight Cut", 6, 1], ["Straight Cut", 7, 0], ["Straight Cut", 8, 0],
+			["First Wind", 7, 1], ["First Wind", 8, 1]]:
 		var start: int = s.moves[case[0]].start
 		s.begin(case[0], 19000)
 		# A step begun this many ticks before the hit.
@@ -202,3 +206,23 @@ func _events(t: Check) -> void:
 	for id: int in ids:
 		unique[id] = true
 	t.equal(unique.size(), ids.size(), "every event id is its own")
+
+
+# The edge of each move's cover, against a body of 35 cm radius.
+func _cover(t: Check) -> void:
+	var radius: int = k.rules.movement.body_radius
+	for name: String in s.moves:
+		var move: Dictionary = s.moves[name]
+		var out: Array = []
+		for offset: int in [-100, 100]:
+			var dx: int = 8000
+			var dz: int = int(move.cover) + radius + offset
+			if move.kind == "horizontal":
+				# Off the arc's straight edge, at right angles to it.
+				var along: Array[int] = Fx.rotate(8000, 0, move.cover)
+				var aside: Array[int] = Fx.rotate(0, radius + offset, move.cover)
+				dx = along[0] + aside[0]
+				dz = along[1] + aside[1]
+			for side: int in [1, -1]:
+				out.append(Shapes.touches(move.kind, move.reach, move.cover, 0, dx, dz * side, radius))
+		t.equal(out, [true, true, false, false], name + " cover edge, both sides")
