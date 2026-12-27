@@ -98,7 +98,7 @@ static func _move(state: Dictionary, rules: Dictionary) -> void:
 		fighter.x = int(fighter.x) + int(fighter.vx)
 		fighter.y = int(fighter.y) + int(fighter.vy)
 		fighter.z = int(fighter.z) + int(fighter.vz)
-	Bodies.resolve(first, second, rules, old_dx, old_dz)
+	Bodies.resolve(first, second, rules, old_dx, old_dz, state.view)
 	Movement.face(first, second, rules)
 	Movement.face(second, first, rules)
 

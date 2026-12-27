@@ -22,6 +22,8 @@ func run(t: Check) -> void:
 	_late(t)
 	_window(t)
 	_replay(t)
+	_start_states(t)
+	_hashable(t)
 
 
 func _record(t: Check) -> void:
@@ -45,6 +47,7 @@ func _late(t: Check) -> void:
 	var confirmed: Array = []
 	var wrong: int = 0
 	var depths: Array[int] = []
+	var closing: int = 0
 	var refused: int = 0
 	var bad_states: int = 0
 	for tick: int in TICKS + 8:
@@ -69,7 +72,11 @@ func _late(t: Check) -> void:
 			refused += int(replayed < 0)
 			if guess != int(_words[at][player]):
 				wrong += 1
-				depths.append(replayed)
+				# Once the match has stopped, the last corrections are shallower.
+				if tick < TICKS:
+					depths.append(replayed)
+				else:
+					closing += 1
 				refused += int(replayed != int(session.state.tick) - at)
 		confirmed.append_array(session.take_confirmed())
 		for frame: Dictionary in session._frames:
@@ -79,7 +86,7 @@ func _late(t: Check) -> void:
 	t.equal(refused, 0, "advances and corrections that did not happen as asked")
 	t.ok(wrong > 100, "%d predictions were wrong" % wrong)
 	t.ok(depths.min() == 4 and depths.max() == 8,
-			"rewinds replayed %d to %d ticks" % [depths.min(), depths.max()])
+			"rewinds replayed %d to %d ticks, then %d at the end" % [depths.min(), depths.max(), closing])
 	t.equal([session.state.tick, session.confirmed_tick], [TICKS, TICKS], "every tick was reached")
 	t.equal(bad_states, 0, "confirmed states that differ from the clean run")
 	t.equal(StateHash.of(session.state), _hashes[TICKS], "final state")
@@ -109,7 +116,10 @@ func _replay(t: Check) -> void:
 	t.equal(Replay.save(FILE, k.rules, start, _words), "", "saves")
 	var loaded: Dictionary = Replay.load_file(FILE, k.rules)
 	t.equal(loaded.error, "", "loads")
-	t.ok(loaded.start == start and loaded.inputs == _words, "with the same whole numbers")
+	t.equal(loaded.start, start, "with the same whole numbers in the start state")
+	t.ok(Check.same(loaded.inputs, _words), "and in the inputs")
+	t.ok(StateHash.of(k.rules) >= 0 and StateHash.of(k.rules) <= 0xFFFFFFFF,
+			"the data hash is 32 bits, well inside what JSON holds exactly")
 	var played: Dictionary = Replay.play(k.rules, loaded.start, loaded.inputs)
 	t.equal(StateHash.of(played), _hashes[TICKS], "replay reproduces the match")
 	var changed: Dictionary = k.rules.duplicate(true)
@@ -123,3 +133,34 @@ func _replay(t: Check) -> void:
 	FileAccess.open(FILE, FileAccess.WRITE).store_string("{\"version\": 1}")
 	t.ok("not a replay" in Replay.load_file(FILE, k.rules).error, "a partial file is refused")
 	DirAccess.remove_absolute(FILE)
+
+
+func _start_states(t: Check) -> void:
+	# A state in the middle of a match has presses remembered, and still loads.
+	var middle: Dictionary = Match.new_state(k.rules)
+	Match.advance(middle, k.rules, [Kit.R, Kit.L])
+	t.equal(Replay.save(FILE, k.rules, middle, []), "", "saves a later start")
+	t.equal(Replay.load_file(FILE, k.rules).error, "", "and loads it")
+	var damage: Array[Callable] = [
+		func(s: Dictionary) -> void: s.clear(),
+		func(s: Dictionary) -> void: s.erase("view"),
+		func(s: Dictionary) -> void: s.extra = 1,
+		func(s: Dictionary) -> void: s.fighters.pop_back(),
+		func(s: Dictionary) -> void: s.fighters[1].erase("x"),
+		func(s: Dictionary) -> void: s.fighters[0].x = "0",
+		func(s: Dictionary) -> void: s.fighters[0].buffers.pop_back(),
+		func(s: Dictionary) -> void: s.fighters[0].presses = [{"at": 1}],
+		func(s: Dictionary) -> void: s.projectiles = [1],
+	]
+	for i: int in damage.size():
+		var broken: Dictionary = middle.duplicate(true)
+		damage[i].call(broken)
+		Replay.save(FILE, k.rules, broken, [])
+		t.ok("damaged" in Replay.load_file(FILE, k.rules).error, "damaged start %d is refused" % i)
+	DirAccess.remove_absolute(FILE)
+
+
+func _hashable(t: Check) -> void:
+	for value: Variant in [{"a": true}, {"a": 1.0}, [null], {1: 2}, [[{"a": [2.5]}]]]:
+		t.equal(StateHash.of(value), StateHash.UNHASHABLE, "%s has no hash" % [value])
+	t.ok("cannot be hashed" in Replay.save(FILE, {"a": 1.0}, {}, []), "nor a replay")

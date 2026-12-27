@@ -16,6 +16,7 @@ func run(t: Check) -> void:
 	_sequence(t)
 	_deflect(t)
 	_buttons(t)
+	_after_a_crossover(t)
 
 
 func _words(t: Check) -> void:
@@ -88,6 +89,19 @@ func _deflect(t: Check) -> void:
 	k.hold(Kit.G)
 	k.hold(Kit.G | Kit.L)
 	t.ok(not _now(), "away is not a deflect")
+
+
+# The sides swap under a held key, then the other key is pressed: on screen the
+# new key is toward again, and that must count as a new press.
+func _after_a_crossover(t: Check) -> void:
+	k.reset()
+	k.hold(Kit.G | Kit.R)
+	k.hold(Kit.G | Kit.R, 0, 20)
+	k.place(0, 15000, 0)
+	k.place(1, -15000, 0)
+	k.hold(Kit.G | Kit.L)
+	t.equal(k.fighter(0).held, Intent.TOWARD, "left is now toward")
+	t.ok(_now(), "and pressing it completes a deflect")
 
 
 func _buttons(t: Check) -> void:

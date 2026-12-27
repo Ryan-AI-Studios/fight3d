@@ -62,9 +62,13 @@ func _sidestep(t: Check) -> void:
 	var table: Array[int] = [1000, 1000, 1000, 900, 900, 800, 700, 700, 600, 500, 500, 400, 400,
 			300, 200, 100]
 	for tick: int in 16:
+		var x: int = k.fighter(0).x
+		var z: int = k.fighter(0).z
 		k.hold(Kit.U if tick == 0 else 0)
+		var square: int = (k.fighter(0).x - x) ** 2 + (k.fighter(0).z - z) ** 2
+		# The distance really moved, rounded to the nearest unit.
+		covered += (Fx.isqrt(4 * square) + 1) >> 1
 		t.ok(absi(_length(0) - table[tick]) <= 1, "sidestep distance on tick %d" % (tick + 1))
-		covered += table[tick]
 		if tick == 0:
 			t.equal([k.fighter(0).x, k.fighter(0).z], [-15000, -1000], "up is into the screen")
 		if tick == 6:
@@ -72,6 +76,8 @@ func _sidestep(t: Check) -> void:
 		if tick == 7:
 			t.ok(-k.fighter(0).z >= 6700, "clear of a vertical after 8 ticks")
 	t.equal(covered, 10000, "a sidestep covers 100 cm")
+	# Round the opponent: it ends to the side and a little nearer his end.
+	t.equal([k.fighter(0).x, k.fighter(0).z], [-13476, -9834], "where a sidestep ends")
 	k.reset()
 	k.hold(Kit.D)
 	t.equal(k.fighter(0).z, 1000, "down is out of the screen")

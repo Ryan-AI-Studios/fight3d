@@ -16,8 +16,10 @@ export const SECRET = new RegExp([
 // Everything the simulation may not touch, matched against code without comments or text.
 const SIM_RULES = [
   ['float literal', /(?<![\w.])(?:\d[\d_]*\.(?:\d[\d_]*)?(?:[eE][+-]?\d+)?|\.\d[\d_]*|\d[\d_]*[eE][+-]?\d+)/],
-  ['float type', /\b(?:float|Vector[234]|Transform[23]D|Basis|Quaternion|Rect2|AABB|Plane|Projection|Color|PackedColorArray|PackedFloat(?:32|64)Array|PackedVector[234]Array|PI|TAU|INF|NAN)\b/],
+  ['float type', /\b(?:float|Vector[234]|Transform[23]D|Basis|Quaternion|Rect2|AABB|Plane|Projection|Color8?|PackedColorArray|PackedFloat(?:32|64)Array|PackedVector[234]Array|PI|TAU|INF|NAN)\b/],
   ['float math', /(?<![.\w])(?:a?sinh?|a?cosh?|a?tanh?|atan2|sqrt|pow|exp|log|lerp(?:_angle|f)?|inverse_lerp|remap|smoothstep|ease|move_toward|rotate_toward|angle_difference|pingpong|cubic_interpolate\w*|bezier_\w+|wrapf|absf|signf|clampf|minf|maxf|floor[fi]?|ceil[fi]?|round[fi]?|snapped[fi]?|is_nan|is_inf|is_finite|step_decimals|fmod|fposmod|is_equal_approx|is_zero_approx|linear_to_db|db_to_linear|deg_to_rad|rad_to_deg)\s*\(/],
+  // The engine works a power out in decimals, even between whole numbers.
+  ['power', /\*\*/],
   ['randomness', /(?<![.\w])(?:randomize|rand[if](?:_range)?|randfn|rand_from_seed|seed)\b|\bRandomNumberGenerator\b|\.(?:shuffle|pick_random)\s*\(/],
   ['engine service', /\b(?:Input|InputMap|Time|OS|Engine|DisplayServer|RenderingServer|PhysicsServer[23]D|AudioServer|ProjectSettings|Performance|ClassDB)\b/],
   ['file access', /\b(?:FileAccess|DirAccess|ResourceLoader|ResourceSaver|ConfigFile)\b|(?<![.\w])load\s*\(/],
@@ -25,7 +27,7 @@ const SIM_RULES = [
 ];
 
 // A backslash takes the next character with it, so \""" does not end a long string.
-const TOKENS = /"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g;
+const TOKENS = /"""(?:\\[\s\S]|(?!""")[^\\])*"""|'''(?:\\[\s\S]|(?!''')[^\\])*'''|"(?:\\(?:\r\n|[\s\S])|[^"\\\n])*"|'(?:\\(?:\r\n|[\s\S])|[^'\\\n])*'|#[^\n]*/g;
 const blank = text => text.replace(/[^\n]/g, ' ');
 // Both keep every character's position, so offsets and line numbers match the source.
 const codeOnly = source => source.replace(TOKENS, blank);

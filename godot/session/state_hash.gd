@@ -2,9 +2,16 @@
 extends RefCounted
 
 
+## The answer for a value that has no hash. A real hash is never negative.
+const UNHASHABLE: int = -1
+
+
+## A 32 bit hash, or UNHASHABLE if anything inside is not an integer, a string,
+## an array or a dictionary with text keys. This holds in release builds too.
 static func of(value: Variant) -> int:
 	var bytes := PackedByteArray()
-	_write(value, bytes)
+	if not _write(value, bytes):
+		return UNHASHABLE
 	var result: int = 2166136261
 	for byte: int in bytes:
 		result = ((result ^ byte) * 16777619) & 0xFFFFFFFF
@@ -12,7 +19,7 @@ static func of(value: Variant) -> int:
 
 
 # Each value starts with a letter for its kind; keys are written in order.
-static func _write(value: Variant, bytes: PackedByteArray) -> void:
+static func _write(value: Variant, bytes: PackedByteArray) -> bool:
 	match typeof(value):
 		TYPE_INT:
 			var number: int = value
@@ -24,14 +31,20 @@ static func _write(value: Variant, bytes: PackedByteArray) -> void:
 			var list: Array = value
 			bytes.append_array(("a%d:" % list.size()).to_utf8_buffer())
 			for item: Variant in list:
-				_write(item, bytes)
+				if not _write(item, bytes):
+					return false
 		TYPE_DICTIONARY:
 			var table: Dictionary = value
 			var keys: Array = table.keys()
+			for key: Variant in keys:
+				if typeof(key) != TYPE_STRING:
+					return false
 			keys.sort()
 			bytes.append_array(("d%d:" % keys.size()).to_utf8_buffer())
 			for key: String in keys:
 				_write(key, bytes)
-				_write(table[key], bytes)
+				if not _write(table[key], bytes):
+					return false
 		_:
-			assert(false, "only integers, strings, arrays and dictionaries are hashed")
+			return false
+	return true

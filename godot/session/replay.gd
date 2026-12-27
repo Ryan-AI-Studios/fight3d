@@ -4,6 +4,7 @@ extends RefCounted
 const Match := preload("res://sim/match.gd")
 const JsonInts := preload("res://data/json_ints.gd")
 const StateHash := preload("res://session/state_hash.gd")
+const StartShape := preload("res://session/start_shape.gd")
 
 const VERSION: int = 1
 const FIELDS: Array[String] = ["version", "data_hash", "start", "inputs"]
@@ -11,11 +12,18 @@ const FIELDS: Array[String] = ["version", "data_hash", "start", "inputs"]
 
 ## Returns "" or why the file could not be written.
 static func save(path: String, rules: Dictionary, start: Dictionary, inputs: Array) -> String:
+	# 32 bits, so it survives JSON, which is exact only up to 53.
+	var data_hash: int = StateHash.of(rules)
+	if data_hash == StateHash.UNHASHABLE:
+		return path + ": the game data cannot be hashed"
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return "%s: cannot write (%s)" % [path, error_string(FileAccess.get_open_error())]
-	file.store_string(JSON.stringify({"version": VERSION, "data_hash": StateHash.of(rules),
+	var stored: bool = file.store_string(JSON.stringify({"version": VERSION, "data_hash": data_hash,
 			"start": start, "inputs": inputs}))
+	file.flush()
+	if not stored or file.get_error() != OK:
+		return "%s: write failed (%s)" % [path, error_string(file.get_error())]
 	return ""
 
 
@@ -34,7 +42,7 @@ static func load_file(path: String, rules: Dictionary) -> Dictionary:
 		return _refuse("%s: replay version %s, this game reads %d" % [path, str(data.version), VERSION])
 	if typeof(data.data_hash) != TYPE_INT or data.data_hash != StateHash.of(rules):
 		return _refuse(path + ": recorded with different game data")
-	if typeof(data.start) != TYPE_DICTIONARY or not _are_word_pairs(data.inputs):
+	if not StartShape.matches(data.start, Match.new_state(rules)) or not _are_word_pairs(data.inputs):
 		return _refuse(path + ": damaged start state or inputs")
 	return {"start": data.start, "inputs": data.inputs, "error": ""}
 

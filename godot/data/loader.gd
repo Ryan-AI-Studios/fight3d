@@ -38,7 +38,7 @@ static func load_rules(names: Array[String] = ["itsuki", "shihou"],
 			(rules.fighters as Array).append(read.value)
 		else:
 			rules[entry[0]] = read.value
-	var error: String = check_movement(rules.movement)
+	var error: String = check_rules(rules)
 	return {"rules": rules if error == "" else {}, "error": error}
 
 
@@ -62,11 +62,36 @@ static func read_text(text: String, label: String, schema: Dictionary) -> Dictio
 	return parsed
 
 
+## Refuses values no match could be played with. Returns "" or the first one.
+static func check_rules(rules: Dictionary) -> String:
+	var movement: Dictionary = rules.movement
+	for field: String in MOVEMENT:
+		var least: int = 0 if field.ends_with("_speed") or field.ends_with("_percent") else 1
+		if int(movement[field]) < least:
+			return "movement: %s must be at least %d" % [field, least]
+	var table: String = check_movement(movement)
+	if table != "":
+		return table
+	if int(movement.step_restart_tick) > int(movement.step_ticks):
+		return "movement: step_restart_tick must fall within the step"
+	var arena: Dictionary = rules.arena
+	var body: int = movement.body_radius
+	if int(arena.radius) < 1:
+		return "arena: radius must be at least 1"
+	var apart: int = arena.start_distance
+	if apart < 2 * body or apart > 2 * (int(arena.radius) - body):
+		return "arena: start_distance must leave both bodies apart and inside the arena"
+	for fighter: Dictionary in rules.fighters:
+		if int(fighter.height) < 1:
+			return "%s: height must be at least 1" % fighter.name
+	return ""
+
+
 static func check_movement(movement: Dictionary) -> String:
 	var units: Array = movement.step_units
 	if units.size() != int(movement.step_ticks):
 		return "movement: step_units needs one entry per step tick"
 	for unit: Variant in units:
-		if typeof(unit) != TYPE_INT:
-			return "movement: step_units must hold whole numbers"
+		if typeof(unit) != TYPE_INT or int(unit) < 0:
+			return "movement: step_units must hold whole numbers, none negative"
 	return ""

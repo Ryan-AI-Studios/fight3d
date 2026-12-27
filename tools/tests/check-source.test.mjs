@@ -74,6 +74,22 @@ test('reads backslash escapes inside triple-quoted strings', () => {
   }
 });
 
+test('rejects powers, which go through decimals, and Color8', () => {
+  for (const source of ['var a := b ** 2', 'a **= 2', 'var c := Color8(1, 2, 3)']) {
+    assert.notDeepEqual(sim(source), [], source);
+  }
+  assert.deepEqual(sim('var a := b * b # a ** 2'), []);
+});
+
+test('follows a quoted string over a backslash and newline', () => {
+  for (const q of ['"', "'"]) {
+    for (const end of ['\n', '\r\n']) {
+      const source = `var s := ${q}a \\${end}${q} + str(Time.get_ticks_msec()) + ${q}x${q}`;
+      assert.match(sim(source).join(), /engine service/, JSON.stringify(source));
+    }
+  }
+});
+
 test('limits script length', () => {
   const lines = count => new Map([['tools/a.mjs', '//\n'.repeat(count)]]);
   assert.deepEqual(checkFiles(lines(MAX_LINES)), []);

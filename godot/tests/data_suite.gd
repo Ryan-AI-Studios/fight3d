@@ -33,3 +33,30 @@ func run(t: Check) -> void:
 	var movement: Dictionary = rules.movement.duplicate(true)
 	movement.step_units.pop_back()
 	t.ok("one entry per step tick" in Loader.check_movement(movement), "short step table")
+	_impossible(t, rules)
+	_strict(t)
+
+
+func _impossible(t: Check, rules: Dictionary) -> void:
+	t.equal(Loader.check_rules(rules), "", "the game data is possible")
+	# [part, field, value]
+	for case: Array in [["arena", "radius", 0], ["arena", "start_distance", -1],
+			["arena", "start_distance", 173001], ["arena", "start_distance", 6999],
+			["movement", "body_radius", 0], ["movement", "duck_height", -1],
+			["movement", "step_ticks", 0], ["movement", "air_ticks", 0],
+			["movement", "round_ticks", -1], ["movement", "step_restart_tick", 0],
+			["movement", "step_restart_tick", 17], ["movement", "run_toward_speed", -1],
+			["fighters", "height", 0]]:
+		var bad: Dictionary = rules.duplicate(true)
+		var part: Dictionary = bad.fighters[1] if case[0] == "fighters" else bad[case[0]]
+		part[case[1]] = case[2]
+		if case[1] == "step_ticks":
+			part.step_units = []
+		var error: String = Loader.check_rules(bad)
+		t.ok(case[1] in error, "%s gave \"%s\"" % [case, error])
+
+
+func _strict(t: Check) -> void:
+	t.ok(not Check.same(5.0, 5) and not Check.same([5.0], [5]) and not Check.same({"a": [5.0]}, {"a": [5]}),
+			"a decimal never counts as the whole number")
+	t.ok(Check.same({"a": [5]}, {"a": [5]}), "equal whole numbers do")

@@ -30,7 +30,8 @@ static func read(fighter: Dictionary, opponent: Dictionary, view: int, raw: int)
 		fighter.up_side = side_of(fighter, opponent, view)
 	var side: int = fighter.side
 	var held: int = relative(word, side)
-	var pressed: int = held & ~int(fighter.held)
+	# Last tick's word is read the same way round, or a new key could look held.
+	var pressed: int = held & ~relative(before, side)
 	if word & InputWord.GUARD != 0 and before & InputWord.GUARD == 0:
 		pressed |= GUARD
 	var buttons: int = word & ~before

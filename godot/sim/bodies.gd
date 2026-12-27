@@ -9,9 +9,14 @@ const SLIDE_STEPS: int = 256
 
 
 static func resolve(first: Dictionary, second: Dictionary, rules: Dictionary,
-		old_dx: int, old_dz: int) -> void:
+		old_dx: int, old_dz: int, view: int) -> void:
 	var limit: int = int(rules.arena.radius) - int(rules.movement.body_radius)
 	var need: int = 2 * int(rules.movement.body_radius)
+	if old_dx == 0 and old_dz == 0:
+		# No earlier offset: part along the screen, in the order the fighters give.
+		var order: int = _order(first, second)
+		old_dx = order * Fx.cosine(view)
+		old_dz = order * Fx.sine(view)
 	_push(first, second, need, old_dx, old_dz, true, true)
 	var first_pinned: bool = _clamp(first, limit)
 	var second_pinned: bool = _clamp(second, limit)
@@ -24,6 +29,18 @@ static func resolve(first: Dictionary, second: Dictionary, rules: Dictionary,
 		_clamp(second, limit)
 	if overlaps(first, second, need):
 		_slide(first, second, need, limit, old_dx, old_dz)
+
+
+# +1 or -1, and the opposite when the fighters are listed the other way round.
+# +1 means the second belongs to the screen right of the first. Fighters equal
+# in all of this are interchangeable, so either answer treats them alike.
+static func _order(first: Dictionary, second: Dictionary) -> int:
+	for key: String in ["side", "x", "z", "facing"]:
+		var difference: int = int(first[key]) - int(second[key])
+		if difference != 0:
+			# A side of +1 says the opponent is to the right.
+			return signi(difference) if key == "side" else -signi(difference)
+	return 1
 
 
 static func overlaps(first: Dictionary, second: Dictionary, need: int) -> bool:
@@ -44,8 +61,9 @@ static func _push(first: Dictionary, second: Dictionary, need: int, old_dx: int,
 		dx = old_dx
 		dz = old_dz
 	var length: int = maxi(Fx.isqrt(dx * dx + dz * dz), 1)
-	var apart: int = Fx.isqrt((int(second.x) - int(first.x)) ** 2 + (int(second.z) - int(first.z)) ** 2)
-	var gap: int = need - apart
+	var across: int = int(second.x) - int(first.x)
+	var along: int = int(second.z) - int(first.z)
+	var gap: int = need - Fx.isqrt(across * across + along * along)
 	if move_first and move_second:
 		gap = (gap + 1) >> 1
 	var shift_x: int = _away(dx * gap, length)
@@ -87,7 +105,8 @@ static func _slide(first: Dictionary, second: Dictionary, need: int, limit: int,
 	var cross: int = int(first.x) * int(second.z) - int(first.z) * int(second.x)
 	if cross == 0:
 		cross = int(first.x) * old_dz - int(first.z) * old_dx
-	var turn: int = 1 if cross >= 0 else -1
+	# Both on one line from the center: only the fighters' own order is left.
+	var turn: int = signi(cross) if cross != 0 else _order(first, second)
 	var a: Array[int] = [first.x, first.z]
 	var b: Array[int] = [second.x, second.z]
 	for steps: int in range(1, SLIDE_STEPS):

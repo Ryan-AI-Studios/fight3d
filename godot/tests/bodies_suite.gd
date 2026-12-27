@@ -17,6 +17,7 @@ func run(t: Check) -> void:
 	_separation(t)
 	_edge(t)
 	_both_pinned(t)
+	_listing_order(t)
 	_view(t)
 	_latched(t)
 	_view_keeps_its_way(t)
@@ -61,16 +62,35 @@ func _both_pinned(t: Check) -> void:
 	k.reset()
 	k.place(0, -1000, -RIM)
 	k.place(1, 1000, -RIM)
-	Bodies.resolve(k.fighter(0), k.fighter(1), k.rules, 2000, 0)
+	Bodies.resolve(k.fighter(0), k.fighter(1), k.rules, 2000, 0, 0)
 	t.ok(_gap_squared() >= 7000 * 7000, "two pinned fighters are separated")
 	for player: int in 2:
 		t.ok(_radius_squared(player) <= RIM * RIM, "and stay inside, player %d" % player)
 	t.equal(k.fighter(0).x, -k.fighter(1).x, "both slide the same distance")
 	k.place(0, 0, RIM)
 	k.place(1, 0, RIM)
-	Bodies.resolve(k.fighter(0), k.fighter(1), k.rules, 100, 0)
+	Bodies.resolve(k.fighter(0), k.fighter(1), k.rules, 100, 0, 0)
 	t.ok(_gap_squared() >= 7000 * 7000, "even from the same spot")
 	t.ok(k.fighter(0).x < 0 and k.fighter(1).x > 0, "they part the way they stood")
+
+
+# Cases with nothing but the fighters themselves to tell which way to part.
+func _listing_order(t: Check) -> void:
+	# [player 1 position, player 2 position]
+	for case: Array in [[[RIM, 0], [RIM - 50, 0]], [[0, 0], [0, 0]], [[0, RIM], [0, RIM]],
+			[[2000, 3000], [2000, 3000]]]:
+		var results: Array = []
+		for swapped: bool in [false, true]:
+			k.reset()
+			k.place(0, case[0][0], case[0][1])
+			k.place(1, case[1][0], case[1][1])
+			var order: Array = [k.fighter(1), k.fighter(0)] if swapped else [k.fighter(0), k.fighter(1)]
+			Bodies.resolve(order[0], order[1], k.rules, 0, 0, 0)
+			results.append([k.fighter(0).x, k.fighter(0).z, k.fighter(1).x, k.fighter(1).z])
+			t.ok(_gap_squared() >= 7000 * 7000, "%s ends separated" % [case])
+			t.ok(_radius_squared(0) <= RIM * RIM and _radius_squared(1) <= RIM * RIM,
+					"%s ends inside" % [case])
+		t.equal(results[1], results[0], "%s does not depend on who is listed first" % [case])
 
 
 func _view(t: Check) -> void:
