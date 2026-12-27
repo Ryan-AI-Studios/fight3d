@@ -27,7 +27,7 @@ static func _mirror(word: int) -> int:
 
 func _mirrored(t: Check) -> void:
 	k.reset()
-	k.seed_with(11)
+	k.seed_with(14)
 	var bad: int = -1
 	for tick: int in 4000:
 		var word: int = k.fight_word(0)
@@ -79,10 +79,23 @@ func _soak(t: Check) -> void:
 	var at_rim: int = 0
 	var touching: int = 0
 	var airborne: int = 0
+	var passing: Array[int] = [0, 0]
+	var longest: int = 0
+	var least: int = 0
+	var pass_limit: int = k.rules.combat.run_past_ticks
 	for tick: int in 20000:
 		k.hold(k.fight_word(0), k.fight_word(1))
 		var a: Dictionary = k.fighter(0)
 		var b: Dictionary = k.fighter(1)
+		for i: int in 2:
+			var left: int = k.fighter(i).pass_ticks
+			least = mini(least, left)
+			# Ticks in a hit's freeze do not count.
+			if left <= 0:
+				passing[i] = 0
+			elif k.state.freeze == 0:
+				passing[i] += 1
+				longest = maxi(longest, passing[i])
 		for f: Dictionary in [a, b]:
 			var square: int = f.x * f.x + f.z * f.z
 			outside += int(square > RIM * RIM)
@@ -94,6 +107,8 @@ func _soak(t: Check) -> void:
 			overlapping += int(gap < 7000 * 7000)
 		touching += int(gap < 7100 * 7100)
 	t.equal([outside, overlapping], [0, 0], "ticks outside the arena or overlapping")
+	t.ok(least == 0 and longest > 0 and longest <= pass_limit,
+			"passing through lasted up to %d ticks, never below %d" % [longest, least])
 	_met(t, k, "the long run", ["hit", "block", "counter", "launch", "knockdown", "land"])
 	t.ok(at_rim > 100 and touching > 100 and airborne > 100,
 			"the run met the edge %d times, the other body %d and the air %d" % [at_rim, touching, airborne])

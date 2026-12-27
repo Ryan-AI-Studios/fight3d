@@ -4,7 +4,6 @@ extends RefCounted
 
 const Fx := preload("res://sim/fx.gd")
 const Intent := preload("res://sim/intent.gd")
-const History := preload("res://sim/history.gd")
 
 const ACTION: String = "attack"
 ## Buffer positions in the order of priority: Vertical, Horizontal, Kick.
@@ -27,13 +26,13 @@ static func clear(fighter: Dictionary) -> void:
 ## Starts the attack a buffered button asks for. Returns true if one began.
 ## air is true during a jump, which has one attack per button and one per jump.
 static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
-		tick: int, air: bool) -> bool:
+		air: bool) -> bool:
 	var buffers: Array = fighter.buffers
 	for button: int in PRIORITY:
 		if int(buffers[button]) <= 0:
 			continue
 		var book: Dictionary = rules.fighters[fighter.who].by_input
-		var direction: String = "air" if air else _direction(fighter, rules, tick)
+		var direction: String = "air" if air else _direction(fighter, button)
 		var plain: String = LETTERS[button]
 		var key: String = direction + " " + plain if direction != "" else plain
 		if not book.has(key):
@@ -105,11 +104,12 @@ static func _consume(buffers: Array, used: int) -> void:
 			buffers[i] = 0
 
 
-# "", "toward", "away", "up", "down" or "run", from how the fighter is moving.
-static func _direction(fighter: Dictionary, rules: Dictionary, tick: int) -> String:
+# "", "toward", "away", "up", "down" or "run": a run by how the fighter moves
+# now, and otherwise what went with the button when it was pressed.
+static func _direction(fighter: Dictionary, button: int) -> String:
 	if fighter.action == "run":
 		return "away" if int(fighter.move) & Intent.AWAY != 0 else "run"
-	var held: int = History.recent_direction(fighter, rules, tick)
+	var held: int = fighter.aimed[button]
 	# In a diagonal, up or down decides.
 	if held & Intent.UP != 0:
 		return "up"

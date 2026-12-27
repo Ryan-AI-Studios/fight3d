@@ -49,7 +49,8 @@ func _impossible(t: Check, rules: Dictionary) -> void:
 			["movement", "body_radius", 0], ["movement", "duck_height", -1],
 			["movement", "step_ticks", 0], ["movement", "air_ticks", 0],
 			["movement", "round_ticks", -1], ["movement", "step_restart_tick", 0],
-			["movement", "step_restart_tick", 17], ["movement", "run_toward_speed", -1],
+			["movement", "step_restart_tick", 17], ["movement", "press_memory_ticks", 17],
+			["movement", "run_toward_speed", -1],
 			["fighters", "height", 0]]:
 		var bad: Dictionary = rules.duplicate(true)
 		var part: Dictionary = bad.fighters[1] if case[0] == "fighters" else bad[case[0]]

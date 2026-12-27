@@ -26,6 +26,7 @@ func run(t: Check) -> void:
 	_air_hits(t)
 	_scaling(t)
 	_easy_combo(t)
+	t.equal(s.error, "", "every move could be performed")
 	_heights(t)
 
 
@@ -76,9 +77,18 @@ func _get_up(t: Check) -> void:
 	t.ok(absi(path - 12000) <= 30, "a roll covers 120 cm, got %d" % path)
 	t.ok(k.fighter(1).z < z, "up rolls into the screen")
 	_lay()
+	# Wait for player 1 to be free while player 2 still lies, then swing there.
+	while k.fighter(0).attack != "" and k.fighter(1).action == "lie":
+		k.hold(0)
 	s.apart(9000)
 	k.hold(H)
-	k.hold(0, 0, 60)
+	var swung_while: String = ""
+	for i: int in 40:
+		k.hold(0)
+		var f: Dictionary = k.fighter(0)
+		if f.attack == "First Wind" and Contact.is_live(f, k.rules):
+			swung_while += k.fighter(1).action + " "
+	t.equal(swung_while, "lie lie lie ", "the swing was live while they lay there")
 	t.equal(k.events.filter(func(e: Dictionary) -> bool: return e.kind == "hit").size(), 1,
 			"nothing hits a fallen fighter")
 
@@ -185,10 +195,10 @@ func _timed(mine: String, theirs: String, lead: int, distance: int) -> int:
 
 
 func _heights(t: Check) -> void:
-	# Ankle Tap is live on ticks 15 to 17. An up attack is off the ground from
-	# tick 8, so one begun 7 ticks before or more after it jumps over.
-	t.equal(_timed("Ankle Tap", "Heaven Splitter", 7, 13000), 0, "an up attack avoids lows")
-	t.equal(_timed("Ankle Tap", "Heaven Splitter", -9, 13000), 1, "but not before tick 8")
+	# Ankle Tap goes live on its tick 15. Begun 7 ticks after it, Heaven
+	# Splitter is then on tick 8 and off the ground; 8 ticks after, on tick 7.
+	t.equal(_timed("Ankle Tap", "Heaven Splitter", -7, 13000), 0, "an up attack avoids lows")
+	t.equal(_timed("Ankle Tap", "Heaven Splitter", -8, 13000), 1, "but not before tick 8")
 	# Too far for a kick to reach back, near enough for First Wind.
 	t.equal(_timed("First Wind", "Ankle Tap", 0, 20000), 0, "a down kick ducks under highs")
 	t.equal(_timed("First Wind", "Heel", 0, 20000), 1, "a plain kick does not")

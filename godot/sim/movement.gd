@@ -23,8 +23,10 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 		Actions.AIR:
 			height = jump_height(movement, tick)
 			if tick > 1:
-				# The flight keeps the speed it took off with.
+				# The flight keeps the speed it took off with, apart from any push.
+				fighter.vx = fighter.leap_x
 				fighter.vy = height - int(fighter.y)
+				fighter.vz = fighter.leap_z
 				Motion.add_push(fighter)
 				return
 			held = int(fighter.held) & (Intent.TOWARD | Intent.AWAY)
@@ -42,6 +44,9 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 	fighter.vx = velocity[0]
 	fighter.vy = height - int(fighter.y)
 	fighter.vz = velocity[1]
+	if fighter.action == Actions.AIR:
+		fighter.leap_x = velocity[0]
+		fighter.leap_z = velocity[1]
 	Motion.add_push(fighter)
 
 

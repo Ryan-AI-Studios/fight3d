@@ -44,6 +44,7 @@ func run(t: Check) -> void:
 		_move(t, row[0], row[1], row[2], row[3])
 	for row: Array in AIR:
 		_air(t, row[0], row[1], row[2])
+	t.equal(s.error, "", "every move could be performed")
 
 
 func _rows(t: Check) -> void:
@@ -69,6 +70,8 @@ func _move(t: Check, name: String, start: int, block: int, hit: Variant) -> void
 	t.equal([measured_start, seen.kind], [start, "hit"], name + " start")
 	var measured_hit: Variant = hit
 	if typeof(hit) == TYPE_INT or hit == "push_back" or hit == "runs_past":
+		if typeof(hit) != TYPE_INT:
+			t.equal(move.on_hit, hit, name + " on hit")
 		var free: Array[int] = s.free_ticks(0)
 		measured_hit = free[1] - free[0]
 		t.equal(measured_hit, hit if typeof(hit) == TYPE_INT else 4, name + " hit advantage")

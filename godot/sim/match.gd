@@ -48,12 +48,14 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"held": 0,
 		"move": 0,
 		"buffers": buffers,
+		"aimed": buffers.map(func(_count: int) -> int: return 0),
 		"jump_buffer": 0,
 		"presses": [],
 		"attack": "", "attack_tick": 0, "hit": 0, "queued": "",
 		"stun": 0, "combo_hits": 0, "combo_damage": 0,
 		"push_left": 0, "push_ticks": 0, "push_dir": 0, "pass_ticks": 0,
 		"rise": 0, "gravity": 0, "air_hits": 0,
+		"leap_x": 0, "leap_z": 0,
 	}
 
 
@@ -70,7 +72,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		var fighter: Dictionary = fighters[i]
 		var read: Dictionary = Intent.read(fighter, fighters[1 - i], state.view, inputs[i])
 		History.record(fighter, rules, tick, read.pressed)
-		Actions.buffer(fighter, rules, read)
+		Actions.buffer(fighter, rules, read, tick)
 		reads.append(read)
 
 	if frozen:
@@ -78,7 +80,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 	else:
 		# 2. Turn intents into actions.
 		for i: int in 2:
-			var began: String = Actions.choose(fighters[i], fighters[1 - i], rules, reads[i], tick)
+			var began: String = Actions.choose(fighters[i], fighters[1 - i], rules, reads[i])
 			if began != "":
 				Events.emit(events, tick, began, i, Events.place(fighters[i]))
 		_move(state, rules)
