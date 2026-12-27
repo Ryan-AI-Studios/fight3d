@@ -164,3 +164,9 @@ func _hashable(t: Check) -> void:
 	for value: Variant in [{"a": true}, {"a": 1.0}, [null], {1: 2}, [[{"a": [2.5]}]]]:
 		t.equal(StateHash.of(value), StateHash.UNHASHABLE, "%s has no hash" % [value])
 	t.ok("cannot be hashed" in Replay.save(FILE, {"a": 1.0}, {}, []), "nor a replay")
+	# Two unhashable things must not pass for equal.
+	FileAccess.open(FILE, FileAccess.WRITE).store_string(
+			"{\"version\": 1, \"data_hash\": -1, \"start\": {}, \"inputs\": []}")
+	t.ok("cannot be hashed" in Replay.load_file(FILE, {"a": 1.0}).error, "nor one loaded")
+	DirAccess.remove_absolute(FILE)
+	t.ok(_hashes.min() >= 0, "every state of the clean match had a hash")

@@ -40,7 +40,10 @@ static func load_file(path: String, rules: Dictionary) -> Dictionary:
 		return _refuse(path + ": not a replay file")
 	if typeof(data.version) != TYPE_INT or data.version != VERSION:
 		return _refuse("%s: replay version %s, this game reads %d" % [path, str(data.version), VERSION])
-	if typeof(data.data_hash) != TYPE_INT or data.data_hash != StateHash.of(rules):
+	var data_hash: int = StateHash.of(rules)
+	if data_hash == StateHash.UNHASHABLE:
+		return _refuse(path + ": the game data cannot be hashed")
+	if typeof(data.data_hash) != TYPE_INT or data.data_hash != data_hash:
 		return _refuse(path + ": recorded with different game data")
 	if not StartShape.matches(data.start, Match.new_state(rules)) or not _are_word_pairs(data.inputs):
 		return _refuse(path + ": damaged start state or inputs")

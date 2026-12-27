@@ -18,6 +18,7 @@ func run(t: Check) -> void:
 	_edge(t)
 	_both_pinned(t)
 	_listing_order(t)
+	_slide_order(t)
 	_view(t)
 	_latched(t)
 	_view_keeps_its_way(t)
@@ -91,6 +92,20 @@ func _listing_order(t: Check) -> void:
 			t.ok(_radius_squared(0) <= RIM * RIM and _radius_squared(1) <= RIM * RIM,
 					"%s ends inside" % [case])
 		t.equal(results[1], results[0], "%s does not depend on who is listed first" % [case])
+
+
+# The slide alone, with both on one line from the center and no earlier offset.
+func _slide_order(t: Check) -> void:
+	var results: Array = []
+	for swapped: bool in [false, true]:
+		k.reset()
+		k.place(0, RIM, 0)
+		k.place(1, RIM - 50, 0)
+		var order: Array = [k.fighter(1), k.fighter(0)] if swapped else [k.fighter(0), k.fighter(1)]
+		Bodies._slide(order[0], order[1], 7000, RIM, 0, 0)
+		results.append([k.fighter(0).x, k.fighter(0).z, k.fighter(1).x, k.fighter(1).z])
+		t.ok(_gap_squared() >= 7000 * 7000, "the slide separates them")
+	t.equal(results[1], results[0], "and does not depend on who is listed first")
 
 
 func _view(t: Check) -> void:
