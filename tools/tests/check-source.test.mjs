@@ -56,6 +56,24 @@ test('accepts our own helpers, integer built-ins and comments around preload', (
   for (const source of good) assert.deepEqual(sim(source), [], source);
 });
 
+test('rejects engine lookups and color arrays', () => {
+  for (const source of ['var a := ClassDB.class_exists("Node")', 'var a: PackedColorArray', 'var a := PackedColorArray()']) {
+    assert.notDeepEqual(sim(source), [], source);
+  }
+});
+
+test('reads backslash escapes inside triple-quoted strings', () => {
+  // An escaped quote does not end the string, so what follows is still text.
+  for (const q of ['"', "'"]) {
+    const three = q.repeat(3);
+    const text = `var s := ${three}a \\${three} Time sin(1) ${three}`;
+    assert.deepEqual(sim(text), [], text);
+    // An escaped backslash does not protect the closing quotes: code follows.
+    const after = `var s := ${three}a \\\\${three}\nvar t := Time.get_ticks_msec()`;
+    assert.match(sim(after)[0], /:2: engine service/, after);
+  }
+});
+
 test('limits script length', () => {
   const lines = count => new Map([['tools/a.mjs', '//\n'.repeat(count)]]);
   assert.deepEqual(checkFiles(lines(MAX_LINES)), []);
