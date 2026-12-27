@@ -155,7 +155,7 @@ func _start_states(t: Check) -> void:
 	for i: int in damage.size():
 		var broken: Dictionary = middle.duplicate(true)
 		damage[i].call(broken)
-		Replay.save(FILE, k.rules, broken, [])
+		t.equal(Replay.save(FILE, k.rules, broken, []), "", "damaged start %d is saved" % i)
 		t.ok("damaged" in Replay.load_file(FILE, k.rules).error, "damaged start %d is refused" % i)
 	DirAccess.remove_absolute(FILE)
 

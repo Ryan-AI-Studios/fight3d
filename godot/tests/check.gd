@@ -35,8 +35,11 @@ static func same(a: Variant, b: Variant) -> bool:
 	if a is Dictionary:
 		if a.size() != b.size():
 			return false
+		var keys: Array = b.keys()
 		for key: Variant in a:
-			if not b.has(key) or not same(a[key], b[key]):
+			# A dictionary finds a String under a StringName, so compare the types too.
+			var at: int = keys.find(key)
+			if at < 0 or typeof(keys[at]) != typeof(key) or not same(a[key], b[key]):
 				return false
 		return true
 	return a == b

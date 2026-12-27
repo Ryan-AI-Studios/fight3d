@@ -60,3 +60,7 @@ func _strict(t: Check) -> void:
 	t.ok(not Check.same(5.0, 5) and not Check.same([5.0], [5]) and not Check.same({"a": [5.0]}, {"a": [5]}),
 			"a decimal never counts as the whole number")
 	t.ok(Check.same({"a": [5]}, {"a": [5]}), "equal whole numbers do")
+	t.ok(not Check.same({"a": 5}, {&"a": 5}), "a String key is not a StringName key")
+	for name: String in ["../arena", "a b", "", "itsuki/x", "a.b"]:
+		var error: String = Loader.load_rules([name]).error
+		t.ok("fighter name" in error, "name \"%s\" gave \"%s\"" % [name, error])

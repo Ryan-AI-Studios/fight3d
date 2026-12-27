@@ -16,11 +16,13 @@ static func save(path: String, rules: Dictionary, start: Dictionary, inputs: Arr
 	var data_hash: int = StateHash.of(rules)
 	if data_hash == StateHash.UNHASHABLE:
 		return path + ": the game data cannot be hashed"
+	# Built before the file is opened, so a failure cannot leave an empty file.
+	var text: String = JSON.stringify({"version": VERSION, "data_hash": data_hash,
+			"start": start, "inputs": inputs})
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return "%s: cannot write (%s)" % [path, error_string(FileAccess.get_open_error())]
-	var stored: bool = file.store_string(JSON.stringify({"version": VERSION, "data_hash": data_hash,
-			"start": start, "inputs": inputs}))
+	var stored: bool = file.store_string(text)
 	file.flush()
 	if not stored or file.get_error() != OK:
 		return "%s: write failed (%s)" % [path, error_string(file.get_error())]

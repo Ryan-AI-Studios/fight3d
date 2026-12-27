@@ -18,6 +18,7 @@ func run(t: Check) -> void:
 	_presses_during_a_step(t)
 	_turning(t)
 	_freeze(t)
+	_quarter_turn(t)
 
 
 func _length(player: int) -> int:
@@ -161,3 +162,15 @@ func _freeze(t: Check) -> void:
 	t.equal(k.fighter(0).presses.size(), 1, "a press during a freeze is remembered")
 	k.hold(Kit.R)
 	t.equal(k.fighter(0).action, "run", "a direction held out of a freeze")
+
+
+# A line that jumps exactly a quarter turn must still turn the camera to it.
+func _quarter_turn(t: Check) -> void:
+	for owed: int in [0, 100, -100]:
+		k.reset()
+		k.state.view_turn = owed
+		k.place(0, 0, -15000)
+		k.place(1, 0, 15000)
+		k.hold(0, 0, 40)
+		var left: int = absi(Fx.angle_diff(k.state.view, 1024)) % 2048
+		t.ok(mini(left, 2048 - left) <= 2, "the view reaches a line a quarter turn away, owing %d" % owed)

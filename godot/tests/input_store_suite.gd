@@ -30,6 +30,11 @@ func _rebinding(t: Check) -> void:
 	t.equal(profile.assign("pad", "horizontal", ["btn:3"], true, false), PackedStringArray(), "keep both")
 	t.equal(profile.layouts["pad"]["vertical"], [["btn:3"]], "the other keeps it")
 	t.equal(profile.assign("pad", "up", ["btn:4"], false, false), PackedStringArray(), "second binding")
+	var before: Dictionary = profile.layouts.duplicate(true)
+	for bad: Array in [["pad", ["key:65"]], ["kb_solo", ["btn:3"]], ["pad", ["nonsense"]]]:
+		t.equal(profile.assign(bad[0], "up", bad[1], false, false), PackedStringArray(["up"]),
+				"refused for %s: %s" % bad)
+	t.equal(profile.layouts, before, "and nothing changed")
 	t.equal((profile.layouts["pad"]["up"] as Array).size(), 4, "added")
 	t.equal(profile.assign("pad", "kick", ["ls:up"], true, true), PackedStringArray(),
 			"taking one of several is allowed")

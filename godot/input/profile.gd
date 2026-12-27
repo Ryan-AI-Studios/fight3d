@@ -42,10 +42,14 @@ func conflicts(layout: String, action: String, binding: Array) -> PackedStringAr
 # Gives an action a binding. replace drops its old ones. take removes the
 # inputs from other actions. Returns the required actions this would leave
 # with nothing, or the action itself for a binding that is not one input or two
-# different ones: when anything is returned, nothing is changed.
+# different ones valid for the layout: when anything is returned, nothing changes.
 func assign(layout: String, action: String, binding: Array, replace: bool, take: bool) -> PackedStringArray:
 	if binding.size() < 1 or binding.size() > 2 or (binding.size() == 2 and binding[0] == binding[1]):
 		return PackedStringArray([action])
+	var kind: String = "pad" if layout == "pad" else "key"
+	for id: String in binding:
+		if not Codes.is_valid(id, kind):
+			return PackedStringArray([action])
 	var next: Dictionary = (layouts[layout] as Dictionary).duplicate(true)
 	if take:
 		for other: String in Actions.ALL:

@@ -22,6 +22,9 @@ static func load_rules(names: Array[String] = ["itsuki", "shihou"],
 	var movement_schema: Dictionary = {"step_units": TYPE_ARRAY}
 	for field: String in MOVEMENT:
 		movement_schema[field] = TYPE_INT
+	for name: String in names:
+		if not _plain_name(name):
+			return {"rules": {}, "error": "bad fighter name \"%s\"" % name}
 	var rules: Dictionary = {"fighters": []}
 	var files: Array = [["arena", folder + "/arena.json", ARENA],
 			["movement", folder + "/movement.json", movement_schema]]
@@ -40,6 +43,17 @@ static func load_rules(names: Array[String] = ["itsuki", "shihou"],
 			rules[entry[0]] = read.value
 	var error: String = check_rules(rules)
 	return {"rules": rules if error == "" else {}, "error": error}
+
+
+# Letters, digits, dash and underscore only, so a name cannot leave the folder.
+static func _plain_name(name: String) -> bool:
+	const ALLOWED: String = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+	if name.is_empty():
+		return false
+	for letter: String in name:
+		if not ALLOWED.contains(letter):
+			return false
+	return true
 
 
 ## Parses one file and checks that it has exactly the fields of the schema.
