@@ -33,7 +33,7 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 	var velocity: Array[int] = [0, 0]
 	if distance != 0:
 		var toward: int = angle_to(fighter, opponent)
-		velocity = Fx.rotate(distance, 0, Intent.heading(held, toward, fighter.side))
+		velocity = Fx.rotate(distance, 0, Intent.heading(held, toward, fighter.up_side))
 	fighter.vx = velocity[0]
 	fighter.vy = height - int(fighter.y)
 	fighter.vz = velocity[1]

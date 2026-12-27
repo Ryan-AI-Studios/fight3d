@@ -36,7 +36,8 @@ func _record(t: Check) -> void:
 	t.ok(_events.size() > 100, "the clean match made %d events" % _events.size())
 
 
-# Every input of player 2, and some of player 1, arrives 4 to 7 ticks late.
+# Every input of player 2, and some of player 1, arrives late, so that each
+# correction replays 4 to 8 ticks: the whole history at the most.
 func _late(t: Check) -> void:
 	k.seed_with(77)
 	var session := Session.new(k.rules)
@@ -52,7 +53,7 @@ func _late(t: Check) -> void:
 			var given: Array = [Session.UNKNOWN if late_first else int(_words[tick][0]), Session.UNKNOWN]
 			for player: int in 2:
 				if given[player] == Session.UNKNOWN:
-					var when: int = tick + 4 + k.next(4)
+					var when: int = tick + 3 + k.next(5)
 					due.get_or_add(when, []).append([tick, player])
 			session.advance(given)
 			refused += int(session.state.tick != tick + 1)
@@ -77,7 +78,7 @@ func _late(t: Check) -> void:
 				bad_states += int(StateHash.of(frame.state) != _hashes[at])
 	t.equal(refused, 0, "advances and corrections that did not happen as asked")
 	t.ok(wrong > 100, "%d predictions were wrong" % wrong)
-	t.ok(depths.min() >= 4 and depths.max() == 8,
+	t.ok(depths.min() == 4 and depths.max() == 8,
 			"rewinds replayed %d to %d ticks" % [depths.min(), depths.max()])
 	t.equal([session.state.tick, session.confirmed_tick], [TICKS, TICKS], "every tick was reached")
 	t.equal(bad_states, 0, "confirmed states that differ from the clean run")

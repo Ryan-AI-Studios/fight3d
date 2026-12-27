@@ -23,6 +23,6 @@ func frame(first: Vector3, second: Vector3, view: float) -> void:
 	var apart: float = Vector2(first.x - second.x, first.z - second.z).length()
 	var distance: float = maxf(NEAREST, (apart + MARGIN) * 0.5 / half_width)
 	var target: Vector3 = (first + second) * 0.5
-	target.y = 0.95 + maxf(first.y, second.y) * 0.3
+	target.y = 0.95 + maxf(first.y, second.y) * 0.5
 	position = target - into_screen * distance + Vector3.UP * (distance * 0.2)
 	look_at(target)

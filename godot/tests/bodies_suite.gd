@@ -20,6 +20,7 @@ func run(t: Check) -> void:
 	_view(t)
 	_latched(t)
 	_view_keeps_its_way(t)
+	_tapped_sidestep(t)
 
 
 func _gap_squared() -> int:
@@ -77,7 +78,7 @@ func _view(t: Check) -> void:
 	k.place(0, -1000, -15000)
 	k.place(1, 1000, 15000)
 	k.hold(0)
-	t.equal(absi(((k.state.view + 2048) & 4095) - 2048), 46, "the view turns 4 degrees a tick")
+	t.equal(absi(((k.state.view + 2048) & 4095) - 2048), 68, "the view turns 6 degrees a tick")
 	k.hold(0, 0, 30)
 	var line: int = Fx.angle_of(2000, 30000)
 	t.ok(k.state.view == line or k.state.view == line + 2048, "and ends along the line")
@@ -88,6 +89,21 @@ func _view(t: Check) -> void:
 	t.equal(k.state.view, 0, "fighters who have passed do not turn the view round")
 	k.hold(Kit.R)
 	t.equal([k.fighter(0).side, k.fighter(0).held], [-1, Intent.AWAY], "the sides have swapped")
+
+
+# The line moves past a quarter turn from a still view in the middle of a step.
+func _tapped_sidestep(t: Check) -> void:
+	var slow := Kit.new()
+	slow.rules.movement.view_turn_rate = 0
+	slow.state.view = 4096 - 1000
+	slow.hold(Kit.U)
+	var reversed: int = 0
+	for tick: int in 15:
+		var before: int = slow.fighter(0).z
+		slow.hold(0)
+		reversed += int(slow.fighter(0).z >= before)
+	t.ok(slow.fighter(0).side == -1, "the sides read differently by the end of the step")
+	t.equal(reversed, 0, "a tapped step keeps going the same way")
 
 
 # Fighters circling each other faster than the view can turn.
@@ -120,6 +136,7 @@ func _latched(t: Check) -> void:
 	t.ok(k.fighter(0).vx < 0, "and still goes to the opponent")
 	k.hold(Kit.R | Kit.U)
 	t.equal(k.fighter(0).held, Intent.TOWARD | Intent.UP, "adding up keeps the latch")
+	t.ok(k.fighter(0).vz < 0, "and up still goes into the screen")
 	k.hold(0)
 	k.hold(Kit.R)
 	t.equal(k.fighter(0).held, Intent.AWAY, "a fresh press reads the screen again")

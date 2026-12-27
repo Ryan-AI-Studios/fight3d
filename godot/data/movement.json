@@ -14,7 +14,7 @@
   "run_side_speed": 733,
   "run_away_speed": 567,
   "turn_rate": 125,
-  "view_turn_rate": 46,
+  "view_turn_rate": 68,
   "takeoff_ticks": 4,
   "air_ticks": 24,
   "land_ticks": 4,

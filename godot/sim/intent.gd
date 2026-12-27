@@ -14,8 +14,10 @@ const DIRECTIONS: int = TOWARD | AWAY | UP | DOWN
 
 
 ## Reads one input for a fighter. Returns what was newly pressed this tick.
-## The side is latched while a direction is held, so a turning view cannot
-## flip a held run. It is read again for a new left or right, or from neutral.
+## side says which way left and right mean, and is latched while a direction is
+## held, so a turning view cannot flip a held run. It is read again for a new
+## left or right, or from neutral. up_side says which way round the opponent up
+## goes. It is read only when up or down is pressed, so a step keeps its way.
 static func read(fighter: Dictionary, opponent: Dictionary, view: int, raw: int) -> Dictionary:
 	var word: int = InputWord.clean(raw)
 	var before: int = fighter.word
@@ -23,6 +25,9 @@ static func read(fighter: Dictionary, opponent: Dictionary, view: int, raw: int)
 	var changed: bool = sideways != 0 and sideways != before & (InputWord.LEFT | InputWord.RIGHT)
 	if changed or word & InputWord.DIRECTIONS == 0:
 		fighter.side = side_of(fighter, opponent, view)
+	var vertical: int = word & (InputWord.UP | InputWord.DOWN)
+	if vertical != 0 and vertical != before & (InputWord.UP | InputWord.DOWN):
+		fighter.up_side = side_of(fighter, opponent, view)
 	var side: int = fighter.side
 	var held: int = relative(word, side)
 	var pressed: int = held & ~int(fighter.held)
@@ -59,9 +64,9 @@ static func relative(word: int, side: int) -> int:
 	return held
 
 
-## World heading of a held direction. Up is into the screen.
+## World heading of a held direction. Up was into the screen when pressed.
 ## toward_angle is the heading from the fighter to the opponent.
-static func heading(held: int, toward_angle: int, side: int) -> int:
+static func heading(held: int, toward_angle: int, up_side: int) -> int:
 	var x: int = int(held & TOWARD != 0) - int(held & AWAY != 0)
 	var z: int = int(held & UP != 0) - int(held & DOWN != 0)
 	var eighth: int = Fx.QUARTER_TURN >> 1
@@ -72,4 +77,4 @@ static func heading(held: int, toward_angle: int, side: int) -> int:
 		turn = z * eighth
 	else:
 		turn = Fx.HALF_TURN if z == 0 else z * (Fx.HALF_TURN - eighth)
-	return (toward_angle - side * turn) & Fx.MASK
+	return (toward_angle - up_side * turn) & Fx.MASK

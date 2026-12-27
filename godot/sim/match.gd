@@ -37,6 +37,7 @@ static func _fighter(rules: Dictionary, x: int, side: int) -> Dictionary:
 		"vx": 0, "vy": 0, "vz": 0,
 		"facing": 0 if side > 0 else Fx.HALF_TURN,
 		"side": side,
+		"up_side": side,
 		"action": Actions.IDLE,
 		"action_tick": 1,
 		"health": int(rules.movement.max_health),

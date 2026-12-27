@@ -6,7 +6,7 @@ const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const StateHash := preload("res://session/state_hash.gd")
 
-const EXPECTED: int = 2212275481
+const EXPECTED: int = 559239588
 const TICKS: int = 6000
 ## Opening as [player 1, player 2, ticks]: into each other, back to the edge, round
 ## it in opposite senses, then guard, duck and jumps.
