@@ -10,6 +10,7 @@ const Hud := preload("res://ui/fight_hud.gd")
 const HubNode := preload("res://input/hub_node.gd")
 const Hub := preload("res://input/hub.gd")
 const Intent := preload("res://sim/intent.gd")
+const InputWord := preload("res://sim/input_word.gd")
 
 const CONTROLS: PackedScene = preload("res://ui/controls_screen.tscn")
 const ControlsScreen := preload("res://ui/controls_screen.gd")
@@ -26,6 +27,9 @@ var hud: Hud
 var advantage := Advantage.new()
 var _older: Dictionary
 var _controls_layer: CanvasLayer
+## Attack buttons per player that are ignored until let go, so that the press
+## which closed the controls does not also attack.
+var _swallowed: Array[int] = [0, 0]
 
 
 func _ready() -> void:
@@ -86,7 +90,11 @@ func _words() -> Array:
 	var toward_right: Array[bool] = []
 	for i: int in 2:
 		toward_right.append(Intent.side_of(state.fighters[i], state.fighters[1 - i], state.view) > 0)
-	return hub_node.hub.sample(toward_right)
+	var words: Array[int] = hub_node.hub.sample(toward_right)
+	for i: int in 2:
+		_swallowed[i] &= words[i]
+		words[i] &= ~_swallowed[i]
+	return words
 
 
 func _process(_delta: float) -> void:
@@ -136,6 +144,10 @@ func close_controls() -> void:
 		return
 	_controls_layer.queue_free()
 	controls = null
+	var buttons: int = 0
+	for bit: int in InputWord.BUTTONS:
+		buttons |= bit
+	_swallowed = [buttons, buttons]
 	hub_node.set_process_input(true)
 	var router: Object = hub_node.hub.router
 	hub_node.hub.joining = router.devices.has(router.NONE)

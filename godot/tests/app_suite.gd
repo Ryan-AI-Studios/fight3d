@@ -142,4 +142,17 @@ func _keys(t: Check) -> void:
 	t.equal(scene.session.state.fighters[0].attack, "First Wind",
 			"player 1 joins with the keyboard and cuts")
 	t.equal(scene.session.state.fighters[1].attack, "", "player 2 has not joined")
+	# A button still down when the controls close does nothing until pressed anew.
+	scene.open_controls()
+	scene.close_controls()
+	for i: int in 40:
+		scene._physics_process(0.0)
+	t.equal(scene.session.state.fighters[0].attack, "", "a held button is ignored after closing")
+	press.pressed = false
+	scene.hub_node._input(press)
+	scene._physics_process(0.0)
+	press.pressed = true
+	scene.hub_node._input(press)
+	scene._physics_process(0.0)
+	t.equal(scene.session.state.fighters[0].attack, "First Wind", "until it is pressed again")
 	scene.free()

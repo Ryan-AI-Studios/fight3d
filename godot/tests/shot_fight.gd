@@ -14,6 +14,7 @@ const D: int = InputWord.DOWN
 
 var _scene: Node
 var _folder: String
+var _failures: int = 0
 
 
 func _initialize() -> void:
@@ -93,4 +94,72 @@ func _run() -> void:
 	await _save("8-debug-shapes")
 	_play(0, 0, 40)
 	await _save("9-debug-advantage")
-	quit()
+	await _menu_and_back()
+	print("Shot failures: %d" % _failures)
+	quit(1 if _failures > 0 else 0)
+
+
+# Opens and closes the controls with real events in a running scene.
+func _key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _button(index: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = index
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await physics_frame
+		await process_frame
+
+
+func _expect(passed: bool, what: String) -> void:
+	print(("ok   " if passed else "FAIL ") + what)
+	_failures += 0 if passed else 1
+
+
+func _menu_and_back() -> void:
+	await _reset(1.8)
+	_scene.set_physics_process(true)
+	# The test window may not have focus, which would rightly silence input.
+	_scene.hub_node.hub.set_focus(true)
+	_button(JOY_BUTTON_A, true)
+	_button(JOY_BUTTON_A, false)
+	await _frames(40)
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	await _frames(3)
+	_expect(_scene.controls != null, "Escape opens the controls")
+	await _save("10-controls-over-fight")
+	var tick: int = _scene.session.state.tick
+	await _frames(5)
+	_expect(_scene.session.state.tick == tick, "the fight waits")
+	_key(KEY_ESCAPE, true)
+	_key(KEY_ESCAPE, false)
+	await _frames(5)
+	_expect(_scene.controls == null and _scene.session.state.tick > tick,
+			"Escape closes them, they stay closed and the fight goes on")
+	_button(JOY_BUTTON_START, true)
+	_button(JOY_BUTTON_START, false)
+	await _frames(3)
+	_expect(_scene.controls != null, "Start opens them")
+	# B goes back, and is also Kick: it must not kick on the way out.
+	_button(JOY_BUTTON_B, true)
+	await _frames(5)
+	_expect(_scene.controls == null, "B closes them")
+	_expect(_scene.session.state.fighters[0].attack == "", "and does not kick while held")
+	_button(JOY_BUTTON_B, false)
+	await _frames(3)
+	_button(JOY_BUTTON_B, true)
+	await _frames(2)
+	_expect(_scene.session.state.fighters[0].attack == "Heel", "a new press does")
+	_button(JOY_BUTTON_B, false)
