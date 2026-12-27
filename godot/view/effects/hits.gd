@@ -1,0 +1,155 @@
+# What each kind of contact looks like. Every hit is layered in time: a hard
+# first frame, the shape opening, streaks leaving, then a soft end.
+extends RefCounted
+
+const Look := preload("res://view/effects/look.gd")
+const Spec := preload("res://view/effects/spec.gd")
+const Layers := preload("res://view/effects/layers.gd")
+
+var layers: Layers
+var spark_share: float = 1.0
+## Below 1 when the reduced-flash setting is on or the flash budget is spent.
+var heat: float = 1.0
+## False when this contact may not flash white.
+var glare: bool = true
+## Screen angle of the event's direction, set before each play.
+var lean: float = 0.0
+var _seed: float = 0.0
+
+
+func _init(target: Layers) -> void:
+	layers = target
+
+
+func _next_seed() -> float:
+	_seed = fposmod(_seed + 0.3819, 7.0)
+	return _seed
+
+
+func _flash(s: Spec, size: float, life: float, color: Color, delay: float = 0.0, turn: float = 0.0) -> void:
+	layers.spawn("flash", s.at, life, delay, {"color": color, "size": Vector2.ONE * size,
+			"shape": s.style, "seed": _next_seed(), "power": heat, "turn": turn, "white": 1.0 if glare else 0.0})
+
+
+func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, spread: float,
+		amount: float, extra: Dictionary = {}) -> void:
+	var values: Dictionary = {"color": color, "reach": reach, "aim": aim, "spread": spread,
+			"fraction": spark_share * amount, "power": heat, "weight": 1.0, "gravity": 1.0,
+			"motes": 0.0, "thickness": [0.032, 0.034, 0.038][s.style]}
+	values.merge(extra, true)
+	layers.spawn("sparks", s.at, life, 0.02, values)
+
+
+func _ring(s: Spec, color: Color, size: float, life: float, delay: float, thickness: float,
+		style: int, flat: bool = false, at: Vector3 = Vector3.INF) -> void:
+	layers.spawn("ring", s.at if at == Vector3.INF else at, life, delay, {"color": color,
+			"size": Vector2.ONE * size, "thickness": thickness, "style": style, "flat_ground": flat,
+			"seed": _next_seed(), "power": heat, "turn": 0.0, "lift": 0.3})
+
+
+func _cut(s: Spec, color: Color, length: float, width: float, turn: float, life: float,
+		delay: float = 0.0, bend: float = 0.0, brightness: float = 1.0) -> void:
+	layers.spawn("slash", s.at, life, delay, {"color": color, "size": Vector2(length, width),
+			"turn": turn, "bend": bend, "power": heat * brightness, "ink": [1.0, 0.0, 1.0][s.style]})
+
+
+## Flecks that suit the style: petals and ink drops, or torn chips.
+func _flecks(s: Spec, color: Color, reach: float, amount: float) -> void:
+	if s.style == Look.Style.DONGHUA:
+		var pale: Color = color.lerp(Color(0.85, 1.0, 0.7), 0.5)
+		_sparks(s, pale, 0.75, reach * 0.8, lean, 0.8, amount * 0.6,
+				{"motes": 1.0, "gravity": 0.35, "thickness": 0.022})
+	elif s.style == Look.Style.MANHWA:
+		_sparks(s, color.darkened(0.5), 0.5, reach, lean + 0.6, 1.0, amount * 0.5,
+				{"motes": 0.0, "gravity": 1.6, "thickness": 0.055, "power": 0.0})
+
+
+func hit(s: Spec) -> void:
+	var heavy: bool = s.strength >= 0.6
+	var scale: float = lerpf(0.75, 1.25, s.strength)
+	_flash(s, (2.1 if heavy else 1.35) * scale, 0.3 if heavy else 0.2, s.color, 0.0, lean)
+	_sparks(s, s.color, 0.42 if heavy else 0.28, 1.5 * scale if heavy else 0.85,
+			lean, 0.42, 1.0 if heavy else 0.55)
+	_flecks(s, s.color, 1.1 * scale, 1.0 if heavy else 0.5)
+	# The line of the blow, straight through the point of contact.
+	_cut(s, s.color, 2.4 * scale if heavy else 1.2, 0.13 if heavy else 0.08, lean, 0.18)
+	if heavy:
+		_ring(s, s.color, 2.3, 0.28, 0.035, 0.065, s.style)
+		_cut(s, s.color, 1.7, 0.09, lean + 1.45, 0.16)
+	layers.flare(s.at, s.color, 2.2 if heavy else 1.2, 0.18)
+
+
+## A blow that was stopped: it goes back the way it came, flat and dull.
+func block(s: Spec) -> void:
+	var back: float = lean + PI
+	var dull: Color = s.color.lerp(Color(0.55, 0.6, 0.7), 0.6)
+	_cut(s, dull, 1.25, 0.2, back + PI * 0.5, 0.24, 0.0, 0.55, 0.25)
+	_cut(s, dull, 0.95, 0.11, back + PI * 0.5, 0.2, 0.03, 0.8, 0.25)
+	_flash(s, 0.6, 0.13, dull)
+	_sparks(s, dull, 0.24, 0.7, back, 0.3, 0.3, {"power": heat * 0.4, "thickness": 0.03})
+
+
+## Counter Hit: a second, crossing cut arrives just after the first impact.
+func counter(s: Spec) -> void:
+	_flash(s, 2.3, 0.34, s.color, 0.0, lean)
+	_cut(s, s.color, 3.4, 0.24, lean + 0.75, 0.34, 0.05)
+	_cut(s, s.color, 3.4, 0.24, lean - 0.75, 0.34, 0.1)
+	_flash(s, 1.3, 0.2, s.color, 0.1, lean + 0.7)
+	_sparks(s, s.color, 0.5, 1.7, lean, 1.0, 1.0)
+	_flecks(s, s.color, 1.4, 1.0)
+	_ring(s, s.color, 3.0, 0.36, 0.1, 0.06, s.style)
+	layers.flare(s.at, s.color, 2.6, 0.24)
+
+
+## Gold, round and exact: unlike any hit, so a Deflect reads at a glance.
+func deflect(s: Spec) -> void:
+	var gold: Color = Look.DEFLECT_GOLD
+	_ring(s, gold, 2.4, 0.4, 0.0, 0.055, 0)
+	_ring(s, gold, 1.5, 0.3, 0.06, 0.04, 0)
+	_cut(s, gold, 2.8, 0.17, 0.0, 0.34)
+	_cut(s, gold, 2.0, 0.17, PI * 0.5, 0.34)
+	_cut(s, gold, 1.1, 0.09, PI * 0.25, 0.26, 0.04)
+	_cut(s, gold, 1.1, 0.09, -PI * 0.25, 0.26, 0.04)
+	_sparks(s, gold, 0.5, 1.4, 0.0, 1.0, 0.8, {"gravity": 0.2, "thickness": 0.022, "weight": 0.8})
+	layers.flare(s.at, gold, 1.4, 0.25)
+
+
+## The hit that sends someone up: everything drives skyward off a floor ring.
+func launch(s: Spec) -> void:
+	_flash(s, 2.0, 0.3, s.color, 0.0, lean)
+	for i: int in 4:
+		var side: float = (i - 1.5) * 0.24
+		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + Vector3(side, 0.0, 0.0),
+				0.3, 0.02 * i, {"color": s.color, "size": Vector2(2.3 - absf(side), 0.11),
+				"turn": PI * 0.5 - side * 0.35, "bend": 0.0, "power": heat, "ink": [1.0, 0.0, 1.0][s.style]})
+	_sparks(s, s.color, 0.55, 1.8, PI * 0.5, 0.2, 0.9)
+	_flecks(s, s.color, 1.2, 0.8)
+	var floor_at := Vector3(s.at.x, 0.0, s.at.z)
+	_ring(s, s.color, 3.2, 0.45, 0.0, 0.05, s.style, true, floor_at)
+	_dust(floor_at, 2.6, 0.6)
+	layers.flare(s.at, s.color, 2.2, 0.25)
+
+
+func _dust(at: Vector3, size: float, life: float) -> void:
+	layers.spawn("ring", at, life, 0.0, {"color": Color(0.55, 0.5, 0.45), "size": Vector2.ONE * size,
+			"style": 3, "flat_ground": true, "seed": _next_seed(), "power": 0.0, "thickness": 0.1})
+	# A standing bank reads from the side-on camera, where the floor ring is thin.
+	var tall: float = size * 0.34
+	layers.spawn("ring", at + Vector3(0.0, tall * 0.5, 0.0), life, 0.0, {"color": Color(0.6, 0.54, 0.48),
+			"size": Vector2(size * 1.05, tall), "style": 4, "flat_ground": false, "seed": _next_seed(),
+			"power": 0.0, "turn": 0.0, "thickness": 0.1})
+
+
+func knockdown(s: Spec) -> void:
+	var at := Vector3(s.at.x, 0.0, s.at.z)
+	_dust(at, 3.4, 0.8)
+	layers.spawn("ring", at, 0.4, 0.0, {"color": Color(0.46, 0.43, 0.4), "size": Vector2.ONE * 3.6,
+			"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
+			"turn": 0.0, "lift": 0.0})
+	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
+			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": spark_share * 0.7, "power": 0.0,
+			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028})
+
+
+func land(s: Spec) -> void:
+	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45)

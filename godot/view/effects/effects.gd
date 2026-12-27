@@ -1,0 +1,227 @@
+# The one way in. Hand every event to play(); call attach_blade() once per
+# fighter so swings can follow the weapon. Effects only read: they never change
+# the fight.
+#
+# Event: {kind, id?, position, direction, strength 0..1, style, color, who?,
+# duration?, length?, speed?}. Unknown kinds are ignored.
+extends Node3D
+
+const Look := preload("res://view/effects/look.gd")
+const Spec := preload("res://view/effects/spec.gd")
+const Layers := preload("res://view/effects/layers.gd")
+const Hits := preload("res://view/effects/hits.gd")
+const Trail := preload("res://view/effects/trail.gd")
+const Energy := preload("res://view/effects/energy.gd")
+const ScreenPass := preload("res://view/effects/screen.gd")
+
+const TRAILS: int = 6
+const REMEMBERED: int = 256
+const KINDS: Array[String] = ["swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
+		"land", "projectile", "beam", "ultimate_start", "ultimate_end", "charge", "aura_start",
+		"aura_end"]
+
+## Contacts big enough to count as a brightness flash. Only so many a second
+## may be white; the rest keep their shape in the signature color.
+const BRIGHT: Array[String] = ["counter", "deflect", "launch", "ultimate_start"]
+
+## Set false to drive advance() yourself, as the tests and pictures do.
+var automatic: bool = true
+var quality: int = Look.Quality.HIGH
+var reduced_flash: bool = false
+var layers: Layers
+var energy: Energy
+var screen: ScreenPass
+var hits: Hits
+var _trails: Array[Trail] = []
+var _next_trail: int = 0
+var _blades: Dictionary = {}
+var _seen: Dictionary = {}
+var _order: Array[String] = []
+var _clock: float = 0.0
+
+
+func _init() -> void:
+	layers = Layers.new()
+	energy = Energy.new()
+	screen = ScreenPass.new()
+	hits = Hits.new(layers)
+	add_child(screen)
+	add_child(layers)
+	add_child(energy)
+	for i: int in TRAILS:
+		var trail := Trail.new()
+		_trails.append(trail)
+		add_child(trail.node)
+	energy.on_fire = _beam_fired
+	set_quality(Look.Quality.HIGH)
+
+
+func set_quality(level: int) -> void:
+	quality = clampi(level, Look.Quality.LOW, Look.Quality.HIGH)
+	hits.spark_share = Look.SPARKS[quality]
+	layers.lights_allowed = Look.LIGHTS[quality]
+	screen.ripple_allowed = Look.RIPPLE[quality]
+
+
+func set_reduced_flash(on: bool) -> void:
+	reduced_flash = on
+	screen.reduced = on
+
+
+func attach_blade(who: int, inner: Node3D, outer: Node3D) -> void:
+	_blades[who] = [inner, outer]
+
+
+## True when the event did something. A repeated id is a replayed tick, so it
+## stays quiet.
+func play(event: Dictionary) -> bool:
+	var s: Spec = Spec.read(event)
+	if not KINDS.has(s.kind):
+		return false
+	if event.has("id") and not _first_time("%s/%s/%d" % [event.id, s.kind, s.who]):
+		return false
+	var camera: Camera3D = _camera()
+	hits.lean = _screen_angle(camera, s.direction)
+	var big: bool = BRIGHT.has(s.kind) or (s.kind == "hit" and s.strength >= 0.6)
+	_glare(not big or screen.bright())
+	if s.kind == "hit" and not big:
+		hits.glare = not reduced_flash
+	match s.kind:
+		"swing":
+			_swing(s)
+		"hit":
+			hits.hit(s)
+			if s.strength >= 0.6:
+				_heavy(s, 1.0, 0.04)
+		"block":
+			hits.block(s)
+		"counter":
+			hits.counter(s)
+			_heavy(s, 1.0, 0.055)
+			if hits.glare:
+				screen.flash(Color(0.01, 0.01, 0.03), 0.55)
+		"deflect":
+			hits.deflect(s)
+			screen.ripple(s.at, 0.8)
+			screen.shake(0.025)
+		"launch":
+			hits.launch(s)
+			_heavy(s, 0.9, 0.05)
+		"knockdown":
+			hits.knockdown(s)
+			screen.shake(0.05)
+		"land":
+			hits.land(s)
+		"projectile":
+			energy.projectile(s, hits.heat)
+		"beam":
+			energy.beam(s, hits.heat, true)
+		"charge":
+			energy.beam(s, hits.heat, false)
+		"aura_start":
+			energy.aura(s, hits.heat)
+		"aura_end":
+			energy.end_aura(s.who)
+		"ultimate_start":
+			_ultimate(s)
+		"ultimate_end":
+			screen.set_drain(false, s.color)
+	return true
+
+
+## Sets how bright the next layers are.
+func _glare(allowed: bool) -> void:
+	hits.glare = allowed and not reduced_flash
+	hits.heat = 1.0 if hits.glare else (0.35 if reduced_flash else 0.1)
+
+
+func _heavy(s: Spec, ripple: float, shake: float) -> void:
+	screen.ripple(s.at, ripple)
+	screen.shake(shake)
+
+
+func _swing(s: Spec) -> void:
+	var trail: Trail = _trails[_next_trail]
+	_next_trail = (_next_trail + 1) % TRAILS
+	trail.start(s.who, _blades.get(s.who, []), s.at, s.direction,
+			s.duration if s.duration > 0.0 else 0.12, s.style, s.color, hits.heat,
+			fposmod(_next_trail * 0.37, 1.0))
+
+
+func _beam_fired(s: Spec) -> void:
+	hits.lean = _screen_angle(_camera(), s.direction)
+	_glare(screen.bright())
+	layers.spawn("ring", s.at, 0.3, 0.0, {"color": s.color, "size": Vector2.ONE * 2.2,
+			"thickness": 0.07, "style": s.style, "flat_ground": false, "seed": 0.4, "power": hits.heat,
+			"turn": 0.0})
+	layers.flare(s.at, s.color, 2.6, 0.5)
+	_heavy(s, 0.8, 0.045)
+
+
+func _ultimate(s: Spec) -> void:
+	screen.set_drain(true, s.color)
+	if hits.glare:
+		screen.flash(Color(0.0, 0.0, 0.01), 0.8)
+	var chest: Vector3 = s.at
+	# All of this stands behind the fighter: the start of an attack stays visible.
+	layers.spawn("back_flash", chest, 0.6, 0.05, {"color": s.color, "size": Vector2.ONE * 4.2,
+			"shape": s.style, "seed": 2.0, "power": hits.heat * 0.6, "turn": 0.0, "lift": -0.6})
+	layers.spawn("back_slash", chest, 0.65, 0.08, {"color": s.color, "size": Vector2(7.0, 0.55),
+			"turn": PI * 0.5, "bend": 0.0, "power": hits.heat * 0.6, "ink": 1.0, "lift": -0.7})
+	for i: int in 2:
+		layers.spawn("ring", chest, 0.55 + 0.15 * i, 0.12 + i * 0.16, {"color": s.color,
+				"size": Vector2.ONE * (4.2 + i * 1.6), "thickness": 0.05, "style": 2 if i == 0 else s.style,
+				"flat_ground": false, "seed": 0.3 + 0.4 * i, "power": hits.heat * 0.6, "turn": 0.0,
+				"lift": -0.6})
+	layers.flare(chest, s.color, 2.5, 0.7)
+
+
+func _first_time(key: String) -> bool:
+	if _seen.has(key):
+		return false
+	_seen[key] = true
+	_order.append(key)
+	if _order.size() > REMEMBERED:
+		_seen.erase(_order.pop_front())
+	return true
+
+
+func _camera() -> Camera3D:
+	return get_viewport().get_camera_3d() if is_inside_tree() else null
+
+
+## The way a world direction points on screen; right is 0, up is a quarter turn.
+func _screen_angle(camera: Camera3D, direction: Vector3) -> float:
+	var local: Vector3 = direction
+	if camera != null:
+		local = camera.global_basis.inverse() * direction
+	return atan2(local.y, local.x) if Vector2(local.x, local.y).length() > 0.05 else 0.0
+
+
+func shake_offset() -> Vector2:
+	return screen.shake_offset()
+
+
+func _process(delta: float) -> void:
+	if automatic:
+		advance(delta)
+
+
+func advance(delta: float) -> void:
+	_clock += delta
+	var camera: Camera3D = _camera()
+	layers.advance(delta)
+	if camera != null:
+		energy.aim_projectiles(camera)
+	energy.advance(delta)
+	for trail: Trail in _trails:
+		trail.advance(delta)
+	screen.advance(delta, camera)
+
+
+func clear() -> void:
+	layers.clear()
+	energy.clear()
+	screen.clear()
+	for trail: Trail in _trails:
+		trail.stop()

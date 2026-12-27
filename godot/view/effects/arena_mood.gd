@@ -1,0 +1,91 @@
+# A calm arena so the fighters and their effects stand out: ink-wash sky and
+# ridges, haze, a stone court, one sun, and glow that only effects reach.
+extends Node3D
+
+const Meshes := preload("res://view/effects/meshes.gd")
+const Textures := preload("res://view/effects/textures.gd")
+const Look := preload("res://view/effects/look.gd")
+
+const SKY := preload("res://view/effects/shaders/sky.gdshader")
+const FLOOR := preload("res://view/effects/shaders/floor.gdshader")
+## Lit surfaces stay below this; only effect colors pass it.
+const GLOW_THRESHOLD: float = 1.15
+
+var environment: Environment
+var sun: DirectionalLight3D
+
+
+func build(radius: float = 9.0) -> void:
+	environment = Environment.new()
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = SKY
+	sky_material.set_shader_parameter("noise", Textures.noise())
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.56, 0.6, 0.72)
+	environment.ambient_light_energy = 0.7
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# Linear keeps a saturated signature color saturated; white is only ever
+	# what an effect paints white.
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_light_color = Color(0.15, 0.15, 0.17)
+	environment.fog_depth_begin = 9.0
+	environment.fog_depth_end = 34.0
+	environment.fog_sky_affect = 0.0
+	environment.glow_enabled = true
+	environment.glow_hdr_threshold = GLOW_THRESHOLD
+	environment.glow_hdr_scale = 1.2
+	environment.glow_bloom = 0.0
+	environment.glow_intensity = 0.42
+	environment.glow_strength = 1.0
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	add_child(world)
+	sun = DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.75, 0.55, 0.0)
+	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 30.0
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.6
+	add_child(sun)
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.height = 0.3
+	disc.radial_segments = 96
+	var stone := ShaderMaterial.new()
+	stone.shader = FLOOR
+	stone.set_shader_parameter("noise", Textures.noise())
+	stone.set_shader_parameter("radius", radius)
+	_add(disc, stone, Vector3(0.0, -0.15, 0.0))
+	var rim := TorusMesh.new()
+	rim.inner_radius = radius - 0.06
+	rim.outer_radius = radius + 0.18
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.16, 0.15, 0.15)
+	dark.roughness = 1.0
+	_add(rim, dark, Vector3(0.0, 0.04, 0.0))
+	set_quality(Look.Quality.HIGH)
+
+
+func _add(mesh: Mesh, material: Material, at: Vector3) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.position = at
+	add_child(node)
+
+
+func set_quality(level: int) -> void:
+	for i: int in 7:
+		environment.set_glow_level(i, 1.0 if (Look.GLOW_LEVELS[level] as Array).has(i) else 0.0)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level == Look.Quality.LOW \
+			else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

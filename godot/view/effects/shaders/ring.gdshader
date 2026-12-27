@@ -1,0 +1,106 @@
+// An expanding ring. style: 0 clean, 1 brush stroke, 2 torn, 3 ground dust
+// (ink puffs that never glow), 4 a standing bank of dust. flat_ground lies on the floor instead of facing.
+shader_type spatial;
+render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+
+#include "common.gdshaderinc"
+
+uniform vec4 color : source_color = vec4(0.1, 0.3, 1.0, 1.0);
+uniform vec2 size = vec2(1.0);
+uniform float turn = 0.0;
+uniform float age = 0.0;
+// Meters pulled toward the camera; negative puts a layer behind the fighter.
+uniform float lift = 0.3;
+uniform float seed = 1.0;
+uniform float power = 1.0;
+uniform float thickness = 0.1;
+uniform int style = 0;
+uniform bool flat_ground = false;
+
+void vertex() {
+	if (flat_ground) {
+		MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(size.x, 0.0, 0.0, 0.0), vec4(0.0, 0.0, -size.y, 0.0),
+				vec4(0.0, 1.0, 0.0, 0.0), vec4(MODEL_MATRIX[3].xyz + vec3(0.0, 0.02, 0.0), 1.0));
+	} else {
+		MODELVIEW_MATRIX = billboard(VIEW_MATRIX, INV_VIEW_MATRIX, MODEL_MATRIX, size, turn, lift);
+	}
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float r = length(p);
+	float angle = atan(p.y, p.x);
+	float grow = 1.0 - pow(1.0 - age, 3.0);
+	float fade = 1.0 - smoothstep(0.35, 1.0, age);
+	vec4 n = texture(noise, vec2(angle / PI2 * 3.0 + seed, r * 0.4 + seed));
+	float radius = mix(0.12, 0.88, grow);
+	float wide = thickness * mix(1.0, 0.18, age);
+	float soft = max(fwidth(r), 0.002);
+	vec4 out_color = vec4(0.0);
+	if (style == 3) {
+		vec4 puff = texture(noise, p * 0.9 + vec2(seed, -age * 0.25));
+		float band = smoothstep(radius - 0.42 * (1.0 - age * 0.3), radius - 0.05, r)
+				* (1.0 - smoothstep(radius - 0.05, radius + 0.08 + (puff.r - 0.5) * 0.3, r));
+		float cloud = smoothstep(0.34, 0.66, puff.r + (puff.b - 0.5) * 0.35 - age * 0.2);
+		vec3 dust = mix(color.rgb * 0.45, color.rgb, smoothstep(radius - 0.2, radius, r));
+		out_color = paint(out_color, dust, band * cloud * fade * 0.85);
+	} else if (style == 4) {
+		// Billows heaped along the floor, rolling outward and breaking up.
+		vec2 q = vec2(p.x, 1.0 - UV.y);
+		vec4 puff = texture(noise, vec2(q.x * 0.9 - sign(q.x) * age * 0.18 + seed, q.y * 0.45 - age * 0.3));
+		float away = abs(q.x);
+		float crest = (0.25 + 0.75 * abs(sin(q.x * 7.0 + seed * 4.0))) * (0.35 + 0.65 * grow)
+				* (1.0 - smoothstep(grow * 0.55, grow * 0.55 + 0.45, away));
+		float top = crest * 0.8 + (puff.r - 0.5) * 0.45;
+		float body = 1.0 - smoothstep(top - 0.02, top + 0.02, q.y);
+		body *= smoothstep(age * 0.75 - 0.12, age * 0.75 + 0.02, puff.r) * step(0.001, crest);
+		vec3 dust = mix(color.rgb * 0.45, color.rgb * 1.15, smoothstep(top - 0.3, top, q.y));
+		out_color = paint(out_color, color.rgb * 0.12, (1.0 - smoothstep(top + 0.02, top + 0.06, q.y)) * (1.0 - body)
+				* body * fade);
+		out_color = paint(out_color, dust, body * fade * 0.9 * smoothstep(0.0, 0.08, q.y));
+	} else {
+		float wobble = style == 1 ? (texture(noise, vec2(angle / PI2 + seed, seed)).r - 0.5) * 0.07 : 0.0;
+		float d = abs(r - radius - wobble);
+		float w = wide;
+		float breaks = 1.0;
+		if (style == 0 && thickness > 0.05) {
+			float piece = fract(angle / PI2 * 5.0 + seed);
+			w *= mix(1.0, smoothstep(0.0, 0.35, piece) * (1.0 - smoothstep(0.55, 0.95, piece)), smoothstep(0.1, 0.5, age));
+		}
+		if (style == 1) {
+			// One brush stroke: fat where it starts, dry where it ends.
+			float sweep = fract((angle + seed * PI2) / PI2 - age * 0.3);
+			w *= mix(1.9, 0.2, sweep);
+			float bristle = texture(noise, vec2(sweep * 0.3 + seed, (r - radius) * 3.5)).g;
+			breaks = smoothstep(0.34, 0.5, bristle + 0.42 - sweep * 0.55) * (1.0 - smoothstep(0.7, 0.85, sweep))
+					* smoothstep(0.0, 0.03, sweep);
+		}
+		float body = (1.0 - smoothstep(w - soft, w + soft, d)) * breaks;
+		if (style == 2) {
+			// Not a circle but a crown of inked speed lines flying outward.
+			float a = angle / PI2 * 44.0 + seed;
+			float id = floor(a);
+			float from = radius * (0.72 + hash(id) * 0.3);
+			float to = from + 0.1 + hash(id + 9.0) * 0.3 * (1.0 - age);
+			float along = clamp((r - from) / max(to - from, 0.001), 0.0, 1.0);
+			float half_width = (0.12 + 0.3 * hash(id + 4.0)) * sin(along * 3.14159) * (1.0 - age);
+			float across = abs(fract(a) - 0.5);
+			float soft_a = max(fwidth(angle / PI2 * 44.0), 0.02);
+			soft_a = min(soft_a, 0.2);
+			float in_line = step(from, r) * step(r, to) * step(0.35, hash(id + 2.0));
+			body = (1.0 - smoothstep(half_width - soft_a, half_width + soft_a, across)) * in_line;
+			float ink = (1.0 - smoothstep(half_width * 2.0 - soft_a, half_width * 2.0 + soft_a, across)) * in_line;
+			out_color = paint(out_color, vec3(0.004, 0.002, 0.008), ink * fade);
+			out_color = paint(out_color, color.rgb * (1.0 + power), body * fade);
+			out_color = paint(out_color, vec3(1.0) * (1.0 + power), body * fade * step(across, half_width * 0.4) * (1.0 - age));
+			body = 0.0;
+			d = 10.0;
+		}
+		out_color = paint(out_color, color.rgb * (1.0 + power), body * fade * (style == 1 ? 0.9 : 1.0));
+		float line = (1.0 - smoothstep(w * 0.25 - soft, w * 0.25 + soft, d)) * breaks * (style == 2 ? 0.0 : 1.0);
+		out_color = paint(out_color, vec3(1.0) * (1.0 + power), line * fade * (1.0 - age) * step(0.01, power));
+		out_color = light_add(out_color, color.rgb * power, exp(-d * 16.0) * fade * breaks * 0.18);
+	}
+	ALBEDO = out_color.rgb;
+	ALPHA = clamp(out_color.a, 0.0, 1.0);
+}

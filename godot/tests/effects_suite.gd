@@ -1,0 +1,169 @@
+# The rules effects must keep, checked without drawing anything: events are only
+# read, replayed ticks stay quiet, flashes are rationed and nothing is created
+# after loading.
+extends RefCounted
+
+const Effects := preload("res://view/effects/effects.gd")
+const Look := preload("res://view/effects/look.gd")
+const FlashBudget := preload("res://view/effects/flash_budget.gd")
+
+const FOLDER: String = "res://view/effects/"
+
+
+func run(t: RefCounted) -> void:
+	_files_load(t)
+	_events(t)
+	_replays(t)
+	_flashes(t)
+	_reduced(t)
+	_trails(t)
+	_pools(t)
+
+
+func _files_load(t: RefCounted) -> void:
+	var count: int = 0
+	for folder: String in [FOLDER, FOLDER + "shaders/"]:
+		for file_name: String in DirAccess.get_files_at(folder):
+			if file_name.get_extension() in ["gd", "gdshader", "tscn"]:
+				count += 1
+				t.ok(load(folder + file_name) != null, file_name + " loads")
+	t.ok(count >= 25, "effect files found")
+
+
+func _event(kind: String, extra: Dictionary = {}) -> Dictionary:
+	var result: Dictionary = {"kind": kind, "position": Vector3(0.0, 1.0, 0.0),
+			"direction": Vector3.RIGHT, "strength": 0.9, "style": "donghua", "color": Color(0.1, 0.8, 0.5)}
+	result.merge(extra, true)
+	return result
+
+
+func _events(t: RefCounted) -> void:
+	var effects := Effects.new()
+	for kind: String in Effects.KINDS:
+		var event: Dictionary = _event(kind)
+		var before: Dictionary = event.duplicate(true)
+		t.ok(effects.play(event), kind + " is played")
+		t.ok(event == before, kind + " leaves the event as it was")
+		t.ok(effects.play({"kind": kind}), kind + " plays with nothing but its kind")
+		t.ok(effects.play({"kind": kind, "position": 4, "direction": "up", "strength": [], "style": 99,
+				"color": null, "who": -3}), kind + " plays with wrong types")
+		effects.advance(0.05)
+	effects.clear()
+	for event: Dictionary in [{}, {"kind": "explode"}, {"kind": 7}, {"position": Vector3.ONE}]:
+		t.ok(not effects.play(event), "unknown event is ignored: %s" % event)
+	t.equal(effects.layers.active_count(), 0, "ignored events draw nothing")
+	effects.free()
+
+
+func _replays(t: RefCounted) -> void:
+	var effects := Effects.new()
+	t.ok(effects.play(_event("hit", {"id": 640})), "first time")
+	var drawn: int = effects.layers.active_count()
+	t.ok(drawn > 0, "a hit draws layers")
+	t.ok(not effects.play(_event("hit", {"id": 640})), "a replayed tick stays quiet")
+	t.equal(effects.layers.active_count(), drawn, "and adds nothing")
+	t.ok(effects.play(_event("block", {"id": 640})), "a corrected kind on the same id plays")
+	t.ok(effects.play(_event("hit", {"id": 641})), "the next id plays")
+	for i: int in Effects.REMEMBERED + 5:
+		effects.play(_event("land", {"id": 1000 + i}))
+	t.ok((effects.get("_seen") as Dictionary).size() <= Effects.REMEMBERED, "memory of ids is bounded")
+	effects.free()
+
+
+func _flashes(t: RefCounted) -> void:
+	var budget := FlashBudget.new()
+	var granted: PackedFloat64Array = []
+	for tick: int in 600:
+		if budget.take(tick / 60.0):
+			granted.append(tick / 60.0)
+	t.ok(granted.size() >= 10, "flashes are still allowed")
+	for start: float in granted:
+		var within: int = 0
+		for time: float in granted:
+			within += 1 if time >= start and time < start + 0.999 else 0
+		t.ok(within < 3, "under three full flashes in any second")
+	var effects := Effects.new()
+	var seen: int = 0
+	for tick: int in 120:
+		effects.play(_event("counter" if tick % 2 == 0 else "ultimate_start"))
+		effects.advance(1.0 / 60.0)
+		seen += 1 if effects.screen.get("_flash_age") <= 1.0 / 60.0 + 0.001 else 0
+	t.ok(seen > 0 and seen <= 4, "a burst of events flashes at most twice a second, got %d" % seen)
+	effects.free()
+	var burst := Effects.new()
+	var white: int = 0
+	for tick: int in 60:
+		if tick % 6 == 0:
+			burst.play(_event(["hit", "launch", "deflect", "counter"][tick / 6 % 4]))
+			white += 1 if burst.hits.glare else 0
+		burst.advance(1.0 / 60.0)
+	t.equal(white, 2, "ten heavy contacts in a second give two white flashes")
+	t.ok(burst.play(_event("hit")), "the rest still show")
+	burst.free()
+
+
+func _reduced(t: RefCounted) -> void:
+	for reduced: bool in [false, true]:
+		var effects := Effects.new()
+		effects.set_reduced_flash(reduced)
+		effects.play(_event("counter"))
+		effects.advance(0.01)
+		var screen: Node = effects.screen
+		var moves: bool = effects.shake_offset() != Vector2.ZERO
+		var ripples: bool = screen.get("_ripple_power") > 0.0
+		var flashes: bool = screen.get("_flash_peak") > 0.0
+		if reduced:
+			t.ok(not moves and not ripples and not flashes, "reduced flash: no shake, ripple or flash")
+			t.ok(effects.layers.active_count() > 0, "reduced flash still shows the hit")
+		else:
+			t.ok(moves and ripples and flashes, "full setting shakes, ripples and flashes")
+		effects.free()
+	var low := Effects.new()
+	low.set_quality(Look.Quality.LOW)
+	low.play(_event("hit"))
+	t.ok(low.screen.get("_ripple_power") == 0.0 and not low.layers.lights_allowed, "low drops ripple and lights")
+	low.set_quality(50)
+	t.equal(low.quality, Look.Quality.HIGH, "quality is kept in range")
+	low.free()
+
+
+func _trails(t: RefCounted) -> void:
+	var effects := Effects.new()
+	effects.play(_event("swing", {"duration": 0.1}))
+	var trail: RefCounted = (effects.get("_trails") as Array)[0]
+	effects.advance(0.05)
+	effects.advance(0.05)
+	t.ok(trail.get("active") and (trail.get("node") as Node3D).visible, "trail shows while the swing is live")
+	effects.advance(0.2)
+	t.ok(not trail.get("active"), "trail ends soon after the live ticks")
+	var busy: int = 0
+	for other: RefCounted in effects.get("_trails") as Array:
+		busy += 1 if other.get("active") else 0
+	t.equal(busy, 0, "one swing made one trail")
+	effects.free()
+
+
+func _count(node: Node) -> int:
+	var total: int = 1
+	for child: Node in node.get_children():
+		total += _count(child)
+	return total
+
+
+func _pools(t: RefCounted) -> void:
+	var effects := Effects.new()
+	var nodes: int = _count(effects)
+	for i: int in 1000:
+		effects.play(_event(Effects.KINDS[i % Effects.KINDS.size()], {"who": i % 2, "id": i}))
+		if i % 10 == 0:
+			effects.advance(0.03)
+			effects.set_quality(i % 3)
+	t.equal(_count(effects), nodes, "no nodes are made after loading")
+	for i: int in 200:
+		effects.advance(0.05)
+	effects.play(_event("aura_end"))
+	effects.play(_event("aura_end", {"who": 1}))
+	for i: int in 20:
+		effects.advance(0.05)
+	t.equal(effects.layers.active_count(), 0, "every one-shot layer finishes")
+	effects.free()
