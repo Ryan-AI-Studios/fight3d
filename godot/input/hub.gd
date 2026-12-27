@@ -1,0 +1,61 @@
+# Everything input needs for two players. A scene forwards events to it and
+# asks for the two input words once per tick.
+extends RefCounted
+
+const Actions := preload("res://input/actions.gd")
+const Profile := preload("res://input/profile.gd")
+const Router := preload("res://input/router.gd")
+const Sampler := preload("res://input/sampler.gd")
+const Store := preload("res://input/store.gd")
+
+var sampler := Sampler.new()
+var router := Router.new()
+var profiles: Array[Profile] = []
+var messages: PackedStringArray = []
+var folder: String = "user://"
+var joining: bool = false
+
+
+func _init(save_folder: String = "user://") -> void:
+	folder = save_folder
+	for slot: int in 2:
+		var loaded: Dictionary = Store.load_profile(folder, slot)
+		profiles.append(loaded["profile"] as Profile)
+		if loaded["message"] != "":
+			messages.append(loaded["message"])
+
+
+func save(slot: int) -> bool:
+	return Store.save_profile(folder, profiles[slot])
+
+
+func handle(event: InputEvent) -> void:
+	if not sampler.focused:
+		return
+	sampler.feed(event)
+	if joining or router.lost.has(true):
+		router.try_join(event, profiles)
+
+
+func set_focus(value: bool) -> void:
+	sampler.set_focus(value)
+
+
+func connection_changed(device: int, connected: bool) -> void:
+	if not connected:
+		sampler.drop(device)
+		router.disconnect_device(device)
+
+
+# The two input words for this tick. A player without a device gets 0.
+# toward_right says, per player, which way their opponent is on screen.
+func sample(toward_right: Array[bool] = [true, false]) -> Array[int]:
+	var frame: Dictionary = sampler.read_tick()
+	var words: Array[int] = [0, 0]
+	for slot: int in 2:
+		var layout: String = router.layout_for(slot)
+		if layout == "" or not frame.has(router.devices[slot]):
+			continue
+		var held: Dictionary = Sampler.held(frame[router.devices[slot]], profiles[slot].layouts[layout])
+		words[slot] = Actions.word(held, toward_right[slot])
+	return words
