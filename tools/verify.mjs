@@ -1,0 +1,68 @@
+// Runs every check, locally and in CI: node tools/verify.mjs [--setup]
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findGodot, VERSION } from './godot.mjs';
+import { problems, run } from './process.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const local = join(root, '.local');
+const logs = join(local, 'logs');
+mkdirSync(logs, {recursive: true});
+
+// Godot gets private folders, so tests never touch real saves or editor settings.
+const env = {...process.env};
+for (const name of ['APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME']) {
+  env[name] = join(local, 'user', name.toLowerCase());
+  mkdirSync(env[name], {recursive: true});
+}
+
+const timings = [];
+async function phase(name, work) {
+  const start = performance.now();
+  try { return await work(); }
+  finally { timings.push([name, (performance.now() - start) / 1000]); }
+}
+
+function judge(name, result, required) {
+  writeFileSync(join(logs, name.replaceAll(' ', '-') + '.log'), result.output);
+  console.log(`\n--- ${name} ---\n${result.output.trimEnd()}`);
+  const found = problems(result, required);
+  if (found.length) throw Error(`${name} failed:\n  ${found.join('\n  ')}`);
+}
+
+const node = (name, args) => phase(name, async () =>
+  judge(name, await run(process.execPath, args, {cwd: root})));
+
+async function main() {
+  // None of these starts Godot, so they can overlap.
+  const early = await Promise.allSettled([
+    node('source checks', ['tools/check-source.mjs']),
+    node('tool tests', ['--test', 'tools/tests/*.test.mjs']),
+    phase('engine setup', () => findGodot(root, process.argv.includes('--setup')))
+  ]);
+  const failed = early.filter(result => result.status === 'rejected');
+  if (failed.length) throw Error(failed.map(result => result.reason.message).join('\n'));
+  const godot = early[2].value;
+
+  // One Godot process at a time.
+  const engine = (name, args, required, timeout) => phase(name, async () =>
+    judge(name, await run(godot, ['--headless', ...args], {cwd: root, env, timeout}), required));
+  await engine('engine version', ['--version'], new RegExp('^' + VERSION.replaceAll(/[.-]/g, '\\.') + '\\.official\\.'), 60000);
+  await engine('import', ['--path', 'godot', '--import'], null, 600000);
+  await engine('simulation tests', ['--path', 'godot', '--script', 'res://tests/run.gd'],
+    /^Checks: [1-9]\d*, failures: 0$/, 300000);
+  await engine('main scene', ['--path', 'godot', '--quit-after', '30'], /^Main scene ready$/, 120000);
+}
+
+let passed = false;
+try {
+  await main();
+  passed = true;
+} catch (error) {
+  console.error('\n' + error.message);
+}
+console.log('\nPhase timings (the first three overlap):');
+for (const [name, seconds] of timings) console.log(`  ${name.padEnd(18)} ${seconds.toFixed(1)}s`);
+console.log(passed ? 'VERIFY PASSED' : 'VERIFY FAILED');
+process.exitCode = passed ? 0 : 1;

@@ -1,0 +1,33 @@
+# Runs every *_suite.gd in this folder. A suite has: func run(t) -> void
+extends SceneTree
+
+const Check := preload("res://tests/check.gd")
+const FOLDER: String = "res://tests/"
+
+
+func _init() -> void:
+	var t := Check.new()
+	var names: PackedStringArray = DirAccess.get_files_at(FOLDER)
+	names.sort()
+	var suites: int = 0
+	for file_name: String in names:
+		if not file_name.ends_with("_suite.gd"):
+			continue
+		suites += 1
+		t.suite = file_name
+		var script := load(FOLDER + file_name) as GDScript
+		if script == null or not script.can_instantiate():
+			t.ok(false, "suite does not load")
+			continue
+		# Assigning any other base type would stop this function before it could quit.
+		if not ClassDB.is_parent_class(script.get_instance_base_type(), "RefCounted"):
+			t.ok(false, "suite must extend RefCounted")
+			continue
+		var before: int = t.checks
+		var suite: RefCounted = script.new()
+		suite.call("run", t)
+		t.ok(t.checks > before, "suite made no checks")
+	t.suite = "runner"
+	t.ok(suites > 0, "no suites found")
+	print("Checks: %d, failures: %d" % [t.checks, t.failures])
+	quit(1 if t.failures > 0 else 0)
