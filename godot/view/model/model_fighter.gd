@@ -105,6 +105,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		_sheath = sheath
 	if skeleton.find_bone("Tail1") >= 0:
 		tail = Tail.new(rig)
+	retarget.arms.rise = deg_to_rad(float(art.get("shoulder_rise", 0.0)))
 	_light(self)
 
 

@@ -15,6 +15,10 @@ const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
 const POLE_RIGHT := Vector3(-0.45, -1.0, 0.6)
 const CHEST: float = 0.7
 const HILT_MOVE: float = 0.22
+## A shoulder starts to rise with its arm this far from hanging, and has risen
+## all the way here, in radians.
+const RISE_FROM: float = PI * 4.0 / 9.0
+const RISE_FULL: float = PI * 8.0 / 9.0
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 		"IndexProximal", "IndexIntermediate", "IndexDistal", "MiddleProximal", "MiddleIntermediate",
 		"MiddleDistal", "RingProximal", "RingIntermediate", "RingDistal", "LittleProximal",
@@ -23,6 +27,9 @@ const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal
 var rig: Rig
 ## How much further the rear hand's middle fingers close: more than 1 for a hilt.
 var rear_curl: float = REAR_CURL
+## How far a shoulder rises with an arm held high, in radians: for a fighter whose
+## shoulder would otherwise be squashed by it.
+var rise: float = 0.0
 ## These fingers of the rear hand close this much further, to sit on the hilt.
 const SEATED: Array[String] = ["MiddleProximal", "MiddleIntermediate", "RingProximal",
 		"RingIntermediate"]
@@ -121,11 +128,29 @@ func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0,
 		var line: Vector3 = (wrist - rig.at(side + "UpperArm")).normalized()
 		pole = (pole - line * pole.dot(line)).normalized().rotated(line, swing)
 	rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", wrist, pole, Vector3.LEFT)
+	if _raise(side, trunk):
+		rig.turn(side + "UpperArm", trunk)
+		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", wrist, pole, Vector3.LEFT)
 	if gripping:
 		rig.turn_to(side + "Hand", hand)
 	else:
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm"))
 	return rig.at(side + "Hand") + rig.turned(side + "Hand") * offset
+
+
+# Lifts the shoulder by how high the arm has come, as solved without it. Says
+# whether it moved, so that the arm is solved again from there.
+func _raise(side: String, trunk: Basis) -> bool:
+	if rise <= 0.0:
+		return false
+	var joint: Vector3 = rig.at(side + "UpperArm")
+	var arm: Vector3 = rig.at(side + "LowerArm") - joint
+	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, arm.angle_to(-trunk.y))
+	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
+	if by <= 0.0 or axis.length() < 0.0001:
+		return false
+	rig.turn(side + "Shoulder", Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))
+	return true
 
 
 # Brings the shoulder forward when the arm alone falls short.

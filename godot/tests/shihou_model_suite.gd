@@ -65,9 +65,26 @@ func run(t: Check) -> void:
 		t.ok(low > 0.0, action + ": the tail stays off the floor")
 		for i: int in range(1, 5):
 			t.ok(rig.at("SashEnd%d" % i).y > -0.01, "%s: sash end %d is not under the floor" % [action, i])
+	_high_arm(t, model, rig)
 	holder.free()
 	stand.free()
 	await tree.process_frame
+
+
+# An arm held high takes its shoulder up with it, and the palm stays put.
+func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
+	var shoulders: Array[float] = []
+	var palms: Array[Vector3] = []
+	# Upright again after the last pose.
+	for bone: String in ["Hips", "Spine", "Chest", "UpperChest", "RightShoulder"]:
+		rig.turn(bone, Basis.IDENTITY)
+	var asked: Vector3 = rig.at("RightUpperArm") + Vector3(0.1, 0.4, 0.0)
+	for rise: float in [0.0, deg_to_rad(24.0)]:
+		model.arms.rise = rise
+		palms.append(model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY))
+		shoulders.append(rig.at("RightUpperArm").y)
+	t.ok(shoulders[1] - shoulders[0] > 0.02, "a shoulder rises with a high arm")
+	t.ok(palms[1].distance_to(palms[0]) < 0.02, "the palm stays where it was as the shoulder rises")
 
 
 # The swordsman's made-up skeleton with knuckles, a tail and a sash end.
