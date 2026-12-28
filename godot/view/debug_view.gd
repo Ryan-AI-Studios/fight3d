@@ -52,7 +52,7 @@ func show_fighter(index: int, at: Vector3, yaw: float, fighter: Dictionary) -> v
 	_bodies[index].rotation.y = yaw
 	_cylinders[index].scale.y = tall
 	_cylinders[index].position.y = tall * 0.5
-	_labels[index].position = at + Vector3.UP * (_heights[index] + 0.35)
+	_labels[index].position = at + Vector3.DOWN * 0.3
 	var move: String = " " + String(fighter.attack) if fighter.attack != "" else ""
 	var tick: int = fighter.attack_tick if fighter.attack != "" else fighter.action_tick
 	_labels[index].text = "%s%s %d" % [fighter.action, move, tick]

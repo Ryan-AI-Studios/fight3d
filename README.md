@@ -12,7 +12,7 @@ Run the setup line below once, then double-click `Play.cmd`.
 
 `Play-DirectInput.cmd` starts the game with the older Windows controller route, for that launch only. Use it when `Play.cmd` does not hear a controller at all.
 
-The game opens on a first screen: Two Players, Against the Computer (Easy, Normal or Hard), Free Practice and Quit. In the one-player modes whoever chose the mode is player 1 and has the whole keyboard.
+The game opens on the main menu: Two Players, Against the Computer (Easy, Normal or Hard), Free Practice and Quit. In the one-player modes whoever chose the mode is player 1 and has the whole keyboard.
 
 In Free Practice, Escape or Menu opens the practice menu. View or 1 resets (hold a direction to start at a wall), the right stick click or 2 records the dummy, and the left stick click or 3 plays the recording.
 
