@@ -35,23 +35,27 @@ const BODY: Dictionary = {
 }
 
 var s := Strike.new()
+## The page being checked. Another fighter's suite puts its own here.
+var page: Array = PAGE
+var air: Array = AIR
+var body: Dictionary = BODY
 
 
 func run(t: Check) -> void:
 	_rows(t)
 	print("Move | start | block | hit (measured)")
-	for row: Array in PAGE:
+	for row: Array in page:
 		_move(t, row[0], row[1], row[2], row[3])
-	for row: Array in AIR:
+	for row: Array in air:
 		_air(t, row[0], row[1], row[2])
 	t.equal(s.error, "", "every move could be performed")
 
 
 func _rows(t: Check) -> void:
-	t.equal(s.moves.size(), PAGE.size() + AIR.size(), "one move per row")
-	for name: String in BODY:
+	t.equal(s.moves.size(), page.size() + air.size(), "one move per row")
+	for name: String in body:
 		var move: Dictionary = s.moves[name]
-		var row: Array = BODY[name]
+		var row: Array = body[name]
 		t.equal([move.live, move.rest, move.height, move.reach, move.damage],
 				[row[0], row[1], row[2], int(row[3]) * 100, row[4]], name + " matches the page")
 

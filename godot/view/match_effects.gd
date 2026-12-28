@@ -210,7 +210,8 @@ func _swing(event: Dictionary) -> void:
 
 
 func _weapon_markers(who: int, move: String) -> Array:
-	return _points[who] if Thrust.THRUSTS.has(move) else _blades[who]
+	# Shihou's poke streaks as a thrust does, though his own poses draw it.
+	return _points[who] if Thrust.THRUSTS.has(move) or move == "Stone Poke" else _blades[who]
 
 
 func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:

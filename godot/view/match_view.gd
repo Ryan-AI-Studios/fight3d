@@ -3,7 +3,7 @@ extends Node3D
 
 const Units := preload("res://view/units.gd")
 const Arena := preload("res://view/effects/arena_mood.gd")
-const StandIn := preload("res://view/stand_in.gd")
+const Bodies := preload("res://view/bodies.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 const DebugView := preload("res://view/debug_view.gd")
 const Gait := preload("res://view/gait.gd")
@@ -15,6 +15,7 @@ const AttackPose := preload("res://view/attack_pose.gd")
 ## Off for the tests, which measure stand-ins: posing models as well takes far longer.
 static var models: bool = true
 
+const MODELLED: Array[String] = ["itsuki"]
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
 
@@ -42,9 +43,8 @@ func build(rules: Dictionary) -> void:
 	var heights: Array[float] = []
 	for i: int in 2:
 		var height: float = float(rules.fighters[i].height) / Units.METER
-		var body := StandIn.new()
+		var body: Node3D = Bodies.make(rules.fighters[i].name, height, i)
 		add_child(body)
-		body.build(height, COLORS[i])
 		_bodies.append(body)
 		heights.append(height)
 		_dress(i, String(rules.fighters[i].name).to_lower(), height)
@@ -60,7 +60,8 @@ func build(rules: Dictionary) -> void:
 # hidden stand-in still makes every pose.
 func _dress(i: int, name: String, height: float) -> void:
 	_named.append(name)
-	var art: Dictionary = Art.manifest(name) if models else {}
+	# Only these have models the game can drive yet.
+	var art: Dictionary = Art.manifest(name) if models and MODELLED.has(name) else {}
 	if art.is_empty():
 		return
 	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):

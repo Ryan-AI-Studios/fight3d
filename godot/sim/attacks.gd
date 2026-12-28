@@ -36,6 +36,9 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 		var plain: String = LETTERS[button]
 		var key: String = direction + " " + plain if direction != "" else plain
 		if not book.has(key):
+			if (rules.fighters[fighter.who].get("not_yet", []) as Array).has(key):
+				consume(buffers, button)
+				return false
 			# A direction with no move of its own gives the plain attack.
 			if air or not book.has(plain):
 				continue

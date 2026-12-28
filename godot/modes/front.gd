@@ -11,6 +11,7 @@ const Levels := preload("res://modes/computer/levels.gd")
 const Styles := preload("res://ui/styles.gd")
 const Volume := preload("res://view/sound/volume.gd")
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
+const FighterPick := preload("res://ui/fighter_pick.gd")
 
 const MODES: Array[String] = ["two", "computer", "practice"]
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
@@ -27,6 +28,7 @@ var _reader := MenuInput.new()
 var _layer: CanvasLayer
 var _picking: bool = false
 var _sounding: bool = false
+var fighters := FighterPick.new()
 ## Where the volume is saved. Tests change it before adding the screen.
 var save_folder: String = "user://"
 var volume: Dictionary
@@ -57,7 +59,7 @@ func _ready() -> void:
 
 
 # A direct way into each mode, for tests and pictures:
-# -- --mode=two|computer|practice [--level=easy|normal|hard]
+# -- --mode=two|computer|practice [--level=easy|normal|hard] [--fighters=itsuki,shihou]
 func _start_asked_for(args: PackedStringArray) -> void:
 	var mode: String = ""
 	var level: String = "normal"
@@ -66,6 +68,11 @@ func _start_asked_for(args: PackedStringArray) -> void:
 			mode = arg.get_slice("=", 1)
 		elif arg.begins_with("--level=") and Levels.NAMES.has(arg.get_slice("=", 1)):
 			level = arg.get_slice("=", 1)
+		elif arg.begins_with("--fighters="):
+			var named: PackedStringArray = arg.get_slice("=", 1).split(",")
+			var known: Array = FighterPick.NAMES.map(func(item: Array) -> String: return item[0])
+			if named.size() == 2 and known.has(named[0]) and known.has(named[1]):
+				fighters.chosen.assign(named)
 	if mode != "":
 		start(mode, level)
 
@@ -82,6 +89,7 @@ func start(mode: String, level: String = "normal", press: InputEvent = null) -> 
 		running = PracticeMatch.new()
 	else:
 		running = MatchMode.new()
+	running.fighters.assign(fighters.chosen)
 	running.left.connect(back)
 	_layer.visible = false
 	add_child(running)
@@ -97,7 +105,9 @@ func back() -> void:
 	running = null
 	_reader.held.clear()
 	_layer.visible = true
-	_show_main("computer" if _picking else menu.current())
+	var left: String = fighters.mode
+	fighters.mode = ""
+	_show_main(left if left != "" else ("computer" if _picking else menu.current()))
 
 
 func _show_main(at: String) -> void:
@@ -110,7 +120,14 @@ func _show_main(at: String) -> void:
 func choose(id: String, press: InputEvent = null) -> void:
 	if running != null:
 		return
-	if _sounding:
+	if fighters.picking():
+		if id == "back":
+			_fighter_back()
+		elif fighters.choose(id):
+			start(fighters.mode, fighters.level, press)
+		else:
+			_show_fighters()
+	elif _sounding:
 		if id == "back":
 			_show_main("sound")
 		else:
@@ -127,7 +144,7 @@ func choose(id: String, press: InputEvent = null) -> void:
 		if id == "back":
 			_show_main("computer")
 		else:
-			start("computer", id, press)
+			_pick_fighters("computer", id)
 	elif id == "computer":
 		_picking = true
 		menu.show_items("Against the Computer", PICK, HELP)
@@ -135,7 +152,30 @@ func choose(id: String, press: InputEvent = null) -> void:
 	elif id == "quit":
 		get_tree().quit()
 	else:
-		start(id, "normal", press)
+		_pick_fighters(id, "normal")
+
+
+func _pick_fighters(mode: String, level: String) -> void:
+	_picking = false
+	fighters.begin(mode, level)
+	_show_fighters()
+
+
+func _show_fighters() -> void:
+	menu.show_items(fighters.title(), fighters.items(), HELP)
+	menu.point_at(fighters.chosen[fighters.side])
+
+
+func _fighter_back() -> void:
+	var mode: String = fighters.mode
+	if fighters.back():
+		_show_fighters()
+	elif mode == "computer":
+		_picking = true
+		menu.show_items("Against the Computer", PICK, HELP)
+		menu.point_at(fighters.level)
+	else:
+		_show_main(mode)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -156,7 +196,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		"accept":
 			choose(menu.current(), event)
 		"back", "stop":
-			if _picking:
+			if fighters.picking():
+				_fighter_back()
+			elif _picking:
 				_show_main("computer")
 			elif _sounding:
 				_show_main("sound")

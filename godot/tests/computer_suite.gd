@@ -54,12 +54,19 @@ func _seeded(t: Check) -> void:
 	t.ok(_match(12).log != first.log, "another seed gives another match")
 	var replayed: Dictionary = Replay.play(first.rules, Match.new_state(first.rules), first.log)
 	t.equal(StateHash.of(replayed), first.hash, "the words alone replay it")
-	var empty: Dictionary = _match(11, ["shihou", "shihou"])
+	var bare := Kit.new()
+	for fighter: Dictionary in bare.rules.fighters:
+		fighter.moves = {}
+		fighter.by_input = {}
+	var log: Array = []
+	var end: Dictionary = bare.play(bare.computer("hard", 11, 0), bare.computer("normal", 12, 1), log)
+	var empty: Dictionary = {"state": end, "log": log, "kit": bare, "rules": bare.rules}
 	t.ok(int(empty.state.clock) == 0 and empty.log.size() >= int(empty.rules.movement.round_ticks),
 			"a fighter with no moves plays a round out")
 	t.ok(empty.kit.used[0].is_empty() and empty.kit.used[1].is_empty(), "and no move begins")
-	var one: Dictionary = _match(11, ["itsuki", "shihou"])
-	t.ok(one.kit.landed[0] > 0, "one with moves hits one without")
+	var two: Dictionary = _match(11, ["itsuki", "shihou"])
+	t.ok(two.kit.landed[0] > 0 and two.kit.landed[1] > 0, "each of the two fighters hits the other")
+	t.equal(_match(11, ["itsuki", "shihou"]).hash, two.hash, "the same way every time")
 
 
 # The states of a match, one before each tick.

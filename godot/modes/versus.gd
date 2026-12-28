@@ -9,6 +9,7 @@ const MatchView := preload("res://view/match_view.gd")
 const MatchEffects := preload("res://view/match_effects.gd")
 const MatchSounds := preload("res://view/sound/match_sounds.gd")
 const Advantage := preload("res://view/advantage.gd")
+const Bodies := preload("res://view/bodies.gd")
 const Hud := preload("res://ui/fight_hud.gd")
 const PauseOverlay := preload("res://ui/pause_overlay.gd")
 const HubNode := preload("res://input/hub_node.gd")
@@ -24,6 +25,9 @@ const HELP: String = "Esc or Start: controls   F1: hitboxes and advantage   F3: 
 ## players' own devices are read.
 var input_source: Callable
 var session: Session
+## The names of the two fighters, as the data files have them. Set before the
+## scene is added.
+var fighters: Array[String] = ["itsuki", "itsuki"]
 var controls: ControlsScreen
 var hub_node: HubNode
 var view: MatchView
@@ -40,7 +44,7 @@ var _swallowed: Array[int] = [0, 0]
 
 
 func _ready() -> void:
-	var loaded: Dictionary = Loader.load_rules()
+	var loaded: Dictionary = Loader.load_rules(fighters)
 	if loaded.error != "":
 		push_error(loaded.error)
 		_fail(loaded.error)
@@ -60,7 +64,9 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.build(int(loaded.rules.movement.max_health),
-			[loaded.rules.fighters[0].name, loaded.rules.fighters[1].name], MatchView.COLORS)
+			[loaded.rules.fighters[0].name, loaded.rules.fighters[1].name],
+			[Bodies.shade(loaded.rules.fighters[0].name, 0),
+			Bodies.shade(loaded.rules.fighters[1].name, 1)])
 	hub_node = HubNode.new()
 	hub_node.hub = Hub.new()
 	add_child(hub_node)

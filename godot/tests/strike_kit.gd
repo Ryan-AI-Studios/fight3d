@@ -15,10 +15,15 @@ const HOLDS: Dictionary = {"": 0, "toward": Kit.R, "away": Kit.L, "up": Kit.U, "
 ## Body radius, in units: a lane is touched from reach plus this.
 const RADIUS: int = 3500
 
-var k := Kit.new()
+var k: Kit
 ## Set when a move could not be performed. Tests check that it stays empty.
 var error: String = ""
-var moves: Dictionary = k.rules.fighters[0].moves
+var moves: Dictionary
+
+
+func _init(names: Array[String] = ["itsuki", "itsuki"]) -> void:
+	k = Kit.new(names)
+	moves = k.rules.fighters[0].moves
 
 
 func press(name: String) -> int:
