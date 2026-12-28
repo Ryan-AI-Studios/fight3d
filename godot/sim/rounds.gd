@@ -4,6 +4,7 @@ extends RefCounted
 
 const InputWord := preload("res://sim/input_word.gd")
 const Events := preload("res://sim/events.gd")
+const Energy := preload("res://sim/energy.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Throws := preload("res://sim/throws.gd")
 
@@ -41,7 +42,11 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 				Events.emit(events, tick, "round_start", 0, [0, 0, 0])
 		FIGHT:
 			if int(combat.endless) != 0:
-				_refill(state, rules)
+				if int(state.scene_left) == 0:
+					_refill(state, rules)
+				return
+			# The held scene plays out before anything is decided.
+			if int(state.scene_left) > 0:
 				return
 			var winner: int = _decided(state)
 			if winner != NOBODY:
@@ -55,16 +60,16 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 					state.phase = OVER
 				else:
 					state.round = int(state.round) + 1
-					_reset(state, rules, fresh)
+					_reset(state, rules, fresh, true)
 		OVER:
 			if pressed & InputWord.JUMP != 0:
 				state.round = 1
 				state.wins = [0, 0]
-				_reset(state, rules, fresh)
+				_reset(state, rules, fresh, false)
 
 
-# Without rounds, health is whole again once a fighter has been free of hits and
-# holds for a while.
+# Without rounds, health and Energy are whole again once a fighter has been free
+# of hits and holds for a while.
 static func _refill(state: Dictionary, rules: Dictionary) -> void:
 	for fighter: Dictionary in state.fighters:
 		var held: bool = Reactions.is_reaction(fighter.action) or fighter.action == Throws.HELD
@@ -72,6 +77,7 @@ static func _refill(state: Dictionary, rules: Dictionary) -> void:
 		if int(fighter.calm) >= int(rules.combat.endless_refill_ticks):
 			fighter.calm = int(rules.combat.endless_refill_ticks)
 			fighter.health = rules.movement.max_health
+			fighter.energy = Energy.full(rules.combat)
 
 
 # NOBODY while the round goes on: it ends at no health or no time, and level
@@ -98,18 +104,25 @@ static func _close(state: Dictionary, combat: Dictionary, winner: int, tick: int
 	Events.emit(events, tick, "round_end", winner, [0, 0, 0])
 
 
-static func _reset(state: Dictionary, rules: Dictionary, fresh: Callable) -> void:
+# Energy is carried into the next round of a match, and not into a new match.
+static func _reset(state: Dictionary, rules: Dictionary, fresh: Callable, carry: bool) -> void:
 	var half: int = int(rules.arena.start_distance) >> 1
 	var fighters: Array = []
 	for old: Dictionary in state.fighters:
 		# Each back where they began, whichever order they are listed in.
 		var side: int = 1 if int(old.who) == 0 else -1
-		fighters.append(fresh.call(rules, int(old.who), -half * side, side))
+		var next: Dictionary = fresh.call(rules, int(old.who), -half * side, side)
+		if carry:
+			next.energy = old.energy
+		fighters.append(next)
 	state.fighters = fighters
 	state.clock = int(rules.movement.round_ticks)
 	state.view = 0
 	state.view_turn = 0
 	state.freeze = 0
+	state.projectiles = []
+	state.scene_left = 0
+	state.scene_by = [0, 0]
 	state.winner = NOBODY
 	state.phase = OPENING
 	state.phase_ticks = rules.combat.round_open_ticks

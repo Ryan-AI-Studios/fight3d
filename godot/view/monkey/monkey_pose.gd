@@ -103,10 +103,8 @@ static func _held(pose: Dictionary, action: String, time: float,
 			pose.free = 1.0
 			pose.claw = Vector3(0.1, 0.75, -0.45)
 			pose.tail = Vector3(-0.2, 0.3, 0.2)
-			if action == "roll":
-				pose.mid = Vector3(0.2, 0.85, 0.0)
-				pose.dir = Vector3(0.0, 0.1, 1.0)
-				pose.free = 0.0
-				pose.grip = 0.24
-				pose.grip2 = -0.24
+	if action == "roll":
+		# Close to the line he rolls about, so that no turn takes it under.
+		pose.mid = Vector3(0.02, 0.8, 0.12)
+		pose.dir = Vector3(0.0, 1.0, 0.0)
 	return pose

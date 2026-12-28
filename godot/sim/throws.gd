@@ -11,6 +11,7 @@ const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Combo := preload("res://sim/combo.gd")
 const Events := preload("res://sim/events.gd")
+const Energy := preload("res://sim/energy.gd")
 
 ## Reaching for one, hit or miss.
 const REACH: String = "throw"
@@ -183,6 +184,7 @@ static func _throw(state: Dictionary, rules: Dictionary, index: int, fighting: b
 	if not fighting:
 		return
 	var damage: int = Combo.deal(target, combat, combat.throw_damage, false)
+	Energy.landed(holder, target, combat)
 	var at: Array = Events.place(target)
 	Events.emit(events, tick, "hit", index, at, damage, "Throw")
 	Events.emit(events, tick, "knockdown", index, at, damage, "Throw")

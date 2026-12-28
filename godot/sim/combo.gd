@@ -11,7 +11,9 @@ static func deal(target: Dictionary, combat: Dictionary, base: int, counter: boo
 	var scale: int = percent[mini(int(target.combo_hits), percent.size() - 1)]
 	var bonus: int = combat.counter_damage_percent if counter else 100
 	var damage: int = Fx.div_round(base * bonus * scale, 10000)
-	damage = mini(damage, maxi(int(combat.combo_damage_limit) - int(target.combo_damage), 0))
+	var limit: int = combat.combo_damage_limit_energy if int(target.combo_energy) != 0 \
+			else combat.combo_damage_limit
+	damage = mini(damage, maxi(limit - int(target.combo_damage), 0))
 	target.combo_hits = int(target.combo_hits) + 1
 	target.combo_damage = int(target.combo_damage) + damage
 	target.health = maxi(int(target.health) - damage, 0)

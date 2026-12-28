@@ -161,7 +161,8 @@ func _every_move(t: Check) -> void:
 		var missing: PackedStringArray = []
 		for name: String in rules.fighters[who].by_input.values():
 			var move: Dictionary = rules.fighters[who].moves[name]
-			if move.direction == "air":
+			# It does not use Energy yet.
+			if move.direction == "air" or move.energy != 0 or move.ultimate != 0:
 				continue
 			var state: Dictionary = Match.new_state(rules)
 			var me: Dictionary = state.fighters[who]

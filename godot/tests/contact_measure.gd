@@ -49,7 +49,9 @@ func moves() -> Array:
 			continue
 		named.append(rules.fighters[who].name)
 		for name: String in rules.fighters[who].moves:
-			all.append([who, name])
+			# What a projectile or a beam touches is not on a weapon.
+			if not rules.fighters[who].moves[name].kind in ["projectile", "beam"]:
+				all.append([who, name])
 	return all
 
 
@@ -264,6 +266,6 @@ func _case(who: int, move: Dictionary, target: String, distance: int, tick: int,
 		for i: int in ContactPoint.SAMPLES + 1:
 			gap = minf(gap, ContactPoint.outside(
 					(part[0] as Vector3).lerp(part[1], float(i) / ContactPoint.SAMPLES), skeleton))
-	return {"chest": seen, "flash": flash, "fixed": ContactPoint.apart(aim, weapon), "placed": ContactPoint.apart(flash, weapon),
+	return {"chest": seen, "flash": flash, "aim": aim, "fixed": ContactPoint.apart(aim, weapon), "placed": ContactPoint.apart(flash, weapon),
 			"gap": maxf(gap, 0.0), "height": flash.y - aim.y,
 			"hit": not Contact.find(state, rules, 0).is_empty()}

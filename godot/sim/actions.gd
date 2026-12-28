@@ -130,6 +130,7 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	# Able to act, so whatever combo there was is over.
 	fighter.combo_hits = 0
 	fighter.combo_damage = 0
+	fighter.combo_energy = 0
 	var movement: Dictionary = rules.movement
 	var action: String = fighter.action
 	var tick: int = fighter.action_tick
@@ -141,7 +142,11 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		Dash.remember(fighter, movement, pressed)
 		fighter.action_tick = tick + 1
 		return ""
-	# Throw comes before an attack, and either wins over a Jump pressed with it.
+	# The Ultimate comes before all, then Throw, then an attack; any of them wins
+	# over a Jump pressed with it.
+	if Attacks.try_ultimate(fighter, opponent, rules):
+		fighter.jump_buffer = 0
+		return ""
 	if Throws.try_start(fighter, opponent):
 		fighter.jump_buffer = 0
 		return Throws.REACH

@@ -3,6 +3,8 @@
 extends "res://tests/moves_suite.gd"
 
 const InputWord := preload("res://sim/input_word.gd")
+const Computers := preload("res://tests/computer_kit.gd")
+const Practice := preload("res://modes/practice_match.gd")
 
 ## The page's table: name, start, block, hit.
 const OWN: Array = [
@@ -39,6 +41,8 @@ func run(t: Check) -> void:
 	body = OWN_BODY
 	super(t)
 	_not_yet(t)
+	_no_energy(t)
+	_says_so(t)
 
 
 # Away and Kick is Perch, which is not in the game: it must not become a Scratch.
@@ -50,3 +54,40 @@ func _not_yet(t: Check) -> void:
 		k.hold(int(case[0]))
 		k.hold(0)
 		t.equal(k.fighter(0).attack, case[1], case[2])
+
+
+# He has no Energy moves yet: with a full bar, Energy and the Ultimate do
+# nothing, and the computer never presses either.
+func _no_energy(t: Check) -> void:
+	var k: Kit = s.k
+	var full: int = int(k.rules.combat.energy_segment) * int(k.rules.combat.energy_segments)
+	for button: int in [InputWord.ENERGY, InputWord.ULTIMATE]:
+		for direction: int in [0, Kit.L, Kit.R]:
+			k.reset()
+			k.fighter(0).energy = full
+			k.hold(direction | button)
+			k.hold(0, 0, 3)
+			t.equal([k.fighter(0).attack, k.fighter(0).energy, k.fighter(0).denied],
+					["", full, 0], "nothing for button %d" % button)
+	var names: Array[String] = ["shihou", "itsuki"]
+	var match_kit := Computers.new(names)
+	var log: Array = []
+	match_kit.play(match_kit.computer("hard", 3, 0), match_kit.computer("hard", 4, 1), log)
+	t.ok(log.all(func(words: Array) -> bool:
+		return int(words[0]) & (InputWord.ENERGY | InputWord.ULTIMATE) == 0),
+			"the computer never presses them for him")
+
+
+func _says_so(t: Check) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var practice := Practice.new()
+	practice.fighters.assign(["shihou", "itsuki"])
+	tree.root.add_child(practice)
+	var side: int = practice.session.state.fighters[0].side
+	var away: int = InputWord.LEFT if side > 0 else InputWord.RIGHT
+	t.equal(practice.status_text(), "", "nothing to say at first")
+	practice.step([away | InputWord.KICK, 0])
+	t.equal(practice.status_text(), "Away and Kick does nothing yet",
+			"Free Practice says why nothing happened")
+	tree.root.remove_child(practice)
+	practice.queue_free()

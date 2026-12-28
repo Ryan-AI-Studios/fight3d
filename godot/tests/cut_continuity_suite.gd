@@ -6,6 +6,7 @@ extends RefCounted
 const AttackPose := preload("res://view/attack_pose.gd")
 const Loader := preload("res://data/loader.gd")
 const Units := preload("res://view/units.gd")
+const ViewMoves := preload("res://view/view_moves.gd")
 
 const STEP: float = 0.02
 ## The most in one step: the fastest swing turns 75 degrees in a whole tick, and
@@ -23,7 +24,8 @@ func run(t: RefCounted) -> void:
 	var rules: Dictionary = Loader.load_rules().rules
 	var height: float = float(rules.fighters[0].height) / Units.METER
 	for name: String in rules.fighters[0].moves:
-		var move: Dictionary = rules.fighters[0].moves[name]
+		# As the body is shown it.
+		var move: Dictionary = ViewMoves.for_body(rules.fighters[0].moves[name])
 		if move.kind == "kick":
 			continue
 		var live_end: int = int(move.start) - 1 + int(move.live)

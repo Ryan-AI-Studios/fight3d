@@ -17,6 +17,9 @@ const Attacks := preload("res://sim/attacks.gd")
 const Contact := preload("res://sim/contact.gd")
 const Results := preload("res://sim/results.gd")
 const Events := preload("res://sim/events.gd")
+const Projectiles := preload("res://sim/projectiles.gd")
+const Beams := preload("res://sim/beams.gd")
+const Ultimate := preload("res://sim/ultimate.gd")
 
 
 static func new_state(rules: Dictionary) -> Dictionary:
@@ -30,6 +33,7 @@ static func new_state(rules: Dictionary) -> Dictionary:
 		"view_turn": 0,
 		"freeze": 0,
 		"projectiles": [],
+		"scene_left": 0, "scene_by": [0, 0],
 		"fighters": [_fighter(rules, 0, -half, 1), _fighter(rules, 1, half, -1)],
 	}
 
@@ -48,7 +52,7 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"action": Actions.IDLE,
 		"action_tick": 1,
 		"health": int(rules.movement.max_health),
-		"energy": 0,
+		"energy": int(rules.combat.energy_start), "combo_energy": 0, "shot": 0, "denied": 0,
 		"word": 0,
 		"held": 0,
 		"move": 0,
@@ -84,6 +88,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 	var tick: int = int(state.tick) + 1
 	var fighters: Array = state.fighters
 	var frozen: bool = int(state.freeze) > 0
+	var held: bool = int(state.scene_left) > 0
 
 	# Only while a round is fought does anything the players hold count.
 	var fighting: bool = Rounds.is_fighting(state)
@@ -97,7 +102,9 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		Actions.buffer(fighter, rules, read, tick)
 		reads.append(read)
 
-	if frozen:
+	if held:
+		Ultimate.step(state, rules, inputs, tick, events)
+	elif frozen:
 		state.freeze = int(state.freeze) - 1
 	else:
 		# 2. Turn intents into actions.
@@ -105,12 +112,18 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 			var began: String = Actions.choose(fighters[i], fighters[1 - i], rules, reads[i])
 			if began != "":
 				Events.emit(events, tick, began, i, Events.place(fighters[i]))
+			if int(fighters[i].denied) != 0:
+				fighters[i].denied = 0
+				Events.emit(events, tick, "no_energy", i, Events.place(fighters[i]))
 			if Deflect.missed(fighters[i], rules.combat):
 				Events.emit(events, tick, "deflect_failed", i, Events.place(fighters[i]))
 		Throws.settle(state, rules, fighting, tick, events)
 		_move(state, rules)
+		# 4. Projectiles fly, and new ones appear.
+		Projectiles.advance(state, rules, tick, events)
 		_swings(state, rules, tick, events)
-		# 4. Projectiles arrive with Energy attacks.
+		Projectiles.collide(state, rules, tick, events)
+		Beams.clash(state, rules, tick, events)
 		# 5. Find every contact for both fighters from the same positions.
 		var contacts: Array = []
 		var grabbed: Array[bool] = [false, false]
@@ -119,9 +132,15 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 			if not contact.is_empty():
 				contacts.append(contact)
 			grabbed[i] = Throws.grabs(state, rules, i)
+		var shots: Array = Projectiles.contacts(state, rules) if fighting else []
+		contacts.append_array(shots)
 		# 6. Resolve them together.
 		Results.apply(state, rules, contacts, tick, events)
 		Throws.apply(state, rules, grabbed, contacts, tick, events)
+		var spent: Array[int] = []
+		for contact: Dictionary in shots:
+			spent.append(contact.shot)
+		Projectiles.remove(state, spent, tick, events)
 		# 7. Timers, the view angle and match flow.
 		for fighter: Dictionary in fighters:
 			Actions.age_buffers(fighter, rules)
@@ -156,5 +175,10 @@ static func _swings(state: Dictionary, rules: Dictionary, tick: int, events: Arr
 		if fighter.attack == "":
 			continue
 		var move: Dictionary = Attacks.move_of(fighter, rules)
-		if int(fighter.attack_tick) == int(move.start):
-			Events.emit(events, tick, "swing", i, Events.place(fighter), move.damage, move.name)
+		if int(fighter.attack_tick) != int(move.start):
+			continue
+		if move.kind == "projectile":
+			Projectiles.spawn(state, rules, i, move, tick, events)
+		else:
+			Events.emit(events, tick, "beam" if move.kind == "beam" else "swing", i,
+					Events.place(fighter), move.damage, move.name)

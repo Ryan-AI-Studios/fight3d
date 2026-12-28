@@ -7,6 +7,8 @@ const Deflect := preload("res://sim/deflect.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Events := preload("res://sim/events.gd")
 const Combo := preload("res://sim/combo.gd")
+const Energy := preload("res://sim/energy.gd")
+const Ultimate := preload("res://sim/ultimate.gd")
 
 
 static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: int,
@@ -15,7 +17,9 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 	for contact: Dictionary in contacts:
 		var attacker: Dictionary = state.fighters[contact.attacker]
 		var move: Dictionary = contact.move
-		attacker.hit = 1
+		# A projectile's contact leaves what its thrower is doing alone.
+		if not contact.has("shot"):
+			attacker.hit = 1
 		if not contact.blocked and not contact.deflected and move.on_hit == "runs_past":
 			_run_past(attacker, state.fighters[1 - int(contact.attacker)], combat)
 		var freeze: int = combat.freeze_light
@@ -32,13 +36,27 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 		var target: Dictionary = state.fighters[1 - index]
 		var at: Array = [target.x, int(target.y) + (int(rules.fighters[target.who].height) >> 1),
 				target.z]
-		if contact.deflected:
+		if contact.deflected and contact.has("shot"):
+			# It is gone, and whoever threw it is too far off to stagger.
+			Reactions.clear(target)
+			target.action = "idle"
+			target.action_tick = 1
+			Energy.gain(target, combat, combat.energy_deflect)
+			Events.emit(events, tick, "shot_deflected", 1 - index, at, contact.move.damage,
+					contact.move.name)
+		elif contact.deflected:
 			Deflect.apply(attacker, target, combat)
+			Energy.gain(target, combat, combat.energy_deflect)
 			# Its "who" is the one who deflected.
 			Events.emit(events, tick, "deflected", 1 - index, at, contact.move.damage, contact.move.name)
 		elif contact.blocked:
 			_block(attacker, target, combat, contact.move)
+			Energy.gain(target, combat, combat.energy_hurt)
+			if contact.move.energy != 0:
+				Energy.chip(target, combat, contact.move.damage)
 			Events.emit(events, tick, "block", index, at, contact.move.damage, contact.move.name)
+		elif contact.move.ultimate != 0:
+			Ultimate.begin(state, contact, tick, events)
 		else:
 			_hit(rules, attacker, target, contact, tick, events, at)
 
@@ -82,7 +100,10 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	var move: Dictionary = contact.move
 	var index: int = contact.attacker
 	var airborne: bool = int(target.y) > 0
+	if int(move.cost) > 0:
+		target.combo_energy = 1
 	var damage: int = Combo.deal(target, combat, move.damage, contact.counter)
+	Energy.landed(attacker, target, combat)
 	if contact.counter:
 		Events.emit(events, tick, "counter", index, at, damage, move.name)
 	Events.emit(events, tick, "hit", index, at, damage, move.name)
