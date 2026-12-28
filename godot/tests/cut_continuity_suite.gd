@@ -88,7 +88,7 @@ func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, wher
 		var moved: float = (before.hand as Vector3).distance_to(now.hand)
 		# A throwing hand flings faster than the sword hand travels.
 		if move.has("cast"):
-			flung = maxf(flung, (before.get("off_hand", now.off_hand) as Vector3).distance_to(now.off_hand))
+			flung = maxf(flung, (before.off_hand as Vector3).distance_to(now.off_hand))
 		if turned > turn:
 			turn_at = i * STEP
 		if moved > travel:

@@ -36,6 +36,10 @@ func _cases() -> Dictionary:
 		"air cut": [6.0, 50, {0: [IW.JUMP, 0], 1: [0, 0], 14: [cut, 0], 15: [0, 0]}],
 		"missed deflect": [6.0, 50, {0: [IW.RIGHT | guard, 0], 1: [0, 0]}],
 		"caught by a deflect": [1.6, 80, {0: [cut, 0], 1: [0, 0], 8: [0, IW.LEFT | guard], 9: [0, 0]}],
+		"caught, then walking": [1.6, 80, {0: [cut, 0], 1: [0, 0], 8: [0, IW.LEFT | guard],
+				9: [0, 0], 24: [0, IW.LEFT]}],
+		"caught, then walking later": [1.6, 80, {0: [cut, 0], 1: [0, 0], 8: [0, IW.LEFT | guard],
+				9: [0, 0], 27: [0, IW.LEFT]}],
 		"missed throw": [6.0, 60, {0: [grab, 0], 1: [0, 0]}],
 		"throw": [1.2, 120, {0: [grab, 0], 1: [0, 0]}],
 		"throw broken": [1.2, 60, {0: [grab, 0], 1: [0, 0], 20: [0, grab], 21: [0, 0]}],
@@ -115,11 +119,14 @@ func _case(t: Check, case: Array, what: String) -> void:
 					var off: float = _off_true(i)
 					if off > 1.0:
 						false_first.append([action, snappedf(off, 0.1)])
+				# The limits are a whole tick's: both frames are measured from its start.
 				if blend == 1.0:
 					was[i] = action
-					out[i] -= 1
-				last[i] = now
-	t.ok(ways > 0 or what.begins_with("air") == false, "%s: the case ends a held pose" % what)
+					# A hit's freeze holds every pose, so the window waits through it.
+					out[i] -= int(int(_scene.session.state.freeze) == 0)
+					last[i] = now
+	print("%s: %d ways, %.2f m, %.0f degrees" % [what, ways, point, turn])
+	t.ok(ways > 0, "%s: the case ends a held pose" % what)
 	t.ok(point < POINT and turn < TURN, "%s: the sword comes back (%.2f m, %.0f degrees)" % [what, point,
 			turn])
 	t.ok(false_first.is_empty(), "%s: the next is shown true at once (%s)" % [what, false_first])

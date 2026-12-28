@@ -2,6 +2,7 @@
 # and a wind are answered, and a deflecting dummy sends the wind back.
 extends RefCounted
 
+const InputWord := preload("res://sim/input_word.gd")
 const Kit := preload("res://tests/computer_kit.gd")
 const Strikes := preload("res://tests/energy_kit.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
@@ -111,7 +112,7 @@ func _waits_guarded(t: Check) -> void:
 		state.fighters[0].action = "attack"
 		state.fighters[0].attack_tick = 2
 		var words: Array[int] = _show(computer, state, int(computer.mind.sight.delay) + 1, "deflect")
-		guarded += int(words.back() != 0)
+		guarded += int(words.back() & InputWord.GUARD != 0)
 	t.ok(guarded > 0, "it still meets a cut while a shot is on its way")
 
 
@@ -122,8 +123,11 @@ func _thrown_off(t: Check) -> void:
 	var computer := Computer.new(s.k.rules, "hard", 1, 1)
 	var wait: int = int(computer.mind.sight.delay) + 2
 	s.k.state.fighters[0].attack = "Loose Wind"
+	s.k.state.fighters[0].action = "attack"
 	s.k.state.fighters[0].attack_tick = 1
 	_show(computer, s.k.state, wait)
+	t.ok(computer._energy._shot > computer.mind.sight.shots, "the throw is waited on as a shot")
+	s.k.state.fighters[0].action = "idle"
 	s.k.state.fighters[0].attack = ""
 	s.k.state.fighters[0].attack_tick = 0
 	_show(computer, s.k.state, wait)

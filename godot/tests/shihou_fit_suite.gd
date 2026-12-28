@@ -62,7 +62,6 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 		t.equal(game.hud.energy_bar_shown(i), pair[i] == "itsuki",
 				"%s: side %d has an Energy bar only with a use for it" % [where, i])
 	game.session.rules.combat.endless = 1
-	game.session.state.phase = "fight"
 	var half: int = 6000
 	var did: Dictionary = {}
 	var seen: Array = [0, 0]
@@ -71,11 +70,14 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 	game.input_source = func(_player: int) -> int: return word[0]
 	for button: int in [InputWord.ENERGY, InputWord.ULTIMATE]:
 		for held: int in HELD + [InputWord.JUMP]:
-			var state: Dictionary = game.session.state
+			# Each press meets two who are standing free.
+			var state: Dictionary = Match.new_state(game.session.rules)
+			state.phase = "fight"
 			for i: int in 2:
 				state.fighters[i].x = half if i == 1 else -half
 				state.fighters[i].z = 0
 				state.fighters[i].energy = Energy.full(game.session.rules.combat)
+			game.restart(state)
 			for tick: int in 420:
 				# In a jump the button follows the leap; held directions stay on.
 				word[0] = 0
@@ -226,7 +228,8 @@ func _struck_by_a_scene(t: Check) -> void:
 				{"over": Scene._struck(float(tick), rules, 1.55)})
 		var struck: Array = _hands(body)
 		hips.append((struck[0] as Transform3D).origin.y)
-		t.equal((struck[1] as Transform3D).origin, (own[1] as Transform3D).origin,
-				"struck at %d, the staff is where his own stagger has it" % tick)
+		for part: int in [1, 3]:
+			t.ok(_same(struck[part], own[part]), "struck at %d, the %s is as his own stagger has it" % [
+					tick, "palm on the staff" if part == 1 else "staff"])
 	t.ok(hips[1] < hips[0] - 0.01, "and his legs give when the cuts open: %s" % [hips])
 	body.free()

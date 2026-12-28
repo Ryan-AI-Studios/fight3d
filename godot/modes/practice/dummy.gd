@@ -99,7 +99,9 @@ static func _shot_arrives(state: Dictionary, rules: Dictionary) -> int:
 		if dx * int(shot.vx) + dz * int(shot.vz) <= 0:
 			continue
 		var speed: int = Fx.isqrt(int(shot.vx) * int(shot.vx) + int(shot.vz) * int(shot.vz))
-		return maxi(Fx.isqrt(dx * dx + dz * dz) - int(rules.movement.body_radius), 0) / speed
+		var move: Dictionary = rules.fighters[state.fighters[0].who].moves[shot.move]
+		var near: int = int(rules.movement.body_radius) + int(move.cover)
+		return maxi(Fx.isqrt(dx * dx + dz * dz) - near, 0) / speed
 	return -1
 
 

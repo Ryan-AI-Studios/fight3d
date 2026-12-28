@@ -13,6 +13,8 @@ const STORM: Array = [[0, "storm_open"], [Scene.SIDE, "storm_draw"], [Scene.DASH
 
 ## What the last states asked to be heard: [name, tick, place].
 var cues: Array = []
+## [name, fighter] of a lasting sound that ended while the other's went on.
+var ended: Array = []
 ## Per fighter: a charge is sounding, its lock has, and a shot is in the air.
 var _charging: Array[bool] = [false, false]
 var _locked: Array[bool] = [false, false]
@@ -22,9 +24,12 @@ var _scene: int = -1
 var _left: int = 0
 
 
-## Call once for each tick. Returns the names to cut off and fills cues.
+## Call once for each tick. Returns the names to cut off and fills cues and
+## ended. A lasting cue names its fighter after its place.
 func stops(state: Dictionary, rules: Dictionary) -> Array[String]:
 	cues = []
+	ended = []
+	var over: Array = []
 	var cut: Array[String] = []
 	var tick: int = state.tick
 	for i: int in 2:
@@ -35,10 +40,11 @@ func stops(state: Dictionary, rules: Dictionary) -> Array[String]:
 		var charging: bool = not move.is_empty() and move.kind == "beam" \
 				and int(fighter.attack_tick) < int(move.start)
 		if charging and not _charging[i]:
-			cues.append(["energy_charge", tick, at])
+			cues.append(["energy_charge", tick, at, i])
 			_locked[i] = false
 		elif _charging[i] and not charging:
 			cut.append("energy_charge")
+			over.append(["energy_charge", i])
 		_charging[i] = charging
 		if charging and not _locked[i] \
 				and int(fighter.attack_tick) >= int(move.start) - int(rules.combat.beam_lock_ticks):
@@ -47,9 +53,10 @@ func stops(state: Dictionary, rules: Dictionary) -> Array[String]:
 		var flying: bool = state.projectiles.any(
 				func(shot: Dictionary) -> bool: return int(shot.who) == i)
 		if flying and not _flying[i]:
-			cues.append(["wind_flight", tick, at])
+			cues.append(["wind_flight", tick, at, i])
 		elif _flying[i] and not flying:
 			cut.append("wind_flight")
+			over.append(["wind_flight", i])
 		_flying[i] = flying
 	# The two share a name: one's end must not silence the other's. Where one
 	# begins as the other ends, the old sound is cut and the new one heard.
@@ -58,6 +65,8 @@ func stops(state: Dictionary, rules: Dictionary) -> Array[String]:
 				and not cues.any(func(cue: Array) -> bool: return cue[0] == shared[0]):
 			while cut.has(shared[0]):
 				cut.erase(shared[0])
+			ended.append_array(over.filter(
+					func(entry: Array) -> bool: return entry[0] == shared[0]))
 	_storm(state, rules, cut)
 	return cut
 
@@ -81,6 +90,7 @@ func _storm(state: Dictionary, rules: Dictionary, cut: Array[String]) -> void:
 
 func clear() -> void:
 	cues = []
+	ended = []
 	_charging = [false, false]
 	_flying = [false, false]
 	_scene = -1
