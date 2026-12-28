@@ -107,6 +107,14 @@ func _in_reach(move: Dictionary) -> bool:
 	return _mind.distance <= _mind.theirs.span(move) + 4000
 
 
+## Ticks until the attack seen lands, or -1 when none that reaches is coming.
+func lands_in() -> int:
+	var move: Dictionary = _attack()
+	if move.is_empty() or _along() >= int(move.start) + int(move.live) or not _in_reach(move):
+		return -1
+	return maxi(int(move.start) - _along(), 0)
+
+
 ## A word against what is coming, or -1 when there is nothing to answer.
 func answer() -> int:
 	deflecting = false

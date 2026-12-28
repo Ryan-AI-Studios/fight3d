@@ -19,6 +19,10 @@ func _initialize() -> void:
 		quit(1)
 		return
 	_folder = args[0]
+	# A script error stops the run part way and would leave the window open.
+	create_timer(180.0).timeout.connect(func() -> void:
+		print("Shot failures: timed out")
+		quit(1))
 	_run()
 
 
@@ -85,9 +89,16 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	await _save("2-choose-a-level")
 	await _key(KEY_ENTER)
+	_expect(_front.fighters.picking() and _front.running == null, "then your fighter is asked for")
+	await _save("2b-your-fighter")
+	await _key(KEY_ENTER)
+	await _key(KEY_DOWN)
+	await _save("2c-the-computers-fighter")
+	await _key(KEY_ENTER)
 	var against := _front.running as ComputerMatch
 	_expect(against != null and against.level == "normal", "Enter starts a match at Normal")
 	if against != null:
+		_expect(against.session.rules.fighters[1].name == "Shihou", "against the one chosen")
 		against.hub_node.hub.set_focus(true)
 		while against.effects.warming:
 			await _frames(1)
@@ -107,13 +118,24 @@ func _run() -> void:
 		var state: Dictionary = against.session.state
 		print("health %d against %d" % [state.fighters[0].health, state.fighters[1].health])
 		await _key(KEY_ESCAPE)
-		_expect(against.controls != null, "Escape opens the controls")
-		await _save("4-controls-with-first-screen")
-		against.controls.model.activate("menu")
+		_expect(against.menu != null, "Escape opens the pause menu")
+		await _save("4-pause-menu")
+		# Leaving is asked for twice.
+		for i: int in 2:
+			if against.menu != null:
+				against._on_chosen("first", 0)
 		await _frames(5)
 	_expect(_front.running == null, "the first screen is back")
 	_front.choose("practice")
+	for i: int in 2:
+		_front.choose("itsuki")
 	var practice := _front.running as PracticeMatch
+	_expect(practice != null, "practice starts with the two chosen")
+	# Nothing more can be pictured without it, and waiting would not end.
+	if practice == null:
+		print("Shot failures: %d" % _failures)
+		quit(1)
+		return
 	await _frames(5)
 	while practice.effects.warming:
 		await _frames(1)

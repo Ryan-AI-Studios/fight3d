@@ -26,10 +26,19 @@ static func ease(shape: Dictionary, fighter: Dictionary, rules: Dictionary, acti
 	if action == "deflect" and action_time > float(combat.deflect_last) + 0.5:
 		phase = "missed"
 		into = action_time - float(combat.deflect_last)
+	var free: Array[String] = ["idle", "step", "dash", "run"]
 	if phase != memory.get("phase", ""):
-		memory.came = memory.get("phase", "")
-		memory.from = memory.get("last", {})
+		# Walking off while the sword is still being let down goes on letting it down.
+		if phase in free and memory.get("phase", "") in free and memory.came == "deflect":
+			memory.before = float(memory.before) + float(memory.into) + 1.0
+		else:
+			memory.came = memory.get("phase", "")
+			memory.from = memory.get("last", {})
+			memory.before = 0.0
 		memory.phase = phase
+	if phase in free and memory.came == "deflect":
+		into += float(memory.before)
+	memory.into = action_time
 	var opening: float = 0.0
 	match phase:
 		"rise":
@@ -40,7 +49,7 @@ static func ease(shape: Dictionary, fighter: Dictionary, rules: Dictionary, acti
 			opening = fighter.stun
 		"missed":
 			opening = combat.deflect_rest
-		"idle", "step":
+		"idle", "step", "dash", "run":
 			# A Deflect that catches frees him at once, with the sword still up.
 			if memory.came == "deflect":
 				opening = TICKS + 1.0

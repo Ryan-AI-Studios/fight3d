@@ -30,6 +30,8 @@ var _voices: Array[AudioStreamPlayer2D] = []
 var _priorities: Array[int] = []
 var _started: Array[int] = []
 var _names: Array[String] = []
+## The fighter each voice's sound is of, or -1.
+var _owners: Array[int] = []
 var _ducked: float = 0.0
 var _last: Dictionary = {}
 var _count: int = 0
@@ -49,13 +51,14 @@ func _ready() -> void:
 		_voices.append(voice)
 		_priorities.append(0)
 		_names.append("")
+		_owners.append(-1)
 		_started.append(0)
 
 
 ## Plays one variant of name at a place on screen, never the one played last.
 ## When every voice is busy it takes the least important, oldest one, if that is
 ## no more important than this.
-func play(name: String, priority: int, at: Vector2) -> bool:
+func play(name: String, priority: int, at: Vector2, owner_of: int = -1) -> bool:
 	var found: Array = variants(name)
 	if found.is_empty():
 		return false
@@ -74,6 +77,7 @@ func play(name: String, priority: int, at: Vector2) -> bool:
 	voice.pitch_scale = 1.0 if FIXED.has(name) else 1.0 + _random.randf_range(-PITCH, PITCH)
 	voice.position = at
 	_names[chosen] = name
+	_owners[chosen] = owner_of
 	if name == OVER_ALL:
 		_ducked = DUCK_HOLD + DUCK_BACK
 	_set_levels()
@@ -123,10 +127,10 @@ func _set_levels() -> void:
 		_voices[i].volume_db = GAIN - (0.0 if _names[i] == OVER_ALL else down)
 
 
-## Cuts off a sound that has lost its reason.
-func stop(name: String) -> void:
+## Cuts off a sound that has lost its reason, one fighter's alone if he is named.
+func stop(name: String, owner_of: int = -1) -> void:
 	for i: int in _voices.size():
-		if _names[i] == name:
+		if _names[i] == name and owner_of in [-1, _owners[i]]:
 			_voices[i].stop()
 
 
@@ -134,6 +138,14 @@ func stop_all() -> void:
 	_ducked = 0.0
 	for voice: AudioStreamPlayer2D in _voices:
 		voice.stop()
+
+
+# A sound still going as the game closes would be left behind.
+func _exit_tree() -> void:
+	stop_all()
+	for voice: AudioStreamPlayer2D in _voices:
+		voice.stream = null
+	streams.clear()
 
 
 func _there(path: String) -> bool:
