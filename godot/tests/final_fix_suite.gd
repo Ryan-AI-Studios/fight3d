@@ -87,9 +87,9 @@ func _early_end(t: Check, g: Game) -> void:
 	t.equal(str(final.after.became), "fell", "the offer ran out")
 	t.ok(most <= level + 0.05, "no darker than it had got: %.3f after %.3f" % [most, level])
 	final._dusted = true
-	final._backed = true
+	final._shows["Itsuki"]._backed = true
 	final._warming = true
 	final.clear()
-	t.equal([final._dusted, final._backed, final._warming], [false, false, false],
+	t.equal([final._dusted, final._shows["Itsuki"]._backed, final._warming], [false, false, false],
 			"cleared for the next match")
 	await g.leave()

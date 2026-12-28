@@ -120,6 +120,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff
+		staff.visible = not joints.get("rides", false)
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
 	face.show(face_wanted if face_wanted != "" \

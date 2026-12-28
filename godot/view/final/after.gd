@@ -5,6 +5,7 @@
 extends RefCounted
 
 const Scene := preload("res://view/final/final_scene.gd")
+const Looks := preload("res://view/final/looks.gd")
 const Daze := preload("res://view/final/daze.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Reactions := preload("res://sim/reactions.gd")
@@ -76,17 +77,23 @@ func pose(shape: Dictionary, state: Dictionary, rules: Dictionary, i: int, blend
 		# Without a model the scabbard is where one would hang it.
 		var mouth := Vector3(0.14, height * 0.53, -0.17)
 		var along := Vector3(0.85, 0.45, 0.0).normalized()
-		if model != null:
+		if model != null and model.weapon != null:
 			var found: Array[Vector3] = model.sheath_mouth()
 			mouth = found[0]
 			along = found[1]
-		var calm: Dictionary = Scene.at_ease(height, mouth, along)
+		var calm: Dictionary = Looks.of(state, rules, winner).scene.at_ease(height, mouth, along)
 		# A stand-in has no scabbard: its blade is taken as put away. A model's
 		# reach goes by the length, so it keeps its own.
-		if model == null:
+		if model == null and not calm.has("monkey"):
 			calm.length = 0.01
 		shape.clear()
 		shape.over = calm
+
+
+## Whether this fighter is to be left out: sent out of the arena by the scene.
+func gone(state: Dictionary, rules: Dictionary, i: int) -> bool:
+	return became == STRUCK and ended >= 0 and i != winner \
+			and Looks.of(state, rules, winner).scene.GONE
 
 
 func at_ease(i: int) -> bool:

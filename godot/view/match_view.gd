@@ -162,6 +162,11 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			move = {}
 			shape = {"over": scene.pose[i]}
 			lit[i] = scene.get("glow", 1.0) if i == scene.who else 0.0
+		var there: bool = not (scene.get("gone", [false, false])[i] if not scene.is_empty() \
+				else final.after.gone(newer, _rules, i))
+		(_bodies[i] as Node3D).visible = there
+		if _models[i] != null:
+			_models[i].visible = there
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,

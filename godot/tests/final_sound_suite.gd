@@ -4,6 +4,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/final_kit.gd")
+const LastLine := preload("res://view/final/final_scene.gd")
 const FinalSounds := preload("res://view/sound/final_sounds.gd")
 const MatchSounds := preload("res://view/sound/match_sounds.gd")
 const Scene := preload("res://view/final/final_scene.gd")
@@ -47,7 +48,7 @@ func _scene(t: Check) -> void:
 	kit.input()
 	_listen(kit, 500)
 	var wanted: Array = []
-	for entry: Array in FinalSounds.LINE:
+	for entry: Array in LastLine.SOUNDS:
 		wanted.append([entry[1], entry[0]])
 		t.ok(MatchSounds.PRIORITY.has(entry[1]), "%s is read with the others" % entry[1])
 	t.equal(_heard, wanted, "each at its tick, once, and no thud after")
@@ -60,7 +61,7 @@ func _skipped(t: Check) -> void:
 	kit.input()
 	_listen(kit, 100)
 	_listen(kit, 2, 0, InputWord.JUMP)
-	var names: Array = FinalSounds.LINE.map(func(entry: Array) -> String: return entry[1])
+	var names: Array = LastLine.SOUNDS.map(func(entry: Array) -> String: return entry[1])
 	t.equal(Array(_cut), names, "a skip cuts them all off")
 
 

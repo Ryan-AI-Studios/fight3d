@@ -4,6 +4,7 @@ extends RefCounted
 const Scene := preload("res://view/energy/ultimate_scene.gd")
 const Units := preload("res://view/units.gd")
 const Final := preload("res://view/final/final_scene.gd")
+const FinalLooks := preload("res://view/final/looks.gd")
 
 
 ## What ultimate_scene.gd says of the two bodies, with "who" strikes, or {} when
@@ -26,7 +27,8 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 		mouth = found[0]
 		along = found[1]
 	if Final.playing(state):
-		return Final.bodies(Final.time(state, rules, blend), state, rules, heights, mouth, along)
+		return FinalLooks.of(state, rules, who).scene.bodies(Final.time(state, rules, blend), state,
+				rules, heights, mouth, along)
 	var out: Dictionary = Scene.bodies(Scene.time(state, rules, blend), state, rules, heights,
 			mouth, along)
 	out.who = who
@@ -48,8 +50,11 @@ static func aim(camera: Camera3D, scene: Dictionary, state: Dictionary, rules: D
 		camera.fov = camera.FIELD_OF_VIEW
 		return
 	if scene.has("final"):
-		var spots: Dictionary = Final.places(state, rules)
-		var view_of: Dictionary = Final.camera(Final.time(state, rules, blend), spots)
+		var heights: Array[float] = []
+		for i: int in 2:
+			heights.append(float(rules.fighters[state.fighters[i].who].height) / Units.METER)
+		var view_of: Dictionary = FinalLooks.of(state, rules, scene.who).scene.shot(
+				Final.time(state, rules, blend), state, rules, heights)
 		camera.fov = view_of.fov
 		camera.position = view_of.from
 		camera.look_at(view_of.to)

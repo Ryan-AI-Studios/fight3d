@@ -35,6 +35,8 @@ var _free: float = 0.0
 var _tail_shape := Vector3.ZERO
 ## How far the back is rounded into a ball, from 0 to 1.
 var _tuck: float = 0.0
+## Riding the grown staff, with none in his hands.
+var _rides: bool = false
 
 
 func build(height: float, color: Color) -> void:
@@ -140,7 +142,7 @@ func _ease(_shape: Dictionary, _fighter: Dictionary, _rules_now: Dictionary, _ti
 # his own stagger and staff, and takes only what the scene does to the body.
 func _over(shape: Dictionary, over: Dictionary, rules: Dictionary) -> void:
 	var laid: Dictionary = over.duplicate()
-	if laid.has("hand"):
+	if laid.has("hand") and not laid.has("monkey"):
 		shape.clear()
 		shape.merge(_shape_of("stagger", 8.0, rules), true)
 		for key: String in ["hand", "blade", "length", "off_hand", "balance"]:
@@ -162,6 +164,7 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 func _hold(shape: Dictionary) -> void:
 	_head.scale = Vector3.ONE
 	_tuck = shape.get("tuck", 0.0)
+	_rides = shape.get("rides", false)
 	if shape.get("grounded", false):
 		_ground(shape)
 	var along: Vector3 = (shape.blade as Vector3).normalized()
@@ -176,7 +179,7 @@ func _hold(shape: Dictionary) -> void:
 	var upward: Vector3 = Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT
 	var side: Vector3 = along.cross(upward).normalized()
 	var turned := Basis(along, side.cross(along), side)
-	_staff.transform = Transform3D(turned, _middle)
+	_staff.transform = Transform3D(turned.scaled(Vector3.ONE * 0.001) if _rides else turned, _middle)
 	# The joints' "sword": the staff from the right palm.
 	_sword.transform = Transform3D(turned, hand)
 	_blade.scale.x = MonkeyPose.HALF - grip
@@ -276,6 +279,7 @@ func joints() -> Dictionary:
 	out.free = _free
 	out.tail = _tail_shape
 	out.tuck = _tuck
+	out.rides = _rides
 	return out
 
 
