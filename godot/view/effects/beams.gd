@@ -36,6 +36,9 @@ class Beam:
 var on_fire: Callable
 ## Reduced flash: no fat white first instant and no jump of light on the floor.
 var calm: bool = false
+## Set for a beam whose width players judge: no narrow throat at its source,
+## dim outside its core, and no balls of light or fat first instant.
+var true_width: bool = false
 var _beams: Array[Beam] = []
 var _clock: float = 0.0
 
@@ -67,7 +70,7 @@ func _hide(beam: Beam) -> void:
 
 
 ## A charge alone when fire is false; otherwise the charge leads into the beam.
-func start(s: Spec, power: float, fire: bool) -> void:
+func start(s: Spec, power: float, fire: bool, windup: float = CHARGE) -> void:
 	var beam: Beam = _beams[posmod(s.who, FIGHTERS)]
 	_hide(beam)
 	beam.spec = s
@@ -75,7 +78,11 @@ func start(s: Spec, power: float, fire: bool) -> void:
 	beam.fire = fire
 	beam.fired = false
 	beam.age = 0.0
-	beam.charge = CHARGE if fire else (s.duration if s.duration > 0.0 else 0.8)
+	beam.charge = windup if fire else (s.duration if s.duration > 0.0 else 0.8)
+	_param(beam.body, &"throat", 0.08 if true_width else 0.55)
+	_param(beam.body, &"opening", 0.35 if true_width else 0.8)
+	_param(beam.body, &"sheath", 0.55 if true_width else 1.0)
+	_param(beam.body, &"outside", 0.4 if true_width else 1.0)
 	beam.live = (s.duration if s.duration > 0.0 else 0.6) if fire else 0.0
 	for node: MeshInstance3D in [beam.body, beam.ground, beam.muzzle, beam.head]:
 		_param(node, &"color", s.color)
@@ -107,20 +114,43 @@ func advance(delta: float) -> void:
 		if not beam.active:
 			continue
 		beam.age += delta
-		var end: float = beam.charge + (beam.live + TAIL if beam.fire else 0.12)
-		if beam.age >= end:
-			beam.active = false
-			_hide(beam)
-		elif beam.age < beam.charge or not beam.fire:
-			_charging(beam)
-		else:
-			_firing(beam)
+		_draw(beam)
 
 
-## Streaks fall into a ball that swells and then tightens.
+## Draws a started beam as it is a number of seconds after its start, for one who
+## keeps the time itself and never calls advance().
+func pose(who: int, age: float, length: float) -> void:
+	var beam: Beam = _beams[posmod(who, FIGHTERS)]
+	_clock = age
+	beam.age = age
+	beam.spec.length = length
+	_hide(beam)
+	beam.active = true
+	_draw(beam)
+
+
+## Takes one fighter's beam and charge away.
+func stop(who: int) -> void:
+	var beam: Beam = _beams[posmod(who, FIGHTERS)]
+	beam.active = false
+	_hide(beam)
+
+
+func _draw(beam: Beam) -> void:
+	var end: float = beam.charge + (beam.live + TAIL if beam.fire else 0.12)
+	if beam.age >= end:
+		beam.active = false
+		_hide(beam)
+	elif beam.age < beam.charge or not beam.fire:
+		_charging(beam)
+	else:
+		_firing(beam)
+
+
+## Streaks fall into a ball that swells all the way to the shot.
 func _charging(beam: Beam) -> void:
 	var t: float = clampf(beam.age / beam.charge, 0.0, 1.0)
-	var size: float = 0.35 + 1.25 * t - 0.45 * smoothstep(0.82, 1.0, t)
+	var size: float = 0.25 + 0.95 * t
 	beam.muzzle.visible = true
 	_param(beam.muzzle, &"clock", _clock)
 	_param(beam.muzzle, &"size", Vector2.ONE * size * 1.5)
@@ -134,7 +164,7 @@ func _firing(beam: Beam) -> void:
 	beam.fired = true
 	var since: float = beam.age - beam.charge
 	var thinning: float = clampf((since - beam.live) / TAIL, 0.0, 1.0)
-	var punch: float = 0.0 if calm else 1.0 - clampf(since / PUNCH, 0.0, 1.0)
+	var punch: float = 0.0 if calm or true_width else 1.0 - clampf(since / PUNCH, 0.0, 1.0)
 	# Nearly the whole length on the first frame, all of it three frames later.
 	var reach: float = s.length * (0.55 + 0.45 * clampf(since / 0.045, 0.0, 1.0))
 	var tip: Vector3 = s.at + s.direction * reach
@@ -153,7 +183,7 @@ func _firing(beam: Beam) -> void:
 		_param(node, &"clock", _clock + (0.0 if node == beam.muzzle else 3.1))
 		_param(node, &"gather", 0.0)
 		_param(node, &"strength", 1.0 - thinning)
-		node.visible = true
+		node.visible = not true_width
 	_param(beam.muzzle, &"size", Vector2.ONE * half * (15.0 + 9.0 * punch) * (1.0 - thinning * 0.6))
 	beam.head.position = tip
 	_param(beam.head, &"size", Vector2.ONE * half * 11.0 * (1.0 - thinning * 0.5))

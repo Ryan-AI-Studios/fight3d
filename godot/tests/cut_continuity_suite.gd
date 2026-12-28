@@ -30,7 +30,8 @@ func run(t: RefCounted) -> void:
 			continue
 		var live_end: int = int(move.start) - 1 + int(move.live)
 		var totals: Array[int] = [int(move.total)]
-		for short: int in 6:
+		# A throw starts no string, so nothing ever cuts its way back short.
+		for short: int in 0 if move.has("cast") else 6:
 			totals.append(live_end + short + 1)
 		for total: int in totals:
 			var cut: Dictionary = move.duplicate()
@@ -78,12 +79,16 @@ func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, wher
 	var before: Dictionary = AttackPose.at(move, 0.0, height, {}, chest)
 	var turn: float = 0.0
 	var travel: float = 0.0
+	var flung: float = 0.0
 	var turn_at: float = 0.0
 	var travel_at: float = 0.0
 	for i: int in range(1, int(float(move.total) / STEP) + 1):
 		var now: Dictionary = AttackPose.at(move, i * STEP, height, {}, chest)
 		var turned: float = rad_to_deg((before.blade as Vector3).angle_to(now.blade))
 		var moved: float = (before.hand as Vector3).distance_to(now.hand)
+		# A throwing hand flings faster than the sword hand travels.
+		if move.has("cast"):
+			flung = maxf(flung, (before.get("off_hand", now.off_hand) as Vector3).distance_to(now.off_hand))
 		if turned > turn:
 			turn_at = i * STEP
 		if moved > travel:
@@ -93,6 +98,7 @@ func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, wher
 		before = now
 	t.ok(turn < TURNS, "%s: the blade jumps %.0f degrees near tick %.2f" % [where, turn, turn_at])
 	t.ok(travel < MOVES, "%s: the hands jump %.2f m near tick %.2f" % [where, travel, travel_at])
+	t.ok(flung < MOVES * 2.0, "%s: the free hand jumps %.2f m" % [where, flung])
 	var seam: float = 0.0
 	var seam_at: float = 0.0
 	var parted: float = 0.0
@@ -102,6 +108,8 @@ func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, wher
 		var late: Dictionary = AttackPose.at(move, half * 0.5 + NEAR, height, {}, chest)
 		var turned: float = rad_to_deg((early.blade as Vector3).angle_to(late.blade))
 		var gap: float = (early.hand as Vector3).distance_to(late.hand)
+		if move.has("cast"):
+			gap = maxf(gap, (early.off_hand as Vector3).distance_to(late.off_hand))
 		# No number is an endless seam, which nothing after it hides.
 		turned = turned if is_finite(turned) else INF
 		gap = gap if is_finite(gap) else INF

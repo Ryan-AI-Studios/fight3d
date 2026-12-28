@@ -50,8 +50,9 @@ async function main() {
     judge(name, await run(godot, ['--headless', ...args], {cwd: root, env, timeout}), required));
   await engine('engine version', ['--version'], new RegExp('^' + VERSION.replaceAll(/[.-]/g, '\\.') + '\\.official\\.'), 60000);
   await engine('import', ['--path', 'godot', '--import'], null, 600000);
+  // The limits are there to stop a run that hangs, not a slow one.
   await engine('simulation tests', ['--path', 'godot', '--script', 'res://tests/run.gd'],
-    /^Checks: [1-9]\d*, failures: 0$/, 300000);
+    /^Checks: [1-9]\d*, failures: 0$/, 600000);
   await engine('main scene', ['--path', 'godot', '--quit-after', '30'], /^Main scene ready$/, 120000);
   // It says ready once its effects are warmed up, which takes over 100 frames.
   await engine('effects scene', ['--path', 'godot', '--quit-after', '400', 'res://view/effects/effects_lab.tscn'],

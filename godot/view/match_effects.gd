@@ -13,6 +13,9 @@ const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Thrust := preload("res://view/thrust_pose.gd")
 const Look := preload("res://view/effects/look.gd")
+const EnergyShow := preload("res://view/energy/energy_show.gd")
+const UltimateShow := preload("res://view/energy/ultimate_show.gd")
+const EnergyWarm := preload("res://view/energy/energy_warm.gd")
 
 ## One long frame moves the effects no further than this.
 const LONGEST_STEP: float = 0.05
@@ -29,6 +32,8 @@ const QUALITY_NAMES: Array[String] = ["low", "medium", "high"]
 const WARM_AT := Vector3(0.0, 1.2, 0.0)
 
 var effects: Effects
+var energy_show := EnergyShow.new()
+var ultimate_show := UltimateShow.new()
 ## True while loading.
 var warming: bool = false
 ## The kinds of the last tick's events, for tests and picture scripts.
@@ -63,6 +68,9 @@ func build(view: Node3D) -> void:
 	effects = Effects.new()
 	effects.automatic = false
 	add_child(effects)
+	# Under the effects, so that hiding them hides these too.
+	effects.add_child(energy_show)
+	effects.add_child(ultimate_show)
 	for i: int in 2:
 		var markers: Array = Parts.weapon_markers(view.model(i), view.body(i).blade())
 		_blades.append(markers[0])
@@ -94,6 +102,8 @@ func warm_up() -> void:
 	# Taken out of the scene meanwhile, there is nothing left to prepare.
 	if is_inside_tree():
 		await effects.warm_up(WARM_AT)
+	if is_inside_tree():
+		await EnergyWarm.run(effects, _view, WARM_AT)
 	layer.queue_free()
 	warming = false
 
@@ -240,6 +250,8 @@ func frame(delta: float, waiting: bool, state: Dictionary, rules: Dictionary) ->
 	if not _held:
 		_clock += step
 		_remember(state, rules)
+	energy_show.draw(state, rules, _view, effects.hits.heat)
+	ultimate_show.draw(state, rules, _view.blend_drawn, effects)
 	effects.advance(step, _held)
 	_shake()
 
@@ -273,6 +285,8 @@ func _shake() -> void:
 ## A restart or rematch: nothing of the last fight stays.
 func clear() -> void:
 	effects.clear()
+	energy_show.clear()
+	ultimate_show.clear()
 	for i: int in 2:
 		_past[i].clear()
 		_swinging[i] = ""

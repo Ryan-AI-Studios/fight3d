@@ -5,11 +5,13 @@ extends RefCounted
 ## Answers to an attack seen coming, in the order tried. against: the kinds of
 ## attack it works on. ticks: how long before the hit it must still be; a dash
 ## is clear of a downward swing in about six, and a Deflect has to be up a tick
-## before the hit.
+## before the hit, and locked: only once a beam's aim no longer turns. Shots are
+## answered in energy_use.gd, by where they are.
 const DEFENCE: Array[Dictionary] = [
 	{"id": "sidestep", "against": ["vertical"], "ticks": 6},
+	{"id": "leave_lane", "against": ["beam"], "ticks": 7},
 	{"id": "deflect", "against": ["horizontal", "vertical", "kick"], "ticks": 2},
-	{"id": "guard", "against": ["horizontal", "vertical", "kick"], "ticks": 0},
+	{"id": "guard", "against": ["horizontal", "vertical", "kick", "beam"], "ticks": 0},
 ]
 
 ## How much more or less an attack is wanted, in percent, by what the opponent is
@@ -24,9 +26,6 @@ const AGAINST: Dictionary = {
 }
 
 
-## Energy attacks and the Ultimate are not moves yet. Once they are in the move
-## data they are picked with the rest, and what they cost in Energy is checked in
-## repertoire.gd, where each move is weighed.
 static func wanted(stance: String, move: Dictionary) -> int:
 	var table: Dictionary = AGAINST[stance]
 	return table.get(move.kind, table.get(move.height, table.get("other", 100)))

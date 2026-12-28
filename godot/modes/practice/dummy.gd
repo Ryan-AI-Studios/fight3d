@@ -4,6 +4,7 @@
 extends RefCounted
 
 const InputWord := preload("res://sim/input_word.gd")
+const Fx := preload("res://sim/fx.gd")
 const Actions := preload("res://sim/actions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
@@ -72,13 +73,34 @@ func word(state: Dictionary, rules: Dictionary) -> int:
 # Presses toward with Guard just before a strike lands.
 static func _deflect(state: Dictionary, rules: Dictionary) -> int:
 	var attacker: Dictionary = state.fighters[0]
-	if attacker.attack == "":
-		return 0
-	var left: int = int(Attacks.move_of(attacker, rules).start) - int(attacker.attack_tick)
+	var left: int = _shot_arrives(state, rules)
+	if attacker.attack != "":
+		var move: Dictionary = Attacks.move_of(attacker, rules)
+		# A shot is met where it has flown to, not as it is thrown.
+		if move.kind != "projectile":
+			# Whichever is due first: a shot far off hides no blow.
+			var blow: int = int(move.start) - int(attacker.attack_tick)
+			if blow >= 0 and (left < 0 or blow < left):
+				left = blow
 	if left < 2 or left > 5:
 		return 0
 	return Relative.to_screen(Relative.TOWARD | InputWord.GUARD, state.fighters[1], attacker,
 			state.view)
+
+
+# Ticks until player 1's projectile reaches the dummy, or -1.
+static func _shot_arrives(state: Dictionary, rules: Dictionary) -> int:
+	var me: Dictionary = state.fighters[1]
+	for shot: Dictionary in state.projectiles:
+		if int(shot.who) != 0:
+			continue
+		var dx: int = int(me.x) - int(shot.x)
+		var dz: int = int(me.z) - int(shot.z)
+		if dx * int(shot.vx) + dz * int(shot.vz) <= 0:
+			continue
+		var speed: int = Fx.isqrt(int(shot.vx) * int(shot.vx) + int(shot.vz) * int(shot.vz))
+		return maxi(Fx.isqrt(dx * dx + dz * dz) - int(rules.movement.body_radius), 0) / speed
+	return -1
 
 
 # Low guard against a low attack, and standing guard against everything else.

@@ -7,6 +7,7 @@ const SoundPlayer := preload("res://view/sound/sound_player.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Units := preload("res://view/units.gd")
+const EnergySounds := preload("res://view/sound/energy_sounds.gd")
 
 ## Ticks a sound may be late and still be worth playing.
 const STALE: int = 3
@@ -21,12 +22,18 @@ const ROUNDS: Array[String] = ["round_opens", "round_won", "match_won"]
 const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_heavy": 1,
 	"swing_kick": 1, "grab": 2, "deflect_missed": 2, "knockdown": 3, "escape": 3,
 	"block": 4, "hit_light": 5, "hit_kick": 5, "hit_heavy": 6, "counter": 6,
-	"throw_land": 6, "deflect": 7, "round_opens": 8, "round_won": 8, "match_won": 8}
+	"throw_land": 6, "deflect": 7, "round_opens": 8, "round_won": 8, "match_won": 8,
+	"no_energy": 1, "drawn_breath": 2, "wind_release": 2, "wind_flight": 2, "wind_gone": 1,
+	"energy_charge": 4, "energy_lock": 5, "beam_fire": 6, "beam_clash": 7, "wind_deflect": 7,
+	"storm_open": 8, "storm_draw": 8, "storm_cuts": 8, "storm_sheathe": 8, "storm_click": 8,
+	"storm_burst": 8}
 ## The sound of each event that needs nothing but its kind. Deflect, the throws
 ## and the rounds are named differently by the rules than by the files.
 const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash",
 	"deflected": "deflect", "deflect_failed": "deflect_missed", "grab": "grab",
-	"escape": "escape", "round_start": "round_opens"}
+	"escape": "escape", "round_start": "round_opens", "no_energy": "no_energy",
+	"beam": "beam_fire", "beam_clash": "beam_clash", "projectile": "wind_release",
+	"projectile_gone": "wind_gone", "shot_deflected": "wind_deflect"}
 ## A throw's slam is a hit and a knockdown by this name, which is no move's.
 const THROW: String = "Throw"
 ## Only the weightiest of these is played for one frame: two hits are not louder.
@@ -42,6 +49,7 @@ var _falling: Array[String] = ["", ""]
 ## Ids of events already taken, as a replayed tick repeats them.
 var _heard: Dictionary = {}
 var _tick: int = 0
+var _energy := EnergySounds.new()
 
 
 func _ready() -> void:
@@ -57,6 +65,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		clear()
 		_heard.clear()
 	_tick = state.tick
+	for name: String in _energy.stops(state, rules):
+		player.stop(name)
+		_waiting = _waiting.filter(func(entry: Array) -> bool: return entry[0] != name)
+	_waiting.append_array(_energy.cues)
 	_waiting = _waiting.filter(_fresh)
 	for id: int in _heard.keys():
 		if int(_heard[id]) < _tick - REMEMBERED:
@@ -83,7 +95,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		var name: String = name_of(event, state, rules)
 		if name == "throw_land":
 			_falling[1 - int(event.who)] = name
-		elif name.begins_with("swing") and state.phase in [Rounds.CLOSING, Rounds.OVER]:
+		elif (name.begins_with("swing") or name == "drawn_breath") and state.phase in [Rounds.CLOSING, Rounds.OVER]:
 			continue # the round is decided: what is still swung makes no sound
 		elif name != "":
 			_waiting.append([name, int(event.tick), Units.point(event.x, event.y, event.z)])
@@ -108,6 +120,9 @@ static func name_of(event: Dictionary, state: Dictionary, rules: Dictionary) -> 
 		return "throw_land"
 	var move: Dictionary = rules.fighters[state.fighters[event.who].who].moves[event.move]
 	var heavy: bool = int(move.damage) >= int(rules.combat.heavy_damage)
+	# Drawn Breath has its own; the wind and the beam are heard as they leave.
+	if kind == "swing" and int(move.get("energy", 0)) != 0 and not move.kind in ["projectile", "beam"]:
+		return "drawn_breath"
 	if move.kind == "kick":
 		return "swing_kick" if kind == "swing" else "hit_kick"
 	return kind + ("_heavy" if heavy else "_light")
@@ -147,6 +162,7 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 func clear() -> void:
 	_waiting.clear()
 	_falling = ["", ""]
+	_energy.clear()
 	_heard.clear()
 	_tick = 0
 	played.clear()

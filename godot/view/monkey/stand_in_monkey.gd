@@ -127,6 +127,24 @@ func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	return MonkeyPose.of(action, time, rules, _height)
 
 
+# He has no sword and no Energy: nothing of either is eased into.
+func _ease(_shape: Dictionary, _fighter: Dictionary, _rules_now: Dictionary, _time: float,
+		_move: Dictionary) -> void:
+	pass
+
+
+# The one struck by an Ultimate's scene is posed there as a swordsman: he keeps
+# his own stagger and staff, and takes only what the scene does to the body.
+func _over(shape: Dictionary, over: Dictionary, rules: Dictionary) -> void:
+	var laid: Dictionary = over.duplicate()
+	if laid.has("hand"):
+		shape.clear()
+		shape.merge(_shape_of("stagger", 8.0, rules), true)
+		for key: String in ["hand", "blade", "length", "off_hand", "balance"]:
+			laid.erase(key)
+	shape.merge(laid, true)
+
+
 func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
 	_by = MonkeyStrike.by(move)

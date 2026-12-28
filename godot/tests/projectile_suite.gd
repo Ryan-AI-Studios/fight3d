@@ -17,6 +17,7 @@ func run(t: Check) -> void:
 	_one_each(t)
 	_guards(t)
 	_avoided(t)
+	_jumped(t)
 	_deflected(t)
 	_meeting(t)
 
@@ -94,6 +95,25 @@ func _avoided(t: Check) -> void:
 		k.hold(0, side, 40)
 		t.equal([s.events("hit").size(), s.events("block").size()], [0, 0],
 				"a sidestep leaves its path")
+
+
+# Every press of Jump from long before the shot arrives to long after.
+func _jumped(t: Check) -> void:
+	for player: int in 2:
+		var cleared: Array[int] = []
+		for press: int in 60:
+			s.start(FAR, 100, 100)
+			s.press("Loose Wind", player)
+			k.hold(0, 0, press)
+			var words: Array = [0, 0]
+			words[1 - player] = Kit.J
+			k.hold(words[0], words[1])
+			k.hold(0, 0, 80)
+			if s.events("hit").is_empty() and s.events("block").is_empty():
+				cleared.append(press)
+		t.ok(cleared.size() >= 5 and cleared.size() <= 12, "a timed jump clears it (%s)" % [cleared])
+		t.ok(not cleared.is_empty() and cleared[-1] - cleared[0] == cleared.size() - 1,
+				"in one stretch of presses, too early or too late being hit (%d)" % player)
 
 
 func _deflected(t: Check) -> void:
