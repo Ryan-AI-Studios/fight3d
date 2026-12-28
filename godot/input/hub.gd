@@ -33,7 +33,7 @@ func handle(event: InputEvent) -> void:
 	if not sampler.focused:
 		return
 	sampler.feed(event)
-	if joining or router.lost.has(true):
+	if joining or router.lost.has(true) or router.can_reclaim(Sampler.device_of(event)):
 		router.try_join(event, profiles)
 
 
