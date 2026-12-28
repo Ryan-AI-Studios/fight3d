@@ -8,6 +8,8 @@ const InputWord := preload("res://sim/input_word.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Moon := preload("res://view/final/moon_scene.gd")
 const FinalSounds := preload("res://view/sound/final_sounds.gd")
+const Shaders := preload("res://view/final/moon_shaders.gd")
+const InkSky := preload("res://view/energy/mountain_sky.gd")
 
 
 func run(t: Check) -> void:
@@ -18,6 +20,9 @@ func run(t: Check) -> void:
 	await _skipped_and_rewound(t, g)
 	await _heard(t, g)
 	await _pictures(t, g)
+	for finer: Array in Shaders.FINER:
+		t.ok(InkSky.CLOUDS.contains(finer[0]),
+				"the mountain's cloud still has the width %s to draw finer" % finer[0])
 	g.end()
 	MatchView.models = models
 
@@ -134,6 +139,13 @@ func _pictures(t: Check, g: Game) -> void:
 		t.ok(absf(Vector2(off.x, off.z).length() - Moon.COLUMN_RADIUS) < 0.02,
 				label + ": the knuckles touch the stone, %.3f from its middle"
 				% Vector2(off.x, off.z).length())
+		for tick: int in [Moon.KNOCK - 4, Moon.KNOCK + 4]:
+			var back: Dictionary = Moon.bodies(tick, state, rules, heights, Vector3.ZERO,
+					Vector3.ZERO)
+			var away: Vector3 = (back.at[winner] as Vector3) - Moon.column(spots) \
+					+ Basis(Vector3.UP, back.yaw[winner]) * (back.pose[winner].hand as Vector3)
+			t.ok(Vector2(away.x, away.z).length() > Moon.COLUMN_RADIUS + 0.2,
+					label + ": and are well off it before and between the raps, at %d" % tick)
 		t.ok((Moon.column(spots) - (spots.winner as Vector3)).dot(Moon.right(spots)) < -0.5,
 				label + ": the column stands to the left of him")
 		g.frames(360)

@@ -34,14 +34,15 @@ void fragment() {
 	}
 	ALBEDO = mix(ALBEDO, vec3(0.02, 0.2, 0.12), crack);
 	EMISSION = vec3(0.1, 0.7, 0.48) * crack * jade;
-	if (plain > 0.5) {
+	if (plain > 0.0) {
 		// Seen from near: a fine grain with no square blocks, and hairline cracks.
 		float fine = noise(at.zxy * 37.0 + 11.0) * 0.6 + noise(at.yzx * 83.0 + 3.0) * 0.4;
 		float wandering = noise(at * 3.1 + noise(at * 11.0) * 0.6);
 		float thin = (1.0 - smoothstep(0.004, 0.012, abs(wandering - 0.5)))
 				* smoothstep(0.45, 0.6, noise(at * 1.3 + 7.0));
-		ALBEDO = vec3(0.12, 0.125, 0.128) * (0.8 + broad * 0.45 + fine * 0.28) * (1.0 - thin * 0.65);
-		EMISSION = vec3(0.0);
+		vec3 stone = vec3(0.12, 0.125, 0.128) * (0.8 + broad * 0.45 + fine * 0.28) * (1.0 - thin * 0.65);
+		ALBEDO = mix(ALBEDO, stone, plain);
+		EMISSION *= 1.0 - plain;
 	}
 	ROUGHNESS = 0.9;
 }
@@ -82,9 +83,9 @@ func _part(shader: Shader, bottom: float) -> MeshInstance3D:
 
 ## From one point to the other in the parent's space, as thick as radius. glow
 ## lights the cracks. tapered draws its near end coming out of something thin,
-## plain as bare stone with thin cracks, for a near view.
+## plain turns it to bare stone with thin cracks, for a near view.
 func span(from: Vector3, to: Vector3, radius: float, glow: float, tapered: bool = false,
-		plain: bool = false) -> void:
+		plain: float = 0.0) -> void:
 	var along: Vector3 = to - from
 	var long: float = maxf(along.length(), 0.01)
 	var up: Vector3 = along / long
@@ -98,7 +99,7 @@ func span(from: Vector3, to: Vector3, radius: float, glow: float, tapered: bool 
 	_lay(_collar, radius * 1.22, long - cap, long)
 	for paint: ShaderMaterial in _paints:
 		paint.set_shader_parameter("jade", glow)
-		paint.set_shader_parameter("plain", 1.0 if plain else 0.0)
+		paint.set_shader_parameter("plain", plain)
 	visible = true
 
 

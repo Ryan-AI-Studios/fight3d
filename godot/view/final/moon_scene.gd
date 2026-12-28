@@ -15,6 +15,9 @@ const UNDER: int = 48
 const GLANCE: int = 52
 const TAP: int = 66
 const LAUNCH: int = 75
+## Carried out of the arena's picture, he is put where the night will show him,
+## so that his hair and cloth have fallen by the cut.
+const AWAY: int = 88
 const CLOUDS: int = 100
 const MOON: int = 150
 const SET_DOWN: int = 174
@@ -206,11 +209,11 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 		var tip: float = climb(t, tall * BELT)
 		at[other] = (spots.loser as Vector3) + Vector3.UP * (tip - tall * BELT)
 		pose[other].merge(Poses.folding(lift, tall), true)
-	if t >= float(CLOUDS):
+	if t >= float(AWAY):
 		stowed[other] = true
 		# Screen left, whichever way the two stood.
 		turned[other] = facing(-right(spots))
-		at[other] = on_the_way(t) + Vector3.DOWN * tall * BELT
+		at[other] = on_the_way(maxf(t, CLOUDS)) + Vector3.DOWN * tall * BELT
 		pose[other] = Poses.hung(tall, monkey)
 	if t >= float(MOON):
 		turned[other] = facing(-right(spots) * 0.8 + (spots.side as Vector3) * 0.6)

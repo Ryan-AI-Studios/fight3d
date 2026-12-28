@@ -2,7 +2,8 @@
 # frames and counts the shaders built during it. Not a suite. It needs a window:
 #   --resolution 768x432 ... -- normal  (or reduced, low, moon, moonred, moonlow)
 #   --resolution 1920x1080 ... -- perf  (or moonperf)
-# The moon modes have the staff fighter win, the others the swordsman.
+# The moon modes have the staff fighter win, the others the swordsman; a second
+# word names the two instead.
 extends SceneTree
 
 const FlashCount := preload("res://tests/flash_count.gd")
@@ -57,6 +58,10 @@ func _case(label: String, winner: int, skip: int) -> void:
 	var pair: Array = ["shihou", "itsuki"] if _mode.begins_with("moon") else ["itsuki", "shihou"]
 	if winner == 1:
 		pair.reverse()
+	# A second word names the two instead, such as shihou,shihou.
+	var named: PackedStringArray = OS.get_cmdline_user_args()
+	if named.size() > 1:
+		pair = Array(named[1].split(","))
 	_front.fighters.chosen.assign(pair)
 	_front.start("two")
 	_game = _front.running

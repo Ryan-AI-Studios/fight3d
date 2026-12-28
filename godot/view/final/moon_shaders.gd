@@ -81,6 +81,10 @@ void fragment() {
 }
 """
 
+## The widths of the line and the curls in the mountain's drawing, and the finer
+## ones used here.
+const FINER: Array = [["0.035, 0.065", "0.012, 0.03"], ["0.07, 0.14", "0.025, 0.07"]]
+
 ## A rolled cloud of the mountain's drawing, here in night blue with a pale line
 ## so that it stands off the sky.
 const CLOUD_CODE: String = """

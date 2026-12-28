@@ -12,6 +12,8 @@ const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const SEAT: float = 0.4
 ## How far round the column the hand is, from facing him toward facing us.
 const ROUND: float = 1.0
+## How far off the stone the knuckles are drawn back to knock.
+const BACK: float = 0.36
 
 
 static func swaying(t: float, rules: Dictionary, height: float) -> Dictionary:
@@ -103,9 +105,9 @@ static func striker(t: float, height: float, spots: Dictionary, other: float) ->
 			"tail": Vector3(-0.2, 0.7, 1.6),
 			"feet": [Vector3(0.1, 0.031, -0.16), Vector3(-0.04, 0.031, 0.2)]})
 	# The other hand before his mouth, his head back.
-	var yawning: Dictionary = leaning.merged({"claw": Vector3(0.22, 1.25, -0.03), "recline": 0.3,
+	var yawning: Dictionary = leaning.merged({"claw": Vector3(0.22, 1.18, -0.03), "recline": 0.3,
 			"hip": 0.63, "lean": -0.12}, true)
-	var knocking: Dictionary = leaning.merged({"hand": _stone(height, 0.14), "glance": -0.7,
+	var knocking: Dictionary = leaning.merged({"hand": _stone(height, BACK), "glance": -0.7,
 			"tilt": 0.05}, true)
 	# Across his shoulders, an arm hung over each end.
 	var shouldered: Dictionary = _figure({"hand": Vector3(-0.08, 1.2, 0.44),
@@ -125,8 +127,9 @@ static func striker(t: float, height: float, spots: Dictionary, other: float) ->
 		figure = _to(leaning, yawning, t, Scene.YAWN, Scene.YAWN + 10.0)
 	if t >= float(Scene.KNOCK) - 10.0:
 		figure = _to(yawning, knocking, t, Scene.KNOCK - 10.0, Scene.KNOCK - 4.0)
-		# Twice the knuckles go to the stone and stay a moment.
-		var touch: float = maxf(_rap(t, Scene.KNOCK), _rap(t, Scene.KNOCK + 7))
+		# Two raps from well back, the second left resting on the stone for the beat.
+		var touch: float = maxf(_rap(t, Scene.KNOCK),
+				smoothstep(Scene.KNOCK + 6.0, Scene.KNOCK + 9.0, t))
 		figure.hand = (figure.hand as Vector3).lerp(_stone(height, 0.0), touch)
 	if t >= float(Scene.SHRUNK):
 		figure = _to(knocking, shouldered, t, Scene.SHRUNK, Scene.SHOULDERED)

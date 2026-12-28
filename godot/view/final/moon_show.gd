@@ -53,8 +53,9 @@ func _init() -> void:
 	_small = _card(Shaders.MOON_CODE, -2, Vector2.ONE * SMALL_SIZE)
 	(_small.material_override as ShaderMaterial).set_shader_parameter("speck", 1.0)
 	# The mountain's drawing with a finer brush: a pale line, not a heavy one.
-	var drawing: String = InkSky.CLOUDS.replace("0.035, 0.065", "0.012, 0.03") \
-			.replace("0.07, 0.14", "0.025, 0.07")
+	var drawing: String = InkSky.CLOUDS
+	for finer: Array in Shaders.FINER:
+		drawing = drawing.replace(finer[0], finer[1])
 	var code: String = Shaders.CLOUD_CODE.replace("//CLOUDS", drawing)
 	for i: int in CLOUDS.size() * 2:
 		# The one behind is drawn before the staff's picture, the other after.
@@ -158,8 +159,8 @@ func _scene(view: Node3D, state: Dictionary, rules: Dictionary, t: float, white:
 		_cloud(Scene.still(t), spots)
 	var span: Array = Scene.staff(t, state, rules, heights)
 	if not span.is_empty():
-		# Thick, it is the column of stone he leans on.
-		_staff.span(span[0], span[1], span[2], JADE, false, float(span[2]) > 0.1)
+		# Thick, it is the column of stone he leans on; the jade comes as it thins.
+		_staff.span(span[0], span[1], span[2], JADE, false, smoothstep(0.03, 0.2, float(span[2])))
 
 
 func _cloud(still: int, spots: Dictionary) -> void:
@@ -191,7 +192,9 @@ func _cut(view: Node3D, t: float, winner: int) -> void:
 	_shot = shot
 	var model: Node3D = view.model(winner if shot == 3 else 1 - winner)
 	if model != null:
-		model.get("cloth").call("reset")
+		# The one by night was put there early and has been falling since.
+		if shot != 1:
+			model.get("cloth").call("reset")
 		for step: int in SETTLE:
 			model.call("settle", 1.0 / 60.0)
 
