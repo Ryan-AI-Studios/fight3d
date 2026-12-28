@@ -59,6 +59,14 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 				result.append(_blow(event, state, rules))
 			"land", "dash":
 				result.append(_dust(event, state, rules))
+			"beam":
+				result.append(_shot(event, state, rules))
+			"shot_deflected":
+				result.append(_shot_turned(event, state, rules))
+			"projectile_gone":
+				result.append(_spent(event, state, rules))
+			"beam_clash":
+				result.append(_beams_met(event, state, rules))
 	return result
 
 
@@ -137,6 +145,8 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	forward = forward.normalized() if forward.length() > 0.001 else Vector3.RIGHT
 	var result: Dictionary = _base(event, state, rules)
 	result.move = event.move
+	if move.kind == "beam" and event.kind in ["hit", "counter"]:
+		result.kind = "pierced"
 	# A throw strikes when the back meets the floor, not at the grip.
 	result.lands = event.move == "Throw"
 	# By the move and not by what a combo leaves of it, as the hit's freeze is.
@@ -179,4 +189,50 @@ static func _dust(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	var launched: bool = fighter.action == "lie"
 	result.strength = 0.0 if event.kind == "dash" else (0.7 if launched else 0.2)
 	result.kind = "land"
+	return result
+
+
+# The flash at the hands as a beam leaves them.
+static func _shot(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var fighter: Dictionary = state.fighters[event.who]
+	var angle: float = Units.radians(fighter.facing)
+	result.kind = "muzzle"
+	result.direction = Vector3(cos(angle), 0.0, sin(angle))
+	result.position = Units.point(event.x, event.y, event.z) + result.direction * 0.5 \
+			+ Vector3.UP * float(rules.fighters[fighter.who].height) / Units.METER * 0.62
+	return result
+
+
+# Gold at the one who deflected, as for a blade.
+static func _shot_turned(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var me: Dictionary = state.fighters[event.who]
+	var other: Dictionary = state.fighters[1 - int(event.who)]
+	var toward: Vector3 = (Units.point(other.x, 0, other.z) - Units.point(me.x, 0, me.z)).normalized()
+	result.kind = "deflect"
+	result.strength = 0.6
+	result.direction = toward
+	result.position = Units.point(me.x, me.y, me.z) + toward * 0.45 + Vector3.UP * 0.9
+	return result
+
+
+# The wind scattering where it ends.
+static func _spent(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	result.kind = "block"
+	result.strength = 0.1
+	result.direction = Vector3.RIGHT
+	result.position = Units.point(event.x, event.y, event.z)
+	return result
+
+
+static func _beams_met(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var first: Dictionary = state.fighters[0]
+	var at: Vector3 = Units.point(event.x, event.y, event.z)
+	result.kind = "hit"
+	result.strength = 1.0
+	result.direction = (at - Units.point(first.x, first.y, first.z)).normalized()
+	result.position = at + Vector3.UP * 1.1
 	return result

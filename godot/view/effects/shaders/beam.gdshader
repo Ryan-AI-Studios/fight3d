@@ -23,6 +23,13 @@ uniform int style = 0;
 uniform float punch = 0.0;
 // 1 while the beam is live, falling to 0 as it thins away afterwards.
 uniform float body_left = 1.0;
+// The share of the width at the source, and how far out the soft sheath runs.
+uniform float throat = 0.55;
+// How far along it takes to open to the full width.
+uniform float opening = 0.8;
+uniform float sheath = 1.0;
+// How bright everything outside the core is, so that nobody thinks it hit.
+uniform float outside = 1.0;
 
 varying float along_v;
 
@@ -46,24 +53,24 @@ void fragment() {
 	float x = along_v;
 	float len = length(to_point - from_point);
 	// A narrow throat at the source and a rounded head.
-	float shape = mix(0.55, 1.0, smoothstep(0.0, 0.8, x)) * sqrt(clamp((len - x) / 0.5, 0.0, 1.0));
+	float shape = mix(throat, 1.0, smoothstep(0.0, opening, x)) * sqrt(clamp((len - x) / 0.5, 0.0, 1.0));
 	float fat = 1.0 + 0.55 * punch;
 	vec4 n = texture(noise, vec2(x * 0.16 - clock * 2.4, y * 0.09 + 0.1));
 	vec4 n2 = texture(noise, vec2(x * 0.5 - clock * 4.0, y * 0.22 + 0.6));
 	float soft = max(fwidth(y), 0.02);
 	float core_edge = shape * (1.0 + (n2.r - 0.5) * 0.16) * mix(0.25, 1.0, body_left);
-	float outer = shape * fat * (2.35 + (n.r - 0.5) * 1.1) * mix(0.55, 1.0, body_left);
+	float outer = shape * fat * sheath * (2.35 + (n.r - 0.5) * 1.1) * mix(0.55, 1.0, body_left);
 	vec4 out_color = vec4(0.0);
 
 	// The sheath: thin enough to see through, fading toward its edge.
 	float thin = mix(0.72, 0.3, smoothstep(core_edge, max(outer, core_edge + 0.01), d));
 	if (style == 0) {
-		float sheath = 1.0 - smoothstep(outer - 0.18, outer + 0.18, d);
+		float skin = 1.0 - smoothstep(outer - 0.18, outer + 0.18, d);
 		float step_in = 1.0 - smoothstep(outer * 0.68 - soft, outer * 0.68 + soft, d);
-		out_color = paint(out_color, color.rgb * 0.8, sheath * mix(0.34, 0.62, step_in));
+		out_color = paint(out_color, color.rgb * 0.8, skin * mix(0.34, 0.62, step_in));
 	} else if (style == 1) {
-		float sheath = 1.0 - smoothstep(outer - 0.6, outer + 0.2, d);
-		out_color = paint(out_color, color.rgb * 0.75, sheath * thin * (0.55 + n2.g * 0.8));
+		float skin = 1.0 - smoothstep(outer - 0.6, outer + 0.2, d);
+		out_color = paint(out_color, color.rgb * 0.75, skin * thin * (0.55 + n2.g * 0.8));
 		// Two silk strands winding round the core.
 		for (int k = 0; k < 2; k++) {
 			float wave = sin(x * 2.6 - clock * 20.0 + float(k) * 3.14159) * outer * 0.8;
@@ -74,10 +81,10 @@ void fragment() {
 	} else {
 		float tooth = abs(fract(x * 0.9 - clock * 5.0 + step(0.0, y) * 0.5) - 0.5) * 2.0;
 		float torn = outer * (0.72 + tooth * tooth * 0.5);
-		float sheath = 1.0 - smoothstep(torn - soft, torn + soft, d);
+		float skin = 1.0 - smoothstep(torn - soft, torn + soft, d);
 		float rim = 1.0 - smoothstep(torn + 0.2 - soft, torn + 0.2 + soft, d);
-		out_color = paint(out_color, vec3(0.004, 0.002, 0.01), (rim - sheath) * 0.7 * step(0.01, shape));
-		out_color = paint(out_color, color.rgb * 0.7, sheath * thin * step(0.28, n2.g + 0.08));
+		out_color = paint(out_color, vec3(0.004, 0.002, 0.01), (rim - skin) * 0.7 * step(0.01, shape));
+		out_color = paint(out_color, color.rgb * 0.7, skin * thin * step(0.28, n2.g + 0.08));
 	}
 
 	// Streaks racing down the whole length, inside the sheath.
@@ -100,6 +107,7 @@ void fragment() {
 			white * step(0.01, shape));
 	out_color = light_add(out_color, color.rgb * power, exp(-max(d - core_edge, 0.0) * 1.3) * 0.07
 			* shape * (1.0 - smoothstep(2.8, 3.6, d)));
-	ALBEDO = out_color.rgb * strength;
-	ALPHA = clamp(out_color.a * strength, 0.0, 1.0);
+	float shown = strength * mix(outside, 1.0, 1.0 - smoothstep(core_edge - soft, core_edge + 0.12, d));
+	ALBEDO = out_color.rgb * shown;
+	ALPHA = clamp(out_color.a * shown, 0.0, 1.0);
 }

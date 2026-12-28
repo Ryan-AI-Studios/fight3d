@@ -135,8 +135,8 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		_swung = []
 	if fighter.action in [Throws.HOLD, Throws.TOSS]:
 		DefensePose.grip(shape, walking.get("chest", Vector3.INF), _height)
-	if walking.has("flip"):
-		shape.merge(walking.flip, true)
+	if walking.has("over"):
+		shape.merge(walking.over, true)
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
 
 

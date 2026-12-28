@@ -101,6 +101,16 @@ func hit(s: Spec) -> void:
 	layers.flare(s.at, s.color, 2.2 if heavy else 1.2, 0.18)
 
 
+## Struck by a beam: two thirds of a heavy hit and over in a few ticks, so that
+## the body is read again at once.
+func pierced(s: Spec) -> void:
+	_open_over(s, true)
+	_flash(s, 1.7, 0.08, s.color, 0.0, lean)
+	_sparks(s, s.color, 0.3, 1.25, lean, 0.42, 0.8)
+	_cut(s, s.color, 1.9, 0.09, lean, 0.1)
+	layers.flare(s.at, s.color, 1.6, 0.14)
+
+
 ## A blow that was stopped: it goes back the way it came, flat and dull.
 func block(s: Spec) -> void:
 	_open_over(s, false)

@@ -12,6 +12,8 @@ const ModelFighter := preload("res://view/model/model_fighter.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const ThrowView := preload("res://view/throw_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
+const EnergyGlow := preload("res://view/energy/energy_glow.gd")
+const SceneView := preload("res://view/energy/scene_view.gd")
 
 ## Off for the tests, which measure stand-ins: posing models as well takes far longer.
 static var models: bool = true
@@ -32,6 +34,12 @@ var _named: Array[String] = []
 var _camera: Camera3D
 var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 var _throws := ThrowView.new()
+## How the last picture was drawn, for what is drawn over it: the state before,
+## and how far from it to the newest.
+var older_drawn: Dictionary = {}
+var blend_drawn: float = 1.0
+## Per fighter: how strongly Energy shows, 0 to 1.
+var lit: Array[float] = [0.0, 0.0]
 
 
 func build(rules: Dictionary) -> void:
@@ -104,8 +112,16 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var to: Dictionary = newer.fighters[i]
 		var at: Vector3 = Units.point(from.x, from.y, from.z).lerp(Units.point(to.x, to.y, to.z), blend)
 		points.append(at)
+	older_drawn = older
+	blend_drawn = blend
 	# Nothing moves in a hit's freeze, so nothing is drawn moving either.
 	var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
+	var scene: Dictionary = SceneView.bodies(self, newer, blend)
+	# Hair and coat would swing for a second from the jump into the scene's poses.
+	if not scene.is_empty() and int(older.scene_left) == 0:
+		for model: ModelFighter in _models:
+			if model != null:
+				model.cloth.reset()
 	var drawn: Array[Dictionary] = []
 	for i: int in 2:
 		var to: Dictionary = newer.fighters[i]
@@ -116,6 +132,8 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		_throws.place(drawn[i], to, other, i, float(to.action_tick) + into,
 				float(other.action_tick) + into,
 				float(_rules.fighters[i].height) / Units.METER)
+		if not scene.is_empty():
+			drawn[i] = {"at": scene.at[i], "yaw": scene.yaw[i]}
 	for i: int in 2:
 		var to: Dictionary = newer.fighters[i]
 		var from: Dictionary = older.fighters[i]
@@ -128,8 +146,16 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				+ Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER
 		shape.chest = body.affine_inverse() * drawn[1 - i].get("middle", chest)
 		if drawn[i].has("middle"):
-			shape.flip = {"middle": body.affine_inverse() * (drawn[i].middle as Vector3),
+			shape.over = {"middle": body.affine_inverse() * (drawn[i].middle as Vector3),
 					"turn": drawn[i].turn}
+		var move: Dictionary = {} if to.attack == "" else _rules.fighters[to.who].moves[to.attack]
+		lit[i] = EnergyGlow.amount(move, float(to.attack_tick) + into)
+		if not scene.is_empty():
+			# The scene's own poses, over a body that is doing nothing.
+			to = SceneView.idle(to)
+			move = {}
+			shape = {"over": scene.pose[i]}
+			lit[i] = 1.0 if i == scene.who else 0.0
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
@@ -137,12 +163,17 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		if _models[i] != null:
 			_models[i].position = at
 			_models[i].rotation.y = yaw
-			_models[i].follow(_bodies[i].call("joints"), to, {} if to.attack == "" \
-					else ViewMoves.for_body(_rules.fighters[i].moves[to.attack]), float(newer.tick) + into,
-					float(to.attack_tick) + into, shape.chest)
+			_models[i].face_wanted = "" if scene.is_empty() else scene.face[i]
+			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
+					else ViewMoves.for_body(move), float(newer.tick) + into,
+					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
+			_models[i].energy(lit[i])
+			if not scene.is_empty() and i == scene.who:
+				_models[i].sheathe(scene.sheathed)
 		debug.call("show_fighter", i, points[i], yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", drawn[0].at, drawn[1].at, view * Units.TURN / TAU)
+	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 
 
@@ -170,3 +201,7 @@ func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -
 	shape.merge({"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
 			"lean": lerpf(from.lean, to.lean, blend)})
 	return shape
+
+
+func rules() -> Dictionary:
+	return _rules

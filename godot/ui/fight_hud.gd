@@ -130,6 +130,9 @@ func set_lines(help: String, notice: String, advantage: String) -> void:
 
 ## Once per tick, with its confirmed events.
 func update(state: Dictionary, events: Array = []) -> void:
+	# The lines at the bottom are not read during an Ultimate's scene.
+	for line: Label in [_help, _notice, _advantage]:
+		line.visible = int(state.get("scene_left", 0)) <= 0
 	_calls.observe(events, state)
 	_call.text = _calls.text
 	_call.add_theme_color_override("font_color", _calls.color)
@@ -141,6 +144,9 @@ func update(state: Dictionary, events: Array = []) -> void:
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		_fills[i].size.x = WIDTH * float(fighter.health) / float(_max_health)
+		for event: Dictionary in events:
+			if event.kind == "no_energy" and event.who == i:
+				_energy[i].refuse()
 		_energy[i].show_energy(fighter.energy)
 		# Damage empties each bar from the screen edge inward, so what is left
 		# sits beside the clock. Player 2's fill already starts there.

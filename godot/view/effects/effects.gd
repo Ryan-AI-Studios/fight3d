@@ -18,7 +18,7 @@ const WarmUp := preload("res://view/effects/warm_up.gd")
 
 const TRAILS: int = 6
 const REMEMBERED: int = 256
-const KINDS: Array[String] = ["swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
+const KINDS: Array[String] = ["muzzle", "pierced", "swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
 		"land", "projectile", "beam", "ultimate_start", "ultimate_end", "charge", "aura_start",
 		"aura_end"]
 
@@ -99,6 +99,12 @@ func end_swing(who: int) -> void:
 			trail.finish()
 
 
+## Takes every trail away: what follows would hold them on screen.
+func stop_trails() -> void:
+	for trail: Trail in _trails:
+		trail.stop()
+
+
 ## True when the event did something. A repeated id is a replayed tick, so it
 ## stays quiet.
 func play(event: Dictionary) -> bool:
@@ -138,6 +144,16 @@ func play(event: Dictionary) -> bool:
 			energy.projectile(s, hits.heat, hits.lean)
 		"beam":
 			beams.start(s, hits.heat, true)
+		"muzzle":
+			# The star at the hands is drawn with the beam: small, so that the cut is seen.
+			screen.shake(0.075)
+		"pierced":
+			# Set back behind the one hit, who is read through it.
+			var camera: Camera3D = _camera()
+			if camera != null:
+				s.at += (s.at - camera.global_position).normalized() * 0.45
+			hits.pierced(s)
+			screen.shake(0.05)
 		"charge":
 			beams.start(s, hits.heat, false)
 		"aura_start":

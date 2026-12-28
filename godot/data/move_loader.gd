@@ -10,10 +10,10 @@ const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind":
 	"reach_cm": TYPE_INT, "cover": TYPE_INT, "damage": TYPE_INT, "on_block": TYPE_INT,
 	"on_hit": TYPE_NIL} # TYPE_NIL: a number of ticks, or one of the words
 ## cost is in segments of the bar. A projectile and a beam give their whole width
-## as cover, and a projectile its speed and the height it flies at, which a jump
-## clears; a beam begins from_cm in front.
+## as cover, and a projectile its speed and how high the feet must be to pass over
+## it; a beam begins from_cm in front.
 const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost": TYPE_INT,
-	"speed_cm_s": TYPE_INT, "flies_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT}
+	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT}
 
 const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
 const HEIGHTS: Array[String] = ["high", "mid", "low"]
@@ -106,8 +106,8 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	if int(data.get("cost", 0)) > int(combat.energy_segments):
 		return {"error": at + ": it costs more than a full bar"}
 	if data.kind == "projectile" \
-			and (int(data.get("speed_cm_s", 0)) < 1 or int(data.get("flies_cm", 0)) < 1):
-		return {"error": at + ": a projectile needs a speed and a height to fly at"}
+			and (int(data.get("speed_cm_s", 0)) < 1 or int(data.get("cleared_cm", 0)) < 1):
+		return {"error": at + ": a projectile needs a speed and a height that clears it"}
 	if words[words.size() - 1] == "U" and int(data.get("scene_ticks", 0)) < 1:
 		return {"error": at + ": an Ultimate needs the length of its scene"}
 	if data.kind == "horizontal" and int(data.cover) > 180:
@@ -147,7 +147,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		"energy": int(button == ENERGY_BUTTON), "ultimate": int(button == ULTIMATE_BUTTON),
 		"cost": int(data.get("cost", 0)) * int(combat.energy_segment),
 		"speed": Fx.div_round(int(data.get("speed_cm_s", 0)) * 100, 60),
-		"flies": int(data.get("flies_cm", 0)) * 100,
+		"cleared": int(data.get("cleared_cm", 0)) * 100,
 		"from": int(data.get("from_cm", 0)) * 100, "scene": int(data.get("scene_ticks", 0)),
 		"kind": data.kind, "height": data.height, "start": data.start, "live": data.live,
 		"rest": data.rest, "total": int(data.start) + extra, "reach": int(data.reach_cm) * 100,

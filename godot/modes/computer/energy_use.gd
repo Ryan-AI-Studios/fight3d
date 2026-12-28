@@ -20,7 +20,9 @@ const DEFLECT_LEAD: int = 5
 
 var _mind: Mind
 var _looked: int = -LOOK
+## How many shots it has decided on, and the attack that last announced one.
 var _shot: int = 0
+var _announced: int = 0
 var _answer: String = ""
 var _side: int = 0
 ## Some rounds it holds its segments back until the bar is full, for the Ultimate.
@@ -36,6 +38,7 @@ func reset() -> void:
 	_saving = _mind.dice.chance(50)
 	_looked = -LOOK
 	_shot = 0
+	_announced = 0
 	_answer = ""
 
 
@@ -46,10 +49,17 @@ func consider() -> void:
 		_looked = _mind.tick
 		var willing: bool = _mind.dice.chance(int(_mind.level.energy_percent))
 		_mind.mine.bar = int(_mind.me.energy) if willing and not _holds_back() else -1
+	# A shot is decided on as its throw is seen, as a player would, or else when
+	# it shows.
 	var sight: Mind.Sight = _mind.sight
-	if sight.shots == _shot:
+	if not _throwing().is_empty() and sight.serial != _announced:
+		_announced = sight.serial
+		# The shot it will become is this one.
+		_shot = sight.shots + 1
+	elif sight.shots > _shot:
+		_shot = sight.shots
+	else:
 		return
-	_shot = sight.shots
 	var level: Dictionary = _mind.level
 	var dice: Mind.Dice = _mind.dice
 	_answer = ""
@@ -96,19 +106,35 @@ func _holds_back() -> bool:
 			* int(_mind.rules.combat.energy_segments)
 
 
-# Ticks until the shot seen should reach this fighter, carried on from where it
-# was seen, or -1 when none is on the way.
+# The move of a projectile the opponent is seen to be starting, or {}.
+func _throwing() -> Dictionary:
+	var seen: Dictionary = _mind.sight.seen
+	if seen.is_empty() or seen.attack == "" or not _mind.sight.shot.is_empty():
+		return {}
+	var move: Dictionary = _mind.theirs.moves[seen.attack]
+	if move.kind != "projectile" or _mind.tick - _mind.sight.began > int(move.start):
+		return {}
+	return move
+
+
+# Ticks until the shot seen, or being thrown, should reach this fighter, or -1
+# when none is on the way.
 func _arrives() -> int:
+	var radius: int = _mind.rules.movement.body_radius
 	var shot: Dictionary = _mind.sight.shot
 	if shot.is_empty():
-		return -1
+		var move: Dictionary = _throwing()
+		if move.is_empty() or int(move.speed) == 0:
+			return -1
+		return maxi(_mind.sight.began + int(move.start) - _mind.tick, 0) \
+				+ maxi(_mind.distance - int(move.reach) - radius, 0) / int(move.speed)
 	var speed: int = Fx.isqrt(int(shot.vx) * int(shot.vx) + int(shot.vz) * int(shot.vz))
 	var since: int = _mind.tick - int(_mind.sight.shot_tick)
 	var dx: int = int(_mind.me.x) - int(shot.x) - int(shot.vx) * since
 	var dz: int = int(_mind.me.z) - int(shot.z) - int(shot.vz) * since
 	if speed == 0 or dx * int(shot.vx) + dz * int(shot.vz) <= 0:
 		return -1
-	return maxi(Fx.isqrt(dx * dx + dz * dz) - int(_mind.rules.movement.body_radius), 0) / speed
+	return maxi(Fx.isqrt(dx * dx + dz * dz) - radius, 0) / speed
 
 
 ## A move of Energy to begin from neutral, or {}.
