@@ -18,6 +18,7 @@ func run(t: Check) -> void:
 	_late_follow_up(t, rules)
 	_punish_once(t, rules)
 	_strike_for_throw(t, rules)
+	_second_hit_of_a_punish(t, rules)
 	t.equal(Words.hint({"hints": {"new": "own"}}, "new"), "own", "a step may have its own result")
 	t.equal(Words.hint({}, "new"), "", "and an unknown one says nothing")
 	_progress(t)
@@ -60,6 +61,13 @@ func _punish_once(t: Check, rules: Dictionary) -> void:
 		t.equal(tracker.done, 0, "after a failed punish a later hit does not pass: " + failed.kind)
 
 
+func _second_hit_of_a_punish(t: Check, rules: Dictionary) -> void:
+	var tracker := Tracker.new(Suite._step(t, "punish"), rules)
+	_tick(tracker, [_event("block", 1)])
+	t.equal(_tick(tracker, [_event("hit", 0, "First Wind")], 1), "success", "a punish")
+	t.equal(_tick(tracker, [_event("hit", 0, "Second Wind")], 2), "", "its second hit is no miss")
+
+
 func _strike_for_throw(t: Check, rules: Dictionary) -> void:
 	var tracker := Tracker.new(Suite._step(t, "escape"), rules)
 	t.equal([_tick(tracker, [_event("swing", 0, "First Wind")]), tracker.came],
@@ -90,5 +98,9 @@ func _progress(t: Check) -> void:
 	t.equal(Progress.read(FOLDER).keys(), ["a/two"], "a save cut off before its rename is read")
 	Progress.finish(FOLDER, "a/three")
 	t.equal(Progress.read(FOLDER).keys(), ["a/two", "a/three"], "and built on")
+	DirAccess.rename_absolute(at, at + ".tmp")
+	t.ok(not Progress.finish(FOLDER, "a/four", func(_path: String) -> FileAccess: return null),
+			"with only the second file left")
+	t.ok(FileAccess.file_exists(at), "it has taken the name before anything is written")
 	for extra: String in ["", ".old"]:
 		DirAccess.remove_absolute(at + extra)

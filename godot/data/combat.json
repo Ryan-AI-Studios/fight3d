@@ -73,5 +73,9 @@
   "energy_deflect": 15,
   "energy_chip_percent": 10,
   "beam_lock_ticks": 12,
-  "combo_damage_limit_energy": 500
+  "combo_damage_limit_energy": 500,
+  "final_offer_ticks": 180,
+  "final_reach": 25000,
+  "final_down_ticks": 30,
+  "final_skip_ticks": 60
 }

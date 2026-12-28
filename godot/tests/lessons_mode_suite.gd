@@ -37,6 +37,7 @@ func run(t: Check) -> void:
 	_rebinding(t, game)
 	_waiting_on_the_ground(t, game)
 	_still_at_the_end(t, game)
+	_leaving_says_where(t, game)
 	front.back()
 	t.equal(front.menu.current(), "defense", "the list points at the Lesson last played")
 	front.choose("offense")
@@ -61,11 +62,11 @@ func _steps(game: LessonMatch, count: int, word: int = 0) -> void:
 
 # Energy and Ultimate wait for their own Lesson, and so does their bar.
 func _no_energy(t: Check, game: LessonMatch) -> void:
-	var fighter: Dictionary = game.session.state.fighters[0]
+	var energy: int = game.session.state.fighters[0].energy
 	_steps(game, 20, InputWord.ENERGY)
 	_steps(game, 20, InputWord.ULTIMATE)
 	var now: Dictionary = game.session.state.fighters[0]
-	t.equal([now.attack, now.energy, now.denied], ["", fighter.energy, 0], "they do nothing")
+	t.equal([now.attack, now.energy, now.denied], ["", energy, 0], "they do nothing")
 	t.ok(game.hud._energy.all(func(bar: Control) -> bool: return not bar.visible), "no bar")
 
 
@@ -134,6 +135,16 @@ func _waiting_on_the_ground(t: Check, game: LessonMatch) -> void:
 		_steps(game, 30, 0 if step.id == "roll" else InputWord.GUARD)
 		t.equal(game.tracker.done, 1, step.id + " can then be done")
 	t.equal(tried, 2, "both knocked-down steps were tried")
+
+
+func _leaving_says_where(t: Check, game: LessonMatch) -> void:
+	game.go_to(0)
+	game.open_controls()
+	t.equal(game.menu.list.text_of("first"), "Back to Lessons", "the menu says where it leads")
+	game._on_chosen("controls", 0)
+	t.equal(game.controls.view.buttons["menu"].text, "Back to Lessons", "and so do the controls")
+	game.close_controls()
+	game.close_menu()
 
 
 # The last success ends the step where it stands, though the two have drifted and

@@ -3,6 +3,7 @@
 # rules know only its length. Ticks below count from its first.
 extends RefCounted
 
+const Ultimate := preload("res://sim/ultimate.gd")
 const Units := preload("res://view/units.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const BodyPose := preload("res://view/body_pose.gd")
@@ -22,10 +23,11 @@ const PAST: float = 1.6
 const INSIDE: float = 0.4
 
 
-## Who is shown striking, or -1 when no scene plays. Two who struck each other
+## Who is shown striking, or -1 when no Ultimate's scene plays: the Final
+## Stroke's is held the same way and is not this one. Two who struck each other
 ## are shown as one, the first.
 static func striker(state: Dictionary) -> int:
-	if int(state.get("scene_left", 0)) <= 0:
+	if int(state.get("scene_left", 0)) <= 0 or state.scene_by.has(Ultimate.FINAL):
 		return -1
 	return 0 if int(state.scene_by[0]) != 0 else 1
 

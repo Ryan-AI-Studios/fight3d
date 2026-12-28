@@ -89,6 +89,8 @@ func observe(events: Array, state: Dictionary, word: int) -> String:
 		if _dirty > 0 or finished():
 			return ""
 		done += 1
+		# What the same attack or combo still does is no miss.
+		_missed_at = _tick
 	return result
 
 

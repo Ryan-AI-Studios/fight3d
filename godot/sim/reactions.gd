@@ -13,6 +13,8 @@ const FALL: String = "fall"
 const LIE: String = "lie"
 const ROLL: String = "roll"
 const RISE: String = "rise"
+## Beaten and still standing, while the winner is offered the Final Stroke.
+const DAZED: String = "dazed"
 
 
 ## Ends an attack, and what a Deflect or a throw left behind, as something new
@@ -27,12 +29,12 @@ static func clear(fighter: Dictionary) -> void:
 
 
 static func is_reaction(action: String) -> bool:
-	return action in [STAGGER, BLOCKSTUN, LAUNCHED, FALL, LIE, ROLL, RISE]
+	return action in [STAGGER, BLOCKSTUN, LAUNCHED, FALL, LIE, ROLL, RISE, DAZED]
 
 
 ## Nothing hits a fallen fighter until they are up.
 static func is_down(action: String) -> bool:
-	return action in [FALL, LIE, ROLL, RISE]
+	return action in [FALL, LIE, ROLL, RISE, DAZED]
 
 
 ## Moves a reaction on by one tick. Returns the next action's name, or "" to
@@ -64,12 +66,18 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 			if int(fighter.health) <= 0 and int(combat.endless) == 0:
 				return ""
 			var held: int = int(fighter.held) & (Intent.UP | Intent.DOWN)
+			# Down is the start of the Final Stroke's input, not a roll.
+			if int(fighter.offered) != 0:
+				held &= ~Intent.DOWN
 			if held != 0:
 				fighter.move = held
 				return ROLL
 			if int(fighter.word) & InputWord.GUARD != 0:
 				return RISE
 			return _until(fighter, int(combat.lie_ticks), RISE)
+		DAZED:
+			fighter.action_tick = tick + 1
+			return ""
 		ROLL:
 			return _until(fighter, int(combat.roll_ticks), RISE)
 		RISE:

@@ -12,6 +12,7 @@ const Mind := preload("res://modes/computer/mind.gd")
 const Defence := preload("res://modes/computer/defence.gd")
 const Neutral := preload("res://modes/computer/neutral.gd")
 const Throwing := preload("res://modes/computer/throwing.gd")
+const Finishing := preload("res://modes/computer/finishing.gd")
 const EnergyUse := preload("res://modes/computer/energy_use.gd")
 
 var mind: Mind
@@ -28,6 +29,7 @@ var _air_at: int = 0
 var _down_word: int = 0
 var _down_after: int = 0
 var _rose_at: int = -1000
+var _finishing: Finishing
 
 
 ## level is "easy", "normal" or "hard", and who the fighter it plays, 0 or 1.
@@ -36,6 +38,7 @@ func _init(rules: Dictionary, level: String, seed_value: int, who: int) -> void:
 	_defence = Defence.new(mind)
 	_neutral = Neutral.new(mind, _defence)
 	_throwing = Throwing.new(mind)
+	_finishing = Finishing.new(mind)
 	_energy = EnergyUse.new(mind)
 
 
@@ -45,6 +48,7 @@ func reset() -> void:
 	_defence.reset()
 	_neutral.reset()
 	_throwing.reset()
+	_finishing.reset()
 	_energy.reset()
 	_staggered = false
 	_attack = ""
@@ -58,6 +62,12 @@ func reset() -> void:
 ## tick, in order. The state is not changed.
 func word(state: Dictionary) -> int:
 	mind.look(state)
+	if int(mind.me.offered) != 0:
+		return Relative.to_screen(_finishing.word(), mind.me, mind.sight.seen, state.view)
+	# Beaten and standing there, it presses nothing: a Jump of its own would cut
+	# the winner's scene short.
+	if mind.me.action == Reactions.DAZED:
+		return 0
 	_defence.consider()
 	_energy.consider()
 	_defence.deflecting = false

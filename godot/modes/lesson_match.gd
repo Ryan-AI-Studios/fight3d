@@ -13,6 +13,8 @@ const LessonPanel := preload("res://ui/lesson_panel.gd")
 enum {PLAY, DONE, WATCH, READY, FINISHED}
 
 ## Misses in a row before the hint, and again before the step is shown.
+## Leaving a Lesson leads to the list of them, and says so.
+const LEAVE: String = "Back to Lessons"
 const MISSES: int = 3
 ## Ticks a finished step stays up, and the signal before control comes back.
 const DONE_TICKS: int = 90
@@ -197,15 +199,22 @@ func _menu_note() -> String:
 	return "" if phase == FINISHED else "B, Start or Escape goes back to the fight."
 
 
+func show_controls() -> void:
+	super()
+	if controls != null:
+		controls.view.titles["menu"] = LEAVE
+		controls.view.refresh()
+
+
 func _menu_items() -> Array:
 	if phase == FINISHED:
-		var items: Array = [["again", "Practice it again"], ["first", "Main menu"]]
+		var items: Array = [["again", "Practice it again"], ["first", LEAVE]]
 		if _following() != "":
 			items.push_front(["onward", "Next Lesson"])
 		return items
 	return [["resume", "Resume"], ["watch", "Show me"], ["restart", "Start this step again"],
 		["skip", "Skip this step"], ["previous", "Go back a step"], ["controls", "Controls"],
-		["sound", "Sound"], ["first", "Main menu"]]
+		["sound", "Sound"], ["first", LEAVE]]
 
 
 func _following() -> String:
