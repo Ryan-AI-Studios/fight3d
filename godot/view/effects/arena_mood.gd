@@ -26,6 +26,7 @@ var sun: DirectionalLight3D
 var fill: DirectionalLight3D
 var _stone: ShaderMaterial
 var back: BackLight
+var _quality: int = Look.Quality.HIGH
 
 ## The render layer of what the fill lights.
 const MODEL_LAYER: int = 2
@@ -155,14 +156,15 @@ func warm_up() -> void:
 		return
 	var viewport: Viewport = get_viewport()
 	var tree: SceneTree = get_tree()
-	var chosen: Viewport.MSAA = viewport.msaa_3d
 	viewport.msaa_3d = SMOOTHING[Look.Quality.MEDIUM]
 	for frame: int in 3:
 		await tree.process_frame
-	viewport.msaa_3d = chosen
+	# F3 may have been pressed meanwhile.
+	viewport.msaa_3d = SMOOTHING[_quality]
 
 
 func set_quality(level: int) -> void:
+	_quality = level
 	if is_inside_tree():
 		get_viewport().msaa_3d = SMOOTHING[level]
 	for i: int in 7:
