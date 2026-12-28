@@ -1,0 +1,175 @@
+# Walking legs, measured on the drawn body while real inputs move the fighters:
+# steps a second, how far a planted foot slides and which way the feet go.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Kit := preload("res://tests/sim_kit.gd")
+const MatchView := preload("res://view/match_view.gd")
+const Units := preload("res://view/units.gd")
+
+## The most a planted foot may move, in meters.
+const SLIDE: float = 0.05
+## A sole this close to the floor counts as planted.
+const DOWN_AT: float = 0.045
+## Draws between two ticks, as a faster screen does.
+const BLENDS: Array[float] = [0.0, 0.5, 1.0]
+
+var k := Kit.new()
+var _view: MatchView
+var _starts: int = 1
+
+
+func run(t: Check) -> void:
+	_view = MatchView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(_view)
+	_view.build(k.rules)
+	_cadence(t)
+	_sidestep(t)
+	_starting_and_stopping(t)
+	_memory(t)
+	_view.free()
+
+
+func _start(apart: int = 40000) -> void:
+	k.reset()
+	k.place(0, -apart >> 1, 0)
+	k.place(1, apart >> 1, 0)
+	# A tick number that does not follow on, so that nothing is remembered.
+	k.state.tick = int(k.state.tick) + 1000 * _starts
+	_starts += 1
+	_view.observe(k.state)
+
+
+# Plays one tick and draws it. Returns player 1's ankles in the world, per blend.
+func _tick(word: int) -> Array:
+	var older: Dictionary = k.state.duplicate(true)
+	k.hold(word)
+	_view.observe(k.state)
+	var drawn: Array = []
+	for blend: float in BLENDS:
+		_view.draw_between(older, k.state, blend)
+		var body: Node3D = _view._bodies[0]
+		drawn.append([body.transform * body.ankle(0), body.transform * body.ankle(1)])
+	return drawn
+
+
+# Plays a word for some ticks. Counts plants and the worst slide of a foot that
+# stayed on the floor, after ignoring the first ticks.
+func _walk(word: int, ticks: int, skip: int) -> Dictionary:
+	var plants: int = 0
+	var worst: float = 0.0
+	var anchor: Array = [null, null]
+	var covered: float = 0.0
+	var first: int = -1
+	var last: int = -1
+	var x: int = 0
+	var z: int = 0
+	for i: int in ticks:
+		for feet: Array in _tick(word):
+			for foot: int in 2:
+				var at: Vector3 = feet[foot]
+				if at.y > DOWN_AT:
+					anchor[foot] = null
+					continue
+				if anchor[foot] == null:
+					anchor[foot] = at
+					if i >= skip:
+						plants += 1
+						first = i if first < 0 else first
+						last = i
+				elif i >= skip:
+					worst = maxf(worst, Vector2(at.x - anchor[foot].x, at.z - anchor[foot].z).length())
+		if i == skip:
+			x = k.fighter(0).x
+			z = k.fighter(0).z
+		elif i > skip:
+			covered += Vector2(int(k.fighter(0).x) - x, int(k.fighter(0).z) - z).length() / Units.METER
+			x = k.fighter(0).x
+			z = k.fighter(0).z
+	var steps: float = (plants - 1) * 60.0 / maxf(last - first, 1.0)
+	var speed: float = covered * 60.0 / maxf(ticks - skip - 1, 1.0)
+	return {"steps": steps, "slide": worst, "speed": speed}
+
+
+func _cadence(t: Check) -> void:
+	var movement: Dictionary = k.rules.movement
+	# [name, word, distance apart, ticks, fewest and most steps a second]
+	var rows: Array = [
+			["toward", Kit.R, 160000, 100, 3.0, 3.4],
+			["away", Kit.L, 20000, 100, 2.2, 2.9],
+			["to one side", Kit.U, 100000, 120, 2.3, 3.2],
+			["to the other", Kit.D, 100000, 120, 2.3, 3.2],
+			["diagonally", Kit.U | Kit.R, 120000, 90, 2.4, 3.3],
+			["circling close", Kit.U, 20000, 240, 2.3, 3.2]]
+	var found: Dictionary = {}
+	for row: Array in rows:
+		_start(row[2])
+		var walked: Dictionary = _walk(row[1], row[3], 30)
+		found[row[0]] = walked
+		print("Gait %s: %.2f steps a second at %.2f m/s, slide %.3f m" % [row[0], walked.steps,
+				walked.speed, walked.slide])
+		t.ok(walked.steps >= row[4] and walked.steps <= row[5],
+				"%s: %.2f steps a second" % [row[0], walked.steps])
+		t.ok(walked.slide <= SLIDE, "%s: a planted foot slides %.3f m" % [row[0], walked.slide])
+	t.ok(found["away"].steps < found["toward"].steps
+			and found["to one side"].steps < found["toward"].steps, "slower travel steps less often")
+	t.ok(int(movement.run_toward_speed) > 0, "speeds come from the data")
+
+
+# One gather and one wide step: each foot lands once, and nothing slides.
+func _sidestep(t: Check) -> void:
+	for case: Array in [[Kit.U, "one side"], [Kit.D, "the other"], [Kit.R, "forward"], [Kit.L, "back"]]:
+		_start()
+		var lifted: Array = [0, 0]
+		var down: Array = [true, true]
+		var worst: float = 0.0
+		var anchor: Array = [null, null]
+		for i: int in 40:
+			for feet: Array in _tick(case[0] if i == 0 else 0):
+				for foot: int in 2:
+					var at: Vector3 = feet[foot]
+					var on: bool = at.y <= DOWN_AT
+					lifted[foot] += int(down[foot] and not on)
+					down[foot] = on
+					if not on:
+						anchor[foot] = null
+					elif anchor[foot] == null:
+						anchor[foot] = at
+					else:
+						worst = maxf(worst, Vector2(at.x - anchor[foot].x, at.z - anchor[foot].z).length())
+		t.equal([lifted, down], [[1, 1], [true, true]], "a step %s is two footfalls" % case[1])
+		t.ok(worst <= SLIDE, "a step %s slides %.3f m" % [case[1], worst])
+
+
+func _starting_and_stopping(t: Check) -> void:
+	_start(100000)
+	var last: Array = _tick(0)[2]
+	var worst: float = 0.0
+	for i: int in 70:
+		var feet: Array = _tick(Kit.R if i < 40 else 0)[2]
+		var body_moved: float = 867.0 / Units.METER
+		for foot: int in 2:
+			worst = maxf(worst, (feet[foot] as Vector3).distance_to(last[foot]) - body_moved)
+		last = feet
+	t.ok(worst < 0.3, "no foot snaps starting or stopping, at most %.2f m past the body in a tick" % worst)
+	t.ok(last[0].y <= DOWN_AT and last[1].y <= DOWN_AT, "and both feet end on the floor")
+
+
+# The same tick drawn twice is the same picture, and a jump in time starts over.
+func _memory(t: Check) -> void:
+	_start(100000)
+	for i: int in 25:
+		_tick(Kit.R)
+	var older: Dictionary = k.state.duplicate(true)
+	k.hold(Kit.R)
+	_view.draw_between(older, k.state, 0.5)
+	var body: Node3D = _view._bodies[0]
+	var first: Array = [body.ankle(0), body.ankle(1)]
+	_view.draw_between(older, k.state, 0.5)
+	t.equal([body.ankle(0), body.ankle(1)], first, "a paused match draws the same feet")
+	var later: Dictionary = k.state.duplicate(true)
+	later.tick = int(later.tick) + 100
+	later.fighters[0].x = int(later.fighters[0].x) + 30000
+	_view.draw_between(later, later, 1.0)
+	t.ok(absf(body.ankle(0).x) < 0.3 and absf(body.ankle(1).x) < 0.3,
+			"after a jump in time no planted foot is left behind")

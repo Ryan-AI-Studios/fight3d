@@ -83,6 +83,7 @@ func _is_waiting() -> bool:
 func step(words: Array) -> void:
 	_older = session.state.duplicate(true)
 	session.advance(words)
+	view.observe(session.state)
 	# Effects and sounds will follow these events.
 	advantage.observe(session.take_confirmed(), session.state, session.rules)
 	hud.update(session.state)

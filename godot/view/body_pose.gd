@@ -13,10 +13,6 @@ static func of(action: String, time: float, rules: Dictionary, height: float) ->
 	pose.lift = 0.0
 	pose.spin = 0.0
 	match action:
-		"step", "run":
-			var swing: float = sin(time * (0.42 if action == "run" else 0.2)) * 0.7
-			pose.legs = [Vector2(swing, -0.3 - maxf(-swing, 0.0)), Vector2(-swing, -0.3 - maxf(swing, 0.0))]
-			pose.lean = 0.18 if action == "run" else 0.1
 		"guard", "blockstun":
 			_block(pose, height)
 			if action == "blockstun":

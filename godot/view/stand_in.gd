@@ -6,6 +6,7 @@ const Shapes := preload("res://view/shapes.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 const Units := preload("res://view/units.gd")
+const LegIk := preload("res://view/leg_ik.gd")
 
 var _height: float = 1.75
 var _body: Node3D
@@ -63,12 +64,16 @@ func build(height: float, color: Color) -> void:
 
 
 ## Each time is a tick with the fraction toward the next: the body goes by the
-## action's, an attack by its own, which starts later in a jump.
-func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float) -> void:
+## action's, an attack by its own, which starts later in a jump. walking is empty,
+## or says where the feet are (in this node's space), how high the hips and how
+## far the trunk leans.
+func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float,
+		walking: Dictionary = {}) -> void:
 	var move: Dictionary = {}
 	if fighter.attack != "":
 		move = rules.fighters[fighter.who].moves[fighter.attack]
 	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
+	shape.merge(walking, true)
 	# A finished air attack goes back to the jump's own pose.
 	if not move.is_empty() and attack_time < float(move.total):
 		shape.merge(AttackPose.at(move, attack_time, _height), true)
@@ -86,11 +91,14 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	_hips.position.y = shape.hip
 	_spine.rotation = Vector3(0.0, shape.yaw, -float(shape.lean))
 	for i: int in 2:
+		if shape.has("feet"):
+			_reach(i, shape.feet[i], Vector3.RIGHT)
+			continue
 		var bend: Vector2 = shape.legs[i]
-		_thighs[i].rotation.z = bend.x
-		_shins[i].rotation.z = bend.y
+		_thighs[i].rotation = Vector3(0.0, 0.0, bend.x)
+		_shins[i].rotation = Vector3(0.0, 0.0, bend.y)
 		# The sole stays level with the body's feet, so toes do not dig in.
-		_feet[i].rotation.z = -(bend.x + bend.y)
+		_feet[i].rotation = Vector3(0.0, 0.0, -(bend.x + bend.y))
 	var hand: Vector3 = shape.hand
 	var direction: Vector3 = (shape.blade as Vector3).normalized()
 	var upward: Vector3 = Vector3.UP if absf(direction.y) < 0.95 else Vector3.RIGHT
@@ -105,6 +113,19 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		var shoulder: Vector3 = trunk * Vector3(0.0, _trunk * 0.85, sign_of * _height * 0.11)
 		# The second hand holds the hilt a little behind the first.
 		_stretch(_arms[i], shoulder, hand - direction * (0.09 if i == 0 else 0.0))
+
+
+# Puts an ankle at a point of this node's space, knee toward pole, sole level.
+func _reach(i: int, target: Vector3, pole: Vector3) -> void:
+	var hips: Transform3D = _body.transform * _hips.transform
+	LegIk.solve(_thighs[i], _shins[i], hips.affine_inverse() * target, hips.basis.inverse() * pole)
+	_feet[i].basis = (hips.basis * _thighs[i].basis * _shins[i].basis).inverse()
+
+
+## Where an ankle is, in this node's space.
+func ankle(i: int) -> Vector3:
+	return (_body.transform * _hips.transform * _thighs[i].transform * _shins[i].transform
+			* _feet[i].transform).origin
 
 
 static func _stretch(tube: MeshInstance3D, from: Vector3, to: Vector3) -> void:
