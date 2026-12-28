@@ -91,7 +91,7 @@ static func _unused(list: Array, inputs: Dictionary) -> bool:
 		seen.append(input)
 		var words: PackedStringArray = (input as String).split(" ")
 		if words.size() > 2 or (words.size() == 2 and not DIRECTIONS.has(words[0])) \
-				or not ["H", "V", "K"].has(words[-1] if words.size() > 0 else ""):
+				or not ["H", "V", "K", "E"].has(words[-1] if words.size() > 0 else ""):
 			return false
 	return true
 

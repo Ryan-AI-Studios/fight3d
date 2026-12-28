@@ -1,10 +1,11 @@
 # Every one of Shihou's moves played against a dummy, as moves_suite.gd does
-# Itsuki's, and what is his alone: the input that does nothing yet.
+# Itsuki's, and what is his alone: the inputs that do nothing yet.
 extends "res://tests/moves_suite.gd"
 
 const InputWord := preload("res://sim/input_word.gd")
 const MoveLoader := preload("res://data/move_loader.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const Intent := preload("res://sim/intent.gd")
 const Computers := preload("res://tests/computer_kit.gd")
 const Practice := preload("res://modes/practice_match.gd")
 const Front := preload("res://modes/front.gd")
@@ -45,7 +46,6 @@ func run(t: Check) -> void:
 	super(t)
 	_not_yet(t)
 	_not_held_up(t)
-	_no_energy(t)
 	_says_so(t)
 	_names(t)
 	_lessons(t)
@@ -68,35 +68,14 @@ func _not_held_up(t: Check) -> void:
 	k.reset()
 	var own: Dictionary = k.rules.fighters[0]
 	var lacked: Array = own.not_yet
-	own.not_yet = ["E"]
-	# Energy comes first in the order and was pressed last.
+	own.not_yet = ["away E"]
+	# Energy comes first in the order and was pressed last, away.
+	k.fighter(0).aimed[Attacks.PRIORITY[0]] = Intent.AWAY
 	k.fighter(0).buffers[Attacks.PRIORITY[0]] = 2
 	k.fighter(0).buffers[InputWord.BUTTONS.find(InputWord.HORIZONTAL)] = 5
 	Attacks.try_start(k.fighter(0), k.fighter(1), k.rules, false)
 	t.equal(k.fighter(0).attack, "Lazy Swing", "the other press is taken at once")
 	own.not_yet = lacked
-
-
-# He has no Energy moves yet: with a full bar, Energy and the Ultimate do
-# nothing, and the computer never presses either.
-func _no_energy(t: Check) -> void:
-	var k: Kit = s.k
-	var full: int = int(k.rules.combat.energy_segment) * int(k.rules.combat.energy_segments)
-	for button: int in [InputWord.ENERGY, InputWord.ULTIMATE]:
-		for direction: int in [0, Kit.L, Kit.R]:
-			k.reset()
-			k.fighter(0).energy = full
-			k.hold(direction | button)
-			k.hold(0, 0, 3)
-			t.equal([k.fighter(0).attack, k.fighter(0).energy, k.fighter(0).denied],
-					["", full, 0], "nothing for button %d" % button)
-	var names: Array[String] = ["shihou", "itsuki"]
-	var match_kit := Computers.new(names)
-	var log: Array = []
-	match_kit.play(match_kit.computer("hard", 3, 0), match_kit.computer("hard", 4, 1), log)
-	t.ok(not log.is_empty() and log.all(func(words: Array) -> bool:
-		return int(words[0]) & (InputWord.ENERGY | InputWord.ULTIMATE) == 0),
-			"the computer never presses them for him")
 
 
 func _says_so(t: Check) -> void:
@@ -140,12 +119,12 @@ func _says_so(t: Check) -> void:
 	practice.step([away | InputWord.KICK, 0])
 	t.equal(practice._missing, 0.0, "nothing kept while recording")
 	practice.recorder.state = Practice.Recorder.PLAYING
-	practice._kicking = false
+	practice._pressing = 0
 	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.KICK)
 	t.equal(practice._missing, 0.0, "nothing kept while a recording plays")
 	practice.recorder.state = Practice.Recorder.IDLE
 	# The last tick of a full recording is recorded, though it has already stopped.
-	practice._kicking = false
+	practice._pressing = 0
 	practice._recorded = true
 	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.KICK)
 	t.equal(practice._missing, 0.0, "nor on the last tick of a recording")
