@@ -9,6 +9,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Loader := preload("res://data/loader.gd")
 const Versus := preload("res://modes/versus.gd")
 const MatchView := preload("res://view/match_view.gd")
+const MoveNames := preload("res://modes/practice/move_names.gd")
 const PracticeMatch := preload("res://modes/practice_match.gd")
 const MountainScene := preload("res://view/energy/mountain_scene.gd")
 const StaffThrown := preload("res://view/energy/staff_thrown.gd")
@@ -50,6 +51,9 @@ func run(t: Check) -> void:
 			"Long Staff: hold", "Perch: away Kick", "Circling Kick: Horizontal",
 			"Felled Tree: Vertical", "Dive Kick: Kick"]:
 		t.ok(line.contains(part), "practice names %s: %s" % [part, line])
+	var other: String = MoveNames.line(Loader.load_rules().rules.fighters[0])
+	t.ok(not other.contains("\n") and other.begins_with("Loose Wind: Energy"),
+			"Itsuki's line stays the one line of Energy moves: " + other)
 	tree.root.remove_child(game)
 	game.queue_free()
 	MatchView.models = models
