@@ -121,9 +121,10 @@ func _children(node: Dictionary) -> Array:
 		for delay: int in DELAYS:
 			k.state = (node.state as Dictionary).duplicate(true)
 			k.events = []
-			if not _press_after(name, delay):
-				continue
-			var child: Dictionary = _until_hit(name, node.hits, node.route + [name])
+			var child: Dictionary = {}
+			if _press_after(name, delay):
+				child = _until_hit(name, node.hits, node.route + [name])
+			# A link that fails must not have swung anything else either.
 			for event: Dictionary in k.events:
 				if event.kind == "swing" and event.who == 0 and event.move != name:
 					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])

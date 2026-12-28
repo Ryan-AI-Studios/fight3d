@@ -1,37 +1,41 @@
-# A simple jointed body built in code. Its front is local +x: a light visor,
-# a chest plate and the toes point that way.
+# A simple jointed body with a sword, built in code. Its front is local +x: a
+# light visor, a chest plate and the toes point that way.
 extends Node3D
 
 const Shapes := preload("res://view/shapes.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
+const BodyPose := preload("res://view/body_pose.gd")
+const Units := preload("res://view/units.gd")
 
 var _height: float = 1.75
-var _duck_height: float = 1.0
-var _leg: float = 0.0
-var _trunk: float = 0.0
+var _body: Node3D
 var _hips: Node3D
 var _spine: Node3D
 var _thighs: Array[Node3D] = []
 var _shins: Array[Node3D] = []
-var _shoulders: Array[Node3D] = []
-var _elbows: Array[Node3D] = []
+var _feet: Array[Node3D] = []
+var _arms: Array[MeshInstance3D] = []
+var _sword: Node3D
+var _blade: MeshInstance3D
+var _trunk: float = 0.0
 
 
-func build(height: float, duck_height: float, color: Color) -> void:
+func build(height: float, color: Color) -> void:
 	_height = height
-	_duck_height = duck_height
-	_leg = height * 0.47
+	var leg: float = height * 0.47
 	_trunk = height * 0.33
 	var body: Material = Shapes.material(color)
 	var limb: Material = Shapes.material(color.darkened(0.35))
 	var skin: Material = Shapes.material(Color(0.82, 0.68, 0.55))
 	var front: Material = Shapes.material(Color(1.0, 0.95, 0.8), 0.6)
-	_hips = Shapes.joint(self, Vector3(0.0, _leg, 0.0))
+	_body = Shapes.joint(self, Vector3.ZERO)
+	_hips = Shapes.joint(_body, Vector3(0.0, leg, 0.0))
 	_spine = Shapes.joint(_hips, Vector3.ZERO)
 	Shapes.capsule(_spine, height * 0.085, _trunk, body, Vector3(0.0, _trunk * 0.5, 0.0))
 	Shapes.box(_spine, Vector3(0.04, _trunk * 0.45, height * 0.09), front,
 			Vector3(height * 0.085, _trunk * 0.65, 0.0))
 	var head: float = height * 0.075
-	var neck: float = height - _leg - _trunk - head
+	var neck: float = height - leg - _trunk - head
 	Shapes.cylinder(_spine, head * 0.4, neck, skin, Vector3(0.0, _trunk + neck * 0.5 - 0.02, 0.0))
 	var ball := SphereMesh.new()
 	ball.radius = head
@@ -40,53 +44,73 @@ func build(height: float, duck_height: float, color: Color) -> void:
 	Shapes.box(_spine, Vector3(0.07, 0.05, head * 1.5), front, Vector3(head, _trunk + neck, 0.0))
 	for side: float in [-1.0, 1.0]:
 		var thigh: Node3D = Shapes.joint(_hips, Vector3(0.0, 0.0, side * height * 0.06))
-		Shapes.capsule(thigh, height * 0.045, _leg * 0.55, limb, Vector3(0.0, -_leg * 0.25, 0.0))
-		var shin: Node3D = Shapes.joint(thigh, Vector3(0.0, -_leg * 0.5, 0.0))
-		Shapes.capsule(shin, height * 0.038, _leg * 0.55, limb, Vector3(0.0, -_leg * 0.25, 0.0))
-		Shapes.box(shin, Vector3(height * 0.13, height * 0.035, height * 0.06), body,
-				Vector3(height * 0.03, -_leg * 0.48, 0.0))
-		var shoulder: Node3D = Shapes.joint(_spine, Vector3(0.0, _trunk * 0.85, side * height * 0.12))
-		Shapes.capsule(shoulder, height * 0.033, height * 0.2, body, Vector3(0.0, -height * 0.085, 0.0))
-		var elbow: Node3D = Shapes.joint(shoulder, Vector3(0.0, -height * 0.17, 0.0))
-		Shapes.capsule(elbow, height * 0.028, height * 0.2, limb, Vector3(0.0, -height * 0.085, 0.0))
+		Shapes.capsule(thigh, height * 0.045, leg * 0.55, limb, Vector3(0.0, -leg * 0.25, 0.0))
+		var shin: Node3D = Shapes.joint(thigh, Vector3(0.0, -leg * 0.5, 0.0))
+		Shapes.capsule(shin, height * 0.038, leg * 0.55, limb, Vector3(0.0, -leg * 0.25, 0.0))
+		var foot: Node3D = Shapes.joint(shin, Vector3(0.0, -leg * 0.48, 0.0))
+		Shapes.box(foot, Vector3(height * 0.13, height * 0.035, height * 0.06), body,
+				Vector3(height * 0.03, 0.0, 0.0))
+		_feet.append(foot)
 		_thighs.append(thigh)
 		_shins.append(shin)
-		_shoulders.append(shoulder)
-		_elbows.append(elbow)
+		# An arm is one stretched tube from shoulder to hand.
+		_arms.append(Shapes.cylinder(_body, height * 0.03, 1.0, body, Vector3.ZERO))
+	_sword = Shapes.joint(_body, Vector3.ZERO)
+	Shapes.box(_sword, Vector3(0.24, 0.05, 0.05), limb, Vector3(-0.04, 0.0, 0.0))
+	Shapes.box(_sword, Vector3(0.03, 0.14, 0.1), front, Vector3(0.09, 0.0, 0.0))
+	_blade = Shapes.box(_sword, Vector3(1.0, 0.075, 0.025),
+			Shapes.material(Color(0.82, 0.9, 1.0), 0.35), Vector3.ZERO)
 
 
-## time is the action tick with the fraction between ticks.
-func pose(action: String, time: float, air_ticks: int) -> void:
-	# [hip bend, knee bend] per leg, [shoulder, elbow] per arm, forward lean.
-	var legs: Array[Vector2] = [Vector2(0.25, -0.35), Vector2(-0.1, -0.25)]
-	var arms: Array[Vector2] = [Vector2(0.5, 1.2), Vector2(0.3, 1.3)]
-	var lean: float = 0.08
-	var hip: float = _leg * 0.97
-	match action:
-		"step", "run":
-			var swing: float = sin(time * (0.42 if action == "run" else 0.2)) * 0.7
-			legs = [Vector2(swing, -0.3 - maxf(-swing, 0.0)), Vector2(-swing, -0.3 - maxf(swing, 0.0))]
-			arms = [Vector2(-swing * 0.8, 1.2), Vector2(swing * 0.8, 1.2)]
-			lean = 0.18 if action == "run" else 0.1
-		"guard", "duck":
-			arms = [Vector2(1.0, 1.9), Vector2(0.9, 2.0)]
-		"takeoff", "land":
-			legs = [Vector2(0.7, -1.3), Vector2(0.6, -1.2)]
-			hip = _leg * 0.78
-			lean = 0.25
-		"air":
-			var rise: float = sin(PI * clampf(time / float(air_ticks + 1), 0.0, 1.0))
-			legs = [Vector2(1.3 * rise, -1.9 * rise), Vector2(0.6 * rise, -1.4 * rise)]
-			arms = [Vector2(1.6, 0.5), Vector2(-0.4, 0.8)]
-	if action == "duck":
-		lean = 0.6
-		hip = maxf(_duck_height - (_height - _leg) * cos(lean), _leg * 0.25)
-		var bend: float = acos(clampf(hip / _leg, 0.0, 1.0))
-		legs = [Vector2(bend, -2.0 * bend), Vector2(bend, -2.0 * bend)]
-	_hips.position.y = hip
-	_spine.rotation.z = -lean
+## Each time is a tick with the fraction toward the next: the body goes by the
+## action's, an attack by its own, which starts later in a jump.
+func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float) -> void:
+	var move: Dictionary = {}
+	if fighter.attack != "":
+		move = rules.fighters[fighter.who].moves[fighter.attack]
+	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
+	# A finished air attack goes back to the jump's own pose.
+	if not move.is_empty() and attack_time < float(move.total):
+		shape.merge(AttackPose.at(move, attack_time, _height), true)
+	# A roll turns toward the side the fighter is moving to.
+	var facing: float = Units.radians(fighter.facing)
+	var sideways: float = cos(facing) * float(fighter.vz) - sin(facing) * float(fighter.vx)
+	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
+
+
+func _apply(shape: Dictionary, spin_side: float) -> void:
+	var tip: float = shape.tip
+	# spin turns a lying body about its own length.
+	_body.basis = Basis(Vector3.RIGHT, float(shape.spin) * spin_side) * Basis(Vector3.BACK, tip)
+	_body.position = Vector3(sin(tip) * _height * 0.4, float(shape.lift), 0.0)
+	_hips.position.y = shape.hip
+	_spine.rotation = Vector3(0.0, shape.yaw, -float(shape.lean))
 	for i: int in 2:
-		_thighs[i].rotation.z = legs[i].x
-		_shins[i].rotation.z = legs[i].y
-		_shoulders[i].rotation.z = arms[i].x
-		_elbows[i].rotation.z = arms[i].y
+		var bend: Vector2 = shape.legs[i]
+		_thighs[i].rotation.z = bend.x
+		_shins[i].rotation.z = bend.y
+		# The sole stays level with the body's feet, so toes do not dig in.
+		_feet[i].rotation.z = -(bend.x + bend.y)
+	var hand: Vector3 = shape.hand
+	var direction: Vector3 = (shape.blade as Vector3).normalized()
+	var upward: Vector3 = Vector3.UP if absf(direction.y) < 0.95 else Vector3.RIGHT
+	var side: Vector3 = direction.cross(upward).normalized()
+	_sword.transform = Transform3D(Basis(direction, side.cross(direction), side), hand)
+	var length: float = shape.length
+	_blade.scale.x = length
+	_blade.position.x = 0.1 + length * 0.5
+	var trunk: Transform3D = _hips.transform * _spine.transform
+	for i: int in 2:
+		var sign_of: float = -1.0 if i == 0 else 1.0
+		var shoulder: Vector3 = trunk * Vector3(0.0, _trunk * 0.85, sign_of * _height * 0.11)
+		# The second hand holds the hilt a little behind the first.
+		_stretch(_arms[i], shoulder, hand - direction * (0.09 if i == 0 else 0.0))
+
+
+static func _stretch(tube: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+	var span: Vector3 = to - from
+	var length: float = maxf(span.length(), 0.01)
+	# Where the two ends all but meet there is no direction to take.
+	var up: Vector3 = span.normalized() if span.length() > 0.001 else Vector3.UP
+	var side: Vector3 = up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
+	tube.transform = Transform3D(Basis(side, up * length, side.cross(up)), (from + to) * 0.5)
