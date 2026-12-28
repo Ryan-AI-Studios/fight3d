@@ -16,7 +16,7 @@ static func spawn(state: Dictionary, rules: Dictionary, who: int, move: Dictiona
 	var at: Array[int] = Fx.rotate(move.reach, 0, fighter.facing)
 	var by: Array[int] = Fx.rotate(move.speed, 0, fighter.facing)
 	var shot: Dictionary = {"who": who, "move": move.name, "x": int(fighter.x) + at[0],
-			"y": int(rules.fighters[fighter.who].height) >> 1, "z": int(fighter.z) + at[1],
+			"y": move.flies, "z": int(fighter.z) + at[1],
 			"vx": by[0], "vz": by[1]}
 	state.projectiles.append(shot)
 	fighter.shot = 1

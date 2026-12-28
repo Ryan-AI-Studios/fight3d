@@ -28,5 +28,6 @@ exec node "$(dirname "$0")/pre-push.mjs"
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.length > 2) throw new Error('Unknown argument: ' + process.argv[2]);
   console.log('Installed ' + install(process.cwd()));
 }
