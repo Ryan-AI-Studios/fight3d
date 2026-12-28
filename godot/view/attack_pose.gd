@@ -57,11 +57,15 @@ static func contact(move: Dictionary, height: float, chest: Vector3) -> Vector3:
 	var level: float = clampf(aim + off, aim - 0.9, aim + 0.9)
 	if move.height == "low" and off >= JUMPED:
 		level = clampf(off - 0.15, 0.05, aim)
-	var aside: float = chest.z
-	if move.kind != "horizontal":
-		var lane: float = float(move.cover) / Units.METER
-		aside = clampf(aside, -lane, lane)
-	return Vector3(clampf(chest.x - SURFACE, 0.2, reach), level, aside)
+	var ahead: float = maxf(chest.x - SURFACE, 0.2)
+	if move.kind == "horizontal":
+		# Inside the arc it sweeps and no farther than it reaches.
+		var cover: float = Units.radians(float(move.cover))
+		var round_to: float = clampf(atan2(chest.z, ahead), -cover, cover)
+		var away: float = minf(Vector2(ahead, chest.z).length(), reach)
+		return Vector3(cos(round_to) * away, level, sin(round_to) * away)
+	var lane: float = float(move.cover) / Units.METER
+	return Vector3(minf(ahead, reach), level, clampf(chest.z, -lane, lane))
 
 
 ## How far above where the rules have it an up attack is drawn, so that the body
@@ -159,7 +163,7 @@ static func _landed(move: Dictionary, height: float, chest: Vector3, creep: floa
 	if move.kind == "horizontal":
 		var cover: float = Units.radians(float(move.cover))
 		round_to = clampf(round_to, -cover, cover) - 0.08 * creep
-		pose.yaw = -0.05 - 0.1 * creep
+		pose.yaw = -0.05 + 0.1 * creep
 		hands = Vector3(cos(round_to) * HANDS_OUT, hands.y, sin(round_to) * HANDS_OUT)
 	else:
 		if move.direction != "air":

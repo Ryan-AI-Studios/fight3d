@@ -10,6 +10,8 @@ const BRIGHT: float = 0.8
 ## Pixels changing the same way within this many ticks are one change.
 const TOGETHER: int = 6
 const SECOND: int = 60
+## The size a picture is counted at. A window of 768x432 halves onto it exactly.
+const SMALL := Vector2i(96, 54)
 
 ## The ticks on which the picture changed one way, having last changed the other.
 var changes := PackedInt32Array()
@@ -33,6 +35,25 @@ var _pending := PackedByteArray()
 func _init(area: float, bright: float = BRIGHT) -> void:
 	_area = area
 	_bright = bright
+
+
+## The relative luminance of each pixel of the picture brought down to SMALL,
+## every pixel of the picture counted: the light is averaged, block by block.
+static func luminances(image: Image) -> PackedFloat32Array:
+	var small: Image = image.duplicate()
+	small.convert(Image.FORMAT_RGB8)
+	small.srgb_to_linear()
+	while small.get_width() >= SMALL.x * 2:
+		small.shrink_x2()
+	# Less than twice too large, so no pixel is passed over.
+	if small.get_size() != SMALL:
+		small.resize(SMALL.x, SMALL.y, Image.INTERPOLATE_BILINEAR)
+	var bytes: PackedByteArray = small.get_data()
+	var values := PackedFloat32Array()
+	values.resize(SMALL.x * SMALL.y)
+	for i: int in values.size():
+		values[i] = (0.2126 * bytes[i * 3] + 0.7152 * bytes[i * 3 + 1] + 0.0722 * bytes[i * 3 + 2]) / 255.0
+	return values
 
 
 func add(values: PackedFloat32Array) -> void:
@@ -97,7 +118,9 @@ func _count(way: int) -> void:
 	_way = way
 	changes.append(_tick)
 	for i: int in _going.size():
-		if _going[i] == way:
+		# Also one that went the other way on this very tick: an area that
+		# changed places with this one, which is no change back.
+		if _going[i] == way or _when[i] == _tick:
 			_pending[i] = 0
 
 
