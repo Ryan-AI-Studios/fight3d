@@ -210,7 +210,14 @@ func _ground(shape: Dictionary) -> void:
 		low = minf(low, minf(knee(i).y - 0.06, ankle(i).y - ANKLE))
 	if not shape.has("world_staff"):
 		low = minf(low, (_body.transform * (shape.hand as Vector3)).y - 0.06)
-	_body.position.y += float(shape.get("hop", 0.0)) - position.y - low
+	var ball: float = shape.get("ball", 1.0)
+	_body.position.y = lerpf(float(shape.lift),
+			_body.position.y + float(shape.get("hop", 0.0)) - position.y - low, ball)
+	# Going into the ball and out of it, the feet leave their places bit by bit.
+	if ball < 1.0:
+		for i: int in 2:
+			var at: Vector3 = (shape.planted[i] as Vector3).lerp(ankle(i), ball)
+			_reach(i, at, _knee_way(i, at, 0.0))
 	if shape.has("world_staff"):
 		var into: Transform3D = _body.transform.affine_inverse()
 		shape.hand = into * (shape.world_staff[0] as Vector3)

@@ -2,7 +2,7 @@
 # every panel labelled. Needs the private art and a window:
 # godot --path godot --script res://tests/shot_shihou_model.gd -- --out=folder
 #     --name=sheet --cases=moves|states|<names> [--close=front|side|hands]
-#     [--model-only] [--moments=3]
+#     [--model-only] [--moments=3] [--ticks=5-18]
 # A case is a move's name or an action; --moves limits the moves.
 extends SceneTree
 
@@ -22,6 +22,8 @@ var _label: Label
 var _close: String = ""
 var _only: bool = false
 var _moments: int = 5
+## Every tick from one to another instead of the moments.
+var _ticks := Vector2i.ZERO
 var _pair: Array[String] = ["shihou", "itsuki"]
 
 
@@ -43,6 +45,9 @@ func _run() -> void:
 			cases = value.split(",", false)
 		elif arg.begins_with("--close="):
 			_close = value
+		elif arg.begins_with("--ticks="):
+			_ticks = Vector2i(int(value.get_slice("-", 0)), int(value.get_slice("-", 1)))
+			_moments = _ticks.y - _ticks.x + 1
 		elif arg.begins_with("--moments="):
 			_moments = int(value)
 		elif arg.begins_with("--pair="):
@@ -95,6 +100,11 @@ func _case(rules: Dictionary, name: String, page: Image, row: int) -> void:
 	else:
 		for n: int in _moments:
 			frames.append(["at", maxi(total * (n * 2 + 1) / (_moments * 2), 1)])
+	if _ticks != Vector2i.ZERO:
+		frames = []
+		for n: int in _moments:
+			frames.append(["at", _ticks.x + n])
+		total = maxi(total, _ticks.y)
 	frames = frames.slice(0, _moments)
 	var apart: int = int(move.reach) + 2000 if not move.is_empty() else 27000
 	var older: Dictionary = kit.state.duplicate(true)

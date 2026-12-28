@@ -66,6 +66,11 @@ static func fly(shape: Dictionary, move: Dictionary, time: float, off: float, no
 	shape.lift = float(shape.get("lift", 0.0)) + off
 
 
+# How far a turning body has left its feet for its ball: nothing at either end.
+static func _balled(part: float) -> float:
+	return minf(smoothstep(0.0, 0.25, part), smoothstep(0.0, 0.25, 1.0 - part))
+
+
 # The pose turned about the middle, the node's point, with the legs drawn up.
 static func _turned(pose: Dictionary, turn: float, x: float, legs: Array, z: float = 0.0) -> void:
 	pose.erase("feet")
@@ -92,13 +97,17 @@ static func shoulder(time: float, move: Dictionary, ready: Dictionary,
 	if tick <= 17.0:
 		var part: float = (tick - 5.0) / 12.0
 		var pose: Dictionary = crouch.duplicate()
-		var x: float = reach * 0.78 * part
+		var x: float = reach * 0.82 * part
 		var curled: float = minf(smoothstep(0.0, 0.3, part), smoothstep(0.0, 0.3, 1.0 - part))
 		_turned(pose, -TAU * part, x, [(SQUAT[0] as Vector2).lerp(BALL[0], curled),
 				(SQUAT[1] as Vector2).lerp(BALL[1], curled)])
 		pose.drive = -0.12 * curled
-		pose.hip = lerpf(0.66, 0.9, curled)
-		pose.lean = lerpf(1.2, 1.95, curled)
+		# Off his planted feet at the start and back onto them at the end.
+		pose.ball = _balled(part)
+		pose.planted = drawn if part < 0.5 else [
+				Vector3(reach * 0.82 + 0.14, 0.031, -0.2), Vector3(reach * 0.82 - 0.22, 0.031, 0.22)]
+		pose.hip = lerpf(0.34 if part < 0.5 else 0.4, lerpf(0.66, 0.9, curled), pose.ball)
+		pose.lean = lerpf(1.1, lerpf(1.2, 1.95, curled), pose.ball)
 		# The stand-in's torso is rigid, so it is shortened to roll round: by up to
 		# 35% of hips to neck (stand_in_monkey.gd), easing in over ticks 6 to 8,
 		# in full from 9 to 13 and out over 14 to 16. A real spine cannot get
@@ -144,13 +153,15 @@ static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Diction
 	# Over at 13; between ticks it stays there until the swing has it at 14.
 	var part: float = minf((tick - 2.0) / 11.0, 1.0)
 	var pose: Dictionary = reaching.duplicate()
-	var x: float = 0.15 + float(swung.get("drive", 0.0)) * 0.6 * part
+	var x: float = float(swung.get("drive", 0.0)) * 0.6 * part
 	var opened: float = smoothstep(0.25, 0.55, part)
 	_turned(pose, -TAU * part, x, [(BALL[0] as Vector2).lerp(LOOSE[0], opened),
 			(BALL[1] as Vector2).lerp(LOOSE[1], opened)])
 	# Shortened as in the roll, by less: up to 21% about tick 7, none at 2 and 13.
 	pose.tuck = 0.6 * sin(PI * part)
-	pose.hip = 0.72
+	pose.ball = _balled(part)
+	pose.planted = reaching.feet if part < 0.5 else swung.feet
+	pose.hip = lerpf(0.55, 0.72, pose.ball)
 	pose.lean = lerpf(0.9, 0.3, part)
 	# He flies over, clear of the floor at the middle of the turn.
 	pose.hop = 0.3 * sin(PI * part)
@@ -159,7 +170,9 @@ static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Diction
 
 # Out of the turn the staff and arms go over to the swing's.
 static func _between_turned(pose: Dictionary, to: Dictionary, part: float) -> Dictionary:
-	for key: String in ["grip", "grip2", "yaw", "twist", "hip", "lean", "drive"]:
+	# The distance covered is the middle's here, not the hips' as well.
+	pose.drive = lerpf(pose.get("drive", 0.0), 0.0, part)
+	for key: String in ["grip", "grip2", "yaw", "twist", "hip", "lean"]:
 		pose[key] = lerpf(pose.get(key, 0.0), to.get(key, 0.0), part)
 	pose.tail = (pose.tail as Vector3).lerp(to.tail, part)
 	pose.middle.x = lerpf(pose.middle.x, to.get("drive", 0.0), part)
