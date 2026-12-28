@@ -139,7 +139,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		return {"error": at + ": a projectile needs a speed and a height that clears it"}
 	if words[words.size() - 1] == "U" and int(data.get("scene_ticks", 0)) < 1:
 		return {"error": at + ": an Ultimate needs the length of its scene"}
-	if data.has("scene_leaves") and (String(data.scene_leaves) != "lying" or not data.has("scene_ticks")):
+	if data.has("scene_leaves") and (String(data.scene_leaves) != "lying" or int(data.get("scene_ticks", 0)) < 1):
 		return {"error": at + ": scene_leaves is \"lying\", for a move with a scene"}
 	if data.kind == "horizontal" and int(data.cover) > 180:
 		return {"error": at + ": a horizontal covers at most 180 degrees to each side"}

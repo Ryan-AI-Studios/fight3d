@@ -24,7 +24,7 @@ func _initialize() -> void:
 		for side: int in 2:
 			var names: Array[String] = [NAMES[side], NAMES[1 - side]]
 			var kit := Kit.new(names)
-			if args.size() > 2:
+			if args.size() > 2 and args[2].to_int() > 0:
 				var move: Dictionary = kit.rules.fighters[names.find("shihou")].moves[
 						"Five Finger Mountain"]
 				move.total = int(move.total) + args[2].to_int() - int(move.start)

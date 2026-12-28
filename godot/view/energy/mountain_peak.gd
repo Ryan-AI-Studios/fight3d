@@ -69,11 +69,12 @@ void fragment() {
 	float rim = 1.0 - abs(dot(NORMAL, VIEW)) + (noise(at * 5.0) - 0.5) * 0.45;
 	tone = mix(tone, 0.012, smoothstep(0.58, 0.74, rim));
 	// The ridges grow out of the rock beneath: no edge where the two meet.
-	float torn = smoothstep(0.55, -0.45, at.y + (noise(at * 3.0) - 0.5) * 0.6);
+	float torn = 1.0 - smoothstep(-0.45, 0.55, at.y + (noise(at * 3.0) - 0.5) * 0.6);
 	tone = mix(tone, (0.03 + 0.09 * smoothstep(0.4, 0.8, noise(at * 4.5))) * (0.6 + 0.5 * noise(at * 11.0)), torn);
 	vec3 color = mix(vec3(tone * 0.97, tone, tone * 1.02), vec3(tone * 1.15, tone, tone * 0.82), torn);
 	// Mist at its foot.
-	float mist = smoothstep(0.75, 0.05, at.y + (noise(at * 2.0) - 0.5) * 0.7) * smoothstep(-0.12, 0.12, at.y);
+	float mist = (1.0 - smoothstep(0.05, 0.75, at.y + (noise(at * 2.0) - 0.5) * 0.7))
+			* smoothstep(-0.12, 0.12, at.y);
 	color = mix(color, paper * 0.75, mist * mix(0.12, 0.65, grounded));
 	// Jade in a few deep cracks.
 	float vein = abs(noise(at * vec3(2.2, 0.9, 2.2) + 11.0) - 0.5);
@@ -165,7 +166,9 @@ static func _rock() -> ArrayMesh:
 					if out.length_squared() < 0.0000001:
 						continue
 					out = out.normalized()
-					if (out.y < 0.0) != under:
+					# By the grid's winding: an overhanging flank faces down yet
+					# is still the top.
+					if not under:
 						out = -out
 					# Clockwise from outside, which the outline's shell goes by.
 					if (b - a).cross(c - a).dot(out) > 0.0:

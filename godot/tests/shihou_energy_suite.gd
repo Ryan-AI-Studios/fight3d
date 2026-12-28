@@ -119,7 +119,10 @@ func _pebble(t: Check) -> void:
 		_hold(0, 0, ticks)
 		_hold(0, _back() | Kit.G)
 		_hold(0, 0, 60)
-		deflected = maxi(deflected, _events("shot_deflected").size())
+		if _events("shot_deflected").size() > 0:
+			deflected = maxi(deflected, _events("shot_deflected").size())
+			t.equal([k.fighter(who).health, _health(), k.fighter(who).energy], [1000, 1000, 300],
+					"a Deflect leaves both unhurt and his bar whole")
 	t.equal(deflected, 1, "it can be Deflected")
 
 
@@ -228,7 +231,7 @@ func _sidestep(t: Check) -> void:
 			if int(k.state.scene_left) == 0:
 				latest[side] = press + 1
 	t.ok(latest[0] >= 1 and latest[1] >= 1, "a sidestep avoids it")
-	t.ok(latest[0] < 23, "but not one begun at the last moment")
+	t.ok(latest[0] < 23 and latest[1] < 23, "but not one begun at the last moment")
 	print("  Five Finger Mountain: a sidestep works pressed up to tick %d and %d of its 24." % latest)
 
 

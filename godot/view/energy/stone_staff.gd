@@ -7,6 +7,9 @@ const CODE: String = """
 shader_type spatial;
 uniform vec3 size = vec3(1.0);
 uniform float jade = 0.0;
+// How far along the whole column this part's middle is, so that the grain runs
+// on across the joints.
+uniform float along = 0.0;
 varying vec3 at;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(17.1, 113.5, 241.7))) * 43758.5); }
 float noise(vec3 p) {
@@ -16,7 +19,7 @@ float noise(vec3 p) {
 			mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x),
 			mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-void vertex() { at = VERTEX * size; }
+void vertex() { at = VERTEX * size + vec3(0.0, along, 0.0); }
 void fragment() {
 	float broad = noise(at * 2.2);
 	float grain = noise(at * 17.0);
@@ -75,7 +78,8 @@ func _part(shader: Shader, bottom: float) -> MeshInstance3D:
 func span(from: Vector3, to: Vector3, radius: float, glow: float, tapered: bool = false) -> void:
 	var along: Vector3 = to - from
 	var long: float = maxf(along.length(), 0.01)
-	var up: Vector3 = along / long
+	# With both ends at one place it stands.
+	var up: Vector3 = along.normalized() if along.length() > 0.0001 else Vector3.UP
 	var side: Vector3 = up.cross(Vector3.BACK if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	transform = Transform3D(Basis(side, up, side.cross(up)), from)
 	var cap: float = minf(radius * 1.4, long * 0.4)
@@ -94,3 +98,4 @@ func _lay(node: MeshInstance3D, radius: float, low: float, high: float) -> void:
 	node.scale = Vector3(radius, tall, radius)
 	node.position = Vector3(0.0, low + tall * 0.5, 0.0)
 	(node.material_override as ShaderMaterial).set_shader_parameter("size", node.scale)
+	(node.material_override as ShaderMaterial).set_shader_parameter("along", node.position.y)

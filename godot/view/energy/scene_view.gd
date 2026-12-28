@@ -28,7 +28,10 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 		along = found[1]
 	if Final.playing(state):
 		return Final.bodies(Final.time(state, rules, blend), state, rules, heights, mouth, along)
-	var out: Dictionary = Looks.playing(state, rules).scene.bodies(Scene.time(state, rules, blend),
+	var look: Dictionary = Looks.playing(state, rules)
+	if look.is_empty():
+		return {}
+	var out: Dictionary = look.scene.bodies(Scene.time(state, rules, blend),
 			state, rules, heights, mouth, along)
 	out.who = who
 	return out

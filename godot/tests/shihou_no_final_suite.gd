@@ -26,8 +26,11 @@ func run(t: Check) -> void:
 		k = _match_point(who)
 		k.fighter(1 - who).health = 1000
 		_press(k, who, InputWord.ULTIMATE)
+		var played: bool = false
 		for i: int in 600:
 			k.hold(0)
+			played = played or int(k.state.scene_left) > 0
+		t.ok(played and k.fighter(1 - who).health < 1000, "his Ultimate landed, player %d" % who)
 		t.equal([k.state.phase, _offers(k)], [Rounds.FIGHT, 0],
 				"the Ultimate alone did not take it, player %d" % who)
 		k.fighter(1 - who).health = 1

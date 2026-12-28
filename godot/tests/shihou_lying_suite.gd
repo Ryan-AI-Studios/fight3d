@@ -63,8 +63,10 @@ func _strike(k: Kit) -> void:
 func _rewind_the_end(t: Check, k: Kit) -> void:
 	_strike(k)
 	k.hold(0, 0, 200)
+	t.ok(int(k.state.scene_left) > 0, "saved inside the scene")
 	var saved: Dictionary = k.state.duplicate(true)
 	k.hold(0, Kit.U, 250)
+	t.equal(int(k.state.scene_left), 0, "and held past its end")
 	var first: int = hash(k.state)
 	k.state = saved
 	k.hold(0, Kit.U, 250)

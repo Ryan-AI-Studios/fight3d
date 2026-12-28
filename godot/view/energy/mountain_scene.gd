@@ -62,8 +62,12 @@ static func places(state: Dictionary, rules: Dictionary) -> Dictionary:
 	# Away from him as one falls, unless that lays the other through the wall.
 	var head: Vector3 = way if (to + way * FALLEN).length() <= limit + Scene.INSIDE else -way
 	# Beyond the fallen one from the camera, so that neither hides the other.
-	var rest: Vector3 = (to + head * CHEST - across * BESIDE).limit_length(limit)
-	var toward: Vector3 = (to + head * CHEST - rest).normalized()
+	var chest: Vector3 = to + head * CHEST
+	var rest: Vector3 = (chest - across * BESIDE).limit_length(limit)
+	# A wall that brings him back onto the other sends him toward the middle.
+	if rest.distance_to(chest) < BESIDE * 0.6:
+		rest = chest - chest.normalized() * BESIDE
+	var toward: Vector3 = (chest - rest).normalized()
 	var scale: float = float(rules.fighters[mine.who].height) / Units.METER / MonkeyPose.TALL
 	return {"from": from, "to": to, "way": way, "across": across, "head": head,
 			"plant": _spot(from, way, PLANTED, 0.02), "rest": rest,
@@ -143,7 +147,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 			- smoothstep(float(DOWN) - 14.0, float(DOWN), t)
 	turned[who] = lerp_angle(turned[who], atan2(-across.z, across.x), 0.8 * shown)
 	# He falls under the peak, where turning him is not seen.
-	if t >= float(LAND) - 3.0 and (spots.head as Vector3).dot(way) < 0.0:
+	if t >= float(LAND) and (spots.head as Vector3).dot(way) < 0.0:
 		turned[1 - who] = yaw
 	face[who] = "shout" if t >= float(DROP) - 6.0 and t < float(RING) else "neutral"
 	pose[1 - who] = _struck(t, rules, heights[1 - who])
@@ -152,7 +156,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 
 # Looking up as it comes; from the moment it lands, flat on the floor.
 static func _struck(t: float, rules: Dictionary, height: float) -> Dictionary:
-	if t >= float(LAND) - 3.0:
+	if t >= float(LAND):
 		return {"action": "lie", "action_tick": 20}
 	var pose: Dictionary = BodyPose.of("stagger", 8.0, rules, height)
 	pose.lean = lerpf(pose.lean, -0.45, smoothstep(float(SIT), float(SIT) + 40.0, t))

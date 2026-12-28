@@ -34,7 +34,7 @@ vec2 cloud(sampler2D grain, vec2 p, vec2 at, float size, int kind) {
 				abs(q.x - 1.4) - 1.3));
 	}
 	if (kind == 1) {
-		d = min(d, max(abs(q.y - 0.02 - 0.07 * sin(q.x * 3.0)) - 0.07 * (1.0 - smoothstep(-2.4, -0.8, -q.x)),
+		d = min(d, max(abs(q.y - 0.02 - 0.07 * sin(q.x * 3.0)) - 0.07 * (1.0 - smoothstep(0.8, 2.4, -q.x)),
 				abs(q.x + 1.5) - 0.9));
 	}
 	d = max(d, -(q.y + 0.42));
@@ -77,7 +77,7 @@ float wash(vec2 p, vec2 at, vec2 size) {
 	float torn = (texture(noise, p * 0.45).r - 0.5) * 0.7;
 	vec2 q = (p - at) / size;
 	float body = 1.0 - smoothstep(0.75, 1.05, length(q) + torn);
-	return body * (0.55 + 0.45 * smoothstep(0.6, -0.7, q.y + torn));
+	return body * (0.55 + 0.45 * (1.0 - smoothstep(-0.7, 0.6, q.y + torn)));
 }
 
 void vertex() { way = normalize(VERTEX); }

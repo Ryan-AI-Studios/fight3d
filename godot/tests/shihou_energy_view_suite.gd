@@ -15,6 +15,9 @@ const StaffThrown := preload("res://view/energy/staff_thrown.gd")
 const Jade := preload("res://view/monkey/jade_glow.gd")
 const Units := preload("res://view/units.gd")
 
+## Steps after which a wait has failed.
+const LONGEST: int = 200
+
 var _scene: Versus
 
 
@@ -68,12 +71,16 @@ func _framing(t: Check) -> void:
 			var least: float = 1.0
 			var most: float = 0.0
 			var heights: Array[float] = [height, height]
-			for tick: int in range(MountainScene.HOP, MountainScene.DOWN):
+			var ticks: Array = range(MountainScene.HOP, MountainScene.DOWN)
+			t.ok(ticks.size() > 100, "%d ticks up there are looked at" % ticks.size())
+			for tick: int in ticks:
 				var shot: Dictionary = MountainScene.camera(tick, state, rules, height, Vector3.ZERO)
 				var head: Vector3 = MountainScene.bodies(tick, state, rules, heights,
 						Vector3.ZERO, Vector3.ZERO).at[who] + Vector3.UP * height
-				least = minf(least, _down_the_picture(shot, head))
-				most = maxf(most, _down_the_picture(shot, MountainScene.places(state, rules).to))
+				var over: float = _down_the_picture(shot, head)
+				var floor_at: float = _down_the_picture(shot, MountainScene.places(state, rules).to)
+				least = -1.0 if is_nan(over) else minf(least, over)
+				most = 2.0 if is_nan(floor_at) else maxf(most, floor_at)
 			t.ok(least > 0.15, "player %d from %s: %.3f down the picture" % [who, places, least])
 			t.ok(most < 0.92, "player %d from %s: the floor %.3f down" % [who, places, most])
 
@@ -83,6 +90,9 @@ func _down_the_picture(shot: Dictionary, point: Vector3) -> float:
 	var ahead: Vector3 = (shot.to - shot.from).normalized()
 	var up: Vector3 = ahead.cross(Vector3.UP).normalized().cross(ahead)
 	var toward: Vector3 = point - shot.from
+	# Behind the camera is nowhere in the picture: it fails both bounds.
+	if toward.dot(ahead) <= 0.0:
+		return NAN
 	var rise: float = toward.dot(up) / toward.dot(ahead) / tan(deg_to_rad(shot.fov) * 0.5)
 	return (1.0 - rise) * 0.5
 
@@ -117,6 +127,7 @@ func _pebble(t: Check) -> void:
 	var off: float = 0.0
 	var high: float = 0.0
 	var age: int = 0
+	var shown: bool = true
 	for i: int in 80:
 		_tick(0)
 		var shots: Array = _scene.session.state.projectiles
@@ -131,8 +142,10 @@ func _pebble(t: Check) -> void:
 		off = maxf(off, Vector2(drawn.x - ruled.x, drawn.z - ruled.z).length())
 		high = maxf(high, absf(drawn.y - ruled.y))
 		checked += 1
+		shown = shown and _own()._pebble.visible
 	var half: float = float(int(move.cover)) / Units.METER
 	t.ok(checked > 10 and off <= half, "the pebble is over its shot (%d ticks, %.3f m)" % [checked, off])
+	t.ok(shown, "it is drawn all the way")
 	t.ok(high <= StaffThrown.ARC + 0.001, "and no higher off it than its arc (%.3f m)" % high)
 
 
@@ -142,13 +155,18 @@ func _pillar(t: Check, struck: bool) -> void:
 	_tick(InputWord.RIGHT | InputWord.ENERGY)
 	if not struck:
 		# Out of its way once it can no longer follow.
-		while int(_scene.session.state.fighters[0].attack_tick) \
-				<= int(move.start) - int(_scene.session.rules.combat.beam_lock_ticks):
+		for i: int in LONGEST:
+			if int(_scene.session.state.fighters[0].attack_tick) \
+					> int(move.start) - int(_scene.session.rules.combat.beam_lock_ticks):
+				break
 			_tick(0)
 		_scene.session.state.fighters[1].z = 40000
-	while int(_scene.session.state.fighters[0].attack_tick) < int(move.start) + int(move.live) - 2 \
-			or int(_scene.session.state.freeze) > 0:
+	for i: int in LONGEST:
+		if int(_scene.session.state.fighters[0].attack_tick) >= int(move.start) + int(move.live) - 2 \
+				and int(_scene.session.state.freeze) == 0:
+			break
 		_tick(0)
+	t.equal(_scene.session.state.fighters[0].attack, "Jade Pillar", "still in the pillar")
 	var fighter: Dictionary = _scene.session.state.fighters[0]
 	var from: Array[Vector3] = _scene.effects.energy_show.muzzle(fighter, move,
 			_scene.session.rules)

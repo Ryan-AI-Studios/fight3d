@@ -24,8 +24,9 @@ const TABLE: Dictionary = {
 }
 
 
+## {} for a fighter the table does not name.
 static func of(who: int, rules: Dictionary) -> Dictionary:
-	return TABLE[rules.fighters[who].name]
+	return TABLE.get(rules.fighters[who].name, {})
 
 
 ## The look of the Ultimate whose scene is playing, or {}.
