@@ -26,7 +26,8 @@ const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_hea
 	"no_energy": 1, "drawn_breath": 2, "wind_release": 2, "wind_flight": 2, "wind_gone": 1,
 	"energy_charge": 4, "energy_lock": 5, "beam_fire": 6, "beam_clash": 7, "wind_deflect": 7,
 	"storm_open": 8, "storm_draw": 8, "storm_cuts": 8, "storm_sheathe": 8, "storm_click": 8,
-	"storm_burst": 8}
+	"storm_burst": 8, "mountain_open": 8, "mountain_grow": 8, "mountain_drop": 8,
+	"mountain_land": 8, "mountain_yawn": 8}
 ## The sound of each event that needs nothing but its kind. Deflect, the throws
 ## and the rounds are named differently by the rules than by the files.
 const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash",

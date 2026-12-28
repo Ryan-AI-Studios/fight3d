@@ -6,6 +6,7 @@ const Gait := preload("res://view/gait.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
+const MonkeyEnergy := preload("res://view/monkey/monkey_energy.gd")
 const Tail := preload("res://view/monkey/tail.gd")
 
 const SHOULDER: float = 0.155
@@ -22,6 +23,7 @@ var _tail: Array[MeshInstance3D] = []
 var _forearms: Array[MeshInstance3D] = []
 var _elbows: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _tail_points: Array[Vector3] = []
+var _jade := MonkeyEnergy.Jade.new()
 ## What the trail of a blow without the staff follows: a foot or the free hand.
 var _striker_root: Node3D
 var _striker: Node3D
@@ -39,7 +41,6 @@ func build(height: float, color: Color) -> void:
 	# Narrow legs apart and a wide chest, unlike the swordsman's.
 	var paint: Material = Shapes.material(color)
 	var limb: Material = Shapes.material(color.darkened(0.35))
-	var jade: Material = Shapes.material(Color(0.2, 0.85, 0.6), 0.5)
 	Shapes.box(_spine, Vector3(height * 0.15, height * 0.09, height * 0.3), paint,
 			Vector3(0.0, _trunk * 0.82, 0.0))
 	# Round ears and a muzzle.
@@ -54,7 +55,7 @@ func build(height: float, color: Color) -> void:
 		Shapes.box(hand, Vector3(0.08, 0.06, 0.07), limb, Vector3.ZERO)
 		_hands.append(hand)
 	for side: float in [-1.0, 0.0, 1.0]:
-		var claw: MeshInstance3D = Shapes.box(_hands[0], Vector3(0.09, 0.012, 0.012), jade,
+		var claw: MeshInstance3D = Shapes.box(_hands[0], Vector3(0.09, 0.012, 0.012), _jade.paint,
 				Vector3(0.07, 0.0, side * 0.025))
 		_claws.append(claw)
 	_sword.visible = false
@@ -63,7 +64,7 @@ func build(height: float, color: Color) -> void:
 	var rod: MeshInstance3D = Shapes.cylinder(_staff, 0.022, MonkeyPose.STAFF, wood, Vector3.ZERO)
 	rod.rotation.z = -PI * 0.5
 	for side: float in [-1.0, 1.0]:
-		var cap: MeshInstance3D = Shapes.cylinder(_staff, 0.028, 0.09, jade,
+		var cap: MeshInstance3D = Shapes.cylinder(_staff, 0.028, 0.09, _jade.paint,
 				Vector3(side * (MonkeyPose.HALF - 0.045), 0.0, 0.0))
 		cap.rotation.z = -PI * 0.5
 	# The trail follows the outer part of the staff, past the hand.
@@ -119,6 +120,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		if move.direction != "air":
 			attack_time = minf(attack_time, float(move.total) - 0.01)
 	super(fighter, rules, action_time, attack_time, walking)
+	_jade.show(fighter, rules)
 
 
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
@@ -127,7 +129,7 @@ func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	return MonkeyPose.of(action, time, rules, _height)
 
 
-# He has no sword and no Energy: nothing of either is eased into.
+# He has no sword, and his Energy bends nothing: neither is eased into.
 func _ease(_shape: Dictionary, _fighter: Dictionary, _rules_now: Dictionary, _time: float,
 		_move: Dictionary) -> void:
 	pass
@@ -137,7 +139,7 @@ func _ease(_shape: Dictionary, _fighter: Dictionary, _rules_now: Dictionary, _ti
 # his own stagger and staff, and takes only what the scene does to the body.
 func _over(shape: Dictionary, over: Dictionary, rules: Dictionary) -> void:
 	var laid: Dictionary = over.duplicate()
-	if laid.has("hand"):
+	if laid.has("hand") and not laid.has("monkey"):
 		shape.clear()
 		shape.merge(_shape_of("stagger", 8.0, rules), true)
 		for key: String in ["hand", "blade", "length", "off_hand", "balance"]:
@@ -151,7 +153,7 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 	# His hands aim from where the flight will have the body.
 	if Travel.FLIGHTS.has(move.name) and chest != Vector3.INF:
 		chest.y -= Travel.offset(move, _rules, time)
-	return MonkeyStrike.at(move, time, _height, base, chest)
+	return MonkeyEnergy.at(move, time, _height, base, chest)
 
 
 func _hold(shape: Dictionary) -> void:

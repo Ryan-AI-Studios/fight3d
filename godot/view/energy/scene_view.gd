@@ -2,6 +2,7 @@
 extends RefCounted
 
 const Scene := preload("res://view/energy/ultimate_scene.gd")
+const Looks := preload("res://view/energy/looks.gd")
 const Units := preload("res://view/units.gd")
 
 
@@ -23,8 +24,8 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 		var found: Array[Vector3] = model.sheath_mouth()
 		mouth = found[0]
 		along = found[1]
-	var out: Dictionary = Scene.bodies(Scene.time(state, rules, blend), state, rules, heights,
-			mouth, along)
+	var out: Dictionary = Looks.playing(state, rules).scene.bodies(Scene.time(state, rules, blend),
+			state, rules, heights, mouth, along)
 	out.who = who
 	return out
 
@@ -48,7 +49,7 @@ static func aim(camera: Camera3D, scene: Dictionary, state: Dictionary, rules: D
 	side.y = 0.0
 	var who: int = scene.who
 	var height: float = float(rules.fighters[state.fighters[who].who].height) / Units.METER
-	var shot: Dictionary = Scene.camera(Scene.time(state, rules, blend), state, rules, height, side)
+	var shot: Dictionary = Looks.playing(state, rules).scene.camera(Scene.time(state, rules, blend), state, rules, height, side)
 	camera.fov = shot.fov
 	camera.position = shot.from
 	camera.look_at(shot.to)
