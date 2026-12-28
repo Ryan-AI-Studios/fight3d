@@ -8,12 +8,14 @@ const INSIDE: float = 0.06
 const HAND_TICK: float = PI / 3.0
 ## Ways the elbow may swing from the stand-in's to spare the wrist, in radians.
 const SWINGS: Array[float] = [0.0, -0.5, 0.5, -1.0, 1.0]
-## The free hand and its elbow stay this far above the floor.
+## The free hand and both elbows stay this far above the floor.
 const HAND_FLOOR: float = 0.06
 ## The most the chest turns to bring the left shoulder to its hand, in radians,
 ## and how short the arm is, in meters, when it turns that far.
 const REACH_TURN: float = 0.6
 const REACH_FULL: float = 0.12
+## The carrying arm is short by this much when the whole lean is on.
+const LEAN_FULL: float = 0.04
 
 ## Where the staff is, for the mesh: its own +Y is the end behind the right hand.
 var staff := Transform3D.IDENTITY
@@ -60,10 +62,12 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			arms.place(0, palm, Basis.IDENTITY, trunk, 0.0, bent)
 			hand = hand.slerp(rig.turned("LeftHand") * Rig.QUARTER, free)
 		var got: Vector3 = arms.place(i, palm, hand, trunk, 0.0, bent)
-		if i == 0 and free > 0.0:
-			var under: float = floor_at + HAND_FLOOR - rig.at("LeftLowerArm").y
-			if under > 0.0:
-				got = arms.place(i, palm + Vector3.UP * under, hand, trunk, 0.0, bent + Vector3.UP * under * 8.0)
+		# An elbow that would go under the floor bends upward, a free hand with it.
+		var under: float = floor_at + HAND_FLOOR - rig.at(side + "LowerArm").y
+		if under > 0.0:
+			var up: Vector3 = Vector3.UP * under
+			got = arms.place(i, palm + (up if i == 0 and free > 0.0 else Vector3.ZERO), hand, trunk, 0.0,
+					bent + up * 8.0)
 		# Short of its place, the hand slides along the staff rather than let go.
 		for attempt: int in 3:
 			if (i == 0 and free > 0.0) or got.distance_to(palm) < 0.01:
@@ -120,7 +124,7 @@ func _lean_to(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
 	if short <= 0.0:
 		return trunk
 	var more: Quaternion = Reach.lean(rig, wrist).get_rotation_quaternion()
-	var much: float = clampf(short / REACH_FULL, 0.0, 1.0)
+	var much: float = clampf(short / LEAN_FULL, 0.0, 1.0)
 	return _chest(joints, Basis(Quaternion.IDENTITY.slerp(more, much)) * trunk)
 
 

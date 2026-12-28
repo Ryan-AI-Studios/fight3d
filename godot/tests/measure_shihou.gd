@@ -23,6 +23,9 @@ var _kit: Kit
 var _fine: float = 0.1
 var _rows: Dictionary = {}
 var _jumps: Dictionary = {}
+## Per case, the tick the wrist is bent most, and how far.
+var _bent: Dictionary = {}
+var _tick: int = 0
 
 
 func _initialize() -> void:
@@ -99,6 +102,7 @@ func _case(side: int, name: String, move: Dictionary) -> void:
 	var steps: int = roundi(1.0 / _fine)
 	for tick: int in range(1, total + 1):
 		var state: Dictionary = _state(side, name, move, tick)
+		_tick = tick
 		for n: int in range(1, steps + 1):
 			_view.draw_between(older, state, float(n) / steps)
 			model.settle(_fine / 60.0)
@@ -165,10 +169,8 @@ func _measure(side: int, name: String) -> Array:
 		var fingers: Vector3 = rig.at(side_name + "MiddleProximal") - to
 		var wrist_bend: float = rad_to_deg((to - rig.at(side_name + "LowerArm")).angle_to(fingers))
 		found[8] = maxf(found[8], wrist_bend)
-		if OS.get_environment("WRIST") != "" and wrist_bend > 105.0:
-			print("%s t%d p%d %s bend %.0f thumb %.0f swing %.2f reach %.2f" % [name, joints.tip * 0, side,
-					side_name, wrist_bend, model.retarget._thumb[i], model.retarget._swung[i],
-					(joints.shoulders[i] as Vector3).distance_to(hand_shown)])
+		if wrist_bend > (_bent.get(name, Vector2.ZERO) as Vector2).x:
+			_bent[name] = Vector2(wrist_bend, _tick)
 	for bone: int in rig.skeleton.get_bone_count():
 		var named: String = rig.skeleton.get_bone_name(bone)
 		if named == "Root":
@@ -217,6 +219,9 @@ func _report() -> void:
 		for value: float in _rows[name]:
 			cells.append("%6.1f" % value)
 		print("%-18s %s" % [name, " ".join(cells)])
+	var worst: Array = _bent.keys().filter(func(n: String) -> bool: return _bent[n].x > 100.0)
+	print("wrists over 100 degrees (degrees at tick): ", ", ".join(worst.map(func(n: String) -> String:
+		return "%s %.0f at %d" % [n, _bent[n].x, _bent[n].y])))
 	print("bones more than 2 cm under the floor: ", _rows.get("low bones", {}))
 	for i: int in 4:
 		var over: int = _rows.keys().filter(func(n: String) -> bool:

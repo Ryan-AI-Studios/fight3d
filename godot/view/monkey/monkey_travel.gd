@@ -116,7 +116,8 @@ static func shoulder(time: float, move: Dictionary, ready: Dictionary,
 		# Over the one shoulder.
 		pose.tilt = 0.3 * curled
 		# Alongside him and level, not turning with him.
-		pose.world_staff = [Vector3(x - 0.25, 0.42, 0.34), Vector3(1.0, 0.0, 0.0)]
+		var held: Vector3 = Vector3(-0.2, 0.5, 0.34) if part < 0.5 else Vector3(reach - 0.55, 0.55, 0.36)
+		pose.world_staff = [held.lerp(Vector3(x - 0.25, 0.42, 0.34), pose.ball), Vector3(1.0, 0.0, 0.0)]
 		return pose
 	var out: Dictionary = crouch.merged({"drive": reach * 0.82, "hip": 0.4,
 			"hand": Vector3(reach - 0.55, 0.55, 0.36),

@@ -72,7 +72,7 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	for bone: String in TOES:
 		if rig.id(bone) >= 0:
 			under = maxf(under, floor_at - rig.at(bone).y)
-	if under > 0.01:
+	if under > 0.0:
 		shift.y += under
 		_body(joints, shift)
 		for i: int in 2:
