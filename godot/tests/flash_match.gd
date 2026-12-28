@@ -1,13 +1,12 @@
 # Counts flashing in a busy match, tick by tick: in the picture as shown, in the
 # same picture without the effects, and in what the effects add to it. See
-# flash_count.gd. Not a suite. Run Godot in a window with --resolution 960x540
+# flash_count.gd. Not a suite. Run Godot in a window with --resolution 768x432
 # and pass: -- <ticks> [reduced]
 extends SceneTree
 
 const Busy := preload("res://tests/busy_match.gd")
 const FlashCount := preload("res://tests/flash_count.gd")
 
-const SMALL := Vector2i(96, 54)
 ## A change of relative luminance this large counts, as flash guidelines have it.
 const CHANGE: float = 0.1
 ## The share of the picture this project limits, and two smaller ones: the
@@ -20,11 +19,6 @@ func _initialize() -> void:
 	_run(OS.get_cmdline_user_args())
 
 
-static func _luminance(color: Color) -> float:
-	var linear: Color = color.srgb_to_linear()
-	return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b
-
-
 func _grab() -> Image:
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -33,27 +27,12 @@ func _grab() -> Image:
 
 
 ## The share of the picture whose luminance differs between the two.
-static func share(with: Image, without: Image) -> float:
-	var small: Array[Image] = [with.duplicate(), without.duplicate()]
-	for image: Image in small:
-		image.resize(SMALL.x, SMALL.y, Image.INTERPOLATE_BILINEAR)
+static func share(with: PackedFloat32Array, without: PackedFloat32Array) -> float:
 	var changed: int = 0
-	for y: int in SMALL.y:
-		for x: int in SMALL.x:
-			if absf(_luminance(small[0].get_pixel(x, y)) - _luminance(small[1].get_pixel(x, y))) >= CHANGE:
-				changed += 1
-	return float(changed) / (SMALL.x * SMALL.y)
-
-
-static func _luminances(image: Image) -> PackedFloat32Array:
-	var small: Image = image.duplicate()
-	small.resize(SMALL.x, SMALL.y, Image.INTERPOLATE_BILINEAR)
-	var values := PackedFloat32Array()
-	values.resize(SMALL.x * SMALL.y)
-	for y: int in SMALL.y:
-		for x: int in SMALL.x:
-			values[y * SMALL.x + x] = _luminance(small.get_pixel(x, y))
-	return values
+	for i: int in with.size():
+		if absf(with[i] - without[i]) >= CHANGE:
+			changed += 1
+	return float(changed) / with.size()
 
 
 func _run(args: PackedStringArray) -> void:
@@ -93,9 +72,9 @@ func _run(args: PackedStringArray) -> void:
 		var without: Image = await _grab()
 		scene.effects.effects.visible = true
 		scene.effects.effects.screen.visible = true
-		most = maxf(most, share(with, without))
-		var shown: PackedFloat32Array = _luminances(with)
-		var plain: PackedFloat32Array = _luminances(without)
+		var shown: PackedFloat32Array = FlashCount.luminances(with)
+		var plain: PackedFloat32Array = FlashCount.luminances(without)
+		most = maxf(most, share(shown, plain))
 		var added := PackedFloat32Array()
 		added.resize(shown.size())
 		for i: int in shown.size():

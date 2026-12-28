@@ -23,6 +23,8 @@ func run(t: RefCounted) -> void:
 
 	_around_the_start(t)
 	_still(t)
+	_swapped(t)
+	_shrunk(t)
 
 
 # Swings a tenth or more wide that stay within a tenth of the first picture.
@@ -50,6 +52,37 @@ func _still(t: RefCounted) -> void:
 	for tick: int in 5:
 		flashes.add(picture)
 	t.equal(flashes.changes, PackedInt32Array([1, 2]), "a still picture counts no changes")
+
+
+# Two areas changing places once is one change, not a flash.
+func _swapped(t: RefCounted) -> void:
+	var picture: PackedFloat32Array = _picture(0.2, PIXELS)
+	for i: int in 30:
+		picture[i] = 0.0
+		picture[30 + i] = 0.5
+	var flashes: RefCounted = FlashCount.new(0.2)
+	flashes.add(picture)
+	for i: int in 30:
+		picture[i] = 0.5
+		picture[30 + i] = 0.0
+	for tick: int in 5:
+		flashes.add(picture)
+	t.equal(flashes.changes.size(), 1, "a swap of two areas is one change")
+
+
+# A shrunk picture keeps the light of every pixel, also of a line one pixel wide.
+func _shrunk(t: RefCounted) -> void:
+	var picture: Image = Image.create_empty(FlashCount.SMALL.x * 8, FlashCount.SMALL.y * 8, false,
+			Image.FORMAT_RGB8)
+	for y: int in picture.get_height():
+		for x: int in FlashCount.SMALL.x:
+			picture.set_pixel(x * 8 + 1, y, Color.WHITE)
+	var light: float = 0.0
+	var values: PackedFloat32Array = FlashCount.luminances(picture)
+	for value: float in values:
+		light += value
+	t.ok(absf(light / values.size() - 0.125) < 0.01,
+			"an eighth of the pixels lit is an eighth of the light, not %.3f" % (light / values.size()))
 
 
 # Two seconds of the first count pixels alternating, hold ticks at each level.

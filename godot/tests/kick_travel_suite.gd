@@ -64,18 +64,23 @@ func _play(rules: Dictionary, name: String, distance: int, aside: int, held: int
 	Attacks.begin(fighter, other, name, move.direction != "air")
 	var body: Node3D = view.body(0)
 	var hips: Node3D = body.call("kicking_foot").get_parent().get_parent().get_parent()
-	view.draw_between(state, state, 0.0)
+	view.draw_between(state, state, 1.0)
 	var travel := Vector3(1.0, 1.0 if move.direction == "air" else 0.0, 1.0)
 	var before: Vector3 = hips.global_position - body.position * travel
 	var steps: Array = []
 	var hit: bool = false
-	while fighter.attack == name:
+	# Two ticks more, so that the step back into the guard is measured too.
+	var after: int = 0
+	while after < 2:
+		if fighter.attack != name:
+			after += 1
 		var older: Dictionary = state.duplicate(true)
 		var events: Array = Match.advance(state, rules, inputs)
 		fighter = state.fighters[0]
 		for event: Dictionary in events:
 			hit = hit or (event.kind == "hit" and event.who == 0)
-		view.draw_between(older, state, 0.0)
+		# The end of the tick: body and pose are both where the state has them.
+		view.draw_between(older, state, 1.0)
 		var now: Vector3 = hips.global_position - body.position * travel
 		var out: bool = int(older.fighters[0].attack_tick) < int(move.start)
 		steps.append([before.distance_to(now), out, int(older.fighters[0].attack_tick)])
