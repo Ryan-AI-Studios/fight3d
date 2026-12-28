@@ -79,6 +79,8 @@ func step(words: Array) -> void:
 	super(words)
 	if not rounds:
 		return
+	if int(session.state.tick) == 1:
+		sounds.cue("round_opens")
 	if _over > 0:
 		_over -= 1
 		if _over == 0:
@@ -91,6 +93,7 @@ func step(words: Array) -> void:
 	_over = ROUND_END
 	var lead: int = int(first.health) - int(second.health)
 	banner.text = "Draw" if lead == 0 else winner_text(0 if lead > 0 else 1)
+	sounds.cue("round_won")
 
 
 func winner_text(player: int) -> String:
@@ -101,6 +104,7 @@ func new_round() -> void:
 	_over = 0
 	banner.text = ""
 	restart(Match.new_state(session.rules))
+	sounds.cue("round_opens")
 
 
 ## Goes on from a given state. The tick keeps counting, so that nothing on
@@ -112,6 +116,7 @@ func restart(fresh: Dictionary) -> void:
 	advantage = Advantage.new()
 	view.observe(session.state)
 	effects.clear()
+	sounds.clear()
 	hud.clear()
 	hud.update(session.state)
 
