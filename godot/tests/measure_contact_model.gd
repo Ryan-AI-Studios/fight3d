@@ -1,13 +1,15 @@
 # How far a finished model's drawn blade or foot is from the flash of each hit,
 # every move played from its first tick. Needs the private art:
 # godot --headless --path godot --script res://tests/measure_contact_model.gd
-# Not part of verify.
+# [-- shihou] Not part of verify.
 extends SceneTree
 
 const Measure := preload("res://tests/contact_measure.gd")
 const Art := preload("res://view/model/art.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
 const Units := preload("res://view/units.gd")
+const Loader := preload("res://data/loader.gd")
+const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 
 ## The farthest the flash may be from what is drawn, as the stand-in's tests ask.
 const LIMIT: float = 0.27
@@ -19,7 +21,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	var measure := Measure.new()
+	var names: Array[String] = ["itsuki", "shihou"]
+	if "shihou" in OS.get_cmdline_user_args():
+		names = ["shihou", "itsuki"]
+	var measure := Measure.new(Loader.load_rules(names).rules)
 	var named: String = String(measure.rules.fighters[0].name).to_lower()
 	var art: Dictionary = Art.manifest(named)
 	if art.is_empty():
@@ -83,7 +88,9 @@ func _move(measure: Measure, model: ModelFighter, who: int, name: String) -> Dic
 
 func _apart(model: ModelFighter, move: Dictionary, flash: Vector3) -> float:
 	var parts: Array = []
-	if move.kind != "kick":
+	if model.weapon == null:
+		parts = _staff_parts(model, move)
+	elif move.kind != "kick":
 		var blade: Transform3D = model.transform * model.weapon.transform
 		# The blade itself starts just past the guard.
 		parts.append([blade * Vector3(0.0, 0.0, -0.07), blade * Vector3(0.0, 0.0, -1.1)])
@@ -103,3 +110,24 @@ func _apart(model: ModelFighter, move: Dictionary, flash: Vector3) -> float:
 		least = minf(least, flash.distance_to(
 				Geometry3D.get_closest_point_to_segment(flash, part[0], part[1])))
 	return least
+
+
+# What strikes for the staff fighter: the staff, his free hand, his feet or his back.
+func _staff_parts(model: ModelFighter, move: Dictionary) -> Array:
+	var rig: RefCounted = model.retarget.rig
+	var at := func(bone: String) -> Vector3:
+		return model.transform * (rig.call("at", bone) as Vector3)
+	match MonkeyStrike.by(move):
+		"claw":
+			return [[at.call("LeftLowerArm"), at.call("LeftHand")],
+					[at.call("LeftHand"), at.call("LeftMiddleDistal")]]
+		"body":
+			return [[at.call("Hips"), at.call("Neck")]]
+		"foot", "feet":
+			var parts: Array = []
+			for side: String in (["Left", "Right"] if MonkeyStrike.by(move) == "feet" else ["Right"]):
+				parts.append([at.call(side + "LowerLeg"), at.call(side + "Foot")])
+				parts.append([at.call(side + "Foot"), at.call(side + "ToeTips")])
+			return parts
+	var staff: Transform3D = model.transform * model.staff.transform
+	return [[staff * Vector3(0.0, -0.9, 0.0), staff * Vector3(0.0, 0.9, 0.0)]]
