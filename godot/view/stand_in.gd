@@ -88,7 +88,8 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	# A finished air attack goes back to the jump's own pose.
 	if not move.is_empty() and attack_time < float(move.total):
 		var chest: Vector3 = walking.get("chest", Vector3.INF)
-		if move.kind == "kick" and move.direction == "up" and chest != Vector3.INF:
+		if move.kind == "kick" and move.height == "mid" and move.direction == "up" \
+				and chest != Vector3.INF:
 			# Aimed from where the kick hits, up off the floor, not from where the
 			# body is drawn just now.
 			chest.y += position.y - float(rules.combat.up_height) / Units.METER
