@@ -25,10 +25,26 @@ var _best: Dictionary = {"damage": 0, "hits": 0, "route": []}
 var _deepest: int = 0
 ## Swings in a tried link that were not the move being tried.
 var _strays: Array = []
+var _limit: int = 0
+## Whether the Energy Attacks are searched too, on a full bar.
+var _spending: bool = false
 
 
 func run(t: Check) -> void:
-	var limit: int = k.rules.combat.combo_damage_limit
+	_search(t, k.rules.combat.combo_damage_limit)
+	var best: int = _best.damage
+	_spending = true
+	s.moves = k.rules.fighters[0].moves
+	_search(t, k.rules.combat.combo_damage_limit_energy)
+	t.ok(_best.damage > best, "Energy adds to the best combo: %d over %d" % [_best.damage, best])
+
+
+func _search(t: Check, limit: int) -> void:
+	_limit = limit
+	_tried = 0
+	_capped = 0
+	_deepest = 0
+	_best = {"damage": 0, "hits": 0, "route": []}
 	var frontier: Array = _openings()
 	for depth: int in DEPTH - 1:
 		var next: Array = []
@@ -41,11 +57,12 @@ func run(t: Check) -> void:
 	t.equal(_strays.slice(0, 3), [], "each link performs the move it names and no other")
 	t.ok(_best.damage >= 198, "the search finds at least the easy combo, got %d" % _best.damage)
 	t.ok(_best.damage <= limit, "no route is above %d" % limit)
+	t.ok(_deepest <= int(k.rules.combat.combo_hit_limit), "and every combo ends, at %d hits" % _deepest)
 
 
 func _tally(node: Dictionary) -> void:
 	_tried += 1
-	_capped += int(int(node.damage) >= int(k.rules.combat.combo_damage_limit))
+	_capped += int(int(node.damage) >= _limit)
 	_deepest = maxi(_deepest, node.hits)
 	if int(node.damage) > int(_best.damage):
 		_best = node
@@ -80,6 +97,8 @@ func _openings() -> Array:
 		for distance: int in RANGES:
 			for counter: bool in [false, true]:
 				k.reset()
+				if _spending:
+					k.fighter(0).energy = 300
 				s.apart(distance + int(s.moves[name].travel))
 				if counter:
 					# The dummy is in the start of a slow move.
@@ -106,7 +125,7 @@ func _children(node: Dictionary) -> Array:
 		return found
 	# Ticks left after the captured hit, which need not be the first live one.
 	var hit_tick: int = node.state.fighters[0].attack_tick
-	var busy: int = int(last.total) - hit_tick
+	var busy: int = maxi(int(last.total) - hit_tick, 0)
 	var live: int = int(last.start) + int(last.live) - 1 - hit_tick
 	for name: String in s.moves:
 		var move: Dictionary = s.moves[name]
@@ -162,14 +181,18 @@ func _takes(last: Dictionary, name: String) -> bool:
 
 # Plays on until this move's hit, while the combo still holds. {} if it does not.
 func _until_hit(name: String, hits: int, route: Array) -> Dictionary:
-	for i: int in 90:
+	var move: Dictionary = s.moves[name]
+	# A projectile lands after its attack, and an Ultimate after its scene.
+	var apart: bool = move.kind == "projectile" or move.ultimate != 0
+	for i: int in 420 if apart else 90:
 		var target: Dictionary = k.fighter(1)
-		if target.combo_hits > hits and k.fighter(0).attack == name and k.fighter(0).hit != 0:
+		if target.combo_hits > hits and (apart or k.fighter(0).attack == name
+				and k.fighter(0).hit != 0):
 			return {"state": k.state.duplicate(true), "damage": target.combo_damage,
 					"hits": target.combo_hits, "route": route}
 		# The combo broke, or the move ended without a hit.
 		if (hits > 0 and int(target.combo_hits) < hits) or (i > 2 and k.fighter(0).attack == ""
-				and k.fighter(0).queued == ""):
+				and k.fighter(0).queued == "" and k.state.projectiles.is_empty()):
 			return {}
 		k.hold(0)
 	return {}

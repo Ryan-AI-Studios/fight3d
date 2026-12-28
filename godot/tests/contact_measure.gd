@@ -47,7 +47,9 @@ func moves() -> Array:
 			continue
 		named.append(rules.fighters[who].name)
 		for name: String in rules.fighters[who].moves:
-			all.append([who, name])
+			# What a projectile or a beam touches is not on a weapon.
+			if not rules.fighters[who].moves[name].kind in ["projectile", "beam"]:
+				all.append([who, name])
 	return all
 
 

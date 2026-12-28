@@ -9,13 +9,18 @@ const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind":
 	"start": TYPE_INT, "live": TYPE_INT, "rest": TYPE_INT, "height": TYPE_STRING,
 	"reach_cm": TYPE_INT, "cover": TYPE_INT, "damage": TYPE_INT, "on_block": TYPE_INT,
 	"on_hit": TYPE_NIL} # TYPE_NIL: a number of ticks, or one of the words
-const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT}
+## cost is in segments of the bar. A projectile and a beam give their whole width
+## as cover, and a projectile its speed; a beam begins from_cm in front.
+const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost": TYPE_INT,
+	"speed_cm_s": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT}
 
-const KINDS: Array[String] = ["horizontal", "vertical", "kick"]
+const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
 const HEIGHTS: Array[String] = ["high", "mid", "low"]
 const WORDS: Array[String] = ["knockdown", "launch", "push_back", "runs_past"]
 ## In the order of the input word's button bits.
-const BUTTONS: Array[String] = ["H", "V", "K"]
+const BUTTONS: Array[String] = ["H", "V", "K", "E", "", "U"]
+const ENERGY_BUTTON: int = 3
+const ULTIMATE_BUTTON: int = 5
 const DIRECTIONS: Array[String] = ["toward", "away", "up", "down", "run", "air"]
 ## A push or a run past is worth this much advantage.
 const PUSH_ADVANTAGE: int = 4
@@ -94,9 +99,13 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	for field: String in ["start", "live", "reach_cm", "cover"]:
 		if int(data[field]) < 1:
 			return {"error": "%s: %s must be at least 1" % [at, field]}
-	for field: String in ["rest", "damage", "travel_cm"]:
+	for field: String in ["rest", "damage", "travel_cm", "cost", "from_cm"]:
 		if int(data.get(field, 0)) < 0:
 			return {"error": "%s: %s must not be negative" % [at, field]}
+	if data.kind == "projectile" and int(data.get("speed_cm_s", 0)) < 1:
+		return {"error": at + ": a projectile needs a speed"}
+	if words[words.size() - 1] == "U" and int(data.get("scene_ticks", 0)) < 1:
+		return {"error": at + ": an Ultimate needs the length of its scene"}
 	if data.kind == "horizontal" and int(data.cover) > 180:
 		return {"error": at + ": a horizontal covers at most 180 degrees to each side"}
 	for name: Variant in data.get("follow", []):
@@ -122,11 +131,19 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	var travel: int = int(data.travel_cm) * 100 if data.has("travel_cm") \
 			else int(combat["travel_" + (direction if direction != "" else "plain")])
 	var cover: int = int(data.cover)
-	cover = Fx.div_round(cover * Fx.TURN, 360) if data.kind == "horizontal" else cover * 100
+	if data.kind == "horizontal":
+		cover = Fx.div_round(cover * Fx.TURN, 360)
+	else:
+		cover *= 50 if data.kind == "projectile" or data.kind == "beam" else 100
+	var button: int = BUTTONS.find(presses[presses.size() - 1])
 	var low_profile: bool = data.kind == "kick" and (direction == "run" or direction == "down")
 	return {"error": "", "move": {
 		"name": data.name, "input": data.input, "direction": direction,
-		"button": BUTTONS.find(presses[presses.size() - 1]), "string": presses.size(),
+		"button": button, "string": presses.size(),
+		"energy": int(button == ENERGY_BUTTON), "ultimate": int(button == ULTIMATE_BUTTON),
+		"cost": int(data.get("cost", 0)) * int(combat.energy_segment),
+		"speed": Fx.div_round(int(data.get("speed_cm_s", 0)) * 100, 60),
+		"from": int(data.get("from_cm", 0)) * 100, "scene": int(data.get("scene_ticks", 0)),
 		"kind": data.kind, "height": data.height, "start": data.start, "live": data.live,
 		"rest": data.rest, "total": int(data.start) + extra, "reach": int(data.reach_cm) * 100,
 		"cover": cover, "damage": data.damage, "travel": travel, "on_hit": hit_word,

@@ -246,7 +246,7 @@ func _dummies(t: Check) -> void:
 	var strike := Strike.new()
 	var rules: Dictionary = strike.k.rules
 	var grounded: Array = rules.fighters[0].by_input.values().filter(
-			func(name: String) -> bool: return strike.moves[name].direction != "air")
+			func(name: String) -> bool: return strike.moves.get(name, {}).get("direction", "air") != "air")
 	_dummy_defense(t, rules)
 	var unmet: Array = grounded.filter(func(name: String) -> bool:
 			var met_by: Array = _meet("block", [name], rules)

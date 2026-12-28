@@ -64,5 +64,14 @@
   "round_close_ticks": 150,
   "rounds_to_win": 3,
   "endless": 0,
-  "endless_refill_ticks": 45
+  "endless_refill_ticks": 45,
+  "energy_segment": 100,
+  "energy_segments": 3,
+  "energy_start": 100,
+  "energy_hit": 6,
+  "energy_hurt": 4,
+  "energy_deflect": 15,
+  "energy_chip_percent": 10,
+  "beam_lock_ticks": 12,
+  "combo_damage_limit_energy": 500
 }

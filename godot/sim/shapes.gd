@@ -7,10 +7,12 @@ const Fx := preload("res://sim/fx.gd")
 
 ## dx and dz run from the attacker's center to the target's. Horizontals sweep
 ## an arc of cover angle steps to each side; the rest are lanes of cover units
-## to each side.
+## to each side. from is how far in front a shape begins.
 static func touches(kind: String, reach: int, cover: int, facing: int, dx: int, dz: int,
-		radius: int) -> bool:
+		radius: int, from: int = 0) -> bool:
 	var at: Array[int] = Fx.rotate(dx, dz, -facing)
+	at[0] -= from
+	reach -= from
 	if kind == "horizontal":
 		return _arc(reach, cover, at[0], at[1], radius)
 	return _lane(reach, cover, at[0], at[1], radius)

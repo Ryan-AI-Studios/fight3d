@@ -5,6 +5,7 @@ extends Node3D
 
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
+const ViewMoves := preload("res://view/view_moves.gd")
 const ContactPoint := preload("res://view/contact_point.gd")
 const Units := preload("res://view/units.gd")
 const Parts := preload("res://view/effect_parts.gd")
@@ -155,7 +156,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			# Placed on the blade or foot, which is drawn there with the next frame.
 			var fighter: Dictionary = state.fighters[who]
 			var move: Dictionary = Attacks.move_of(fighter, rules) \
-					if fighter.attack == event.move else {}
+					if fighter.attack == event.move and not ViewMoves.thrown_or_fired(
+							Attacks.move_of(fighter, rules)) else {}
 			_landing.append([event, move])
 		elif not _landing.is_empty():
 			_landing.append([event, {}])

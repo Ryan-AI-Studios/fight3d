@@ -3,6 +3,7 @@
 extends Node3D
 
 const Shapes := preload("res://view/shapes.gd")
+const ViewMoves := preload("res://view/view_moves.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const GaitDash := preload("res://view/gait_dash.gd")
 const BodyPose := preload("res://view/body_pose.gd")
@@ -84,7 +85,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		walking: Dictionary = {}) -> void:
 	var move: Dictionary = {}
 	if fighter.attack != "":
-		move = rules.fighters[fighter.who].moves[fighter.attack]
+		move = ViewMoves.for_body(rules.fighters[fighter.who].moves[fighter.attack])
 	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
 	if walking.has("feet"):
 		shape.merge(walking, true)

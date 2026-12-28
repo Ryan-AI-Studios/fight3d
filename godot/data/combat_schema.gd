@@ -16,6 +16,8 @@ const WHOLE: Array[String] = [
 	"deflect_answer_ticks", "freeze_deflect", "round_open_ticks", "round_close_ticks",
 	"rounds_to_win",
 	"endless", "endless_refill_ticks",
+	"energy_segment", "energy_segments", "energy_start", "energy_hit", "energy_hurt",
+	"energy_deflect", "energy_chip_percent", "beam_lock_ticks", "combo_damage_limit_energy",
 ]
 ## Used as a divisor or as the length of an action, so never zero.
 const AT_LEAST_ONE: Array[String] = [
@@ -23,7 +25,7 @@ const AT_LEAST_ONE: Array[String] = [
 	"fall_ticks",
 	"lie_ticks", "roll_ticks", "rise_ticks", "air_attack_land_ticks",
 	"throw_start", "throw_live", "throw_recover_ticks", "throw_broke_ticks", "deflect_first",
-	"deflect_stagger", "round_open_ticks", "round_close_ticks", "rounds_to_win",
+	"deflect_stagger", "energy_segment", "energy_segments", "round_open_ticks", "round_close_ticks", "rounds_to_win",
 ]
 
 
