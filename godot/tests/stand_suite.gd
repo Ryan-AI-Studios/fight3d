@@ -74,7 +74,12 @@ func _moves(t: Check) -> void:
 				if before != Vector3.ZERO:
 					turn = maxf(turn, rad_to_deg(before.angle_to(body.blade_direction())))
 				before = body.blade_direction()
-			var low: float = _span(body, Transform3D.IDENTITY).x
+			# An up attack is as far off the floor as the rules then have it.
+			var time: float = half * 0.5
+			var up: bool = move.direction == "up" and time >= int(k.rules.combat.up_off_ground_from) \
+					and time <= int(move.start) + int(move.live) - 1
+			var low: float = _span(body, Transform3D.IDENTITY).x \
+					+ (float(k.rules.combat.up_height) / Units.METER if up else 0.0)
 			if low < lowest:
 				lowest = low
 				at = half * 0.5

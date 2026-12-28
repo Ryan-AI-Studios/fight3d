@@ -92,12 +92,16 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 			elif attack_time < float(move.start) - 1.0:
 				base = walking.get("entry", {})
 		shape.merge(AttackPose.at(move, attack_time, _height, base, chest), true)
+		var rise: float = 0.0
 		if move.direction == "up":
-			var rise: float = AttackPose.hop(move, rules, attack_time)
+			rise = AttackPose.hop(move, rules, attack_time)
 			shape.lift = float(shape.lift) + rise
 			if shape.has("feet"):
 				shape.feet = [(shape.feet[0] as Vector3) + Vector3.UP * rise,
 						(shape.feet[1] as Vector3) + Vector3.UP * rise]
+		# Toes point down only off the floor; on it they would go through.
+		var off: float = float(fighter.y) / Units.METER + rise
+		shape.toe = float(shape.get("toe", 0.0)) * clampf(off / 0.2, 0.0, 1.0)
 	# A roll turns toward the side the fighter is moving to.
 	var facing: float = Units.radians(fighter.facing)
 	var sideways: float = cos(facing) * float(fighter.vz) - sin(facing) * float(fighter.vx)
@@ -119,6 +123,8 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	for i: int in 2:
 		if shape.has("feet"):
 			_reach(i, shape.feet[i], _knee_way(i, shape.feet[i], shape.get("kneeup", 0.0)))
+			if i == 0:
+				_feet[i].basis *= Basis(Vector3.BACK, -1.2 * float(shape.get("toe", 0.0)))
 			continue
 		var bend: Vector2 = shape.legs[i]
 		_thighs[i].rotation = Vector3(0.0, 0.0, bend.x)

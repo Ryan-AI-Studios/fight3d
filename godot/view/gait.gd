@@ -176,7 +176,7 @@ static func _run(result: Dictionary, last: Dictionary, body: Dictionary, way: Ve
 			# The heel kicks up behind, then the foot reaches out ahead.
 			foot -= way * 0.26 * sin(TAU * part) * sin(PI * part)
 			var forward: float = maxf(way.dot(body.ahead), 0.0)
-			foot.y = ANKLE + lerpf(0.13, 0.32, forward) * _arc(pow(part, 0.65)) \
+			foot.y = ANKLE + lerpf(0.13, 0.32, forward) * _rise(part) \
 					+ (start.y - ANKLE) * (1.0 - part)
 			result.feet[i] = foot
 
@@ -187,6 +187,12 @@ static func _flight(phase: float, distance: float) -> float:
 	var down: float = minf(CONTACT * (CADENCE + CADENCE_PER_SPEED * speed) / speed, 0.9)
 	var within: float = fposmod(phase * 2.0, 1.0)
 	return sin(PI * (within - down) / (1.0 - down)) if within > down else 0.0
+
+
+# A running foot's height through its swing: low at first, so that the leg that
+# pushed off is still long as it leaves.
+static func _rise(part: float) -> float:
+	return pow(maxf(sin(PI * pow(part, 0.75)), 0.0), 0.65)
 
 
 # Height through a swing, 0 to 1 and back: off the floor at once, so that a sole

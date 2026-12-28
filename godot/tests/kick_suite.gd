@@ -28,6 +28,7 @@ func run(t: Check) -> void:
 	for move: Dictionary in kicks:
 		_heights(t, move)
 	_ducks(t)
+	_leaps(t)
 	_one_way(t)
 	_clear_blade(t)
 	_aimed(t)
@@ -41,11 +42,12 @@ func _draw(move: Dictionary, time: float) -> float:
 	var fighter: Dictionary = k.fighter(0)
 	fighter.action = "air" if move.direction == "air" else "attack"
 	fighter.attack = move.name
-	_body.pose(fighter, k.rules, time, time)
 	var tick: int = int(time) + 1
 	var lifted: bool = move.direction == "up" and tick >= int(k.rules.combat.up_off_ground_from) \
 			and tick <= int(move.start) + int(move.live) - 1
-	_body.position.y = float(k.rules.combat.up_height) / Units.METER if lifted else 0.0
+	fighter.y = int(k.rules.combat.up_height) if lifted else 0
+	_body.pose(fighter, k.rules, time, time)
+	_body.position.y = float(fighter.y) / Units.METER
 	return _body.position.y
 
 
@@ -149,6 +151,19 @@ func _aimed(t: Check) -> void:
 		print("Aimed %s: %.2f m above the floor, %.2f m unaimed" % [name, tips[1], tips[0]])
 		t.ok(tips[1] < tips[0] - 0.3, "%s comes down toward the chest" % name)
 		t.ok(tips[1] < 1.85, "%s is down at head height or lower, %.2f m" % [name, tips[1]])
+
+
+# A flying knee reads as a leap and not a kneel: the striking knee above the
+# hips, the other leg long beneath and its toes pointing down.
+func _leaps(t: Check) -> void:
+	var move: Dictionary = k.rules.fighters[0].moves["Flying Knee"]
+	_draw(move, float(move.start) - 1.0)
+	var hips: Vector3 = _body._body.transform * _body._hips.position
+	var socket: Vector3 = _body._body.transform * _body._hips.transform * _body._thighs[0].position
+	var toes: Vector3 = (_body._body.transform * _body._hips.transform * _body._thighs[0].transform
+			* _body._shins[0].transform * _body._feet[0].transform).basis.x
+	t.ok(_body.knee(1).y > hips.y + 0.05, "the knee is driven above the hips")
+	t.ok(socket.distance_to(_body.ankle(0)) > 0.72 and toes.y < -0.6, "the other leg hangs long")
 
 
 # While the rules count a low kick as ducking, its drawn head is well

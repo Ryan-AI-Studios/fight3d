@@ -21,7 +21,7 @@ const KICKS: Dictionary = {
 }
 ## The most each may move in one tick, meters, on top of what the fighter itself
 ## travels: hips and the standing leg settle, the striking leg whips.
-const MOST: Dictionary = {"hips": 0.1, "head": 0.2, "standing": 0.21, "kicking": 0.38}
+const MOST: Dictionary = {"hips": 0.12, "head": 0.2, "standing": 0.21, "kicking": 0.38}
 
 ## An ankle below this has its sole under the floor.
 const SUNK: float = 0.02

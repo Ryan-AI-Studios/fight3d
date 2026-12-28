@@ -3,7 +3,7 @@
 # reaches the level its name says. See attack_pose.gd for the other keys.
 #
 # feet: where each ankle goes. kneeup turns the knees from where the hips would
-# fold them to straight up.
+# fold them to straight up, and toe points the trailing foot down.
 # twist turns the hips, tilt leans the trunk sideways, drive moves the hips
 # forward, and balance brings the free hand to off_hand. Leg 1 kicks.
 extends RefCounted
@@ -112,7 +112,7 @@ static func _point(keys: Array, chest: Vector3) -> void:
 static func _ready_stance(guard: Dictionary) -> Dictionary:
 	var pose: Dictionary = guard.duplicate()
 	pose.merge({"feet": [Vector3(0.06, 0.031, -0.105), Vector3(-0.18, 0.031, 0.105)], "twist": 0.0, "tilt": 0.0, "drive": 0.0,
-			"balance": 0.0, "off_hand": guard.hand, "kneeup": 0.0})
+			"balance": 0.0, "off_hand": guard.hand, "kneeup": 0.0, "toe": 0.0})
 	return pose
 
 
@@ -204,14 +204,15 @@ static func _slide(ready: Dictionary) -> Array:
 	return [wound, struck, struck]
 
 
-# Off the ground behind a knee driven forward and up.
+# Off the ground: the knee driven up past the hips with its foot drawn in under
+# it, the trunk upright, and the other leg hanging long with its toes down.
 static func _flying_knee(ready: Dictionary) -> Array:
 	var wound: Dictionary = _make(ready, {"hip": 0.7, "lean": 0.35,
 			"feet": [Vector3(-0.14, 0.031, -0.1), Vector3(0.02, 0.031, 0.1)],
 			"hand": Vector3(-0.1, 0.85, 0.35), "blade": Vector3(-0.8, -0.2, 0.3)})
-	var struck: Dictionary = _make(wound, {"hip": 0.86, "lean": -0.15, "drive": 0.15,
-			"feet": [Vector3(-0.2, 0.5, -0.1), Vector3(0.3, 0.63, 0.1)], "hand": Vector3(-0.2, 1.2, 0.4),
-			"blade": Vector3(-0.6, 0.8, 0.2)})
+	var struck: Dictionary = _make(wound, {"hip": 0.79, "lean": 0.0, "drive": 0.18, "toe": 1.0,
+			"feet": [Vector3(-0.1, 0.031, -0.1), Vector3(0.43, 0.565, 0.1)],
+			"hand": Vector3(-0.2, 1.15, 0.4), "blade": Vector3(-0.6, 0.8, 0.2)})
 	return [wound, struck, struck]
 
 
@@ -228,7 +229,7 @@ static func _mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 	var pose: Dictionary = from.duplicate()
 	for key: String in ["hand", "off_hand"]:
 		pose[key] = (from[key] as Vector3).lerp(to[key], part)
-	for key: String in ["length", "hip", "lean", "yaw", "twist", "tilt", "drive", "balance", "kneeup"]:
+	for key: String in ["length", "hip", "lean", "yaw", "twist", "tilt", "drive", "balance", "kneeup", "toe"]:
 		pose[key] = lerpf(from[key], to[key], part)
 	pose.feet = [(from.feet[0] as Vector3).lerp(to.feet[0], part),
 			_swung(from, to, pose, part)]

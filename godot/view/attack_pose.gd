@@ -60,8 +60,9 @@ static func hop(move: Dictionary, rules: Dictionary, time: float) -> float:
 	var tick: int = int(floorf(time))
 	var stepped: float = lerpf(float(tick >= from and tick <= last),
 			float(tick + 1 >= from and tick + 1 <= last), time - tick)
-	var eased: float = minf(clampf((time - from + 5.0) / 5.0, 0.0, 1.0),
-			clampf((last + 5.0 - time) / 5.0, 0.0, 1.0))
+	# Only two ticks either side, so that a low is rarely seen passing under.
+	var eased: float = minf(clampf((time - from + 3.0) / 3.0, 0.0, 1.0),
+			clampf((last + 3.0 - time) / 3.0, 0.0, 1.0))
 	return up * (eased - stepped)
 
 

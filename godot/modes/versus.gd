@@ -122,7 +122,10 @@ func _process(_delta: float) -> void:
 	var notice: String = ""
 	pause.refresh(controls != null)
 	if not pause.waiting() and hub_router.devices.has(hub_router.NONE):
-		notice = "Press any button on each player's controller or keyboard to join."
+		# What became of saved controls is said here too, before anyone plays.
+		var lines: PackedStringArray = hub_node.hub.messages.duplicate()
+		lines.append("Press any button on each player's controller or keyboard to join.")
+		notice = "\n".join(lines)
 	hud.set_lines(HELP + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
 
 
