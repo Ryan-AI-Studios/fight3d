@@ -182,6 +182,14 @@ func _input(t: Check) -> void:
 		var kit := _offer(winner)
 		kit.input(winner)
 		t.ok(_struck(kit) and int(kit.state.scene_left) > 0, "Down, then toward and Energy: %d" % winner)
+	# Down held long, then left for toward: the time is counted from when it was
+	# let go.
+	for case: Array in [[29, true], [31, false]]:
+		var kit := _offer()
+		kit.run(90, 0, InputWord.DOWN)
+		kit.run(case[0])
+		kit.run(3, 0, kit.word(0, true, InputWord.ENERGY))
+		t.equal(_struck(kit), case[1], "Down held long, let go for %d ticks" % case[0])
 	# Down may be up to 30 ticks before.
 	for case: Array in [[20, true], [40, false]]:
 		var kit := _offer()

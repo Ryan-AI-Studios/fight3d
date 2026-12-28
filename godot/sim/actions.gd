@@ -42,6 +42,9 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 			int(buffers[Attacks.ENERGY_BUTTON]) > 0):
 		fighter.asked = 1
 		buffers[Attacks.ENERGY_BUTTON] = 0
+	# Noted after it is asked about: Down has to come before the rest.
+	if int(fighter.held) & Intent.DOWN != 0:
+		fighter.down_at = tick
 	if History.deflect_input(fighter, rules, tick):
 		fighter.deflect_wait = int(rules.movement.button_buffer_ticks) + 1
 	if int(read.buttons) & InputWord.JUMP != 0:

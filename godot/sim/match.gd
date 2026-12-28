@@ -71,7 +71,7 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"leap_x": 0, "leap_z": 0,
 		"throw_press": 0, "throw_away": 0, "throw_safe": 0, "deflect_wait": 0,
 		"parried": 0, "answer": 0, "counter_tick": 0, "riposte": 0, "calm": 0,
-		"felled": 0, "offered": 0, "asked": 0,
+		"felled": 0, "offered": 0, "asked": 0, "down_at": -1000,
 	}
 
 
