@@ -29,6 +29,9 @@ const CADENCE_PER_SPEED: float = 0.385
 const SETTLE_TICKS: int = 6
 ## The tick of a step on which the leading foot lands.
 const LEAD_LANDS: int = 9
+## A foot still in the air as a step begins is put down in this many ticks.
+const DROP_TICKS: int = 3
+const DROPPING: int = -1
 
 var _current: Dictionary = {}
 var _previous: Dictionary = {}
@@ -78,9 +81,10 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 	if not last.has("feet"):
 		result.merge({"feet": [_rest(body, 0), _rest(body, 1)], "planted": [true, true],
 				"hip": last.get("low", STAND_HIP), "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
-				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0]})
+				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0],
+				"settling": [false, false]})
 		return result
-	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going"]:
+	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going", "settling"]:
 		result[key] = (last[key] as Array).duplicate()
 	result.phase = last.phase
 	var moved: Vector3 = at - (last.at as Vector3)
@@ -134,6 +138,7 @@ static func _lift(result: Dictionary, body: Dictionary, i: int, at_phase: float)
 	result.lift_rel[i] = (result.feet[i] as Vector3) - (body.at as Vector3)
 	result.lift_at[i] = at_phase
 	result.going[i] = 0
+	result.settling[i] = false
 
 
 static func _run(result: Dictionary, last: Dictionary, body: Dictionary, way: Vector3,
@@ -215,20 +220,33 @@ static func _step(result: Dictionary, fighter: Dictionary, rules: Dictionary, bo
 			> way.dot(body.side) * REST[1].y + way.dot(body.ahead) * REST[1].x else 1
 	if begins or tick == 1:
 		_lift(result, body, lead, float(tick - 1))
-		result.planted[1 - lead] = true
+		# The other foot has not followed yet, whatever it did last time. Still in
+		# the air, it comes down where it is before it does.
+		var other: int = 1 - lead
+		result.going[other] = 0
+		if not result.planted[other]:
+			_lift(result, body, other, float(tick - 1))
+			result.going[other] = DROPPING
 	for i: int in 2:
 		var lands: int = LEAD_LANDS if i == lead else units.size() - 1
 		if result.planted[i]:
 			var waits: bool = i != lead and tick < lands and _trail(body, i, result.feet[i]) > REACH
 			if waits or (i != lead and tick == LEAD_LANDS and result.going[i] == 0):
 				_lift(result, body, i, float(tick - 1))
-		if not result.planted[i]:
+		if not result.planted[i] and int(result.going[i]) == DROPPING:
+			var down: float = clampf((tick - float(result.lift_at[i])) / DROP_TICKS, 0.0, 1.0)
+			var from_there: Vector3 = result.lift_from[i]
+			result.feet[i] = Vector3(from_there.x, lerpf(from_there.y, ANKLE, down), from_there.z)
+			if down >= 1.0:
+				result.planted[i] = true
+				result.going[i] = 0
+		elif not result.planted[i]:
 			var target: Vector3 = _rest(body, i) + way * left
 			var from: float = result.lift_at[i]
 			var part: float = clampf((tick - from) / maxf(lands - from, 1.0), 0.0, 1.0)
 			var start: Vector3 = result.lift_from[i]
 			var foot: Vector3 = start.lerp(target, smoothstep(0.0, 1.0, part))
-			foot.y = ANKLE + 0.1 * _arc(part)
+			foot.y = ANKLE + 0.1 * _arc(part) + (start.y - ANKLE) * (1.0 - part)
 			result.feet[i] = foot
 			result.going[i] = 1
 			if part >= 1.0:
@@ -246,10 +264,12 @@ static func _settle(result: Dictionary, body: Dictionary) -> void:
 			if (off > 0.07 and other_down) or _trail(body, i, result.feet[i]) > REACH:
 				_lift(result, body, i, 0.0)
 		if not result.planted[i]:
-			# A count of ticks on the way, from where it was lifted.
+			# A count of ticks on the way, from where it was lifted. A foot that
+			# a run or a step had in the air starts over from where it is.
 			var ticks: int = int(result.going[i]) + 1
-			if result.lift_at[i] != 0.0:
+			if not result.settling[i]:
 				_lift(result, body, i, 0.0)
+				result.settling[i] = true
 				ticks = 1
 			result.going[i] = ticks
 			var part: float = clampf(float(ticks) / SETTLE_TICKS, 0.0, 1.0)

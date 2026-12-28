@@ -27,6 +27,9 @@ static func load_profile(folder: String, slot: int) -> Dictionary:
 				# Saved at once, so that the player is told only this once.
 				if upgraded.message != "":
 					file.close()
+					# An older copy of the game cannot read the new file.
+					if not FileAccess.file_exists(file_path + ".before-jump"):
+						DirAccess.copy_absolute(file_path, file_path + ".before-jump")
 					save_profile(folder, profile)
 				return {"profile": profile, "message": upgraded.message}
 	if file != null:

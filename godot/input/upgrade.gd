@@ -54,6 +54,9 @@ static func add_jump(data: Variant, slot: int) -> Dictionary:
 static func _spare(actions: Dictionary, wanted: Array, layout: String) -> Array:
 	var used: Array = []
 	for action: String in actions:
+		# Whether the file is any good is judged later; here it may hold anything.
+		if not actions[action] is Array:
+			continue
 		for binding: Variant in actions[action]:
 			if binding is Array:
 				used.append_array(binding)

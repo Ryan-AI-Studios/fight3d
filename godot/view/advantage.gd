@@ -13,13 +13,16 @@ var _what: String = ""
 
 ## Call once for each tick with its confirmed events and the state after it.
 func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
+	var contacts: PackedStringArray = []
 	for event: Dictionary in events:
 		if event.kind == "hit" or event.kind == "block":
-			_waiting = true
-			_free = [-1, -1]
-			_what = "%s %s" % [event.move, "blocked" if event.kind == "block" else "hit"]
-			# No one is free on the tick of the contact itself.
-			return
+			contacts.append("%s %s" % [event.move, "blocked" if event.kind == "block" else "hit"])
+	if not contacts.is_empty():
+		_waiting = true
+		_free = [-1, -1]
+		_what = " and ".join(contacts)
+		# No one is free on the tick of the contact itself.
+		return
 	if not _waiting:
 		return
 	for i: int in 2:

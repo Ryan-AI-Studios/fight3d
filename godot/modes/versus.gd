@@ -68,7 +68,7 @@ func _exit_tree() -> void:
 
 func _on_joined(slot: int, _device: int) -> void:
 	# Taken now, so that an attack pressed before the next tick is not lost too.
-	_swallowed[slot] = hub_node.hub.peek(slot) & _attack_buttons()
+	_swallowed[slot] = hub_node.hub.peek_buttons(slot) & _attack_buttons()
 	var devices: Array[int] = hub_node.hub.router.devices
 	if controls == null and not devices.has(hub_node.hub.router.NONE):
 		hub_node.hub.joining = false

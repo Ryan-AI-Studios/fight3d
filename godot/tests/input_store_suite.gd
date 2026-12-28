@@ -72,6 +72,22 @@ func _from_before_jump(t: Check) -> void:
 		t.equal([profile.preset, profile.is_changed()], [preset, false], "%s gets the new preset" % preset)
 		t.ok((loaded.message as String).contains("Jump"), "and is told")
 		t.equal(Store.load_profile(_folder, 0).message, "", "once")
+	# Written out, as the old Standard really was, not as the code now remembers it.
+	var was: Dictionary = Presets.build("standard", 0)
+	for layout: String in was:
+		was[layout].erase("jump")
+	was["pad"]["energy"] = [["btn:0"]]
+	was["pad"]["ultimate"] = [["btn:9", "btn:10"]]
+	was["kb_solo"] = Presets.build_before_jump("standard", 0)["kb_solo"]
+	was["kb_shared"] = Presets.build_before_jump("standard", 0)["kb_shared"]
+	DirAccess.remove_absolute(Store.path(_folder, 0) + ".before-jump")
+	_write_old("standard", was)
+	var upgraded: Profile = Store.load_profile(_folder, 0).profile
+	t.equal([upgraded.layouts["pad"]["jump"], upgraded.layouts["pad"]["energy"]],
+			[[["btn:0"]], [["btn:10"]]], "an untouched old Standard gets Jump on A")
+	t.ok(not (JSON.parse_string(FileAccess.get_file_as_string(
+			Store.path(_folder, 0) + ".before-jump"))["layouts"]["pad"] as Dictionary).has("jump"),
+			"and the file as it was is kept")
 	# Their own binding sits on the button the preset would give Jump.
 	var own: Dictionary = Presets.build_before_jump("standard", 0)
 	own["pad"]["energy"] = [["btn:4"]]
@@ -124,6 +140,17 @@ func _damaged(t: Check) -> void:
 			JSON.stringify(missing), JSON.stringify(foreign), JSON.stringify(reserved),
 			JSON.stringify({"version": 1, "preset": "none", "layouts": {}}),
 			JSON.stringify(good) + " ".repeat(Store.MAX_BYTES)]
+	# The same damage in files from before Jump, and lists that are not lists.
+	for bad: Variant in [null, 1000000000, "btn:0", {}]:
+		var broken: Dictionary = good.duplicate(true)
+		broken["layouts"]["pad"]["guard"] = bad
+		texts.append(JSON.stringify(broken))
+	for damaged: Dictionary in [older, missing, foreign, reserved] + Array(texts.slice(-4)).map(
+			func(text: String) -> Dictionary: return JSON.parse_string(text)):
+		var before_jump: Dictionary = damaged.duplicate(true)
+		for layout: String in before_jump["layouts"]:
+			before_jump["layouts"][layout].erase("jump")
+		texts.append(JSON.stringify(before_jump))
 	for i: int in texts.size():
 		_write(texts[i])
 		var loaded: Dictionary = Store.load_profile(_folder, 0)

@@ -5,6 +5,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
+const LegIk := preload("res://view/leg_ik.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Units := preload("res://view/units.gd")
 
@@ -29,6 +30,7 @@ func run(t: Check) -> void:
 		_heights(t, move)
 	_ducks(t)
 	_leaps(t)
+	_folds(t)
 	_one_way(t)
 	_clear_blade(t)
 	_aimed(t)
@@ -95,12 +97,13 @@ func _one_way(t: Check) -> void:
 	for name: String in ["Heel", "Back Heel"]:
 		move = k.rules.fighters[0].moves[name]
 		var from: int = int(move.start) - 1 + int(move.live)
-		var path: Array[Vector3] = []
-		for tick: int in [from - int(move.live) - 3, from + (int(move.total) - from) * 2 / 5]:
+		_draw(move, from - int(move.live) - 3)
+		var wound: Vector3 = _body.ankle(1)
+		var nearest: float = INF
+		for tick: int in range(from, int(move.total)):
 			_draw(move, tick)
-			path.append(_body.ankle(1))
-		t.ok(path[0].distance_to(path[1]) > 0.3, "%s does not come back through its wind-up, %.2f m"
-				% [name, path[0].distance_to(path[1])])
+			nearest = minf(nearest, wound.distance_to(_body.ankle(1)))
+		t.ok(nearest > 0.3, "%s does not come back through its wind-up, %.2f m" % [name, nearest])
 
 
 # The sword stays off the floor and out of its owner all through the sweep.
@@ -151,6 +154,27 @@ func _aimed(t: Check) -> void:
 		print("Aimed %s: %.2f m above the floor, %.2f m unaimed" % [name, tips[1], tips[0]])
 		t.ok(tips[1] < tips[0] - 0.3, "%s comes down toward the chest" % name)
 		t.ok(tips[1] < 1.85, "%s is down at head height or lower, %.2f m" % [name, tips[1]])
+
+
+# A leg folding from straight to as short as it goes turns neither bone about
+# itself: no axis of either jumps between two small steps.
+func _folds(t: Check) -> void:
+	var thigh: Node3D = _body._thighs[1]
+	var shin: Node3D = _body._shins[1]
+	var upper: float = -shin.position.y
+	var lower: float = -_body._feet[1].position.y
+	var pole := Vector3(1.0, 0.0, 0.0)
+	var last: Array = []
+	var worst: float = 0.0
+	for i: int in 201:
+		var span: float = lerpf(upper + lower, absf(upper - lower), i / 200.0)
+		LegIk.solve(thigh, shin, thigh.position + Vector3(0.3, -1.0, 0.1).normalized() * span, pole)
+		var whole: Basis = thigh.basis * shin.basis
+		var axes: Array = [thigh.basis.x, thigh.basis.z, whole.x, whole.z]
+		for n: int in last.size():
+			worst = maxf(worst, (axes[n] as Vector3).angle_to(last[n]))
+		last = axes
+	t.ok(worst < 0.5, "neither bone of a folding leg jumps round, %.2f rad in a step" % worst)
 
 
 # A flying knee reads as a leap and not a kneel: the striking knee above the

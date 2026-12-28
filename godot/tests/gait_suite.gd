@@ -29,6 +29,8 @@ func run(t: Check) -> void:
 	_view.build(k.rules)
 	_cadence(t)
 	_sidestep(t)
+	_two_sidesteps(t)
+	_run_into_sidestep(t)
 	_starting_and_stopping(t)
 	_memory(t)
 	_view.free()
@@ -149,6 +151,47 @@ func _sidestep(t: Check) -> void:
 		t.equal([lifted, down], [[1, 1], [true, true]], "a step %s is two footfalls" % case[1])
 		print("Gait sidestep %s: slide %.3f m" % [case[1], worst])
 		t.ok(worst <= SLIDE, "a step %s slides %.3f m" % [case[1], worst])
+
+
+# The trailing foot follows within the step, the second time as the first.
+func _two_sidesteps(t: Check) -> void:
+	_start()
+	for step: int in 2:
+		var followed: Array = [false, false]
+		for i: int in 30:
+			var feet: Array = _tick(Kit.U if i == 0 else 0)[2]
+			if k.fighter(0).action == "step":
+				for foot: int in 2:
+					followed[foot] = followed[foot] or (feet[foot] as Vector3).y > DOWN_AT
+		t.equal(followed, [true, true], "both feet move during sidestep %d in a row" % (step + 1))
+
+
+# A foot the run had in the air comes down as the sidestep begins: it neither
+# hangs there nor drops in one tick.
+func _run_into_sidestep(t: Check) -> void:
+	var longest: int = 0
+	var drop: float = 0.0
+	for stop: int in range(30, 46):
+		for side: int in [Kit.U, Kit.D]:
+			_start(100000)
+			for i: int in stop:
+				_tick(Kit.R)
+			var before: Array = _tick(0)[2]
+			var hung: Array = [0, 0]
+			for i: int in 20:
+				var feet: Array = _tick(side if i == 0 else 0)[2]
+				if i == 0:
+					t.equal(k.fighter(0).action, "step", "running to a stop goes into a sidestep")
+				for foot: int in 2:
+					var now: Vector3 = feet[foot]
+					var still: bool = now.y > DOWN_AT and now.distance_to(before[foot]) < 0.005
+					hung[foot] = int(hung[foot]) + 1 if still else 0
+					longest = maxi(longest, hung[foot])
+					drop = maxf(drop, (before[foot] as Vector3).y - now.y)
+				before = feet
+	print("Gait run into sidestep: hangs %d ticks, drops at most %.3f m in a tick" % [longest, drop])
+	t.ok(longest < 2, "no foot is left hanging in the air, %d ticks" % longest)
+	t.ok(drop < 0.12, "nor drops to the floor at once, %.3f m" % drop)
 
 
 func _starting_and_stopping(t: Check) -> void:
