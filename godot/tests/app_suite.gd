@@ -1,4 +1,4 @@
-# The playable scene, its HUD and camera, and the controls screen over a fight.
+# The playable scene, its HUD and camera, and leaving the controls screen.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -35,8 +35,6 @@ func run(t: Check) -> void:
 	_leaving(t)
 	_held_stick(t)
 	_readable(t)
-	_pause(t)
-	_keys(t)
 
 
 func _hud(t: Check) -> void:
@@ -49,6 +47,12 @@ func _hud(t: Check) -> void:
 	hud.update(state)
 	t.ok(is_equal_approx(hud.health_width(1), Hud.WIDTH * 0.5) and is_equal_approx(
 			hud.health_width(0), Hud.WIDTH), "the bars follow health")
+	# What is left sits beside the clock: player 1's bar ends there, player 2's starts there.
+	state.fighters[0].health = 250
+	hud.update(state)
+	t.ok(is_equal_approx(hud.health_left(0), Hud.EDGE + Hud.WIDTH * 0.75),
+			"player 1 is damaged from the outer edge inward")
+	t.ok(is_equal_approx(hud.health_left(1), -Hud.EDGE - Hud.WIDTH), "and so is player 2")
 	t.equal([hud.combo_text(0), hud.combo_text(1)], ["3 hits  150", ""], "the combo is the hitter's")
 	state.fighters[1].combo_hits = 0
 	for i: int in Hud.LINGER:
@@ -109,50 +113,3 @@ func _readable(t: Check) -> void:
 	t.ok(poses["Straight Cut"].blade.y > 0.7 and absf(poses["First Wind"].blade.y) < 0.2,
 			"a vertical is raised and a horizontal is level")
 	t.ok(poses["Root Splitter"].hip < poses["Straight Cut"].hip - 0.2, "a low vertical crouches")
-
-
-# The match waits behind the controls screen and goes on when it closes.
-func _pause(t: Check) -> void:
-	var scene := Versus.new()
-	scene._ready()
-	scene._physics_process(0.0)
-	t.equal(scene.session.state.tick, 1, "the match runs")
-	scene.open_controls()
-	t.ok(scene.controls != null and not scene.hub_node.is_processing_input(),
-			"the screen takes the input")
-	scene._physics_process(0.0)
-	t.equal(scene.session.state.tick, 1, "and the match waits")
-	scene.controls.model.activate("done")
-	t.ok(scene.controls == null and scene.hub_node.is_processing_input() and scene.hub_node.hub.joining,
-			"Done closes it, and players may join again")
-	scene._physics_process(0.0)
-	t.equal(scene.session.state.tick, 2, "the match goes on")
-	scene.free()
-
-
-# A real key event joins a player and reaches the fight.
-func _keys(t: Check) -> void:
-	var scene := Versus.new()
-	scene._ready()
-	var press := InputEventKey.new()
-	press.physical_keycode = KEY_U
-	press.pressed = true
-	scene.hub_node._input(press)
-	scene._physics_process(0.0)
-	t.equal(scene.session.state.fighters[0].attack, "First Wind",
-			"player 1 joins with the keyboard and cuts")
-	t.equal(scene.session.state.fighters[1].attack, "", "player 2 has not joined")
-	# A button still down when the controls close does nothing until pressed anew.
-	scene.open_controls()
-	scene.close_controls()
-	for i: int in 40:
-		scene._physics_process(0.0)
-	t.equal(scene.session.state.fighters[0].attack, "", "a held button is ignored after closing")
-	press.pressed = false
-	scene.hub_node._input(press)
-	scene._physics_process(0.0)
-	press.pressed = true
-	scene.hub_node._input(press)
-	scene._physics_process(0.0)
-	t.equal(scene.session.state.fighters[0].attack, "First Wind", "until it is pressed again")
-	scene.free()

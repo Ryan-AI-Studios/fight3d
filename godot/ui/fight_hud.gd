@@ -85,9 +85,10 @@ func update(state: Dictionary) -> void:
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		_fills[i].size.x = WIDTH * float(fighter.health) / float(_max_health)
-		# Player 2's bar empties toward the middle too.
-		if i == 1:
-			_fills[i].position.x = -EDGE - _fills[i].size.x
+		# Damage empties each bar from the screen edge inward, so what is left
+		# sits beside the clock. Player 2's fill already starts there.
+		if i == 0:
+			_fills[i].position.x = EDGE + WIDTH - _fills[i].size.x
 		# A combo is counted on the one hit and shown on the one hitting.
 		var other: Dictionary = state.fighters[1 - i]
 		if int(other.combo_hits) >= 2:
@@ -105,3 +106,7 @@ func combo_text(player: int) -> String:
 
 func health_width(player: int) -> float:
 	return _fills[player].size.x
+
+
+func health_left(player: int) -> float:
+	return _fills[player].position.x

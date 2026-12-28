@@ -51,7 +51,10 @@ func _save(name: String) -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image: Image = root.get_texture().get_image()
-	image.save_png(_folder.path_join(name + ".png"))
+	var error: Error = image.save_png(_folder.path_join(name + ".png"))
+	if error != OK:
+		_expect(false, "%s is saved: %s" % [name, error_string(error)])
+		return
 	print("saved %s %dx%d" % [name, image.get_width(), image.get_height()])
 
 
@@ -94,6 +97,19 @@ func _run() -> void:
 	await _save("8-debug-shapes")
 	_play(0, 0, 40)
 	await _save("9-debug-advantage")
+	# Player 2 rolls aside after the knockdown, seen halfway round.
+	await _reset(1.7)
+	_play(D | V)
+	_play(0, 0, 70)
+	_play(0, InputWord.UP)
+	_play(0, 0, 7)
+	await _save("11-roll")
+	# Both damaged: what is left of each bar sits beside the clock.
+	await _reset(1.7)
+	_scene.session.state.fighters[0].health = 600
+	_scene.session.state.fighters[1].health = 300
+	_play(0)
+	await _save("12-health-bars")
 	await _menu_and_back()
 	print("Shot failures: %d" % _failures)
 	quit(1 if _failures > 0 else 0)
@@ -133,6 +149,8 @@ func _menu_and_back() -> void:
 	# The test window may not have focus, which would rightly silence input.
 	_scene.hub_node.hub.set_focus(true)
 	_button(JOY_BUTTON_A, true)
+	await _frames(10)
+	_expect(_scene.session.state.fighters[0].attack == "", "the press that joins does not attack")
 	_button(JOY_BUTTON_A, false)
 	await _frames(40)
 	_key(KEY_ESCAPE, true)

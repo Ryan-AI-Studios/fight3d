@@ -5,6 +5,7 @@ extends Node3D
 const Shapes := preload("res://view/shapes.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const BodyPose := preload("res://view/body_pose.gd")
+const Units := preload("res://view/units.gd")
 
 var _height: float = 1.75
 var _body: Node3D
@@ -12,6 +13,7 @@ var _hips: Node3D
 var _spine: Node3D
 var _thighs: Array[Node3D] = []
 var _shins: Array[Node3D] = []
+var _feet: Array[Node3D] = []
 var _arms: Array[MeshInstance3D] = []
 var _sword: Node3D
 var _blade: MeshInstance3D
@@ -45,8 +47,10 @@ func build(height: float, color: Color) -> void:
 		Shapes.capsule(thigh, height * 0.045, leg * 0.55, limb, Vector3(0.0, -leg * 0.25, 0.0))
 		var shin: Node3D = Shapes.joint(thigh, Vector3(0.0, -leg * 0.5, 0.0))
 		Shapes.capsule(shin, height * 0.038, leg * 0.55, limb, Vector3(0.0, -leg * 0.25, 0.0))
-		Shapes.box(shin, Vector3(height * 0.13, height * 0.035, height * 0.06), body,
-				Vector3(height * 0.03, -leg * 0.48, 0.0))
+		var foot: Node3D = Shapes.joint(shin, Vector3(0.0, -leg * 0.48, 0.0))
+		Shapes.box(foot, Vector3(height * 0.13, height * 0.035, height * 0.06), body,
+				Vector3(height * 0.03, 0.0, 0.0))
+		_feet.append(foot)
 		_thighs.append(thigh)
 		_shins.append(shin)
 		# An arm is one stretched tube from shoulder to hand.
@@ -58,22 +62,26 @@ func build(height: float, color: Color) -> void:
 			Shapes.material(Color(0.82, 0.9, 1.0), 0.35), Vector3.ZERO)
 
 
-## time is the action or attack tick with the fraction toward the next.
-func pose(fighter: Dictionary, rules: Dictionary, time: float) -> void:
+## Each time is a tick with the fraction toward the next: the body goes by the
+## action's, an attack by its own, which starts later in a jump.
+func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float) -> void:
 	var move: Dictionary = {}
 	if fighter.attack != "":
 		move = rules.fighters[fighter.who].moves[fighter.attack]
-	var shape: Dictionary = BodyPose.of(fighter.action, time, rules, _height)
+	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
 	# A finished air attack goes back to the jump's own pose.
-	if not move.is_empty() and time < float(move.total):
-		shape.merge(AttackPose.at(move, time, _height), true)
-	_apply(shape)
+	if not move.is_empty() and attack_time < float(move.total):
+		shape.merge(AttackPose.at(move, attack_time, _height), true)
+	# A roll turns toward the side the fighter is moving to.
+	var facing: float = Units.radians(fighter.facing)
+	var sideways: float = cos(facing) * float(fighter.vz) - sin(facing) * float(fighter.vx)
+	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
 
 
-func _apply(shape: Dictionary) -> void:
+func _apply(shape: Dictionary, spin_side: float) -> void:
 	var tip: float = shape.tip
-	_body.rotation.z = tip
-	# Turn about the middle of the body when rolling, about the feet otherwise.
+	# spin turns a lying body about its own length.
+	_body.basis = Basis(Vector3.RIGHT, float(shape.spin) * spin_side) * Basis(Vector3.BACK, tip)
 	_body.position = Vector3(sin(tip) * _height * 0.4, float(shape.lift), 0.0)
 	_hips.position.y = shape.hip
 	_spine.rotation = Vector3(0.0, shape.yaw, -float(shape.lean))
@@ -81,6 +89,8 @@ func _apply(shape: Dictionary) -> void:
 		var bend: Vector2 = shape.legs[i]
 		_thighs[i].rotation.z = bend.x
 		_shins[i].rotation.z = bend.y
+		# The sole stays level with the body's feet, so toes do not dig in.
+		_feet[i].rotation.z = -(bend.x + bend.y)
 	var hand: Vector3 = shape.hand
 	var direction: Vector3 = (shape.blade as Vector3).normalized()
 	var upward: Vector3 = Vector3.UP if absf(direction.y) < 0.95 else Vector3.RIGHT

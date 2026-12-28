@@ -71,9 +71,10 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		# Marked first: closing takes the screen out of the tree, and the press
+		# that closed it must not go on to open it again.
+		get_viewport().set_input_as_handled()
 		handle(event)
-		if is_inside_tree():
-			get_viewport().set_input_as_handled()
 
 
 func _physics_process(_delta: float) -> void:
@@ -84,8 +85,11 @@ func _physics_process(_delta: float) -> void:
 func _notification(what: int) -> void:
 	if model == null:
 		return
-	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
-		model.leave()
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		if is_visible_in_tree():
+			model.attach()
+		else:
+			model.leave()
 		view.refresh()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		model.set_focus(what == NOTIFICATION_APPLICATION_FOCUS_IN)

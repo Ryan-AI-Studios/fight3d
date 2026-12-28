@@ -77,6 +77,8 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		var wanted: int = REQUIRED.get(field, OPTIONAL.get(field, TYPE_NIL))
 		if wanted != TYPE_NIL and typeof(data[field]) != wanted:
 			return {"error": "%s: field \"%s\" must be %s" % [at, field, type_string(wanted)]}
+	if String(data.name) == "":
+		return {"error": label + ": a move needs a name"}
 	var words: PackedStringArray = String(data.input).split(" ")
 	var direction: String = words[0] if DIRECTIONS.has(words[0]) else ""
 	var presses: PackedStringArray = words.slice(1) if direction != "" else words

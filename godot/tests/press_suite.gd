@@ -187,3 +187,8 @@ func _routes(t: Check) -> void:
 	s.route(["Heel", "Heel"], 30000)
 	t.equal(k.events.filter(_swings).size(), 2, "a repeated move is performed again")
 	t.equal(s.error, "", "with no complaint")
+	# A move that follows itself is queued while its own name is running.
+	var own := Strike.new()
+	own.moves["Heel"].follow = ["Heel"]
+	own.route(["Heel", "Heel", "Heel"], 30000)
+	t.equal([own.k.events.filter(_swings).size(), own.error], [3, ""], "each queued repeat is waited for")

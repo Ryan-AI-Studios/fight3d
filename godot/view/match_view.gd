@@ -48,10 +48,9 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		points.append(at)
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
-		var tick: int = to.attack_tick if to.attack != "" else to.action_tick
 		# Nothing moves in a hit's freeze, so nothing is drawn moving either.
-		var time: float = float(tick) - 1.0 + (0.0 if int(newer.freeze) > 0 else blend)
-		_bodies[i].call("pose", to, _rules, time)
+		var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
+		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into)
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)

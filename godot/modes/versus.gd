@@ -28,7 +28,7 @@ var advantage := Advantage.new()
 var _older: Dictionary
 var _controls_layer: CanvasLayer
 ## Attack buttons per player that are ignored until let go, so that the press
-## which closed the controls does not also attack.
+## which joined or closed the controls does not also attack.
 var _swallowed: Array[int] = [0, 0]
 
 
@@ -61,7 +61,9 @@ func _exit_tree() -> void:
 		hub_node.hub.router.joined.disconnect(_on_joined)
 
 
-func _on_joined(_slot: int, _device: int) -> void:
+func _on_joined(slot: int, _device: int) -> void:
+	# Narrowed on the next tick to what that press really holds.
+	_swallowed[slot] = _attack_buttons()
 	var devices: Array[int] = hub_node.hub.router.devices
 	if controls == null and not devices.has(hub_node.hub.router.NONE):
 		hub_node.hub.joining = false
@@ -142,15 +144,27 @@ func open_controls() -> void:
 func close_controls() -> void:
 	if controls == null:
 		return
+	# Out of the tree now, not at the end of the frame: a screen that leaves the
+	# tree stops joining, which must not undo what is set here.
+	remove_child(_controls_layer)
 	_controls_layer.queue_free()
 	controls = null
+	hub_node.set_process_input(true)
+	var hub: Hub = hub_node.hub
+	hub.joining = hub.router.devices.has(hub.router.NONE)
+	# The first read drops what was pressed and let go in the menu, so the
+	# second holds only what is down now.
+	hub.sample()
+	var held: Array[int] = hub.sample()
+	for i: int in 2:
+		_swallowed[i] = held[i] & _attack_buttons()
+
+
+static func _attack_buttons() -> int:
 	var buttons: int = 0
 	for bit: int in InputWord.BUTTONS:
 		buttons |= bit
-	_swallowed = [buttons, buttons]
-	hub_node.set_process_input(true)
-	var router: Object = hub_node.hub.router
-	hub_node.hub.joining = router.devices.has(router.NONE)
+	return buttons
 
 
 func _fail(message: String) -> void:

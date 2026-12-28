@@ -44,6 +44,7 @@ func _refusals(t: Check) -> void:
 	# [moves, part of the message]
 	for case: Array in [
 			[[missing], "missing field \"rest\""],
+			[[_move({"name": ""})], "a move needs a name"],
 			[[_move({"hieght": 1})], "unknown field \"hieght\""],
 			[[_move({"start": "14"})], "field \"start\" must be int"],
 			[[_move({"start": 0})], "start must be at least 1"],
@@ -74,7 +75,7 @@ func _refusals(t: Check) -> void:
 
 func _combat_refusals(t: Check) -> void:
 	t.equal(CombatSchema.check(_combat), "", "the combat numbers are possible")
-	for case: Array in [["fall_ticks", 0], ["gravity", 0], ["stagger_push", -1],
+	for case: Array in [["fall_ticks", 0], ["gravity", 0], ["air_hit_gravity", 0], ["stagger_push", -1],
 			["combo_percent", [100]], ["combo_percent", [1, 2, 3, 4, -1]]]:
 		var bad: Dictionary = _combat.duplicate(true)
 		bad[case[0]] = case[1]
