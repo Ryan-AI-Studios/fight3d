@@ -7,7 +7,7 @@ extends SceneTree
 const Busy := preload("res://tests/busy_match.gd")
 const FlashCount := preload("res://tests/flash_count.gd")
 
-const SMALL := Vector2i(192, 108)
+const SMALL := Vector2i(96, 54)
 ## A change of relative luminance this large counts, as flash guidelines have it.
 const CHANGE: float = 0.1
 ## The share of the picture the limit is about, and a smaller one for interest.
