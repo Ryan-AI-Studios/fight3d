@@ -6,7 +6,11 @@ extends RefCounted
 const OUTLINE := preload("res://view/model/outline.gdshader")
 const MASK := preload("res://view/model/outline_mask.gdshader")
 ## Light of the player's color at glancing angles: on clothes, and on the sword.
-const EDGE: Dictionary = {"Cloth": 0.3, "Weapon": 0.04}
+const EDGE: Dictionary = {"Cloth": 0.1, "Weapon": 0.03}
+## Gloss on woven cloth: under 1, so that dark cloth stays dark in the arena.
+const SHEEN: float = 0.45
+## What dark woven cloth is multiplied by: slate, not brown, under the warm sun.
+const SHADE: Vector3 = Vector3(0.7, 0.74, 0.9)
 ## How much further the inside of cloth is lifted out of shadow, from 0 to 1.
 const INSIDE_LIGHT: float = 0.35
 ## A blade's own light, the same for both players' swords.
@@ -31,6 +35,8 @@ static func dress(materials: Dictionary, color: Color, number: int, tinted: bool
 			material.set_shader_parameter("lining", color.darkened(0.55))
 			material.set_shader_parameter("energy_color", color)
 			material.set_shader_parameter("inside_light", INSIDE_LIGHT)
+			material.set_shader_parameter("cloth_sheen", SHEEN)
+			material.set_shader_parameter("cloth_shade", SHADE)
 			material.set_shader_parameter("blade_light", BLADE if name == "Weapon" else 0.0)
 			material.set_shader_parameter("cloth_tint_amount", TINT if tinted and name == "Cloth" else 0.0)
 		var mask: ShaderMaterial = _pass(MASK, number, material)
