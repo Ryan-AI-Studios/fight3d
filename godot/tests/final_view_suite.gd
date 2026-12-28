@@ -28,6 +28,7 @@ func run(t: Check) -> void:
 	await _skipped(t, g)
 	await _let_pass(t, g)
 	await _slack(t, g)
+	await _calm_white(t, g)
 	MatchView.models = true
 	await _sheathed(t, g)
 	g.end()
@@ -50,6 +51,20 @@ func _slack(t: Check, g: Game) -> void:
 	t.ok(int(g.state().scene_left) > 0 and hand < height * 0.5, "and in the scene: %.2f" % hand)
 	await g.leave()
 	g.front.fighters.chosen.assign(chosen)
+
+
+# The torn edges are wide and bright against the ink.
+func _calm_white(t: Check, g: Game) -> void:
+	var whites: Array[float] = []
+	for reduced: bool in [false, true]:
+		g.begin()
+		g.game.effects.effects.set_reduced_flash(reduced)
+		g.offer()
+		g.frames(2)
+		whites.append(float(g.game.view.final._material.get_shader_parameter("white")))
+		g.game.effects.effects.set_reduced_flash(false)
+		await g.leave()
+	t.ok(whites[0] == 1.0 and whites[1] < 0.7, "reduced flash keeps less white: %s" % [whites])
 
 
 # With the finished models, where their art is present.

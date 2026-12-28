@@ -17,6 +17,7 @@ const ComputerMatch := preload("res://modes/computer_match.gd")
 func run(t: Check) -> void:
 	_keyboard(t)
 	_controller(t)
+	_unspent(t)
 	_computer(t)
 	_walking(t)
 	_against(t)
@@ -79,6 +80,34 @@ func _controller(t: Check) -> void:
 		var hub := _hub(Events.button(JOY_BUTTON_A, true), Events.button(JOY_BUTTON_A, false))
 		var result: Array = _play(hub, _offer(), case[1])
 		t.equal(result, [1, 0], "controller, %s: the stroke, and no sidestep" % case[0])
+
+
+# Offered the stroke, nothing of Energy starts or is paid for, by any way in.
+func _unspent(t: Check) -> void:
+	for case: Array in [["Energy", InputWord.ENERGY], ["the Ultimate", InputWord.ULTIMATE]]:
+		var kit := _offer()
+		var full: int = _fill(kit)
+		kit.run(2, 0, case[1])
+		kit.run(2)
+		var me: Dictionary = kit.state.fighters[0]
+		t.ok(me.attack == "" and int(me.energy) == full, "%s: not started, not paid: %s %d" % [
+				case[0], me.attack, me.energy])
+	# No string leads into an Energy move yet, so one is made to.
+	var kit := _offer()
+	var moves: Dictionary = kit.rules.fighters[kit.state.fighters[0].who].moves
+	moves["Straight Cut"].follow = ["Loose Wind"]
+	_fill(kit)
+	kit.run(2, 0, InputWord.VERTICAL)
+	kit.run(2)
+	kit.run(2, 0, InputWord.ENERGY)
+	var me: Dictionary = kit.state.fighters[0]
+	t.equal([me.attack, me.queued], ["Straight Cut", ""], "nor kept as the next of a string")
+
+
+func _fill(kit: Kit) -> int:
+	var full: int = int(kit.rules.combat.energy_segment) * int(kit.rules.combat.energy_segments)
+	kit.state.fighters[0].energy = full
+	return full
 
 
 func _computer(t: Check) -> void:
