@@ -2,6 +2,8 @@
 # frames. Not a suite. It needs a window:
 #   --resolution 768x432 ... -- normal  (or reduced)
 #   --resolution 1920x1080 ... -- perf
+# A second word names the two fighters, such as shihou,itsuki, and a third one
+# case to run alone.
 extends SceneTree
 
 const InputWord := preload("res://sim/input_word.gd")
@@ -32,6 +34,8 @@ func _run(args: PackedStringArray) -> void:
 		Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	if args.size() > 1:
+		_scene.fighters.assign(args[1].split(","))
 	root.add_child(_scene)
 	_scene.session.state.phase = "fight"
 	_scene.session.rules.combat.endless = 1
@@ -44,6 +48,8 @@ func _run(args: PackedStringArray) -> void:
 	for case: Array in [["beam", 4.0, R | E, 0, 130], ["wind", 4.0, E, 0, 80], ["clash", 5.0, R | E, L | E, 130],
 			["ultimate", 1.8, U, 0, 450], ["ultimate far side", 1.8, 0, U, 450], ["drawn breath and trails", 1.6, L | E, R | E, 90], ["both trails", 1.4, H, H, 60],
 			]:
+		if args.size() > 2 and str(case[0]) != args[2]:
+			continue
 		await _case(str(case[0]), float(case[1]), int(case[2]), int(case[3]), int(case[4]), mode)
 	quit(0)
 

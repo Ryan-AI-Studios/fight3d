@@ -23,6 +23,12 @@ var dummy := Dummy.new()
 var input_log := InputLog.new()
 var overlay: Overlay
 var show: Dictionary = {"inputs": true, "combo": true, "recovery": true}
+## The presses a fighter may lack a move for: its input, and what is said.
+const MISSING: Dictionary = {
+	InputWord.KICK: ["away K", "Away and Kick does nothing yet"],
+	InputWord.ENERGY: ["away E", "Away and Energy does nothing yet"],
+}
+
 ## The hits and damage of the last combo on the dummy.
 var last_combo: Array[int] = [0, 0]
 var _loop_chosen: bool = true
@@ -30,9 +36,10 @@ var _loop_chosen: bool = true
 var _held: int = 0
 ## Whether this tick's word went into the recording, the last of a full one too.
 var _recorded: bool = false
-## Seconds left of the line that says a move is not in the game.
+## Seconds left of the line that says a move is not in the game, and the line.
 var _missing: float = 0.0
-var _kicking: bool = false
+var _missing_line: String = ""
+var _pressing: int = 0
 
 
 func _init() -> void:
@@ -103,17 +110,20 @@ func step(words: Array) -> void:
 
 # A press whose move the fighter does not have yet would otherwise seem lost.
 func _notice_missing(who: int, pressed: int) -> void:
-	var kicking: bool = pressed & InputWord.KICK != 0
 	var fighter: Dictionary = session.state.fighters[who]
 	var lacks: Array = session.rules.fighters[fighter.who].get("not_yet", [])
 	# Only the player's own press with nothing recording or playing, the last tick
-	# of a recording included; in the air the same press is the Air Kick.
+	# of a recording included; in the air the same kick is the Air Kick.
 	var said: bool = recorder.state == Recorder.IDLE and not _recorded \
-			and not [Actions.TAKEOFF, Actions.AIR].has(fighter.action) and not _kick_follows(fighter)
-	if said and kicking and not _kicking and pressed & Relative.AWAY != 0 \
-			and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has("away K"):
-		_missing = 2.5
-	_kicking = kicking
+			and not [Actions.TAKEOFF, Actions.AIR].has(fighter.action)
+	for button: int in MISSING:
+		var fresh: bool = pressed & button != 0 and _pressing & button == 0
+		if said and fresh and pressed & Relative.AWAY != 0 \
+				and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has(MISSING[button][0]) \
+				and not (button == InputWord.KICK and _kick_follows(fighter)):
+			_missing = 2.5
+			_missing_line = MISSING[button][1]
+	_pressing = pressed
 
 
 # Whether a kick pressed now is the next of the string, whatever is held.
@@ -239,8 +249,15 @@ func help_line() -> String:
 	return HELP_KEYS
 
 
+## Where a match shows who recovers first, the player's Energy moves are named.
 func advantage_line() -> String:
-	return ""
+	var mine: Dictionary = session.rules.fighters[session.state.fighters[0].who]
+	var named: PackedStringArray = []
+	for move: Dictionary in mine.moves.values():
+		if int(move.energy) != 0 or int(move.ultimate) != 0:
+			named.append("%s: %s" % [move.name,
+					String(move.input).replace("E", "Energy").replace("U", "Ultimate")])
+	return "     ".join(named)
 
 
 func _process(delta: float) -> void:
@@ -263,4 +280,4 @@ func status_text() -> String:
 					% (recorder.frames.size() / 60.0)
 		Recorder.PLAYING:
 			return "Playing the recording" + (" on a loop" if recorder.looping else "")
-	return "Away and Kick does nothing yet" if _missing > 0.0 else ""
+	return _missing_line if _missing > 0.0 else ""

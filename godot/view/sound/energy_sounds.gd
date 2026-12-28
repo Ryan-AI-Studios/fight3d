@@ -4,12 +4,8 @@
 extends RefCounted
 
 const Scene := preload("res://view/energy/ultimate_scene.gd")
+const Looks := preload("res://view/energy/looks.gd")
 const Units := preload("res://view/units.gd")
-
-## The scene's sounds, each at the tick of the scene it starts on.
-const STORM: Array = [[0, "storm_open"], [Scene.SIDE, "storm_draw"], [Scene.DASH, "storm_cuts"],
-		[Scene.SHEATHE + 8, "storm_sheathe"], [Scene.CLICK, "storm_click"],
-		[Scene.CLICK + 3, "storm_burst"]]
 
 ## What the last states asked to be heard: [name, tick, place].
 var cues: Array = []
@@ -67,21 +63,22 @@ func stops(state: Dictionary, rules: Dictionary) -> Array[String]:
 				cut.erase(shared[0])
 			ended.append_array(over.filter(
 					func(entry: Array) -> bool: return entry[0] == shared[0]))
-	_storm(state, rules, cut)
+	_scene_cues(state, rules, cut)
 	return cut
 
 
-func _storm(state: Dictionary, rules: Dictionary, cut: Array[String]) -> void:
+func _scene_cues(state: Dictionary, rules: Dictionary, cut: Array[String]) -> void:
 	if Scene.striker(state) < 0:
 		# Ended with much of it left: it was skipped.
 		if _scene >= 0 and _left > 1:
-			for entry: Array in STORM:
-				cut.append(entry[1])
+			for look: Dictionary in Looks.TABLE.values():
+				for entry: Array in look.sounds:
+					cut.append(entry[1])
 		_scene = -1
 		return
 	var total: int = Scene.move_of(state, rules).scene
 	var now: int = total - int(state.scene_left)
-	for entry: Array in STORM:
+	for entry: Array in Looks.playing(state, rules).sounds:
 		if int(entry[0]) > _scene and int(entry[0]) <= now:
 			cues.append([entry[1], state.tick, Vector3.ZERO])
 	_scene = now

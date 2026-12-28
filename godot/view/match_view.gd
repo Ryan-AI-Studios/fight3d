@@ -162,7 +162,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		final.after.pose(shape, newer, _rules, i, blend, _models[i])
 		if not scene.is_empty():
 			# The scene's own poses, over a body that is doing nothing.
-			to = SceneView.idle(to)
+			to = SceneView.idle(to, scene.pose[i])
 			move = {}
 			shape = {"over": scene.pose[i]}
 			lit[i] = scene.get("glow", 1.0) if i == scene.who else 0.0

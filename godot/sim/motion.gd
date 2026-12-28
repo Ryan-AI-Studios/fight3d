@@ -28,6 +28,9 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 			# Comes down evenly over what is left of the fall.
 			var left: int = int(rules.combat.fall_ticks) - int(fighter.action_tick) + 1
 			up = -Fx.div_round(int(fighter.y), maxi(left, 1))
+		Reactions.LIE:
+			if int(fighter.action_tick) < 1:
+				up = -Fx.div_round(int(fighter.y), maxi(1 - int(fighter.action_tick), 1))
 		Reactions.ROLL:
 			velocity = _roll(fighter, opponent, rules)
 		Reactions.STAGGER:
