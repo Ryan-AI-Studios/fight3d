@@ -6,6 +6,11 @@ extends RefCounted
 ## A blow this far ahead or farther is stepped into.
 const FROM: float = 1.7
 const MOST: float = 1.0
+## Moves that are lunges whatever the distance: they step at least this far, as
+## long as there is this much room left before the opponent.
+const LUNGES: Array[String] = ["Long Thrust", "Storm Lunge"]
+const DEEP: float = 0.55
+const ROOM: float = 1.2
 ## The rear foot follows by what the step has beyond this.
 const SPREAD: float = 0.4
 const LIFT: float = 0.08
@@ -39,6 +44,8 @@ func at(move: Dictionary, time: float, contact: Vector3) -> void:
 		return
 	var start: float = float(move.start) - 1.0
 	var far: float = clampf(Vector2(contact.x, contact.z).length() - FROM, 0.0, MOST)
+	if LUNGES.has(String(move.name)):
+		far = maxf(far, clampf(Vector2(contact.x, contact.z).length() - ROOM, 0.0, DEEP))
 	# Set in the wind-up and kept, so that an opponent knocked away drags nobody after.
 	if time <= start - _ticks(far, start) or length == 0.0 and time < start:
 		length = far
@@ -75,7 +82,7 @@ func into(joints: Dictionary) -> void:
 		joints.trunk = trunk
 	if length <= 0.0 or part <= 0.0:
 		return
-	var body := Vector3(length * part, -DROP * minf(length, 1.0) * part, 0.0)
+	var body := Vector3(length * part, -DROP * minf(length * 1.6, 1.0) * part, 0.0)
 	for key: String in ["hips", "trunk", "head", "sword"]:
 		var at_now: Transform3D = joints[key]
 		at_now.origin += body
