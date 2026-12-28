@@ -119,6 +119,12 @@ func step(words: Array) -> void:
 	effects.observe(events, session.state, session.rules)
 	sounds.observe(events, session.state, session.rules)
 	hud.update(session.state, events)
+	_observed(events, words)
+
+
+# A mode that follows what happens reads it here.
+func _observed(_events: Array, _words_of_tick: Array) -> void:
+	pass
 
 
 func _words() -> Array:
@@ -168,7 +174,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_controls()
 
 
+## What Escape or Start opens. A mode with a menu of its own shows that first.
 func open_controls() -> void:
+	show_controls()
+
+
+func show_controls() -> void:
 	if controls != null or session == null:
 		return
 	# The screen feeds the hub itself while it is open.

@@ -7,7 +7,6 @@ const Relative := preload("res://modes/relative_words.gd")
 const Recorder := preload("res://modes/practice/recorder.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
 const InputLog := preload("res://modes/practice/input_log.gd")
-const PracticeMenu := preload("res://ui/practice_menu.gd")
 const Overlay := preload("res://ui/practice_overlay.gd")
 
 const RESET_KEY: int = KEY_1
@@ -21,7 +20,6 @@ const SHOWN: Dictionary = {"inputs": "Last inputs", "combo": "Last combo",
 var recorder := Recorder.new()
 var dummy := Dummy.new()
 var input_log := InputLog.new()
-var menu: PracticeMenu
 var overlay: Overlay
 var show: Dictionary = {"inputs": true, "combo": true, "recovery": true}
 ## The hits and damage of the last combo on the dummy.
@@ -35,6 +33,7 @@ var _recorded: bool = false
 
 func _init() -> void:
 	solo = true
+	asks_before_leaving = false
 
 
 # No rounds, clock or knockouts, and health that comes back: the simulation's
@@ -156,18 +155,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		super(event)
 
 
-## Start and Escape open the practice menu, which leads on to the controls.
-func open_controls() -> void:
-	if menu != null or controls != null or session == null:
-		return
-	menu = PracticeMenu.new()
-	add_child(menu)
-	menu.build()
-	menu.chosen.connect(_on_chosen)
-	menu.dismissed.connect(close_menu)
-	menu.show_items(_menu_items())
-
-
 func _menu_items() -> Array:
 	var items: Array = [["dummy", "Dummy:  < %s >" % Dummy.TITLES[Dummy.KINDS.find(dummy.kind)]],
 		["record", "Stop recording" if recorder.state == Recorder.RECORDING else "Record the dummy"],
@@ -176,7 +163,8 @@ func _menu_items() -> Array:
 	for id: String in SHOWN:
 		var on: bool = view.debug.visible if id == "shapes" else show[id]
 		items.append([id, "%s:  %s" % [SHOWN[id], "shown" if on else "hidden"]])
-	items.append_array([["controls", "Controls"], ["first", "First screen"], ["resume", "Resume"]])
+	items.append_array([["controls", "Controls"], ["sound", "Sound"], ["first", "First screen"],
+		["resume", "Resume"]])
 	return items
 
 
@@ -204,26 +192,13 @@ func _on_chosen(id: String, by: int) -> void:
 			"reset":
 				reset_positions()
 			"controls":
-				super.open_controls()
+				show_controls()
+			"sound":
+				open_sound()
 			"first":
 				left.emit.call_deferred()
 		return
 	menu.show_items(_menu_items())
-
-
-func close_menu() -> void:
-	if menu == null:
-		return
-	remove_child(menu)
-	menu.queue_free()
-	menu = null
-	# As after the controls: what is still held from the menu does not attack.
-	hub_node.hub.sample()
-	_swallowed[0] = hub_node.hub.sample()[0] & _attack_buttons()
-
-
-func _is_waiting() -> bool:
-	return menu != null or super()
 
 
 func help_line() -> String:

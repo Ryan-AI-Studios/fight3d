@@ -45,7 +45,7 @@ static func _key(code: Key) -> InputEventKey:
 func _first_screen(t: Check) -> void:
 	var front := _front()
 	t.equal(Front.MAIN.map(func(item: Array) -> String: return item[1]),
-			["Two Players", "Against the Computer", "Free Practice", "Sound", "Quit"], "the choices")
+			["Two Players", "Against the Computer", "Free Practice", "Lessons", "Sound", "Quit"], "the choices")
 	t.equal(front.menu.current(), "two", "the first is marked")
 	front._unhandled_input(_key(KEY_DOWN))
 	front._unhandled_input(_key(KEY_ENTER))
@@ -137,13 +137,51 @@ func _leaving(t: Check) -> void:
 		front.start(mode, "easy", _key(KEY_ENTER))
 		var game: MatchMode = front.running
 		game.open_controls()
+		t.ok(game.menu != null and game.controls == null, "Start or Escape opens the pause menu")
+		t.equal(game.menu.list.current(), "resume", "with Resume chosen")
+		t.ok(game._is_waiting(), "and the match waits")
+		game.menu._unhandled_input(_key(KEY_ESCAPE))
+		t.ok(game.menu == null, "the same button closes it")
+		game.open_controls()
+		game._on_chosen("controls", 0)
 		var rows: Array = game.controls.model.rows()
 		t.ok((rows.back() as Array).has("menu"), "the controls offer the first screen")
 		t.equal(game.controls.view.buttons["menu"].text, "First screen", "by name")
 		game.controls.model.activate("done")
 		t.ok(front.running == game and game.controls == null, "Done goes on with the match")
+		for way: String in ["pause menu", "controls"]:
+			game.open_controls()
+			if way == "controls":
+				game._on_chosen("controls", 0)
+				game.controls.model.activate("menu")
+			else:
+				game._on_chosen("first", 0)
+			await _tree().process_frame
+			t.ok(front.running == game and game.menu != null, "from the %s it asks once more" % way)
+			t.equal(game.menu.list.current(), "resume", "with No chosen")
+			game._on_chosen("resume", 0)
+			t.ok(front.running == game and game.menu == null, "and No plays on")
 		game.open_controls()
-		game.controls.model.activate("menu")
+		game._on_chosen("sound", 0)
+		t.ok(game.menu != null and game.menu.list.current() == "master", "the volumes can be changed")
+		game.menu._unhandled_input(_key(KEY_ESCAPE))
+		# A lost controller: its "Paused" is not hidden, and Start leads to the controls.
+		game.open_controls()
+		game.hub_node.hub.router.lost[0] = true
+		game._process(0.0)
+		t.ok(not game.menu.visible and game.pause.visible, "the menu makes way for Paused")
+		game.hub_node.hub.router.lost[0] = false
+		game._process(0.0)
+		t.ok(game.menu.visible and not game.pause.visible, "and comes back")
+		game.close_menu()
+		game.hub_node.hub.router.lost[0] = true
+		game.open_controls()
+		t.ok(game.menu == null and game.controls != null, "lost, Start opens the controls")
+		game.close_controls()
+		game.hub_node.hub.router.lost[0] = false
+		game.open_controls()
+		game._on_chosen("first", 0)
+		game._on_chosen("first", 0)
 		await _tree().process_frame
 		t.ok(front.running == null, mode + " can be left for the first screen")
 	_done(front)
