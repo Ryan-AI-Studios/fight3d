@@ -104,6 +104,8 @@ func warm_up() -> void:
 		await effects.warm_up(WARM_AT)
 	if is_inside_tree():
 		await EnergyWarm.run(effects, _view, WARM_AT)
+	if is_inside_tree():
+		await _view.final.warm_up(WARM_AT)
 	layer.queue_free()
 	warming = false
 

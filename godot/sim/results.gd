@@ -15,6 +15,9 @@ const Ultimate := preload("res://sim/ultimate.gd")
 static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: int,
 		events: Array) -> void:
 	var combat: Dictionary = rules.combat
+	# What each was doing and how high, before any of this tick's blows told.
+	var before: Array = state.fighters.map(
+			func(fighter: Dictionary) -> Array: return [fighter.action, int(fighter.y)])
 	for contact: Dictionary in contacts:
 		var attacker: Dictionary = state.fighters[contact.attacker]
 		var move: Dictionary = contact.move
@@ -59,7 +62,7 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 		elif contact.move.ultimate != 0:
 			Ultimate.begin(state, contact, tick, events)
 		else:
-			_hit(rules, attacker, target, contact, tick, events, at)
+			_hit(rules, attacker, target, contact, tick, events, at, before)
 
 
 # The attacker goes through to a gap behind where the target will be pushed to.
@@ -96,7 +99,7 @@ static func _block(attacker: Dictionary, target: Dictionary, combat: Dictionary,
 
 
 static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, contact: Dictionary,
-		tick: int, events: Array, at: Array) -> void:
+		tick: int, events: Array, at: Array, before: Array) -> void:
 	var combat: Dictionary = rules.combat
 	var move: Dictionary = contact.move
 	var index: int = contact.attacker
@@ -107,8 +110,8 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	var damage: int = Combo.deal(target, combat, move.damage, contact.counter)
 	# A clean grounded strike that takes the last of a standing fighter: what the
 	# Final Stroke is offered on.
-	if lived and int(target.health) == 0 and int(combat.endless) == 0 and not airborne \
-			and target.action != Reactions.LAUNCHED and attacker.action != Actions.AIR \
+	if lived and int(target.health) == 0 and int(combat.endless) == 0 and before[1 - index][1] == 0 \
+			and before[1 - index][0] != Reactions.LAUNCHED and before[index][0] != Actions.AIR \
 			and not contact.has("shot") and move.kind in ["horizontal", "vertical", "kick"]:
 		attacker.felled = 1
 	Energy.landed(attacker, target, combat)

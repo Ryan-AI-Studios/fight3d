@@ -3,7 +3,6 @@
 extends "res://modes/match_mode.gd"
 
 const Computer := preload("res://modes/computer/computer.gd")
-const Rounds := preload("res://sim/rounds.gd")
 
 var level: String = "normal"
 ## Set before the scene starts for a match that can be played again. 0 picks one.

@@ -85,11 +85,13 @@ func _time(t: Check) -> void:
 			busy += 1
 			if busy > 200 or kit.state.final_left != 180:
 				break
-		var ticks: int = 0
+		# The tick on which the swing ended was the first of the 180.
+		t.equal(int(kit.state.final_left), 179, move + ": counted from the first free tick")
+		var ticks: int = 1
 		while kit.state.phase == Rounds.FINISH and ticks < 400:
 			kit.tick()
 			ticks += 1
-		t.ok(ticks >= 178 and ticks <= 181, "%s: 180 ticks of it, %d" % [move, ticks])
+		t.equal(ticks, 180, "%s: 180 ticks of it" % move)
 		t.equal([kit.state.phase, kit.state.fighters[1].action, kit.kinds("final_fall"),
 				kit.kinds("round_end")], [Rounds.CLOSING, Reactions.FALL, 1, 1], "then the loser falls")
 		kit.run(40)
