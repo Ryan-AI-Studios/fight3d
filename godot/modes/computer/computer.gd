@@ -60,6 +60,10 @@ func word(state: Dictionary) -> int:
 	mind.look(state)
 	if int(mind.me.offered) != 0:
 		return Relative.to_screen(_finishing.word(), mind.me, mind.sight.seen, state.view)
+	# Beaten and standing there, it presses nothing: a Jump of its own would cut
+	# the winner's scene short.
+	if mind.me.action == Reactions.DAZED:
+		return 0
 	_defence.consider()
 	_defence.deflecting = false
 	var relative: int = _decide()

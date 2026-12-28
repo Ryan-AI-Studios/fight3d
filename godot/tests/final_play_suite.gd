@@ -6,14 +6,19 @@ const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/final_kit.gd")
 const Events := preload("res://tests/input_events.gd")
 const Hub := preload("res://input/hub.gd")
+const Attacks := preload("res://sim/attacks.gd")
 const Computer := preload("res://modes/computer/computer.gd")
 const Rounds := preload("res://sim/rounds.gd")
+const InputWord := preload("res://sim/input_word.gd")
+const ComputerMatch := preload("res://modes/computer_match.gd")
 
 
 func run(t: Check) -> void:
 	_keyboard(t)
 	_controller(t)
 	_computer(t)
+	_walking(t)
+	_against(t)
 
 
 static func _offer() -> Kit:
@@ -81,18 +86,18 @@ func _computer(t: Check) -> void:
 	for level: String in ["easy", "normal", "hard"]:
 		var count: int = 0
 		var kit := _offer()
-		var computer := Computer.new(kit.rules, level, 1, 0)
+		var computer := Computer.new(kit.rules, level, 1, 1)
 		for trial: int in 40:
-			kit.setup(0, 14000 if trial % 2 == 0 else 34000)
+			kit.setup(1, 14000 if trial % 2 == 0 else 34000)
 			# The killing blow is placed, then the computer walks in from any distance.
 			var far: int = kit.state.fighters[1].x
 			kit.state.fighters[1].x = int(kit.state.fighters[0].x) + 14000
-			kit.kill(0, "Straight Cut")
-			kit.state.fighters[1].x = far + 0
+			kit.kill(1, "Straight Cut")
+			kit.state.fighters[1].x = far
 			computer.reset()
 			var ticks: int = 0
 			while kit.state.phase == Rounds.FINISH and int(kit.state.scene_left) == 0 and ticks < 400:
-				kit.tick(0, computer.word(kit.state))
+				kit.tick(1, computer.word(kit.state))
 				ticks += 1
 			if int(kit.state.scene_left) > 0:
 				count += 1
@@ -102,3 +107,64 @@ func _computer(t: Check) -> void:
 	t.ok(taken.easy <= 12, "Easy seldom: %d of 40" % taken.easy)
 	t.ok(taken.normal > taken.easy and taken.normal < taken.hard, "Normal between: %d" % taken.normal)
 	t.ok(soonest >= 25, "after a pause that looks human: %d" % soonest)
+
+
+# Walking in with toward still held, Down only tapped, then Energy.
+func _walking(t: Check) -> void:
+	var keys := _hub(Events.key(KEY_J, true), Events.key(KEY_J, false))
+	var kit := _offer()
+	kit.state.fighters[0].x -= 12000
+	var typed: Array = _play(keys, kit, [[[Events.key(KEY_D, true)], 40], [[Events.key(KEY_S, true)], 2],
+			[[Events.key(KEY_S, false)], 2], [[Events.key(KEY_O, true)], 4]])
+	t.equal(typed[0], 1, "keyboard: D held, S tapped, O")
+	var pad := _hub(Events.button(JOY_BUTTON_A, true), Events.button(JOY_BUTTON_A, false))
+	kit = _offer()
+	kit.state.fighters[0].x -= 12000
+	var stick := func(x: float, y: float) -> Array:
+		return [Events.axis(JOY_AXIS_LEFT_X, x), Events.axis(JOY_AXIS_LEFT_Y, y)]
+	var rolled: Array = _play(pad, kit, [[stick.call(1.0, 0.0), 40], [stick.call(0.8, 0.8), 3],
+			[stick.call(1.0, 0.0), 2], [[Events.button(JOY_BUTTON_RIGHT_SHOULDER, true)], 4]])
+	t.equal(rolled[0], 1, "controller: forward, down to it, forward, RB")
+
+
+# The computer sits as player 2. Winning, it takes the stroke through the mode's
+# own words; losing, it leaves the player's scene alone.
+func _against(t: Check) -> void:
+	for winner: int in 2:
+		var game := ComputerMatch.new()
+		game.seed_value = 7
+		game.level = "hard"
+		(Engine.get_main_loop() as SceneTree).root.add_child(game)
+		game.set_physics_process(false)
+		game.join_first(Events.key(KEY_ENTER, true))
+		var kit := Kit.new()
+		kit.rules = game.session.rules
+		kit.setup(winner)
+		for key: String in ["wins", "fighters"]:
+			game.session.state[key] = kit.state[key]
+		game.session.state.phase = Rounds.FIGHT
+		kit.state = game.session.state
+		# Reeling, so that it cannot guard the blow.
+		kit.state.fighters[1 - winner].action = "stagger"
+		kit.state.fighters[1 - winner].stun = 60
+		Attacks.begin(kit.state.fighters[winner], kit.state.fighters[1 - winner], "Straight Cut", true)
+		var mine: Array = []
+		for i: int in 40:
+			mine.append(0)
+		mine.append_array([InputWord.DOWN, InputWord.DOWN, 0, -1, -1, -1])
+		var scene: int = 0
+		for i: int in 900:
+			var word: int = 0
+			if winner == 0 and i < mine.size():
+				word = mine[i] if mine[i] >= 0 else InputWord.RIGHT | InputWord.ENERGY
+			game.input_source = func(player: int) -> int: return word if player == 0 else 0
+			game.step(game._words())
+			kit.state = game.session.state
+			scene += int(int(kit.state.scene_left) > 0)
+			if kit.state.phase == Rounds.OVER:
+				break
+		t.equal([kit.state.phase, kit.state.wins[winner], scene],
+				["over", 3, int(kit.rules.fighters[0].final_ticks)],
+				"winner %d: the whole scene, then over" % winner)
+		game.get_parent().remove_child(game)
+		game.queue_free()

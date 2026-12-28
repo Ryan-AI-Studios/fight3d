@@ -140,6 +140,15 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	var tick: int = fighter.action_tick
 	var held: int = fighter.held
 	var pressed: int = int(read.pressed) & Intent.DIRECTIONS
+	if int(fighter.offered) != 0:
+		# Able to move since the killing blow: the time of the offer runs from here.
+		fighter.offered = 2
+		# A request made comes before whatever else is being pressed. One made out of
+		# reach comes to nothing.
+		if int(fighter.asked) != 0:
+			if _within(fighter, opponent, rules.combat.final_reach):
+				return _keep(fighter, IDLE)
+			fighter.asked = 0
 	# Offered the Final Stroke and close enough, Down on its own moves nobody: it
 	# begins the input, and a sidestep would carry the winner out of reach.
 	if int(fighter.offered) != 0 and _within(fighter, opponent, rules.combat.final_reach):

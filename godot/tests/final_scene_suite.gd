@@ -16,6 +16,7 @@ func run(t: Check) -> void:
 	_scene(t)
 	_time(t)
 	_rewind(t)
+	_mashing(t)
 
 
 static func _struck(kit: Kit) -> bool:
@@ -47,9 +48,9 @@ func _scene(t: Check) -> void:
 		kit.run(int(kit.rules.combat.round_close_ticks))
 		t.equal(kit.state.phase, Rounds.OVER, "as usual")
 		kit.tick(0, InputWord.JUMP)
-		t.equal([kit.state.final_by, kit.state.final_left, kit.state.final_armed,
+		t.equal([kit.state.final_by, kit.state.final_left,
 				kit.state.fighters[0].offered, kit.state.fighters[0].asked, kit.state.fighters[0].felled],
-				[-1, 0, 0, 0, 0, 0], "a new match begins with nothing of it")
+				[-1, 0, 0, 0, 0], "a new match begins with nothing of it")
 
 
 # Nothing done, the loser falls 180 ticks after the winner could first move,
@@ -97,8 +98,15 @@ func _time(t: Check) -> void:
 	t.ok(_struck(kit), "one made just in time counts")
 
 
-# Every tick of an offer and its scene, done again from a copy of the state.
+# Every tick done again from a copy of the state: a stroke taken and skipped, one
+# asked for while still swinging, and an offer let pass.
 func _rewind(t: Check) -> void:
+	_replayed(t, 60, 1)
+	_replayed(t, 18, 1)
+	_replayed(t, 700, 0)
+
+
+func _replayed(t: Check, asked_at: int, strokes: int) -> void:
 	var kit := Kit.new()
 	kit.setup()
 	var words: Array = []
@@ -106,9 +114,9 @@ func _rewind(t: Check) -> void:
 	Attacks.begin(kit.state.fighters[0], kit.state.fighters[1], "Straight Cut", true)
 	for i: int in 800:
 		var mine: int = 0
-		if i >= 60 and i < 62:
+		if i >= asked_at and i < asked_at + 2:
 			mine = InputWord.DOWN
-		elif i >= 63 and i < 66:
+		elif i >= asked_at + 3 and i < asked_at + 6:
 			mine = kit.word(0, true, InputWord.ENERGY)
 		var other: int = InputWord.JUMP if i == 200 else 0
 		states.append(var_to_bytes(kit.state))
@@ -120,5 +128,28 @@ func _rewind(t: Check) -> void:
 		Match.advance(again, kit.rules, words[i])
 		var next: PackedByteArray = states[i + 1] if i + 1 < states.size() else var_to_bytes(kit.state)
 		different += int(var_to_bytes(again) != next)
-	t.equal([different, kit.kinds("final_stroke"), kit.kinds("round_end")], [0, 1, 1],
-			"a rewind to any tick goes the same way")
+	t.equal([different, kit.kinds("final_stroke"), kit.kinds("round_end")], [0, strokes, 1],
+			"a rewind to any tick goes the same way, asked at %d" % asked_at)
+
+
+# Presses that never stop hold off neither the time nor a request.
+func _mashing(t: Check) -> void:
+	for button: int in [InputWord.HORIZONTAL, InputWord.THROW, InputWord.JUMP]:
+		var kit := Kit.new()
+		kit.setup()
+		kit.kill(0, "First Wind")
+		for i: int in 600:
+			kit.tick(0, button if i % 5 == 0 else 0)
+		t.equal([kit.kinds("final_fall"), kit.kinds("round_end")], [1, 1],
+				"the loser falls though %d is pressed all along" % button)
+	var kit := Kit.new()
+	kit.setup()
+	kit.kill(0, "Straight Cut")
+	kit.input()
+	var began: int = 0
+	for i: int in 120:
+		kit.tick(0, InputWord.HORIZONTAL if i % 5 == 0 else 0)
+		if _struck(kit):
+			began = i + 1
+			break
+	t.ok(began > 0 and began < 60, "a request is met as the killing blow ends: %d" % began)

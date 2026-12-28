@@ -9,6 +9,8 @@ const InputWord := preload("res://sim/input_word.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const Loader := preload("res://data/loader.gd")
+const MoveLoader := preload("res://data/move_loader.gd")
 
 
 func run(t: Check) -> void:
@@ -17,6 +19,7 @@ func run(t: Check) -> void:
 	_dazed(t)
 	_winner_moves(t)
 	_input(t)
+	_data(t)
 
 
 static func _offer(winner: int = 0, move: String = "Straight Cut") -> Kit:
@@ -214,3 +217,14 @@ func _input(t: Check) -> void:
 	kit.run(30)
 	kit.input()
 	t.ok(_struck(kit), "walk in and try again")
+
+
+func _data(t: Check) -> void:
+	var rules: Dictionary = Loader.load_rules().rules
+	var shihou: Dictionary = MoveLoader.load_file("res://data/moves/shihou.json", rules.combat)
+	t.equal([rules.fighters[0].final_ticks, shihou.final_ticks], [300, 0],
+			"Itsuki has a scene and Shihou none yet")
+	var text: String = FileAccess.get_file_as_string("res://data/moves/itsuki.json")
+	for bad: String in ["0", "-5", "1.5", "\"long\""]:
+		var changed: String = text.replace('"final_scene_ticks": 300', '"final_scene_ticks": ' + bad)
+		t.ok(changed != text and MoveLoader.read_text(changed, "x", rules.combat).error != "", bad + " is refused")

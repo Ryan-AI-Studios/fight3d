@@ -32,7 +32,6 @@ static func begin(state: Dictionary, rules: Dictionary, winner: int, tick: int,
 	var loser: Dictionary = state.fighters[1 - winner]
 	state.final_by = winner
 	state.final_left = rules.combat.final_offer_ticks
-	state.final_armed = 0
 	state.projectiles = []
 	_end_as(loser, Reactions.DAZED)
 	for key: String in ["combo_hits", "combo_damage", "combo_energy", "rise", "y", "vy"]:
@@ -57,17 +56,16 @@ static func step(state: Dictionary, rules: Dictionary, tick: int, events: Array)
 	var by: int = state.final_by
 	var winner: Dictionary = state.fighters[by]
 	var loser: Dictionary = state.fighters[1 - by]
-	var free: bool = Actions.is_free(winner.action) and winner.attack == ""
-	if free:
-		state.final_armed = 1
-		if int(winner.asked) != 0:
-			winner.asked = 0
-			if _near(winner, loser, rules.combat.final_reach):
-				_strike(state, rules, by, tick, events)
-				return false
-	# The time starts once the winner can move again. A request made in time is
-	# waited for.
-	if int(state.final_armed) == 0 or int(state.freeze) > 0 \
+	# Past 1, the winner has been able to move, and the time runs.
+	var armed: bool = int(winner.offered) > 1
+	# actions.gd has dropped a request out of reach by the time the winner is free.
+	if int(winner.asked) != 0 and Actions.is_free(winner.action) and winner.attack == "" \
+			and _near(winner, loser, rules.combat.final_reach):
+		winner.asked = 0
+		_strike(state, rules, by, tick, events)
+		return false
+	# A request made in time is waited for.
+	if not armed or int(state.freeze) > 0 \
 			or int(state.final_left) == 1 and int(winner.asked) != 0:
 		return false
 	state.final_left = int(state.final_left) - 1
@@ -86,7 +84,6 @@ static func end(state: Dictionary) -> void:
 		(fighter.buffers as Array).fill(0)
 	state.final_by = -1
 	state.final_left = 0
-	state.final_armed = 0
 
 
 static func _near(first: Dictionary, second: Dictionary, reach: int) -> bool:

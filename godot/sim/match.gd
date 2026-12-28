@@ -34,7 +34,7 @@ static func new_state(rules: Dictionary) -> Dictionary:
 		"freeze": 0,
 		"projectiles": [],
 		"scene_left": 0, "scene_by": [0, 0],
-		"final_by": -1, "final_left": 0, "final_armed": 0,
+		"final_by": -1, "final_left": 0,
 		"fighters": [_fighter(rules, 0, -half, 1), _fighter(rules, 1, half, -1)],
 	}
 

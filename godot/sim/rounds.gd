@@ -141,7 +141,6 @@ static func _reset(state: Dictionary, rules: Dictionary, fresh: Callable, carry:
 	state.scene_by = [0, 0]
 	state.final_by = -1
 	state.final_left = 0
-	state.final_armed = 0
 	state.winner = NOBODY
 	state.phase = OPENING
 	state.phase_ticks = rules.combat.round_open_ticks
