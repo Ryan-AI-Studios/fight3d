@@ -43,6 +43,8 @@ const MOON_RADIUS: float = 4.6
 ## The winner's distance from the other, and the staff's belt and top.
 const REACH: float = 1.55
 const BELT: float = 0.55
+## Folded over the tip, the belt is about here above the feet.
+const HUNG: float = 0.42
 const TOP: float = 34.0
 ## How far the column of stone stands behind the winner's shoulder.
 const COLUMN: float = 0.42
@@ -86,7 +88,8 @@ static func staff(t: float, state: Dictionary, rules: Dictionary,
 		return [laid[0], tip, 0.03]
 	if t >= float(MOON) and t < float(GROUND):
 		var seat: Vector3 = _seat(t, spots)
-		return [seat + Vector3.DOWN * 16.0, seat + Vector3.DOWN * 0.05, 0.05]
+		return [seat + Vector3.DOWN * 16.0 - (spots.way as Vector3) * 7.0,
+				seat + Vector3.DOWN * 0.05, 0.05]
 	if t >= float(GROUND) and t < float(SHRUNK):
 		var at: Vector3 = _column_at(spots)
 		var shrunk: float = smoothstep(float(SHRINK), float(SHRUNK), t)
@@ -152,11 +155,13 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	if t >= float(LAUNCH):
 		# Folded over the tip and carried.
 		var tip: float = _climb(t, heights[other] * BELT)
-		at[other] = (spots.loser as Vector3) + Vector3.UP * (tip - heights[other] * BELT)
-		pose[other].merge({"lean": lerpf(0.25, 1.5, smoothstep(float(LAUNCH), float(LAUNCH) + 5.0, t)),
-				"legs": [Vector2(0.3, -0.5), Vector2(0.1, -0.35)]}, true)
+		var lift: float = smoothstep(float(LAUNCH), float(LAUNCH) + 5.0, t)
+		at[other] = (spots.loser as Vector3) \
+				+ Vector3.UP * (tip - heights[other] * lerpf(BELT, HUNG, lift))
+		pose[other].merge({"lean": lerpf(0.25, 2.1, lift),
+				"legs": [Vector2(-0.25, -0.2), Vector2(-0.45, -0.1)]}, true)
 		if t >= float(CLOUDS):
-			at[other] = _on_the_way(t) + Vector3.DOWN * heights[other] * BELT
+			at[other] = _on_the_way(t) + Vector3.DOWN * heights[other] * HUNG
 	if t >= float(MOON):
 		# Set down as a cat on a cushion.
 		at[other] = _seat(t, spots) + Vector3.DOWN * heights[other] * 0.14

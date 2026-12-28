@@ -1,6 +1,6 @@
 # Counts flashing around the Final Stroke as flash_match.gd does, or times its
 # frames and counts the shaders built during it. Not a suite. It needs a window:
-#   --resolution 768x432 ... -- normal  (or reduced, or low)
+#   --resolution 768x432 ... -- normal  (or reduced, low, moon, moonred)
 #   --resolution 1920x1080 ... -- perf
 extends SceneTree
 
@@ -27,7 +27,7 @@ func _initialize() -> void:
 
 func _run(args: PackedStringArray) -> void:
 	_mode = args[0] if not args.is_empty() else ""
-	if not _mode in ["normal", "reduced", "low", "perf"]:
+	if not _mode in ["normal", "reduced", "low", "perf", "moon", "moonred"]:
 		printerr("Usage: ... -- normal, reduced, low or perf")
 		quit(1)
 		return
@@ -52,8 +52,11 @@ func _run(args: PackedStringArray) -> void:
 
 
 func _case(label: String, winner: int, skip: int) -> void:
-	# The winner is Itsuki, who has the Stroke; the staff fighter is the one beaten.
-	_front.fighters.chosen.assign(["itsuki", "shihou"] if winner == 0 else ["shihou", "itsuki"])
+	# "moon" and "moonred" have the staff fighter win, and the swordsman beaten.
+	var pair: Array = ["shihou", "itsuki"] if _mode.begins_with("moon") else ["itsuki", "shihou"]
+	if winner == 1:
+		pair.reverse()
+	_front.fighters.chosen.assign(pair)
 	_front.start("two")
 	_game = _front.running
 	_game.set_physics_process(false)
@@ -67,7 +70,7 @@ func _case(label: String, winner: int, skip: int) -> void:
 		_game.hub_node.hub.handle(press)
 	while _game.effects.warming:
 		await process_frame
-	_game.effects.effects.set_reduced_flash(_mode == "reduced")
+	_game.effects.effects.set_reduced_flash(_mode in ["reduced", "moonred"])
 	if _mode == "low":
 		_game.effects.set_quality(0)
 	for i: int in 100:
@@ -84,7 +87,8 @@ func _case(label: String, winner: int, skip: int) -> void:
 	_times.clear()
 	_gpu.clear()
 	var built: int = _built()
-	Attacks.begin(state.fighters[winner], loser, "Straight Cut", true)
+	Attacks.begin(state.fighters[winner], loser,
+			_game.session.rules.fighters[state.fighters[winner].who].by_input["V"], true)
 	for i: int in 90:
 		await _tick(true)
 		if _game.session.state.phase == "finish":

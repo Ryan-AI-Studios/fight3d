@@ -1,4 +1,5 @@
 {
+  "final_scene_ticks": 300,
   "moves": [
     {"name": "Lazy Swing", "input": "H", "kind": "horizontal", "start": 16, "live": 3, "rest": 18, "height": "high", "reach_cm": 215, "cover": 70, "damage": 45, "on_block": -5, "on_hit": 5, "follow": ["Other Way"]},
     {"name": "Other Way", "input": "H H", "kind": "horizontal", "start": 15, "live": 4, "rest": 21, "height": "mid", "reach_cm": 215, "cover": 70, "damage": 50, "on_block": -8, "on_hit": 4},

@@ -46,7 +46,7 @@ void fragment() {
 	vec3 color = vec3(0.82, 0.81, 0.73) * (1.0 - 0.3 * seas - 0.22 * rim);
 	float there = 1.0 - smoothstep(0.985, 1.0, far);
 	// Someone sits up there, on its upper left.
-	float sitter = step(0.5, speck) * (1.0 - smoothstep(0.07, 0.09, length(p - vec2(-0.6, -0.86))));
+	float sitter = step(0.5, speck) * (1.0 - smoothstep(0.13, 0.17, length(p - vec2(-0.6, -0.86))));
 	ALBEDO = mix(color * white, vec3(0.03, 0.035, 0.06), sitter);
 	ALPHA = max(there, sitter) * amount;
 }
@@ -66,7 +66,7 @@ void fragment() {
 	vec2 p = (UV - 0.5) * vec2(2.0, 2.0);
 	float torn = (texture(noise, UV * vec2(1.3, 0.7) + seed).r - 0.5) * 0.9;
 	float body = 1.0 - smoothstep(0.55, 1.0, length(p * vec2(1.0, 2.6)) + torn);
-	float brush = smoothstep(0.3, 0.7, texture(noise, UV * vec2(0.6, 5.0) + seed).r);
+	float brush = smoothstep(0.3, 0.7, texture(noise, UV * vec2(0.8, 1.6) + seed).r);
 	// Faint: a dark one would blink as the camera runs past it.
 	ALBEDO = mix(vec3(0.2, 0.23, 0.34), vec3(0.11, 0.14, 0.24), brush);
 	ALPHA = body * amount * 0.55;
@@ -77,7 +77,7 @@ void fragment() {
 const PLACES: Array[Vector2] = [Vector2(1.6, -1.6), Vector2(-2.0, 0.4), Vector2(1.9, 1.7)]
 ## Ticks for the night to lift if the scene is skipped.
 const LIFT: float = 45.0
-const SMALL: float = 0.022
+const SMALL: float = 0.032
 
 var _sky := MeshInstance3D.new()
 var _moon: MeshInstance3D
@@ -190,7 +190,7 @@ func small_moon() -> MeshInstance3D:
 func _hang(camera: Camera3D, amount: float, white: float) -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size.max(Vector2.ONE)
 	var far: float = 40.0
-	_small.position = camera.project_position(size * Vector2(0.7, 0.2), far)
+	_small.position = camera.project_position(size * Vector2(0.8, 0.22), far)
 	_small.scale = Vector3.ONE * far * SMALL * 2.0
 	_small.visible = true
 	_tune(_small, "amount", amount * 0.85)
