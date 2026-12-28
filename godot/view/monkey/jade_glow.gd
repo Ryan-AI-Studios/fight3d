@@ -14,7 +14,8 @@ const FULL_BAR: float = 0.4
 const EASE: float = 1.0 / 3.0
 
 var paint: StandardMaterial3D = Shapes.material(DARK, 0.01)
-var _shown: float = 0.0
+## 0 dark to 1 as bright as in a move of Energy; a finished model takes it too.
+var level: float = 0.0
 var _lit: bool = false
 
 
@@ -26,8 +27,8 @@ func show(fighter: Dictionary, rules: Dictionary, seconds: float) -> void:
 	if not move.is_empty() and (int(move.energy) != 0 or int(move.ultimate) != 0):
 		wanted = 1.0
 	# The first look is what it is; after that it eases.
-	_shown = move_toward(_shown, wanted, seconds / EASE) if _lit else wanted
+	level = move_toward(level, wanted, seconds / EASE) if _lit else wanted
 	_lit = true
-	paint.albedo_color = DARK.lerp(LIT, _shown)
+	paint.albedo_color = DARK.lerp(LIT, level)
 	paint.emission = paint.albedo_color
-	paint.emission_energy_multiplier = MOVE * _shown
+	paint.emission_energy_multiplier = MOVE * level

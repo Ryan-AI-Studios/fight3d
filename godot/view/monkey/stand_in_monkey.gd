@@ -276,6 +276,7 @@ func joints() -> Dictionary:
 	out.free = _free
 	out.tail = _tail_shape
 	out.tuck = _tuck
+	out.jade = _jade.level
 	return out
 
 

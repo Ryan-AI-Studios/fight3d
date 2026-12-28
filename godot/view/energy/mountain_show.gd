@@ -8,6 +8,7 @@ const Scene := preload("res://view/energy/mountain_scene.gd")
 const Effects := preload("res://view/effects/effects.gd")
 const Peak := preload("res://view/energy/mountain_peak.gd")
 const Shapes := preload("res://view/shapes.gd")
+const LongStaff := preload("res://view/energy/long_staff.gd")
 const Flat := preload("res://view/energy/flat.gd")
 const Textures := preload("res://view/effects/textures.gd")
 
@@ -46,6 +47,8 @@ void fragment() {
 var _sky := MeshInstance3D.new()
 var _paint := ShaderMaterial.new()
 var _column: MeshInstance3D
+## His own staff growing, in place of the plain column where there is art.
+var _long: MeshInstance3D = LongStaff.make()
 var _column_paint: StandardMaterial3D = Shapes.material(WOOD)
 var _peak := Peak.new()
 var _ink: Array[MeshInstance3D] = []
@@ -69,6 +72,8 @@ func _init() -> void:
 	add_child(_sky)
 	_column = Shapes.cylinder(self, 1.0, 1.0, _column_paint, Vector3.ZERO)
 	add_child(_peak)
+	if _long != null:
+		add_child(_long)
 	_ink_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_ink_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ink_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -144,14 +149,19 @@ func _grow(t: float, spots: Dictionary) -> void:
 	# The column lets go of the peak before it falls.
 	var held: float = 1.0 - smoothstep(float(Scene.DROP) - 22.0, float(Scene.DROP) - 6.0, t)
 	var high: float = lerpf(TOP, HANGS, rise) - TOP
-	_column.visible = high > 0.02 and held > 0.0
 	var top: Vector3 = plant.lerp(foot, over)
 	top.y = TOP + high
 	var base := Vector3(plant.x, TOP - 0.05, plant.z)
 	var along: Vector3 = top - base
-	_column_paint.albedo_color = WOOD.lerp(ROCK, swell)
-	if _column.visible and along.length() > 0.02:
-		var radius: float = lerpf(0.03, 0.42, swell) * held
+	var shown: bool = high > 0.02 and held > 0.0 and along.length() > 0.02
+	var radius: float = lerpf(0.0225, 0.42, swell) * held
+	_column.visible = shown and _long == null
+	if _long != null:
+		_long.visible = false
+		if shown:
+			_long.span(base, top, radius, 0.5 * swell)
+	elif shown:
+		_column_paint.albedo_color = WOOD.lerp(ROCK, swell)
 		var up: Vector3 = along.normalized()
 		var side: Vector3 = up.cross(Vector3.BACK).normalized()
 		_column.transform = Transform3D(Basis(side * radius, up * along.length(),

@@ -8,6 +8,7 @@ const Flat := preload("res://view/energy/flat.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const Units := preload("res://view/units.gd")
+const LongStaff := preload("res://view/energy/long_staff.gd")
 
 ## Ticks a pebble takes from the palm onto the rules' line, the height of its
 ## arc and the distance the arc takes.
@@ -24,6 +25,8 @@ var _pillar := Node3D.new()
 var _shaft: MeshInstance3D
 var _cap: MeshInstance3D
 var _cracks: Array[MeshInstance3D] = []
+## His own staff for the pillar, or null without art; then the stone one draws.
+var _long: MeshInstance3D = LongStaff.make()
 var _motes := Flat.new()
 var _offset := Vector3.ZERO
 var _left := Vector3.ZERO
@@ -54,6 +57,8 @@ func _init() -> void:
 		_cracks.append(Shapes.box(_pillar, Vector3(0.24, 0.02, 0.02), jade, Vector3.ZERO))
 	add_child(_pillar)
 	_pillar.visible = false
+	if _long != null:
+		add_child(_long)
 
 
 ## show is the energy_show.gd that asks, for its beam's line and floor lane.
@@ -72,6 +77,8 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, show: Nod
 			else rules.fighters[fighter.who].moves[fighter.attack]
 	_motes.flush()
 	_pillar.visible = false
+	if _long != null:
+		_long.visible = false
 	var lane: Flat = show._lanes[i]
 	if move.is_empty() or move.kind != "beam":
 		lane.flush()
@@ -98,10 +105,13 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, show: Nod
 			* (1.0 - smoothstep(live + 6.0, live + 18.0, since))
 	if long <= 0.01:
 		return
-	_pillar.visible = true
 	var way: Vector3 = from[1]
-	_pillar.transform = Transform3D(Basis(way, Vector3.UP, way.cross(Vector3.UP)), from[0])
 	var radius: float = lerpf(0.03, half, thin)
+	if _long != null:
+		_long.span(from[0], from[0] + way * long, radius, 0.7)
+		return
+	_pillar.visible = true
+	_pillar.transform = Transform3D(Basis(way, Vector3.UP, way.cross(Vector3.UP)), from[0])
 	_shaft.scale = Vector3(radius * 0.9, long, radius * 0.9)
 	_shaft.position = Vector3(long * 0.5, 0.0, 0.0)
 	_cap.scale = Vector3(radius, 0.18, radius)
@@ -171,6 +181,8 @@ static func _of(state: Dictionary, who: int) -> Dictionary:
 func clear() -> void:
 	_pebble.visible = false
 	_pillar.visible = false
+	if _long != null:
+		_long.visible = false
 	_wisp.flush()
 	_motes.flush()
 	_thrown_at = -1

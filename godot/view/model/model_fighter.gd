@@ -28,6 +28,8 @@ var face: Face
 ## An expression to show in place of what the state calls for, or "".
 var face_wanted: String = ""
 var _lit: Array[ShaderMaterial] = []
+## The staff fighter's skin and staff, whose jade follows his bar.
+var _jade: Array[ShaderMaterial] = []
 var _sheath: MeshInstance3D
 var _size: float = 1.0
 var _outlines: Array[Array] = []
@@ -41,6 +43,8 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	_outlines = Team.dress(materials, color, number, tinted)
 	# The cloth, then the sword; null where a model has no such material.
 	_lit.assign([materials.get("Cloth"), materials.get("Weapon")])
+	_jade.assign([materials.get("Fur"), materials.get("Staff")].filter(
+			func(paint: Variant) -> bool: return paint != null))
 	_size = height / float(art.height)
 	_turns = art.get("scabbard", {}).get("turns_yxz", {})
 	# What this fighter's art asks for over the game's own settings.
@@ -116,6 +120,8 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.apply(joints, -position.y)
 	_joints = joints
+	for paint: ShaderMaterial in _jade:
+		paint.set_shader_parameter("energy", float(joints.get("jade", 0.0)))
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)
 	if staff != null:
