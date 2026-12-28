@@ -19,6 +19,8 @@ func _run() -> void:
 	var names: PackedStringArray = DirAccess.get_files_at(FOLDER)
 	names.sort()
 	var suites: int = 0
+	# [milliseconds, file name] for each suite run.
+	var took: Array = []
 	for file_name: String in names:
 		if not file_name.ends_with("_suite.gd"):
 			continue
@@ -34,9 +36,14 @@ func _run() -> void:
 			continue
 		var before: int = t.checks
 		var suite: RefCounted = script.new()
+		var from: int = Time.get_ticks_msec()
 		await suite.call("run", t)
+		took.append([Time.get_ticks_msec() - from, file_name])
 		t.ok(t.checks > before, "suite made no checks")
 	t.suite = "runner"
 	t.ok(suites > 0, "no suites found")
+	took.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for entry: Array in took.slice(0, 5):
+		print("Slow suite: %.0f s %s" % [entry[0] / 1000.0, entry[1]])
 	print("Checks: %d, failures: %d" % [t.checks, t.failures])
 	quit(1 if t.failures > 0 else 0)

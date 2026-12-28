@@ -3,6 +3,7 @@
 extends RefCounted
 
 const MatchSounds := preload("res://view/sound/match_sounds.gd")
+const EnergySounds := preload("res://view/sound/energy_sounds.gd")
 const Kit := preload("res://tests/energy_kit.gd")
 const Check := preload("res://tests/check.gd")
 
@@ -76,7 +77,7 @@ func _hit_out(t: Check, s: Kit, sounds: MatchSounds) -> void:
 func _handed_on(t: Check) -> void:
 	var s := Kit.new()
 	s.start(40000, 300, 300)
-	var energy := MatchSounds.new()._energy
+	var energy := EnergySounds.new()
 	s.k.state.fighters[0].attack = "Horizon"
 	s.k.state.fighters[0].attack_tick = 3
 	energy.stops(s.k.state, s.k.rules)

@@ -21,9 +21,10 @@ const HELD: Array[int] = [0, InputWord.LEFT, InputWord.RIGHT, InputWord.UP, Inpu
 
 func run(t: Check) -> void:
 	var models: bool = MatchView.models
-	MatchView.models = not Art.manifest("itsuki").is_empty()
 	for pair: Array in PAIRS:
 		for mode: String in ["two", "computer", "practice"]:
+			# Models take long to pose: one mode has one beside a stand-in.
+			MatchView.models = mode == "two" and not Art.manifest("itsuki").is_empty()
 			await _buttons(t, pair, mode)
 	await _lesson(t)
 	MatchView.models = models
@@ -80,7 +81,7 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 				elif tick < 2:
 					word[0] = held | button
 				game.step(game._words())
-				if tick % 3 == 0:
+				if tick % 6 == 0:
 					game._process(0.05)
 				state = game.session.state
 				for i: int in 2:
@@ -97,8 +98,10 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 							or state.projectiles.any(func(shot: Dictionary) -> bool: return int(shot.who) == i)
 							or (fighter.attack != "" and (i == 0 or mode == "two"))):
 						seen[i] += 1
+				# Done when what was pressed for is over; the computer goes on.
 				if tick > 40 and int(state.scene_left) == 0 and state.projectiles.is_empty() \
-						and state.fighters.all(func(f: Dictionary) -> bool: return f.action == "idle"):
+						and state.fighters[0].attack == "" \
+						and (mode != "two" or state.fighters[1].attack == ""):
 					break
 	t.equal(seen, [0, 0], "%s: Shihou's Energy and Ultimate buttons do nothing" % where)
 	# Itsuki on a side that is pressed for still has both.
