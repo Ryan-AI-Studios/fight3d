@@ -17,6 +17,7 @@ var _scene: Node
 var _camera: Camera3D
 var _folder: String
 var _failures: int = 0
+var _size: Vector2i = SIZE
 
 
 func _initialize() -> void:
@@ -36,6 +37,10 @@ func _reset(apart: float) -> void:
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	root.add_child(_scene)
 	_scene.set_physics_process(false)
+	# Nothing written over the pictures.
+	for child: Node in _scene.get_children():
+		if child is CanvasLayer:
+			(child as CanvasLayer).visible = false
 	var half: int = roundi(apart * 5000.0)
 	_scene.session.state.fighters[0].x = -half
 	_scene.session.state.fighters[1].x = half
@@ -66,18 +71,18 @@ func _take(from: Vector3) -> Image:
 	var image: Image = root.get_texture().get_image()
 	var centre := Vector2i(root.get_camera_3d().unproject_position(at)
 			* Vector2(image.get_size()) / root.get_visible_rect().size)
-	var piece := Image.create(SIZE.x, SIZE.y, false, image.get_format())
-	piece.blit_rect(image, Rect2i(centre - SIZE / 2, SIZE), Vector2i.ZERO)
+	var piece := Image.create(_size.x, _size.y, false, image.get_format())
+	piece.blit_rect(image, Rect2i(centre - _size / 2, _size), Vector2i.ZERO)
 	return piece
 
 
 func _save(name: String, pieces: Array, columns: int) -> void:
 	var rows: int = ceili(float(pieces.size()) / columns)
-	var sheet := Image.create(SIZE.x * columns, SIZE.y * rows, false, pieces[0].get_format())
+	var sheet := Image.create(_size.x * columns, _size.y * rows, false, pieces[0].get_format())
 	for i: int in pieces.size():
-		var at := Vector2i(i % columns, floori(float(i) / columns)) * SIZE
-		sheet.blit_rect(pieces[i], Rect2i(Vector2i.ZERO, SIZE), at)
-		sheet.fill_rect(Rect2i(at, Vector2i(2, SIZE.y)), Color.WHITE)
+		var at := Vector2i(i % columns, floori(float(i) / columns)) * _size
+		sheet.blit_rect(pieces[i], Rect2i(Vector2i.ZERO, _size), at)
+		sheet.fill_rect(Rect2i(at, Vector2i(2, _size.y)), Color.WHITE)
 	var error: Error = sheet.save_png(_folder.path_join(name + ".png"))
 	_failures += int(error != OK)
 	print("saved %s: %s" % [name, error_string(error)])
@@ -166,5 +171,22 @@ func _run() -> void:
 	await _whole("Flying Knee", [], U | K)
 	await _whole("Slide", [[R, 24]], R | K, 7.0)
 	await _whole("Air Kick", [[G | U, 1], [G, 6]], K)
+	# Each attack from the air at the top of a jump, the opponent in frame.
+	_size = Vector2i(760, 560)
+	var aimed: Array = []
+	for case: Array in [["Air Kick", K], ["Air Cut", InputWord.HORIZONTAL],
+			["Air Drop", InputWord.VERTICAL]]:
+		await _reset(1.2)
+		_play(G | U)
+		_play(G, 8)
+		_play(case[1])
+		var move: Dictionary = _scene.session.rules.fighters[0].moves[case[0]]
+		var last: int = int(move.start) + int(move.live) - 1
+		while _scene.session.state.fighters[0].attack == case[0] \
+				and int(_scene.session.state.fighters[0].attack_tick) < last:
+			_play(0)
+		_failures += int(_scene.session.state.fighters[0].attack != case[0])
+		aimed.append(await _take(Vector3.ZERO))
+	await _save("aimed-from-the-air", aimed, 3)
 	print("Shot failures: %d" % _failures)
 	quit(1 if _failures > 0 else 0)

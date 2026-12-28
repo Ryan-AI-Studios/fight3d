@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
+const Units := preload("res://view/units.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 const InputWord := preload("res://sim/input_word.gd")
@@ -36,7 +37,42 @@ func run(t: Check) -> void:
 	_view.build(k.rules)
 	for name: String in KICKS:
 		_smooth(t, name)
+	_aimed_in_a_match(t)
 	_view.free()
+
+
+# Drawn by the match's own view: a kick from the air points at an opponent who
+# is close, and less steeply at one who is far.
+func _aimed_in_a_match(t: Check) -> void:
+	var near: float = _air_kick_foot(1.2)
+	var far: float = _air_kick_foot(6.0)
+	var head: float = float(k.rules.fighters[1].height) / Units.METER
+	print("Air Kick in a match: foot at %.2f m from 1.2 m away, %.2f m from 6 m" % [near, far])
+	t.ok(near < head - 0.1, "close by, the foot comes below the head, %.2f m" % near)
+	t.ok(far > near + 0.1, "farther off the leg points less steeply, %.2f m" % far)
+
+
+# Jumps at an opponent this far off, kicks, and returns the foot's height in the
+# world on the first tick that hits.
+func _air_kick_foot(apart: float) -> float:
+	k.reset()
+	k.place(0, roundi(-apart * 5000.0), 0)
+	k.place(1, roundi(apart * 5000.0), 0)
+	k.state.tick = 1000 * _starts
+	_starts += 1
+	_view.observe(k.state)
+	k.hold(Kit.G | Kit.U)
+	k.hold(Kit.G, 0, 8)
+	var older: Dictionary = k.state.duplicate(true)
+	k.hold(K)
+	var start: int = k.rules.fighters[0].moves["Air Kick"].start
+	while k.fighter(0).attack == "Air Kick" and int(k.fighter(0).attack_tick) < start:
+		older = k.state.duplicate(true)
+		k.hold(0)
+	_view.observe(k.state)
+	_view.draw_between(older, k.state, 1.0)
+	var body: Node3D = _view._bodies[0]
+	return (body.transform * body.ankle(1)).y
 
 
 # Player 1's joints, from its own spot on the floor.

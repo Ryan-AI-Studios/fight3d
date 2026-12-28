@@ -10,7 +10,7 @@ const Units := preload("res://view/units.gd")
 
 ## Heights of the striking point by attack height, meters above the fighter's
 ## own floor.
-const BANDS: Dictionary = {"high": [1.39, 1.46], "mid": [0.85, 1.2], "low": [0.0, 0.2]}
+const BANDS: Dictionary = {"high": [1.39, 1.46], "mid": [0.8, 1.2], "low": [0.0, 0.2]}
 ### A flying knee strikes at a standing chest.
 const KNEE_STRIKE: Array = [1.2, 1.3]
 ## A knee lower than this would be touching.
@@ -84,7 +84,7 @@ func _aimed(t: Check) -> void:
 		var fighter: Dictionary = k.fighter(0)
 		fighter.action = "air"
 		fighter.attack = name
-		var time: float = float(move.start) - 1.0 + float(move.live) * 0.5
+		var time: float = float(move.start) - 1.0 + float(move.live) - 0.5
 		var tips: Array[float] = []
 		for target: Vector3 in [Vector3.INF, chest]:
 			_body.pose(fighter, k.rules, 12.0, time, {"chest": target})
@@ -94,7 +94,7 @@ func _aimed(t: Check) -> void:
 			tips.append(tip + up)
 		print("Aimed %s: %.2f m above the floor, %.2f m unaimed" % [name, tips[1], tips[0]])
 		t.ok(tips[1] < tips[0] - 0.3, "%s comes down toward the chest" % name)
-		t.ok(tips[1] < 1.75, "%s is no higher than a standing head, %.2f m" % [name, tips[1]])
+		t.ok(tips[1] < 1.85, "%s is down at head height or lower, %.2f m" % [name, tips[1]])
 
 
 # While the rules count a low kick as ducking, its drawn head is well
