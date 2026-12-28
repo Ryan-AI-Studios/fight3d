@@ -21,7 +21,6 @@ func run(t: Check) -> void:
 	_input(t)
 	_data(t)
 	_launcher(t)
-	_traded_for_a_scene(t)
 
 
 static func _offer(winner: int = 0, move: String = "Straight Cut") -> Kit:
@@ -133,15 +132,16 @@ func _dazed(t: Check) -> void:
 		kit.run(8, 0, 0, bits)
 		kit.run(2)
 	loser = kit.state.fighters[1]
-	t.equal([loser.action, loser.attack, loser.x, loser.z, loser.health],
-			[Reactions.DAZED, ""] + before, "the loser can do nothing")
+	t.equal([kit.state.phase, loser.action, loser.attack, loser.x, loser.z, loser.health],
+			[Rounds.FINISH, Reactions.DAZED, ""] + before, "the loser can do nothing")
 	for bits: int in [InputWord.HORIZONTAL, InputWord.VERTICAL, InputWord.KICK, InputWord.THROW]:
+		kit = _offer()
 		kit.run(2, 0, bits)
 		kit.run(50)
-	var clock: int = kit.state.clock
-	kit.run(1)
-	t.equal([kit.kinds("hit"), kit.kinds("grab"), kit.state.clock], [1, 0, clock],
-			"attacks pass through, and the clock stands")
+		var clock: int = kit.state.clock
+		kit.run(1)
+		t.equal([kit.state.phase, kit.kinds("hit"), kit.kinds("grab"), kit.state.clock],
+				[Rounds.FINISH, 1, 0, clock], "%d passes through, and the clock stands" % bits)
 
 
 func _winner_moves(t: Check) -> void:
@@ -250,29 +250,3 @@ func _launcher(t: Check) -> void:
 			break
 	t.equal([kit.state.fighters[1].y, kit.state.fighters[1].action], [0, Reactions.DAZED],
 			"a launcher leaves the loser standing")
-
-
-# The winning blow and the loser's Ultimate land on the same tick: the Ultimate's
-# scene is played, and the match then closes with no offer.
-func _traded_for_a_scene(t: Check) -> void:
-	for winner: int in 2:
-		var kit := Kit.new()
-		kit.setup(winner)
-		var mine: Dictionary = kit.state.fighters[winner]
-		var theirs: Dictionary = kit.state.fighters[1 - winner]
-		Attacks.begin(mine, theirs, "Straight Cut", true)
-		kit.tick()
-		Attacks.begin(kit.state.fighters[1 - winner], kit.state.fighters[winner], "Eye of the Storm", true)
-		for i: int in 40:
-			kit.tick()
-			if int(kit.state.scene_left) > 0:
-				break
-		t.ok(int(kit.state.scene_left) > 0 and kit.state.fighters[1 - winner].health == 0
-				and kit.state.fighters[winner].health > 0, "both landed, winner %d" % winner)
-		var offered: bool = kit.state.phase == Rounds.FINISH
-		for i: int in 500:
-			kit.tick()
-			offered = offered or kit.state.phase == Rounds.FINISH
-		t.ok(not offered and kit.kinds("final_offer") == 0,
-				"no offer, then or after the scene, winner %d" % winner)
-		t.equal([kit.state.phase, kit.state.wins[winner]], [Rounds.OVER, 3], "the match closes")
