@@ -7,11 +7,13 @@ const Retarget := preload("res://view/model/retarget.gd")
 const Weapon := preload("res://view/model/weapon.gd")
 const Helpers := preload("res://view/model/helpers.gd")
 const Scabbard := preload("res://view/model/scabbard.gd")
+const Cloth := preload("res://view/model/cloth.gd")
 
 var rig: Rig
 var retarget: Retarget
 var weapon: Weapon
 var skeleton: Skeleton3D
+var cloth: Cloth
 var _size: float = 1.0
 var _turns: Dictionary = {}
 
@@ -37,6 +39,7 @@ func build(art: Dictionary, height: float) -> void:
 			for mesh: MeshInstance3D in meshes:
 				_move(mesh, found, skeleton)
 			scene.free()
+	cloth = Cloth.new(skeleton)
 	rig = Rig.new(skeleton, _size)
 	var fingers: Dictionary = {}
 	for bone: String in art.fingers:
@@ -63,6 +66,11 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary) -> void:
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)
 	weapon.lie(retarget.grip, retarget.point, retarget.edge)
+
+
+# After the frame's pose is set.
+func _process(delta: float) -> void:
+	cloth.update(delta, 0.0)
 
 
 static func _mesh_of(art: Dictionary, file: String) -> Mesh:

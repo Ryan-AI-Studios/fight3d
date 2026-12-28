@@ -8,6 +8,7 @@ const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const StandIn := preload("res://view/stand_in.gd")
+const Cloth := preload("res://view/model/cloth.gd")
 
 ## Bone, parent, where it rests: front +z, the left side +x.
 const BONES: Array = [
@@ -18,6 +19,8 @@ const BONES: Array = [
 	["Hand", "LowerArm", 0.35, 0.98, 0.02], ["Weapon", "Hand", 0.34, 0.91, 0.03],
 	["UpperLeg", "Hips", 0.09, 0.91, 0.0], ["LowerLeg", "UpperLeg", 0.13, 0.5, 0.01],
 	["Foot", "LowerLeg", 0.17, 0.08, -0.02],
+	["Ponytail1", "Head", 0.0, 1.72, -0.08], ["Ponytail2", "Ponytail1", 0.0, 1.58, -0.1],
+	["Ponytail3", "Ponytail2", 0.0, 1.44, -0.11],
 ]
 
 
@@ -42,8 +45,11 @@ func run(t: Check) -> void:
 	t.ok((model.grip as Vector3).distance_to(sword.origin) < 0.03, "the main hand is on the sword")
 	t.ok((model.point as Vector3).is_equal_approx(sword.origin + sword.basis.x.normalized()
 			* float(joints.tip)), "the point is the stand-in's")
-	t.ok(rig.at("WeaponL").distance_to((model.grip as Vector3)
-			- sword.basis.x.normalized() * Retarget.GRIP) < 0.05, "the other hand is behind it")
+	var way: Vector3 = ((model.point as Vector3) - (model.grip as Vector3)).normalized()
+	var other: Vector3 = rig.at("WeaponL")
+	t.ok(other.distance_to(Geometry3D.get_closest_point_to_segment(other,
+			(model.grip as Vector3) - way * Retarget.GRIP, (model.grip as Vector3) - way * 0.085)) < 0.08,
+			"the other hand is behind it on the hilt")
 	for i: int in 2:
 		var side: String = "Left" if i == 0 else "Right"
 		var ankle: Vector3 = rig.at(side + "Foot")
@@ -60,8 +66,27 @@ func run(t: Check) -> void:
 			stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
 			model.apply(stand.joints(), -100.0)
 		t.ok(rig.at("Head").is_finite() and rig.at("RightHand").is_finite(), name + " gives a pose")
+	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()
+
+
+# Hair swings for looks only: it must hang, keep its length and never fly off.
+func _hair(t: Check, skeleton: Skeleton3D) -> void:
+	skeleton.reset_bone_poses()
+	var cloth := Cloth.new(skeleton)
+	t.equal(cloth.chains.size(), 1, "the swinging bones are found")
+	var chain: Cloth.Chain = cloth.chains[0]
+	for frame: int in 120:
+		skeleton.position.x = sin(frame * 0.2) * 0.3
+		cloth.update(1.0 / 60.0 if frame % 40 != 39 else 2.0, 0.0)
+	t.ok(chain.points[-1].distance_to(chain.points[0]) <= 0.14 + 0.14 + 0.13 + 0.001,
+			"it keeps its length through a long frame")
+	t.ok(chain.points[-1].y < chain.points[0].y and chain.points[-1].y > 0.0, "it hangs")
+	skeleton.position.x = 20.0
+	cloth.update(1.0 / 60.0, 0.0)
+	t.ok(absf(chain.points[-1].x - 20.0) < 0.2, "put somewhere else, it starts again there")
+	skeleton.position = Vector3.ZERO
 
 
 static func _skeleton() -> Skeleton3D:

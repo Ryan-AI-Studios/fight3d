@@ -1,0 +1,212 @@
+# Swings the cloth and hair bones, for looks only: a point per bone that keeps
+# its speed, falls, is drawn toward its modelled place and stays out of the body.
+extends RefCounted
+
+const STEP: float = 1.0 / 60.0
+## A frame counts for no more than this, so a stall never flings anything.
+const LONGEST: float = 0.05
+## A root that moves further than this between frames was put there.
+const JUMP: float = 0.5
+const KEPT: float = 0.9
+const GRAVITY := Vector3(0.0, -9.8, 0.0)
+const FLOOR: float = 0.03
+## A trouser's third bone turns with the shin up to this far.
+const KNEE_FOLLOW: float = 1.396
+## Kind, bones, stiffness, radius, length past the last bone, what it stays out of,
+## and the share of the fighter's travel it is carried along with. Trousers cover
+## legs that have no model of their own, so they hardly trail.
+const KINDS: Array = [
+	["HakamaFront", 3, 0.2, 0.056, 0.2, "leg", 0.97], ["HakamaBack", 3, 0.16, 0.04, 0.2, "leg", 0.93],
+	["HakamaSide", 3, 0.16, 0.04, 0.2, "leg", 0.93], ["HakamaInner", 3, 0.2, 0.018, 0.2, "leg", 0.97],
+	["CoatBack", 4, 0.045, 0.035, 0.14, "coat", 0.75], ["CoatOuter", 4, 0.045, 0.035, 0.18, "coat", 0.75],
+	["CoatSide", 3, 0.045, 0.035, 0.28, "coat", 0.75], ["CoatDrape", 3, 0.045, 0.035, 0.09, "body", 0.75],
+	["Ponytail", 5, 0.02, 0.012, 0.13, "head", 0.7], ["FrontLock", 3, 0.12, 0.0, 0.04, "", 0.9],
+	["Cord", 2, 0.02, 0.012, 0.09, "hips", 0.8],
+]
+## Name, the bones it runs between (or a bone and a way from it), how thick.
+const LIMBS: Dictionary = {
+	"thighL": ["LeftUpperLeg", "LeftLowerLeg", 0.07], "thighR": ["RightUpperLeg", "RightLowerLeg", 0.07],
+	"shinL": ["LeftLowerLeg", "LeftFoot", 0.05], "shinR": ["RightLowerLeg", "RightFoot", 0.05],
+	"footL": ["LeftFoot", "LeftToes", 0.05], "footR": ["RightFoot", "RightToes", 0.05],
+	"belly": ["Hips", "Chest", 0.11], "chest": ["Chest", "Neck", 0.12], "head": ["Neck", "Head", 0.1],
+}
+
+
+class Chain:
+	var bones: Array[int] = []
+	var parent: int
+	## Each bone to the next, as modelled; the last to the added end.
+	var seg: Array[Vector3] = []
+	var points: Array[Vector3] = []
+	var past: Array[Vector3] = []
+	var stiffness: float
+	var carried: float
+	var knee: int = -1
+	## [limb name, per point how near it may come]
+	var limbs: Array = []
+
+
+var skeleton: Skeleton3D
+var chains: Array[Chain] = []
+var _owed: float = 0.0
+var _placed: bool = false
+var _root: Vector3
+var _capsules: Dictionary = {}
+
+
+func _init(found: Skeleton3D) -> void:
+	skeleton = found
+	for kind: Array in KINDS:
+		for side: String in ["", "Left", "Right"]:
+			_add(side, kind)
+
+
+func _add(side: String, kind: Array) -> void:
+	var chain := Chain.new()
+	for k: int in int(kind[1]):
+		var bone: int = skeleton.find_bone("%s%s%d" % [side, kind[0], k + 1])
+		if bone >= 0:
+			chain.bones.append(bone)
+	if chain.bones.size() < 2:
+		return
+	chain.parent = skeleton.get_bone_parent(chain.bones[0])
+	for k: int in chain.bones.size() - 1:
+		chain.seg.append(_rest(chain.bones[k + 1]) - _rest(chain.bones[k]))
+	chain.seg.append(chain.seg.back().normalized() * float(kind[4]))
+	chain.stiffness = kind[2]
+	chain.carried = kind[6]
+	if (kind[0] as String).begins_with("Hakama"):
+		chain.knee = skeleton.find_bone(side + "LowerLeg")
+	var names: Array = []
+	var own: String = side.left(1)
+	match String(kind[5]):
+		"leg":
+			names = ["thigh" + own, "shin" + own, "foot" + own]
+		"coat":
+			names = ["thighL", "thighR", "shinL", "shinR", "belly", "chest"]
+		"body":
+			names = ["belly", "chest"]
+		"head":
+			names = ["head", "chest", "belly"]
+		"hips":
+			names = ["belly", "thighL", "thighR"]
+	for limb: String in names:
+		var ends: Array = LIMBS[limb]
+		var a: int = skeleton.find_bone(ends[0])
+		var b: int = skeleton.find_bone(ends[1])
+		if a < 0 or b < 0:
+			continue
+		# Never pushed further out than it was modelled.
+		var near: Array[float] = []
+		var at: Vector3 = _rest(chain.bones[0])
+		for seg: Vector3 in chain.seg:
+			at += seg
+			var closest: Vector3 = Geometry3D.get_closest_point_to_segment(at, _rest(a), _rest(b))
+			near.append(minf(float(ends[2]) + float(kind[3]), at.distance_to(closest)))
+		chain.limbs.append([limb, near])
+	chains.append(chain)
+
+
+func _rest(bone: int) -> Vector3:
+	return skeleton.get_bone_global_rest(bone).origin
+
+
+## Forgets all movement: the cloth starts again as modelled.
+func reset() -> void:
+	_placed = false
+
+
+## floor_y is the floor's height in the world.
+func update(delta: float, floor_y: float) -> void:
+	var to_world: Transform3D = skeleton.global_transform
+	var root: Vector3 = to_world * skeleton.get_bone_global_pose(maxi(skeleton.find_bone("Hips"), 0)).origin
+	var travel: Vector3 = root - _root
+	if not _placed or travel.length() > JUMP:
+		_place(to_world)
+		_placed = true
+		_owed = 0.0
+		travel = Vector3.ZERO
+	_root = root
+	for chain: Chain in chains:
+		for k: int in range(1, chain.points.size()):
+			chain.points[k] += travel * chain.carried
+			chain.past[k] += travel * chain.carried
+	_owed = minf(_owed + delta, LONGEST)
+	_capsules.clear()
+	for limb: String in LIMBS:
+		var a: int = skeleton.find_bone(LIMBS[limb][0])
+		var b: int = skeleton.find_bone(LIMBS[limb][1])
+		if a >= 0 and b >= 0:
+			_capsules[limb] = [to_world * skeleton.get_bone_global_pose(a).origin,
+					to_world * skeleton.get_bone_global_pose(b).origin]
+	while _owed >= STEP - 0.0001:
+		_owed -= STEP
+		for chain: Chain in chains:
+			_move(chain, to_world, floor_y)
+	for chain: Chain in chains:
+		_turn(chain, to_world)
+
+
+func _basis(chain: Chain, to_world: Transform3D) -> Basis:
+	return (to_world.basis * skeleton.get_bone_global_pose(chain.parent).basis
+			* skeleton.get_bone_global_rest(chain.parent).basis.inverse()).orthonormalized()
+
+
+# The turn a trouser's lower bones take from the knee.
+func _fold(chain: Chain) -> Basis:
+	var turn: Quaternion = skeleton.get_bone_pose_rotation(chain.knee).normalized()
+	var angle: float = turn.get_angle()
+	if angle > PI:
+		angle = TAU - angle
+	return Basis(Quaternion.IDENTITY.slerp(turn, minf(1.0, KNEE_FOLLOW / maxf(angle, 0.001))))
+
+
+func _place(to_world: Transform3D) -> void:
+	for chain: Chain in chains:
+		var basis: Basis = _basis(chain, to_world)
+		var at: Vector3 = to_world * skeleton.get_bone_global_pose(chain.bones[0]).origin
+		chain.points = [at]
+		for k: int in chain.seg.size():
+			at += basis * chain.seg[k] * to_world.basis.get_scale().x
+			chain.points.append(at)
+		chain.past = chain.points.duplicate()
+
+
+func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
+	var basis: Basis = _basis(chain, to_world)
+	var scale: float = to_world.basis.get_scale().x
+	var folded: Basis = basis * _fold(chain) if chain.knee >= 0 else basis
+	chain.points[0] = to_world * skeleton.get_bone_global_pose(chain.bones[0]).origin
+	for k: int in chain.seg.size():
+		var from: Vector3 = chain.points[k]
+		var now: Vector3 = chain.points[k + 1]
+		var next: Vector3 = now + (now - chain.past[k + 1]) * KEPT + GRAVITY * STEP * STEP
+		chain.past[k + 1] = now
+		var way: Vector3 = (folded if k >= 2 else basis) * chain.seg[k] * scale
+		next = next.lerp(from + way, chain.stiffness)
+		var length: float = way.length()
+		next = from + (next - from).normalized() * length
+		for limb: Array in chain.limbs:
+			var ends: Array = _capsules.get(limb[0], [])
+			if ends.is_empty():
+				continue
+			var closest: Vector3 = Geometry3D.get_closest_point_to_segment(next, ends[0], ends[1])
+			var apart: float = next.distance_to(closest)
+			var least: float = limb[1][k] * scale
+			if apart < least and apart > 0.0001:
+				next = closest + (next - closest) * (least / apart)
+		next.y = maxf(next.y, floor_y + FLOOR)
+		chain.points[k + 1] = next
+
+
+func _turn(chain: Chain, to_world: Transform3D) -> void:
+	var basis: Basis = _basis(chain, to_world)
+	for k: int in chain.bones.size():
+		var from: Vector3 = (basis * chain.seg[k]).normalized()
+		var to: Vector3 = (chain.points[k + 1] - chain.points[k]).normalized()
+		var turned: Basis = basis
+		if from.is_normalized() and to.is_normalized() and from.dot(to) > -0.999:
+			turned = Basis(Quaternion(from, to)) * basis
+		skeleton.set_bone_pose_rotation(chain.bones[k],
+				(basis.inverse() * turned).orthonormalized().get_rotation_quaternion())
+		basis = turned
