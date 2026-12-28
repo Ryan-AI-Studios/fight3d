@@ -23,6 +23,10 @@ const CLEAR: float = 24.0
 const DIM: float = 0.45
 ## How much of the paper's white reduced flash keeps.
 const CALM_WHITE: float = 0.55
+## The scene calms the court from its first tick, or his walk over it counts as
+## flashes: over how many ticks, and how far, all the way with reduced flash.
+const CALM_IN: float = 20.0
+const CALM: float = 0.75
 const TAPE := Vector2(16.0, 9.0)
 const WARM_FRAMES: int = 6
 
@@ -43,6 +47,7 @@ var _closing_from: int = -1
 var _dusted: bool = false
 var _backed: bool = false
 var _warming: bool = false
+var _floor_calm: float = 0.0
 
 
 func _init() -> void:
@@ -82,6 +87,7 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 		_dusted = false
 		_backed = false
 	_values = {"dim": 0.0, "cut": 0.0, "open": 0.0, "spread": 0.0, "cover": 0.0, "frozen": 0.0}
+	_floor_calm = 0.0
 	_backdrop.visible = false
 	ring.visible = false
 	if after.became == After.OFFERED:
@@ -116,6 +122,11 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 		_material.set_shader_parameter(name, _values[name])
 
 
+## How far the court is brought back to bare stone, 0 to 1.
+func floor_calm() -> float:
+	return _floor_calm
+
+
 ## A value the picture was last drawn with.
 func shown(name: String) -> float:
 	return float(_values.get(name, 0.0))
@@ -148,6 +159,8 @@ func _offer(view: Node3D, state: Dictionary, dimmed: float, fade: float) -> void
 
 
 func _scene(view: Node3D, state: Dictionary, t: float) -> void:
+	var far: float = 1.0 if effects != null and effects.reduced_flash else CALM
+	_floor_calm = smoothstep(0.0, CALM_IN, t) * far
 	_values.cut = smoothstep(float(Scene.CUT_FROM) + 6.0, float(Scene.CUT_TO), t) * 1.02
 	if t < float(Scene.TURN):
 		_values.open = smoothstep(float(Scene.TEAR), float(Scene.INK), t)
@@ -168,6 +181,8 @@ func _scene(view: Node3D, state: Dictionary, t: float) -> void:
 		model.get("cloth").call("reset")
 	_backdrop.basis = Basis.looking_at(-side, Vector3.UP)
 	_backdrop.visible = true
+	# Under the torn paper the floor is bare in either mode.
+	_floor_calm = 1.0
 
 
 func _keep_picture() -> void:

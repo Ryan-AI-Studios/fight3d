@@ -81,10 +81,14 @@ func _dress(i: int, name: String, height: float) -> void:
 	_named.append(name)
 	# Only these have models the game can drive yet.
 	var art: Dictionary = Art.manifest(name) if models and MODELLED.has(name) else {}
+	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):
+		if art.is_empty():
+			# A stand-in is lit as a finished model is, or its far side goes black.
+			(shape as GeometryInstance3D).set_layer_mask_value(Arena.MODEL_LAYER, true)
+		else:
+			(shape as GeometryInstance3D).visible = false
 	if art.is_empty():
 		return
-	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):
-		(shape as GeometryInstance3D).visible = false
 	_models[i] = ModelFighter.new()
 	add_child(_models[i])
 	# The second of two alike wears a lighter cloth.
@@ -186,12 +190,14 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			elif final.after.at_ease(i):
 				_models[i].sheathe(1.0)
 		debug.call("show_fighter", i, points[i], yaw, to)
+		arena.back.ground(i, _bodies[i].transform, _bodies[i].call("joints"))
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	var room := Vector3.UP * _loft(float(older.tick) + blend)
 	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU)
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)
+	arena.hush(final.floor_calm())
 
 
 # How much higher to frame, going there a little each tick: knocked off, he
