@@ -1,0 +1,160 @@
+# Reads a fighter's moves and turns the written advantage, centimeters and
+# degrees into the ticks and units the simulation uses. Runs outside sim.
+extends RefCounted
+
+const JsonInts := preload("res://data/json_ints.gd")
+const Fx := preload("res://sim/fx.gd")
+
+const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind": TYPE_STRING,
+	"start": TYPE_INT, "live": TYPE_INT, "rest": TYPE_INT, "height": TYPE_STRING,
+	"reach_cm": TYPE_INT, "cover": TYPE_INT, "damage": TYPE_INT, "on_block": TYPE_INT,
+	"on_hit": TYPE_NIL} # TYPE_NIL: a number of ticks, or one of the words
+const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT}
+
+const KINDS: Array[String] = ["horizontal", "vertical", "kick"]
+const HEIGHTS: Array[String] = ["high", "mid", "low"]
+const WORDS: Array[String] = ["knockdown", "launch", "push_back", "runs_past"]
+## In the order of the input word's button bits.
+const BUTTONS: Array[String] = ["H", "V", "K"]
+const DIRECTIONS: Array[String] = ["toward", "away", "up", "down", "run", "air"]
+## A push or a run past is worth this much advantage.
+const PUSH_ADVANTAGE: int = 4
+
+
+## Returns {"moves": {name: move}, "by_input": {input: name}, "easy_combo": [...],
+## "error": ""}. combat is the loaded combat.json.
+static func load_file(path: String, combat: Dictionary) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return _refuse(path + ": file not found")
+	return read_text(FileAccess.get_file_as_string(path), path, combat)
+
+
+static func read_text(text: String, label: String, combat: Dictionary) -> Dictionary:
+	var parsed: Dictionary = JsonInts.parse(text, label)
+	if parsed.error != "":
+		return _refuse(parsed.error)
+	var data: Variant = parsed.value
+	if typeof(data) != TYPE_DICTIONARY or data.size() != 2 \
+			or typeof(data.get("moves")) != TYPE_ARRAY or typeof(data.get("easy_combo")) != TYPE_ARRAY:
+		return _refuse(label + ": expected exactly the lists moves and easy_combo")
+	var moves: Dictionary = {}
+	var by_input: Dictionary = {}
+	var inputs: Dictionary = {}
+	for entry: Variant in data.moves:
+		var read: Dictionary = _move(entry, label, combat)
+		if read.error != "":
+			return _refuse(read.error)
+		var move: Dictionary = read.move
+		if moves.has(move.name):
+			return _refuse("%s: two moves are called %s" % [label, move.name])
+		if inputs.has(move.input):
+			return _refuse("%s: two moves use the input %s" % [label, move.input])
+		moves[move.name] = move
+		inputs[move.input] = move.name
+		if move.string == 1:
+			by_input[move.input] = move.name
+	var error: String = _check_follows(moves, label, combat)
+	for name: Variant in data.easy_combo:
+		if error == "" and not moves.has(name):
+			error = "%s: easy_combo names no move %s" % [label, name]
+	if error != "":
+		return _refuse(error)
+	return {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo, "error": ""}
+
+
+static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictionary:
+	if typeof(entry) != TYPE_DICTIONARY:
+		return {"error": label + ": a move must be an object"}
+	var data: Dictionary = entry
+	var at: String = "%s: %s" % [label, data.get("name", "a move")]
+	for field: String in data:
+		if not REQUIRED.has(field) and not OPTIONAL.has(field):
+			return {"error": "%s: unknown field \"%s\"" % [at, field]}
+	for field: String in REQUIRED:
+		if not data.has(field):
+			return {"error": "%s: missing field \"%s\"" % [at, field]}
+	for field: String in data:
+		var wanted: int = REQUIRED.get(field, OPTIONAL.get(field, TYPE_NIL))
+		if wanted != TYPE_NIL and typeof(data[field]) != wanted:
+			return {"error": "%s: field \"%s\" must be %s" % [at, field, type_string(wanted)]}
+	var words: PackedStringArray = String(data.input).split(" ")
+	var direction: String = words[0] if DIRECTIONS.has(words[0]) else ""
+	var presses: PackedStringArray = words.slice(1) if direction != "" else words
+	if presses.is_empty():
+		return {"error": "%s: input \"%s\" names no button" % [at, data.input]}
+	for press: String in presses:
+		if not BUTTONS.has(press):
+			return {"error": "%s: unknown input \"%s\"" % [at, data.input]}
+	if not KINDS.has(data.kind):
+		return {"error": "%s: unknown kind \"%s\"" % [at, data.kind]}
+	if not HEIGHTS.has(data.height):
+		return {"error": "%s: unknown height \"%s\"" % [at, data.height]}
+	for field: String in ["start", "live", "reach_cm", "cover"]:
+		if int(data[field]) < 1:
+			return {"error": "%s: %s must be at least 1" % [at, field]}
+	for field: String in ["rest", "damage", "travel_cm"]:
+		if int(data.get(field, 0)) < 0:
+			return {"error": "%s: %s must not be negative" % [at, field]}
+	if data.kind == "horizontal" and int(data.cover) > 180:
+		return {"error": at + ": a horizontal covers at most 180 degrees to each side"}
+	for name: Variant in data.get("follow", []):
+		if typeof(name) != TYPE_STRING:
+			return {"error": at + ": follow must hold move names"}
+	var extra: int = int(data.live) - 1 + int(data.rest)
+	var on_hit: Variant = data.on_hit
+	var hit_word: String = "stagger"
+	var hit_stun: int = 0
+	if typeof(on_hit) == TYPE_INT:
+		hit_stun = int(on_hit) + extra
+	elif typeof(on_hit) == TYPE_STRING and WORDS.has(on_hit):
+		hit_word = on_hit
+		if hit_word == "push_back" or hit_word == "runs_past":
+			hit_stun = PUSH_ADVANTAGE + extra
+	else:
+		return {"error": "%s: on_hit must be ticks or one of %s" % [at, ", ".join(WORDS)]}
+	if (hit_word == "stagger" or hit_word == "push_back" or hit_word == "runs_past") and hit_stun < 1:
+		return {"error": at + ": the hit advantage leaves no stun"}
+	var block_stun: int = int(data.on_block) + extra
+	if block_stun < 1:
+		return {"error": at + ": the block advantage leaves no stun"}
+	var travel: int = int(data.travel_cm) * 100 if data.has("travel_cm") \
+			else int(combat["travel_" + (direction if direction != "" else "plain")])
+	var cover: int = int(data.cover)
+	cover = Fx.div_round(cover * Fx.TURN, 360) if data.kind == "horizontal" else cover * 100
+	var low_profile: bool = data.kind == "kick" and (direction == "run" or direction == "down")
+	return {"error": "", "move": {
+		"name": data.name, "input": data.input, "direction": direction,
+		"button": BUTTONS.find(presses[presses.size() - 1]), "string": presses.size(),
+		"kind": data.kind, "height": data.height, "start": data.start, "live": data.live,
+		"rest": data.rest, "total": int(data.start) + extra, "reach": int(data.reach_cm) * 100,
+		"cover": cover, "damage": data.damage, "travel": travel, "on_hit": hit_word,
+		"hit_stun": hit_stun, "block_stun": block_stun, "follow": data.get("follow", []),
+		"low_profile": int(low_profile),
+	}}
+
+
+# A follow-up adds one button to its parent's input, and the parent is long
+# enough that its window to be pressed closes before it ends.
+static func _check_follows(moves: Dictionary, label: String, combat: Dictionary) -> String:
+	for move: Dictionary in moves.values():
+		var buttons: Array[int] = []
+		for name: String in move.follow:
+			if not moves.has(name):
+				return "%s: %s follows into no move %s" % [label, move.name, name]
+			var next: Dictionary = moves[name]
+			if next.input != "%s %s" % [move.input, BUTTONS[next.button]]:
+				return "%s: %s needs the input of %s and one button" % [label, name, move.name]
+			if buttons.has(next.button):
+				return "%s: %s has two follow-ups on one button" % [label, move.name]
+			buttons.append(next.button)
+		if not move.follow.is_empty() and int(move.rest) < int(combat.follow_window):
+			return "%s: %s ends before its follow-up window does" % [label, move.name]
+	for move: Dictionary in moves.values():
+		if move.string > 1 and not moves.values().any(
+				func(parent: Dictionary) -> bool: return (parent.follow as Array).has(move.name)):
+			return "%s: nothing follows into %s" % [label, move.name]
+	return ""
+
+
+static func _refuse(error: String) -> Dictionary:
+	return {"moves": {}, "by_input": {}, "easy_combo": [], "error": error}

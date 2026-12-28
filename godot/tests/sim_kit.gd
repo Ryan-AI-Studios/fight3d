@@ -68,4 +68,19 @@ func random_word(player: int) -> int:
 		_held[player] = word
 	elif next(40) == 0:
 		_held[player] ^= U
+	elif next(9) == 0:
+		# Tap an attack button: the press is what counts.
+		_held[player] ^= 1 << (4 + next(3))
 	return _held[player]
+
+
+## As random_word, but coming forward more, so that the fighters meet.
+func fight_word(player: int) -> int:
+	var word: int = random_word(player)
+	var toward: int = R if int(fighter(player).side) > 0 else L
+	if word & (L | R) == 0 and next(3) == 0:
+		word |= toward
+	# Now and then each in turn holds Guard for a while without attacking.
+	if (int(state.tick) >> 7) % 4 == player * 2:
+		word = (word & ~(InputWord.HORIZONTAL | InputWord.VERTICAL | InputWord.KICK)) | G
+	return word

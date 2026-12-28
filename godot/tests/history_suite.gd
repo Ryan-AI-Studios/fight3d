@@ -106,9 +106,9 @@ func _after_a_crossover(t: Check) -> void:
 
 func _buttons(t: Check) -> void:
 	k.reset()
-	k.hold(InputWord.VERTICAL)
-	t.equal(k.fighter(0).buffers, [0, 6, 0, 0, 0, 0], "a button is remembered")
-	k.hold(InputWord.VERTICAL, 0, 5)
-	t.equal(k.fighter(0).buffers[1], 1, "for 6 more ticks, however long it is held")
-	k.hold(InputWord.VERTICAL)
-	t.equal(k.fighter(0).buffers[1], 0, "then forgotten")
+	k.hold(InputWord.ENERGY)
+	t.equal(k.fighter(0).buffers, [0, 0, 0, 6, 0, 0], "a button is remembered")
+	k.hold(InputWord.ENERGY, 0, 5)
+	t.equal(k.fighter(0).buffers[3], 1, "for 6 more ticks, however long it is held")
+	k.hold(InputWord.ENERGY)
+	t.equal(k.fighter(0).buffers[3], 0, "then forgotten")

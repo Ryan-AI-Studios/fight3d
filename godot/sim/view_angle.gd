@@ -20,8 +20,11 @@ static func follow(state: Dictionary, rate: int) -> void:
 		moved -= Fx.HALF_TURN
 	elif moved < -Fx.QUARTER_TURN:
 		moved += Fx.HALF_TURN
+	# Exactly a quarter turn: either way is as far, so turn the way already owed.
+	# The answer must not depend on the sign of moved, which a player swap flips.
 	if absi(moved) == Fx.QUARTER_TURN:
-		moved = 0
+		var owed: int = signi(int(state.view_turn))
+		moved = Fx.QUARTER_TURN * (owed if owed != 0 else 1)
 	var left: int = int(state.view_turn) + moved
 	# More than half a turn behind: the other end of the line is just as good.
 	if left > Fx.HALF_TURN:

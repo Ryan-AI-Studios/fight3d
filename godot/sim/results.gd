@@ -1,0 +1,121 @@
+# What a contact does. All attackers' parts are applied before any target's, so
+# two hits on the same tick both land and neither player goes first.
+extends RefCounted
+
+const Fx := preload("res://sim/fx.gd")
+const Attacks := preload("res://sim/attacks.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const Events := preload("res://sim/events.gd")
+const Combo := preload("res://sim/combo.gd")
+
+
+static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: int,
+		events: Array) -> void:
+	var combat: Dictionary = rules.combat
+	for contact: Dictionary in contacts:
+		var attacker: Dictionary = state.fighters[contact.attacker]
+		var move: Dictionary = contact.move
+		attacker.hit = 1
+		if not contact.blocked and move.on_hit == "runs_past":
+			_run_past(attacker, state.fighters[1 - int(contact.attacker)], combat)
+		var freeze: int = combat.freeze_light
+		if contact.blocked:
+			freeze = combat.freeze_block
+		elif int(move.damage) >= int(combat.heavy_damage):
+			freeze = combat.freeze_heavy
+		state.freeze = maxi(int(state.freeze), freeze)
+	for contact: Dictionary in contacts:
+		var index: int = contact.attacker
+		var attacker: Dictionary = state.fighters[index]
+		var target: Dictionary = state.fighters[1 - index]
+		var at: Array = [target.x, int(target.y) + (int(rules.fighters[target.who].height) >> 1),
+				target.z]
+		if contact.blocked:
+			_block(attacker, target, combat, contact.move)
+			Events.emit(events, tick, "block", index, at, contact.move.damage, contact.move.name)
+		else:
+			_hit(rules, attacker, target, contact, tick, events, at)
+
+
+# The attacker goes through to a gap behind where the target will be pushed to.
+static func _run_past(attacker: Dictionary, target: Dictionary, combat: Dictionary) -> void:
+	var dx: int = int(target.x) - int(attacker.x)
+	var dz: int = int(target.z) - int(attacker.z)
+	attacker.push_dir = Fx.angle_of(dx, dz) if dx != 0 or dz != 0 else int(attacker.facing)
+	# A target already launched only drifts.
+	var moved: int = combat.air_drift if target.action == Reactions.LAUNCHED else combat.stagger_push
+	attacker.push_left = Fx.isqrt(dx * dx + dz * dz) + moved + int(combat.run_past_gap)
+	attacker.push_ticks = combat.run_past_ticks
+	attacker.pass_ticks = combat.run_past_ticks
+
+
+static func _push(target: Dictionary, attacker: Dictionary, distance: int, ticks: int) -> void:
+	var dx: int = int(target.x) - int(attacker.x)
+	var dz: int = int(target.z) - int(attacker.z)
+	target.push_dir = Fx.angle_of(dx, dz) if dx != 0 or dz != 0 else int(attacker.facing)
+	target.push_left = distance
+	target.push_ticks = ticks
+
+
+static func _react(target: Dictionary, action: String) -> void:
+	Attacks.clear(target)
+	target.pass_ticks = 0
+	target.action = action
+	target.action_tick = 0
+
+
+static func _block(attacker: Dictionary, target: Dictionary, combat: Dictionary,
+		move: Dictionary) -> void:
+	_react(target, Reactions.BLOCKSTUN)
+	target.stun = move.block_stun
+	_push(target, attacker, combat.block_push, combat.push_ticks)
+
+
+static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, contact: Dictionary,
+		tick: int, events: Array, at: Array) -> void:
+	var combat: Dictionary = rules.combat
+	var move: Dictionary = contact.move
+	var index: int = contact.attacker
+	var airborne: bool = int(target.y) > 0
+	var damage: int = Combo.deal(target, combat, move.damage, contact.counter)
+	if contact.counter:
+		Events.emit(events, tick, "counter", index, at, damage, move.name)
+	Events.emit(events, tick, "hit", index, at, damage, move.name)
+	if target.action == Reactions.LAUNCHED:
+		_air_hit(attacker, target, combat)
+	elif airborne:
+		# In the air without having been launched: a knockdown.
+		_fall(attacker, target, combat)
+		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
+	elif move.on_hit == "launch":
+		_react(target, Reactions.LAUNCHED)
+		target.rise = combat.launch_speed
+		target.gravity = combat.gravity
+		target.air_hits = 0
+		target.push_ticks = 0
+		Events.emit(events, tick, "launch", index, at, damage, move.name)
+	elif move.on_hit == "knockdown":
+		_fall(attacker, target, combat)
+		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
+	else:
+		_react(target, Reactions.STAGGER)
+		target.stun = int(move.hit_stun) + (int(combat.counter_bonus_ticks) if contact.counter else 0)
+		if move.on_hit == "push_back":
+			_push(target, attacker, combat.far_push, combat.far_push_ticks)
+		else:
+			_push(target, attacker, combat.stagger_push, combat.push_ticks)
+
+
+static func _fall(attacker: Dictionary, target: Dictionary, combat: Dictionary) -> void:
+	_react(target, Reactions.FALL)
+	_push(target, attacker, combat.stagger_push, combat.push_ticks)
+
+
+# Each further hit in the air keeps the target up less and pulls it down harder.
+static func _air_hit(attacker: Dictionary, target: Dictionary, combat: Dictionary) -> void:
+	_react(target, Reactions.LAUNCHED)
+	target.rise = maxi(int(combat.air_hit_speed)
+			- int(combat.air_hit_speed_step) * int(target.air_hits), 0)
+	target.gravity = int(target.gravity) + int(combat.air_hit_gravity)
+	target.air_hits = int(target.air_hits) + 1
+	_push(target, attacker, combat.air_drift, combat.push_ticks)

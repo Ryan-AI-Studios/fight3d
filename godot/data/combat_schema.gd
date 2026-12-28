@@ -1,0 +1,39 @@
+# The fields of combat.json and the values no fight could be played with.
+extends RefCounted
+
+const WHOLE: Array[String] = [
+	"travel_plain", "travel_toward", "travel_away", "travel_down", "travel_up", "travel_run",
+	"travel_air", "attack_turn_rate", "follow_window", "low_profile_from", "up_off_ground_from",
+	"up_height", "freeze_light", "freeze_heavy", "heavy_damage", "freeze_block", "stagger_push",
+	"block_push", "far_push", "run_past_gap", "push_ticks", "far_push_ticks", "run_past_ticks",
+	"counter_damage_percent", "counter_bonus_ticks", "combo_hit_limit", "combo_damage_limit",
+	"launch_speed", "gravity", "air_hit_speed", "air_hit_speed_step", "air_hit_gravity",
+	"air_drift", "body_low", "body_high", "body_high_launcher", "low_clear_height", "fall_ticks",
+	"lie_ticks", "roll_ticks", "roll_distance", "rise_ticks", "air_attack_land_ticks",
+]
+## Used as a divisor or as the length of an action, so never zero.
+const AT_LEAST_ONE: Array[String] = [
+	"push_ticks", "far_push_ticks", "run_past_ticks", "combo_hit_limit", "gravity", "fall_ticks",
+	"lie_ticks", "roll_ticks", "rise_ticks", "air_attack_land_ticks",
+]
+
+
+static func schema() -> Dictionary:
+	var result: Dictionary = {"combo_percent": TYPE_ARRAY}
+	for field: String in WHOLE:
+		result[field] = TYPE_INT
+	return result
+
+
+static func check(combat: Dictionary) -> String:
+	for field: String in WHOLE:
+		var least: int = 1 if AT_LEAST_ONE.has(field) else 0
+		if int(combat[field]) < least:
+			return "combat: %s must be at least %d" % [field, least]
+	var percent: Array = combat.combo_percent
+	if percent.size() != int(combat.combo_hit_limit):
+		return "combat: combo_percent needs one entry per hit of a combo"
+	for value: Variant in percent:
+		if typeof(value) != TYPE_INT or int(value) < 0:
+			return "combat: combo_percent must hold whole numbers, none negative"
+	return ""
