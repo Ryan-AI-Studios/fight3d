@@ -31,6 +31,9 @@ func _volume_file(t: Check) -> void:
 	for text: String in ["not json", "[1]", "{\"master\": \"loud\"}"]:
 		FileAccess.open(Volume.path(FOLDER), FileAccess.WRITE).store_string(text)
 		t.equal(Volume.read(FOLDER), full, "unusable: " + text)
+	# A number too large to make whole is as loud as can be, not silent.
+	FileAccess.open(Volume.path(FOLDER), FileAccess.WRITE).store_string("{\"master\": 1e20}")
+	t.equal(Volume.read(FOLDER), full, "a huge number is full volume")
 	DirAccess.remove_absolute(Volume.path(FOLDER))
 	Volume.apply(full)
 
@@ -42,6 +45,9 @@ func _menu(t: Check) -> void:
 	front.sample.streams["hit_light"] = [Sound._stream()]
 	front.choose("sound")
 	t.equal(front.menu.current(), "master", "the sound screen")
+	front._unhandled_input(_key(KEY_RIGHT))
+	t.ok(front.sample.playing().is_empty(), "at full, right does nothing")
+	t.ok(not FileAccess.file_exists(Volume.path(FOLDER)), "and saves nothing")
 	front._unhandled_input(_key(KEY_LEFT))
 	t.equal(front.volume.master, 9, "left is quieter, from the keyboard")
 	t.ok(not front.sample.playing().is_empty(), "and is heard")

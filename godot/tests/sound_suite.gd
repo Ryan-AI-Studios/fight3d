@@ -168,8 +168,8 @@ func _match(t: Check, rules: Dictionary) -> void:
 	sounds.frame(true, null)
 	t.equal(sounds.player.playing(), [] as Array[int], "a pause stops them")
 	sounds.frame(false, null)
-	t.ok(not sounds.played.has("block") or sounds.player.playing().is_empty(),
-			"and what waited is gone")
+	t.equal(sounds.played, [] as Array[String], "and what waited is gone")
+	t.equal(sounds.player.playing(), [] as Array[int], "and nothing starts afterward")
 	_done(sounds)
 
 

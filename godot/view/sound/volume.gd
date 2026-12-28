@@ -27,8 +27,9 @@ static func read(folder: String) -> Dictionary:
 		return result
 	for name: String in NAMES:
 		var value: Variant = (parser.data as Dictionary).get(name)
-		if value is float:
-			result[name] = clampi(int(value), 0, STEPS)
+		# Clamped before it is made whole: a huge number would wrap round to silence.
+		if value is float and is_finite(value):
+			result[name] = int(clampf(value, 0.0, STEPS))
 	return result
 
 

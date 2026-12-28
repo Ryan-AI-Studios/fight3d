@@ -15,6 +15,8 @@ const REMEMBERED: int = 600
 ## As the effects have it: a falling body reaches the floor this long before the
 ## fall ends.
 const FLOOR_EARLY: int = 5
+## The match's own sounds, which come from no place in the arena.
+const ROUNDS: Array[String] = ["round_opens", "round_won", "match_won"]
 ## Higher wins a voice. Hits are over swings.
 const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_heavy": 1,
 	"swing_kick": 1, "grab": 2, "deflect_missed": 2, "knockdown": 3, "escape": 3,
@@ -115,6 +117,7 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 	if waiting:
 		player.stop_all()
 		_waiting.clear()
+		played.clear()
 		return
 	var due: Dictionary = {}
 	for entry: Array in _waiting.filter(_fresh):
@@ -133,10 +136,8 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 		played.append(name)
 		var at := Vector2.ZERO
 		if camera != null:
-			# The rounds' sounds come from the middle.
-			var place: Vector3 = due[name]
-			at = camera.get_viewport().get_visible_rect().size * 0.5 if place == Vector3.ZERO \
-					else camera.unproject_position(place)
+			at = camera.get_viewport().get_visible_rect().size * 0.5 if ROUNDS.has(name) \
+					else camera.unproject_position(due[name])
 		player.play(name, PRIORITY[name], at)
 
 
@@ -144,6 +145,9 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 func clear() -> void:
 	_waiting.clear()
 	_falling = ["", ""]
+	_heard.clear()
+	_tick = 0
+	played.clear()
 	player.stop_all()
 
 

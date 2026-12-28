@@ -169,7 +169,10 @@ func _volume_text(name: String) -> String:
 # One step louder or quieter. Choosing it goes round from full back to silent.
 func _turn(name: String, by: int, around: bool = true) -> void:
 	var value: int = int(volume[name]) + by
-	volume[name] = posmod(value, Volume.STEPS + 1) if around else clampi(value, 0, Volume.STEPS)
+	var next: int = posmod(value, Volume.STEPS + 1) if around else clampi(value, 0, Volume.STEPS)
+	if next == int(volume[name]):
+		return # already at that end: nothing to save or to hear
+	volume[name] = next
 	Volume.apply(volume)
 	Volume.save(save_folder, volume)
 	menu.set_text(name, _volume_text(name))
