@@ -1,0 +1,86 @@
+# Plays rounds between computers, or scripts, without a window and counts what
+# happened. Not a suite.
+extends RefCounted
+
+const Match := preload("res://sim/match.gd")
+const Loader := preload("res://data/loader.gd")
+const Actions := preload("res://sim/actions.gd")
+const Computer := preload("res://modes/computer/computer.gd")
+
+var rules: Dictionary
+## Per side: moves begun by name, hits landed, hits blocked by that side.
+var used: Array[Dictionary] = [{}, {}]
+var landed: Array[int] = [0, 0]
+var blocked: Array[int] = [0, 0]
+var wins: Array[int] = [0, 0]
+var draws: int = 0
+var rounds: int = 0
+var ticks: int = 0
+## The longest time without a hit, and each side's longest time standing still.
+var quiet: int = 0
+var idle: Array[int] = [0, 0]
+# A Callable does not keep its object alive.
+var _players: Array[Computer] = []
+
+
+func _init(names: Array[String] = ["itsuki", "itsuki"]) -> void:
+	rules = Loader.load_rules(names).rules
+
+
+func computer(level: String, seed_value: int, who: int) -> Callable:
+	var made := Computer.new(rules, level, seed_value, who)
+	_players.append(made)
+	return made.word
+
+
+## Plays one round. Each player is given the state and returns a word. Returns
+## the final state, and keeps the words in log when it is given.
+func play(first: Callable, second: Callable, log: Array = []) -> Dictionary:
+	var state: Dictionary = Match.new_state(rules)
+	var players: Array[Callable] = [first, second]
+	var last_hit: int = 0
+	var still: Array[int] = [0, 0]
+	var before: Array[String] = ["", ""]
+	while int(state.clock) > 0 and state.fighters[0].health > 0 and state.fighters[1].health > 0:
+		var words: Array = [players[0].call(state), players[1].call(state)]
+		log.append(words)
+		var was: Array = [[state.fighters[0].x, state.fighters[0].z],
+				[state.fighters[1].x, state.fighters[1].z]]
+		var events: Array = Match.advance(state, rules, words)
+		ticks += 1
+		for event: Dictionary in events:
+			if event.kind == "hit":
+				landed[event.who] += 1
+				quiet = maxi(quiet, int(state.tick) - last_hit)
+				last_hit = state.tick
+			elif event.kind == "block":
+				blocked[1 - int(event.who)] += 1
+		for i: int in 2:
+			var fighter: Dictionary = state.fighters[i]
+			var name: String = fighter.attack
+			if name != "" and name != before[i]:
+				used[i][name] = int(used[i].get(name, 0)) + 1
+			before[i] = name
+			var moved: bool = was[i] != [fighter.x, fighter.z] or name != "" \
+					or not Actions.is_free(fighter.action)
+			still[i] = 0 if moved else still[i] + 1
+			idle[i] = maxi(idle[i], still[i])
+	quiet = maxi(quiet, int(state.tick) - last_hit)
+	rounds += 1
+	var lead: int = int(state.fighters[0].health) - int(state.fighters[1].health)
+	if lead == 0:
+		draws += 1
+	else:
+		wins[0 if lead > 0 else 1] += 1
+	return state
+
+
+## Rounds between two levels, each round seeded differently.
+func series(first: String, second: String, count: int, seed_value: int = 1) -> void:
+	for i: int in count:
+		play(computer(first, seed_value + i * 2, 0), computer(second, seed_value + i * 2 + 1, 1))
+
+
+func block_rate(side: int) -> int:
+	var taken: int = blocked[side] + landed[1 - side]
+	return 0 if taken == 0 else blocked[side] * 100 / taken

@@ -1,0 +1,184 @@
+# Answers attacks the computer has seen: guard, duck or sidestep them, and hit
+# back when the opponent is left open.
+extends RefCounted
+
+const InputWord := preload("res://sim/input_word.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const Mind := preload("res://modes/computer/mind.gd")
+const Specials := preload("res://modes/computer/specials.gd")
+
+const GUARD: int = InputWord.GUARD
+const DUCKING: int = InputWord.GUARD | InputWord.DOWN
+
+var _mind: Mind
+var _serial: int = 0
+var _defend: bool = false
+var _low: bool = false
+var _sidestep: int = 0
+var _punish: bool = false
+var _learned: bool = false
+## Attacks seen so often that they are known, and whether that was taken in.
+var _known: Dictionary = {}
+var _notice_at: int = 0
+var _guard_until: int = 0
+var _guard: int = GUARD
+## The guard that last met an attack, held for as long as it has to be.
+var _blocked_serial: int = 0
+
+
+func _init(mind: Mind) -> void:
+	_mind = mind
+
+
+func reset() -> void:
+	_serial = 0
+	_guard_until = 0
+	_blocked_serial = 0
+
+
+## Call once in every tick. Each new attack seen is decided on once.
+func consider() -> void:
+	var sight: Mind.Sight = _mind.sight
+	if sight.serial == _serial:
+		return
+	_serial = sight.serial
+	var level: Dictionary = _mind.level
+	var dice: Mind.Dice = _mind.dice
+	var move: Dictionary = _mind.theirs.moves[sight.recent.back()]
+	# The same attack over and over is expected, not only seen.
+	var name: String = sight.recent.back()
+	if sight.repeats() >= 3 and not _known.get(name, false):
+		_known[name] = dice.chance(level.learn_percent)
+	_learned = _known.get(name, false)
+	# The next of a string is guarded as readily as the one before it.
+	var string: bool = sight.recent.size() > 1 \
+			and (_mind.theirs.moves[sight.recent[-2]].follow as Array).has(name)
+	_defend = _learned or (string and _defend) or dice.chance(level.defend_percent)
+	var right: bool = _learned or dice.chance(level.right_guard_percent)
+	if move.height == "high":
+		# Ducking under it leaves the opponent open.
+		_low = _learned or dice.chance(35)
+	else:
+		_low = (move.height == "low") == right
+	_sidestep = 0
+	if move.kind == "vertical" and dice.chance(level.sidestep_percent):
+		_sidestep = InputWord.UP if dice.chance(50) else InputWord.DOWN
+	_punish = dice.chance(level.punish_percent)
+	_notice_at = _mind.tick + (0 if _learned else dice.below(int(level.slow_ticks) + 1))
+
+
+# The attack seen, how far along it must be by now, or {}.
+func _attack() -> Dictionary:
+	var sight: Mind.Sight = _mind.sight
+	if sight.seen.attack == "" or _mind.tick < _notice_at:
+		return {}
+	return _mind.theirs.moves[sight.seen.attack]
+
+
+func _along() -> int:
+	return _mind.tick - _mind.sight.began
+
+
+func _in_reach(move: Dictionary) -> bool:
+	return _mind.distance <= _mind.theirs.span(move) + 4000
+
+
+## A word against what is coming, or -1 when there is nothing to answer.
+func answer() -> int:
+	var move: Dictionary = _attack()
+	if not move.is_empty() and _along() < int(move.start) + int(move.live) and _in_reach(move):
+		var special: int = Specials.deflect_word(_mind)
+		if special >= 0:
+			return special
+		if _sidestep != 0 and int(move.start) - _along() >= 9:
+			var word: int = _sidestep
+			# One tick of up or down is a step, then nothing to do but watch.
+			_sidestep = 0
+			_defend = false
+			return word
+		if _defend:
+			_guard = DUCKING if _low else GUARD
+			_guard_until = _mind.tick + int(move.start) + int(move.live) - _along() + 2
+			return _guard
+	if _mind.tick < _guard_until:
+		return _guard
+	return -1
+
+
+## A move that lands before the opponent can act again, or {}.
+func opening() -> Dictionary:
+	var seen: Dictionary = _mind.sight.seen
+	if not (_punish or _learned):
+		return {}
+	var move: Dictionary = _attack()
+	var ticks: int = 0
+	# A move seen to be followed up may already be cut short by the next.
+	if not move.is_empty() and _along() >= int(move.start) + int(move.live) \
+			and not _strings_on(move.name):
+		ticks = int(move.total) - _along()
+		if _learned:
+			# A known attack that just missed is also beaten to its next repeat.
+			ticks += int(move.start) - 2
+	elif seen.action == Reactions.LAUNCHED:
+		ticks = 20
+	if ticks <= 0:
+		return {}
+	var found: Dictionary = _mind.mine.answer(_mind.dice, _mind.distance, ticks, _mind.running())
+	if not found.is_empty():
+		_punish = false
+		_learned = false
+	return found
+
+
+# Whether the opponent has been seen to follow this attack with another.
+func _strings_on(name: String) -> bool:
+	for next: String in _mind.theirs.moves[name].follow:
+		if _mind.sight.recent.has(next):
+			return true
+	return false
+
+
+## Once for each block, near the end of it: the move to answer with, or {}.
+## A move the computer has learned can also be beaten to its next repeat.
+func after_block() -> Dictionary:
+	var sight: Mind.Sight = _mind.sight
+	var me: Dictionary = _mind.me
+	if int(me.stun) - int(me.action_tick) > 3 or _blocked_serial == sight.serial \
+			or sight.recent.is_empty():
+		return {}
+	# An attack seen that has yet to land is not the one blocked: it is still coming.
+	var coming: Dictionary = _attack()
+	if not coming.is_empty() and _along() < int(coming.start):
+		return {}
+	_blocked_serial = sight.serial
+	if not (_punish or _learned) or _strings_on(sight.recent.back()):
+		return {}
+	var move: Dictionary = _mind.theirs.moves[sight.recent.back()]
+	# How many ticks sooner than the opponent this fighter is free.
+	var ahead: int = int(move.live) - 1 + int(move.rest) - int(move.block_stun)
+	var ticks: int = ahead
+	if _learned:
+		ticks = ahead + int(move.start) - 2
+	var found: Dictionary = _mind.mine.answer(_mind.dice, _mind.distance, ticks, false)
+	if not found.is_empty():
+		_guard_until = 0
+	return found
+
+
+## While held by a block or a hit: keep the guard up for what may follow.
+func hold() -> int:
+	var move: Dictionary = _attack()
+	if _defend and not move.is_empty() and _along() < int(move.start) + int(move.live):
+		_guard = DUCKING if _low else GUARD
+	return _guard
+
+
+## The guard an expected attack calls for, or -1 when none is expected.
+func expected() -> int:
+	var sight: Mind.Sight = _mind.sight
+	if not _learned or sight.recent.is_empty():
+		return -1
+	var move: Dictionary = _mind.theirs.moves[sight.recent.back()]
+	if _mind.distance > _mind.theirs.span(move) + 1000:
+		return -1
+	return DUCKING if _low else GUARD
