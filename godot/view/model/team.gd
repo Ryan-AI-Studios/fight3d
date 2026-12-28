@@ -47,7 +47,8 @@ static func dress(materials: Dictionary, color: Color, number: int, tinted: bool
 			line.render_priority = 2
 			line.set_shader_parameter("line", color)
 			mask.next_pass = line
-			lines.append([material, mask])
+		# Hair still marks its pixels, so no other part's line crosses it.
+		lines.append([material, mask])
 	return lines
 
 

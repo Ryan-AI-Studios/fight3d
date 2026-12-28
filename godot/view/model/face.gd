@@ -70,7 +70,9 @@ static func blink(time: float) -> float:
 func show(expression: String, time: float) -> void:
 	var wanted: Array = EXPRESSIONS[expression]
 	var values: Dictionary = wanted[0]
-	var step: float = 1.0 if _time < 0.0 or time < _time - 1.0 else clampf((time - _time) / CHANGE, 0.0, 1.0)
+	# Some shapes are more than 1 apart, so a full change takes no limit at all.
+	var step: float = INF if _time < 0.0 or time < _time - 1.0 or time - _time >= CHANGE \
+			else (maxf(time - _time, 0.0)) / CHANGE
 	_time = time
 	for name: String in values:
 		now.get_or_add(name, 0.0)

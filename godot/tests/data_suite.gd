@@ -34,9 +34,10 @@ func run(t: Check) -> void:
 	movement.step_units.pop_back()
 	t.ok("one entry per step tick" in Loader.check_movement(movement), "short step table")
 	var other: Dictionary = Loader.load_rules(["itsuki", "shihou"])
-	t.equal(other.error, "", "the placeholder fighter still loads")
-	t.equal([other.rules.fighters[1].name, other.rules.fighters[1].moves], ["Shihou", {}],
-			"with no moves yet")
+	t.equal(other.error, "", "both fighters load")
+	t.equal([other.rules.fighters[1].name, other.rules.fighters[1].moves.size(),
+			other.rules.fighters[1].height], ["Shihou", 23, 15500], "Shihou has all his basic moves")
+	t.ok(not other.rules.fighters[0].has("not_yet"), "Itsuki lacks none")
 	_impossible(t, rules)
 	_strict(t)
 

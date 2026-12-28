@@ -67,7 +67,8 @@ func _move(measure: Measure, model: ModelFighter, who: int, name: String) -> Dic
 				model.transform = body.transform
 				model.follow(body.call("joints"), fighter, move, float(tick) - 1.0, float(tick) - 1.0,
 						case.chest)
-				if on < 0:
+				# Only a tick that hits draws a flash.
+				if on < 0 or not case.hit:
 					continue
 				var apart: float = _apart(model, move, case.flash)
 				if apart > row.most:

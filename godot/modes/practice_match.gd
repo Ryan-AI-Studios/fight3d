@@ -5,6 +5,7 @@ extends "res://modes/match_mode.gd"
 const Fx := preload("res://sim/fx.gd")
 const Relative := preload("res://modes/relative_words.gd")
 const Recorder := preload("res://modes/practice/recorder.gd")
+const Actions := preload("res://sim/actions.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
 const InputLog := preload("res://modes/practice/input_log.gd")
 const Overlay := preload("res://ui/practice_overlay.gd")
@@ -29,6 +30,9 @@ var _loop_chosen: bool = true
 var _held: int = 0
 ## Whether this tick's word went into the recording, the last of a full one too.
 var _recorded: bool = false
+## Seconds left of the line that says a move is not in the game.
+var _missing: float = 0.0
+var _kicking: bool = false
 
 
 func _init() -> void:
@@ -87,12 +91,38 @@ func step(words: Array) -> void:
 	var who: int = 1 if _recorded else 0
 	var side: int = Relative.side_reading(words[who], state.fighters[who], state.fighters[1 - who],
 			state.view)
-	input_log.add(Relative.mirrored(words[who], side))
+	var pressed: int = Relative.mirrored(words[who], side)
+	input_log.add(pressed)
+	_notice_missing(who, pressed)
 	super(words)
 	_recorded = false
 	var victim: Dictionary = session.state.fighters[1]
 	if int(victim.combo_hits) > 0:
 		last_combo = [victim.combo_hits, victim.combo_damage]
+
+
+# A press whose move the fighter does not have yet would otherwise seem lost.
+func _notice_missing(who: int, pressed: int) -> void:
+	var kicking: bool = pressed & InputWord.KICK != 0
+	var fighter: Dictionary = session.state.fighters[who]
+	var lacks: Array = session.rules.fighters[fighter.who].get("not_yet", [])
+	# Only the player's own press with nothing recording or playing, the last tick
+	# of a recording included; in the air the same press is the Air Kick.
+	var said: bool = recorder.state == Recorder.IDLE and not _recorded \
+			and not [Actions.TAKEOFF, Actions.AIR].has(fighter.action) and not _kick_follows(fighter)
+	if said and kicking and not _kicking and pressed & Relative.AWAY != 0 \
+			and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has("away K"):
+		_missing = 2.5
+	_kicking = kicking
+
+
+# Whether a kick pressed now is the next of the string, whatever is held.
+func _kick_follows(fighter: Dictionary) -> bool:
+	if fighter.attack == "":
+		return false
+	var moves: Dictionary = session.rules.fighters[fighter.who].moves
+	return moves[fighter.attack].follow.any(func(name: String) -> bool:
+		return int(moves[name].button) == InputWord.BUTTONS.find(InputWord.KICK))
 
 
 ## Both back to the middle, or against the wall the held direction points to.
@@ -222,6 +252,7 @@ func _process(delta: float) -> void:
 			"hit" if last_combo[0] == 1 else "hits", last_combo[1]] \
 			if show.combo and last_combo[0] > 0 else ""
 	overlay.recovery.text = advantage.text if show.recovery else ""
+	_missing = maxf(_missing - delta, 0.0)
 	overlay.status.text = status_text()
 
 
@@ -232,4 +263,4 @@ func status_text() -> String:
 					% (recorder.frames.size() / 60.0)
 		Recorder.PLAYING:
 			return "Playing the recording" + (" on a loop" if recorder.looping else "")
-	return ""
+	return "Away and Kick does nothing yet" if _missing > 0.0 else ""

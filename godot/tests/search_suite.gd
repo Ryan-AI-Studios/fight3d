@@ -28,6 +28,10 @@ var _strays: Array = []
 var _limit: int = 0
 ## Whether the Energy Attacks are searched too, on a full bar.
 var _spending: bool = false
+## The least the best route must do: the page's easy combo.
+var _least: int = 198
+## Damage by route, for listing the strongest.
+var _routes: Dictionary = {}
 
 
 func run(t: Check) -> void:
@@ -45,6 +49,7 @@ func _search(t: Check, limit: int) -> void:
 	_capped = 0
 	_deepest = 0
 	_best = {"damage": 0, "hits": 0, "route": []}
+	_routes = {}
 	var frontier: Array = _openings()
 	for depth: int in DEPTH - 1:
 		var next: Array = []
@@ -55,7 +60,7 @@ func _search(t: Check, limit: int) -> void:
 			_best.damage, _best.hits, " > ".join(PackedStringArray(_best.route)), _deepest, _capped,
 			_tried])
 	t.equal(_strays.slice(0, 3), [], "each link performs the move it names and no other")
-	t.ok(_best.damage >= 198, "the search finds at least the easy combo, got %d" % _best.damage)
+	t.ok(_best.damage >= _least, "the search finds at least the easy combo, got %d" % _best.damage)
 	t.ok(_best.damage <= limit, "no route is above %d" % limit)
 	t.ok(_deepest <= int(k.rules.combat.combo_hit_limit), "and every combo ends, at %d hits" % _deepest)
 
@@ -64,6 +69,8 @@ func _tally(node: Dictionary) -> void:
 	_tried += 1
 	_capped += int(int(node.damage) >= _limit)
 	_deepest = maxi(_deepest, node.hits)
+	var route: String = " > ".join(PackedStringArray(node.route))
+	_routes[route] = maxi(int(_routes.get(route, 0)), int(node.damage))
 	if int(node.damage) > int(_best.damage):
 		_best = node
 
