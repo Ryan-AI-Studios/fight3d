@@ -110,7 +110,7 @@ func back() -> void:
 	_reader.held.clear()
 	_layer.visible = true
 	# A Lesson is left for the list of Lessons, on the one just played.
-	if _screen == "lessons":
+	if played != "":
 		var chosen: String = played if played != "" else menu.current()
 		_show_lessons()
 		menu.point_at(chosen)

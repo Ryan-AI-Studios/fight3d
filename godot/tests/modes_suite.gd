@@ -165,6 +165,18 @@ func _leaving(t: Check) -> void:
 		game._on_chosen("sound", 0)
 		t.ok(game.menu != null and game.menu.list.current() == "master", "the volumes can be changed")
 		game.menu._unhandled_input(_key(KEY_ESCAPE))
+		t.ok(game.menu == null and game.controls == null, "Escape leaves the volumes for the match")
+		# Sound open, the controller lost and back, then leaving from the controls.
+		game.open_controls()
+		game._on_chosen("sound", 0)
+		game.hub_node.hub.router.lost[0] = true
+		game.open_controls()
+		game.hub_node.hub.router.lost[0] = false
+		game.controls.model.activate("menu")
+		await _tree().process_frame
+		t.ok(game.menu != null and game.menu.list.current() == "resume", "it still asks properly")
+		game._on_chosen("resume", 0)
+		t.ok(front.running == game and game.menu == null, "and the answer is heard")
 		# A lost controller: its "Paused" is not hidden, and Start leads to the controls.
 		game.open_controls()
 		game.hub_node.hub.router.lost[0] = true

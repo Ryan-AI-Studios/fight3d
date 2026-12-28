@@ -25,6 +25,11 @@ static func read(folder: String) -> Dictionary:
 static func finish(folder: String, name: String, opener: Callable = Callable()) -> bool:
 	var at: String = path(folder)
 	var temporary: String = at + ".tmp"
+	# After a save cut off, the second file is the only copy: it takes the name
+	# before anything is written over it.
+	if not FileAccess.file_exists(at) and FileAccess.file_exists(temporary) \
+			and DirAccess.rename_absolute(temporary, at) != OK:
+		return false
 	var done: Dictionary = read(folder)
 	if FileAccess.file_exists(at):
 		var file: FileAccess = opener.call(at) if opener.is_valid() \

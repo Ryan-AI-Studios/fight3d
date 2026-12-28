@@ -52,6 +52,8 @@ func close_controls() -> void:
 	# With a controller lost, "Paused" would hide the question and Start leads back
 	# here, so the choice made in the controls is taken as it is.
 	if asks_before_leaving and not hub_node.hub.router.lost.has(true):
+		# A Sound screen may still be open under the controls.
+		close_menu()
 		open_controls()
 		_ask_to_leave()
 	else:

@@ -129,14 +129,24 @@ func stop_all() -> void:
 		voice.stop()
 
 
+func _there(path: String) -> bool:
+	return ResourceLoader.exists(path)
+
+
+func _stream_of(path: String) -> AudioStream:
+	return load(path) as AudioStream
+
+
 ## The streams of a name, none if it has no files.
 func variants(name: String) -> Array:
 	if not streams.has(name):
 		var found: Array = []
-		while ResourceLoader.exists("%s/%s_%d.wav" % [folder, name, found.size() + 1]):
-			var stream := load("%s/%s_%d.wav" % [folder, name, found.size() + 1]) as AudioStream
-			if stream == null:
-				break # a file that is there and cannot be read
-			found.append(stream)
+		var number: int = 1
+		while _there("%s/%s_%d.wav" % [folder, name, number]):
+			var stream: AudioStream = _stream_of("%s/%s_%d.wav" % [folder, name, number])
+			number += 1
+			# A file that cannot be read does not silence those after it.
+			if stream != null:
+				found.append(stream)
 		streams[name] = found
 	return streams[name]
