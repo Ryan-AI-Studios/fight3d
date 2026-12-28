@@ -171,16 +171,18 @@ func _duck_after_circling(t: Check, rules: Dictionary) -> void:
 
 func _buttons(t: Check) -> void:
 	var hub := Hub.new(FOLDER)
-	var texts: Array = _steps().map(func(step: Dictionary) -> String:
-		return step.text + " ".join(PackedStringArray(step.get("hints", {}).values())))
-	texts.append_array(Words.HINTS.values().map(func(text: String) -> String:
-		return text.replace("{move}", "a move")))
+	var texts: Array = _steps().map(func(step: Dictionary) -> String: return step.text)
+	# Only what is said about a miss may name a move.
+	var said: Array = Words.HINTS.values()
+	for step: Dictionary in _steps():
+		said.append_array(step.get("hints", {}).values())
+	texts.append_array(said.map(func(text: String) -> String: return text.replace("{move}", "a move")))
 	for preset: String in Presets.NAMES:
 		hub.profiles[0].use_preset(preset)
 		for layout: String in Presets.LAYOUTS:
 			for style: String in ["xbox", "playstation", "nintendo"]:
 				var filled: String = "".join(PackedStringArray(texts.map(
-						func(text: String) -> String: return Words.fill(text.replace("{move}", "a move"), hub, layout, style))))
+						func(text: String) -> String: return Words.fill(text, hub, layout, style))))
 				var where: String = "%s %s %s" % [preset, layout, style]
 				t.ok(not filled.contains("{") and not filled.contains("[not set]"), where + " names all")
 			for action: String in ["horizontal", "guard", "throw", "jump", "up"]:

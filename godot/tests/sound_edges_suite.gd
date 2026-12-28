@@ -6,12 +6,27 @@ const Sound := preload("res://tests/sound_suite.gd")
 const MatchSounds := preload("res://view/sound/match_sounds.gd")
 const Loader := preload("res://data/loader.gd")
 const Check := preload("res://tests/check.gd")
+const SoundPlayer := preload("res://view/sound/sound_player.gd")
+
+
+# Three files of a sound, the first of which cannot be read.
+class Broken:
+	extends SoundPlayer
+
+	func _there(path: String) -> bool:
+		return not path.ends_with("_4.wav")
+
+	func _stream_of(path: String) -> AudioStream:
+		return null if path.ends_with("_1.wav") else AudioStreamWAV.new()
 
 
 func run(t: Check) -> void:
 	var rules: Dictionary = Loader.load_rules().rules
 	_restart(t, rules)
 	_middle(t, rules)
+	var player := Broken.new()
+	t.equal(player.variants("hit").size(), 2, "one unreadable file does not silence the others")
+	player.free()
 
 
 func _restart(t: Check, rules: Dictionary) -> void:

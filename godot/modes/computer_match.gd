@@ -31,7 +31,7 @@ func _ready() -> void:
 # would start the next match by itself.
 func _words() -> Array:
 	var words: Array = super()
-	if session.state.phase == Rounds.FIGHT:
+	if Rounds.is_fighting(session.state):
 		words[1] = computer.word(session.state)
 	else:
 		words[1] = 0

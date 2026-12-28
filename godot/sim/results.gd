@@ -6,6 +6,7 @@ const Fx := preload("res://sim/fx.gd")
 const Deflect := preload("res://sim/deflect.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Events := preload("res://sim/events.gd")
+const Actions := preload("res://sim/actions.gd")
 const Combo := preload("res://sim/combo.gd")
 const Energy := preload("res://sim/energy.gd")
 const Ultimate := preload("res://sim/ultimate.gd")
@@ -102,7 +103,14 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	var airborne: bool = int(target.y) > 0
 	if int(move.cost) > 0:
 		target.combo_energy = 1
+	var lived: bool = int(target.health) > 0
 	var damage: int = Combo.deal(target, combat, move.damage, contact.counter)
+	# A clean grounded strike that takes the last of a standing fighter: what the
+	# Final Stroke is offered on.
+	if lived and int(target.health) == 0 and int(combat.endless) == 0 and not airborne \
+			and target.action != Reactions.LAUNCHED and attacker.action != Actions.AIR \
+			and not contact.has("shot") and move.kind in ["horizontal", "vertical", "kick"]:
+		attacker.felled = 1
 	Energy.landed(attacker, target, combat)
 	if contact.counter:
 		Events.emit(events, tick, "counter", index, at, damage, move.name)
