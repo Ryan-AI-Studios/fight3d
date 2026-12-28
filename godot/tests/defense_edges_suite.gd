@@ -56,8 +56,7 @@ func _more(t: Check) -> void:
 	k.hold(0, D2)
 	k.hold(0, 0, 16)
 	k.hold(0, T)
-	while _events("grab").is_empty() and k.state.tick < 80:
-		k.hold(0)
+	_until(t, func() -> bool: return not _events("grab").is_empty())
 	k.hold(T)
 	k.hold(0, 0, 3)
 	t.equal([_events("escape", 0).size(), k.fighter(0).health], [1, 1000],
@@ -67,14 +66,24 @@ func _more(t: Check) -> void:
 	k.hold(H)
 	k.hold(0, 0, 6)
 	k.hold(0, D2)
-	while _events("deflected").is_empty():
-		k.hold(0)
+	_until(t, func() -> bool: return not _events("deflected").is_empty())
 	k.hold(0, 0, 9)
 	k.hold(0, T)
 	k.hold(0, 0, 12)
 	k.hold(D1)
-	k.hold(0, 0, 6)
+	var counter: int = 0
+	for i: int in 8:
+		if _events("grab", 1).is_empty():
+			counter = k.fighter(0).counter_tick
+			k.hold(0)
+	t.ok(counter >= 1 and counter <= int(k.rules.combat.deflect_answer_ticks),
+			"the counter-Deflect is up at the grab, on its tick %d" % counter)
 	t.equal(_events("grab", 1).size(), 1, "a throw catches the counter-Deflect")
+	# Guard already held: toward pressed beside it is still a Deflect.
+	_start(15000)
+	k.hold(G, 0, 10)
+	k.hold(D1)
+	t.equal(k.fighter(0).action, "deflect", "a new toward beside a held Guard Deflects")
 	var low: String = ""
 	for move: Dictionary in s.moves.values():
 		if move.height == "low" and move.string == 1 and move.direction not in ["air", "run"] \

@@ -160,6 +160,9 @@ static func banner(state: Dictionary, names: Array = ["Player 1", "Player 2"]) -
 				return "Draw: both take the round"
 			return Calls.say(names, int(state.winner), "takes", "take") + " the round"
 		"over":
+			# The rounds never end a match level; say so rather than pick one.
+			if int(state.wins[0]) == int(state.wins[1]):
+				return "Draw\nJump to play again"
 			var winner: int = 0 if int(state.wins[0]) > int(state.wins[1]) else 1
 			return Calls.say(names, winner, "wins", "win") + " the match\nJump to play again"
 	return ""

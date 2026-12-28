@@ -44,6 +44,10 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 		STAGGER, BLOCKSTUN:
 			if int(fighter.counter_tick) > 0:
 				fighter.counter_tick = int(fighter.counter_tick) + 1
+			# One deflected out of the air is not free before landing.
+			if int(fighter.parried) != 0 and int(fighter.y) > 0 \
+					and int(fighter.action_tick) >= int(fighter.stun):
+				return ""
 			var next: String = _until(fighter, int(fighter.stun), "free")
 			if next == "free":
 				clear(fighter)

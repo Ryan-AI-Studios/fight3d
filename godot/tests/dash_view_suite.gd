@@ -52,12 +52,18 @@ func _out_of_a_dash(t: Check) -> void:
 		var body: Node3D = _view._bodies[0]
 		var before: Vector3 = Vector3.ZERO
 		var worst: float = 0.0
+		var left: int = 0
 		for tick: int in range(1, 24):
 			var word: int = Kit.U if tick == 1 else (int(case[1]) if tick == int(case[2])
 					or (case[0] == "duck" and tick > int(case[2])) else 0)
 			var older: Dictionary = k.state.duplicate(true)
 			k.hold(word)
 			_view.observe(k.state)
+			var now_in: Dictionary = k.fighter(0)
+			var other_way: bool = case[0] == "a dash the other way" and tick >= int(case[2]) \
+					and int(now_in.move) != int(older.fighters[0].move)
+			if left == 0 and tick > 1 and (now_in.action != "dash" or other_way):
+				left = tick
 			for blend: float in BLENDS:
 				_view.draw_between(older, k.state, blend)
 				var now: Vector3 = body.global_basis * body.blade_direction()
@@ -66,5 +72,8 @@ func _out_of_a_dash(t: Check) -> void:
 				if tick >= leaving and tick <= leaving + 2 and before != Vector3.ZERO:
 					worst = maxf(worst, rad_to_deg(before.angle_to(now)))
 				before = now
+		var expected: int = 15 if case[2] == 15 else 10
+		t.ok(left >= expected and left <= expected + 2,
+				"into %s the dash is left where it is measured, on tick %d" % [case[0], left])
 		print("Gait out of a dash into %s: the blade turns at most %.0f degrees a draw" % [case[0], worst])
 		t.ok(worst < 40.0, "into %s the sword does not jump, %.0f degrees" % [case[0], worst])

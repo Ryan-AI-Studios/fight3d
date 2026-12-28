@@ -217,29 +217,57 @@ func _no_names(t: Check) -> void:
 # Held, it breaks a throw only once it has seen one, and no sooner than it can.
 func _throws(t: Check) -> void:
 	var rules: Dictionary = Loader.load_rules().rules
-	var held: Dictionary = Match.new_state(rules)
-	held.fighters[0].action = "held"
-	held.fighters[0].action_tick = 1
 	var delay: int = Levels.of("hard").reaction_ticks
 	var pressed: Array[int] = [0, 0]
+	var soon: int = 0
 	for seed_value: int in 40:
 		for seen: int in 2:
 			var computer := Computer.new(rules, "hard", seed_value, 0)
-			var state: Dictionary = held.duplicate(true)
-			state.fighters[1].action = "throw" if seen == 1 else "idle"
-			state.fighters[0].action = "idle"
-			for tick: int in delay + 4:
+			var state: Dictionary = Match.new_state(rules)
+			state.fighters[0].action = "held"
+			var broke: bool = false
+			for tick: int in delay * 2 + 4:
 				state.tick = tick
-				if tick == delay + 1:
-					state.fighters[0].action = "held"
-				pressed[seen] += int(computer.word(state) & InputWord.THROW != 0
-						and state.fighters[0].action == "held")
+				state.fighters[0].action_tick = tick + 1
+				# The reach begins after the computer is already held.
+				if tick == delay and seen == 1:
+					state.fighters[1].action = "throw"
+				if computer.word(state) & InputWord.THROW != 0:
+					broke = true
+					soon += int(tick < delay * 2)
+			pressed[seen] += int(broke)
 	t.equal(pressed[0], 0, "no throw seen, none broken")
+	t.equal(soon, 0, "none broken before the reach can have been seen")
 	t.ok(pressed[1] > 10 and pressed[1] < 35, "a seen one is broken sometimes: %d of 40" % pressed[1])
+	_held_throw(t, rules)
+	_first_tick(t, rules)
 	var easy := Kit.new()
 	easy.series("easy", "hard", 6, 50)
 	easy.series("easy", "easy", 4, 90)
 	t.equal(easy.deflects[0], 0, "easy never Deflects, by accident either")
+
+
+# With Throw still down, the one try is kept for the next tick.
+func _held_throw(t: Check, rules: Dictionary) -> void:
+	var computer := Computer.new(rules, "hard", 1, 0)
+	var state: Dictionary = Match.new_state(rules)
+	state.fighters[0].action = "held"
+	state.fighters[1].action = "throw"
+	state.fighters[0].word = InputWord.THROW
+	computer.mind.look(state)
+	var first: int = computer._throwing.escape()
+	t.equal([first, computer._throwing._was_held], [0, false], "a held Throw spends no try")
+
+
+# On tick 0 a guard only just seen is not yet one to throw at.
+func _first_tick(t: Check, rules: Dictionary) -> void:
+	var computer := Computer.new(rules, "hard", 1, 0)
+	var state: Dictionary = Match.new_state(rules)
+	state.fighters[1].action = "guard"
+	state.fighters[1].x = 5000
+	state.fighters[0].x = -5000
+	computer.mind.look(state)
+	t.equal(computer._throwing.reach(), -1, "no throw on the first tick of a guard")
 
 
 # A new round finds nothing of the last one.
@@ -275,7 +303,8 @@ func _sides_swapped(t: Check) -> void:
 		var meant: int = Relative.TOWARD if i < 20 else Relative.AWAY
 		Match.advance(state, rules, [Relative.to_screen(meant, me, state.fighters[1], state.view), 0])
 		# One tick may be spent letting go.
-		wrong += int(i > 20 and int(state.fighters[0].held) & Intent.TOWARD != 0)
+		var held: int = state.fighters[0].held
+		wrong += int(i > 20 and (held & Intent.TOWARD != 0 or held & Intent.AWAY == 0))
 	t.equal(wrong, 0, "ticks on which away was read as toward")
 	_slips(t, rules)
 

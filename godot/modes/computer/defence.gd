@@ -134,7 +134,8 @@ func _word_for(id: String, move: Dictionary) -> int:
 		_still_until = _mind.tick + 8
 		return word
 	if id == "deflect" and _deflect and not _stepped:
-		# Waits with nothing pressed, so that toward and Guard both count as new.
+		# Waits with toward let go, so that it counts as a new press. A Guard
+		# already held may stay: the new toward beside it is still a Deflect.
 		if int(move.start) - _along() > DEFLECT_LEAD or int(_mind.me.held) & Intent.TOWARD != 0:
 			return 0
 		_deflect = false

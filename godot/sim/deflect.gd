@@ -56,6 +56,8 @@ static func apply(attacker: Dictionary, defender: Dictionary, combat: Dictionary
 	attacker.stun = combat.deflect_stagger
 	attacker.parried = 1
 	attacker.answer = 1
+	# A press made before this is not the answer. One made from now on is.
+	attacker.deflect_wait = 0
 	attacker.push_ticks = 0
 	# One knocked out of the air falls straight down.
 	attacker.rise = 0

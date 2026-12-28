@@ -84,7 +84,8 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		result.merge({"feet": [_rest(body, 0), _rest(body, 1)], "planted": [true, true],
 				"hip": last.get("low", STAND_HIP), "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
 				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0],
-				"settling": [false, false], "dashing": false, "way": Vector3.ZERO, "lead": 0, "ahead_by": 0.0, "tilt": 0.0, "drag": Vector3.ZERO})
+				"settling": [false, false], "dashing": false, "way": Vector3.ZERO, "lead": 0, "ahead_by": 0.0, "tilt": float(last.get("tilt", 0.0)),
+				"drag": last.get("drag", Vector3.ZERO)})
 		return result
 	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going", "settling"]:
 		result[key] = (last[key] as Array).duplicate()

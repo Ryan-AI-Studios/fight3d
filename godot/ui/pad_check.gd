@@ -13,6 +13,7 @@ const SMALL: int = 20
 const RARE_FROM: int = 15
 const STICKS: Array = [[JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y], [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]]
 
+var _shown_device: int = -1
 var device_name: Label
 var route: Label
 var id_line: Label
@@ -118,6 +119,11 @@ func update(hub: Hub, player: int) -> void:
 		stick_texts[i].text = "%s x %d  y %d" % [["Left", "Right"][i], roundi(_dots[i].x * 100.0),
 				roundi(_dots[i].y * 100.0)]
 		_pads[i].queue_redraw()
+	# The rare lamps one controller lit up are not another's.
+	if device != _shown_device:
+		_shown_device = device
+		for number: int in lamps:
+			(lamps[number] as Label).visible = number < RARE_FROM
 	for number: int in lamps:
 		var lit: bool = hub.sampler.is_down(device, "btn:%d" % number)
 		var lamp: Label = lamps[number]

@@ -53,7 +53,9 @@ func _directions(t: Check) -> void:
 			["Root Splitter", [[Kit.D | Kit.R | V, 1]]], ["Heaven Splitter", [[Kit.U | Kit.L | V, 1]]],
 			["Crosswind", [[Kit.R, 1], [0, 7], [H, 1]]], ["First Wind", [[Kit.R, 1], [0, 9], [H, 1]]],
 			["Crosswind", [[Kit.R, 1], [0, 1], [H, 1]]], ["First Wind", [[Kit.R, 12], [Kit.R | H, 1]]],
-			["First Wind", [[Kit.G | Kit.L, 20], [H, 1]]]]:
+			["First Wind", [[Kit.G | Kit.L, 20], [H, 1]]],
+			# Toward with Guard is a Deflect; once over, its tap is forgotten.
+			["First Wind", [[Kit.G | Kit.R, 40], [0, 1], [H, 1]]]]:
 		t.equal(_after(case[1]), case[0], "presses %s" % [case[1]])
 	k.reset()
 	k.hold(Kit.U, 0, 4)

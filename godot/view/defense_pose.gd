@@ -47,9 +47,10 @@ static func _missed(pose: Dictionary, height: float) -> void:
 
 static func _reach(pose: Dictionary, height: float, part: float) -> void:
 	pose.lean = lerpf(float(pose.get("lean", 0.0)), 0.35, part)
-	pose.hand = (pose.hand as Vector3).lerp(Vector3(-0.1, height * 0.45, 0.35), part)
+	var from: Vector3 = pose.hand
+	pose.hand = from.lerp(Vector3(-0.1, height * 0.45, 0.35), part)
 	pose.blade = (pose.blade as Vector3).lerp(Vector3(-0.8, -0.3, 0.5), part)
-	pose.off_hand = (pose.hand as Vector3).lerp(Vector3(0.78, height * 0.74, -0.12), part)
+	pose.off_hand = from.lerp(Vector3(0.78, height * 0.74, -0.12), part)
 	pose.balance = part
 
 

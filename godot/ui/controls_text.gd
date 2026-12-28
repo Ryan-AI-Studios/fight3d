@@ -32,5 +32,8 @@ static func lost(hub: Hub, slot: int) -> String:
 		var names: PackedStringArray = []
 		for code: Key in hub.router.share_keys(hub.profiles).slice(0, SHARE_KEYS):
 			names.append(Labels.text(Codes.key(code), "xbox"))
+		# A keyboard player's own keys can leave none over to share it with.
+		if names.is_empty():
+			return "Player %d's controller disconnected. Press a button on it." % (slot + 1)
 		keys = "one of %s to share the keyboard" % ", ".join(names)
 	return "Player %d's controller disconnected. Press a button on it, or %s." % [slot + 1, keys]

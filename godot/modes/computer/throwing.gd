@@ -18,7 +18,7 @@ const PATIENCE: int = 60
 const SHORT: int = 900
 
 var _mind: Mind
-var _until: int = 0
+var _until: int = -1
 var _think_at: int = 0
 var _was_held: bool = false
 
@@ -28,7 +28,7 @@ func _init(mind: Mind) -> void:
 
 
 func reset() -> void:
-	_until = 0
+	_until = -1
 	_think_at = 0
 	_was_held = false
 
@@ -42,6 +42,9 @@ func escape() -> int:
 	var seen: String = str(_mind.sight.seen.action)
 	if _was_held or not (seen in [Throws.REACH, Throws.HOLD, Throws.TOSS]):
 		return 0
+	# Throw still down would not be a new press: try on the next tick.
+	if int(_mind.me.word) & InputWord.THROW != 0:
+		return 0
 	_was_held = true
 	return InputWord.THROW if _mind.dice.chance(_mind.level.break_percent) else 0
 
@@ -50,7 +53,7 @@ func escape() -> int:
 func reach() -> int:
 	var from: int = _mind.sight.guarding_from
 	if from < 0:
-		_until = 0
+		_until = -1
 		return -1
 	if _until < _mind.tick:
 		if _mind.tick < _think_at or _mind.tick - from < GUARDED \
@@ -65,7 +68,7 @@ func reach() -> int:
 		return Relative.TOWARD
 	if int(_mind.me.word) & InputWord.THROW != 0:
 		return 0
-	_until = 0
+	_until = -1
 	return InputWord.THROW
 
 

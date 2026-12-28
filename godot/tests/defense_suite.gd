@@ -44,6 +44,16 @@ func _start(apart: int = 10000) -> void:
 	s.apart(apart)
 
 
+# Plays on until done says so, and fails there instead of hanging.
+func _until(t: Check, done: Callable, word: int = 0, limit: int = 120) -> int:
+	for i: int in limit:
+		if done.call():
+			return i
+		k.hold(word)
+	t.ok(done.call(), "reached within %d ticks" % limit)
+	return limit
+
+
 func _gap() -> int:
 	return Fx.isqrt((int(k.fighter(1).x) - int(k.fighter(0).x)) ** 2
 			+ (int(k.fighter(1).z) - int(k.fighter(0).z)) ** 2)
@@ -130,27 +140,44 @@ func _what_it_misses(t: Check) -> void:
 	k.hold(T, J)
 	k.hold(0, 0, 25)
 	t.equal(_events("grab").size(), 0, "a throw misses the air")
-	# Block stun and an ordinary hit's stagger.
-	for guard: int in [G, 0]:
-		var began: int = s.begin("Heel", 10000, guard)
-		s.contact(began, guard)
-		var seen: Array = []
-		k.hold(T, guard)
-		for i: int in 40:
-			if k.fighter(1).action in ["blockstun", "stagger"]:
-				seen.append(_events("grab").size())
-			k.hold(0, guard)
-		t.ok(not seen.is_empty() and seen.max() == 0, "no throw joins a hit or a block (%d)" % guard)
-	# Getting up, and 8 ticks more.
-	_start()
-	k.hold(T)
-	k.hold(0, 0, 29)
-	while k.fighter(1).action != "rise":
-		k.hold(0, 0)
-	while k.fighter(1).action == "rise":
-		k.hold(0, 0)
-	s.apart(9000)
-	t.equal(k.fighter(1).throw_safe, 8, "safe from throws for 8 ticks once up")
+	# Block stun and an ordinary hit's stagger. No strike leaves its attacker a
+	# whole throw ahead, so the stun is written in. The last case is the control:
+	# the same throw, timed the same, takes a free fighter.
+	for case: Array in [["blockstun", G, 0], ["stagger", 0, 0], ["idle", 0, 1]]:
+		_start()
+		k.hold(T)
+		k.hold(0, 0, 15)
+		if case[0] != "idle":
+			var held: Dictionary = k.fighter(1)
+			held.action = case[0]
+			held.action_tick = 1
+			held.stun = 20
+			held.parried = 0
+		t.equal(k.fighter(1).action, case[0], "%s as the throw goes live" % case[0])
+		k.hold(0, case[1], 2)
+		t.equal(_events("grab").size(), case[2], "a throw and %s" % case[0])
+	_waking(t)
+
+
+# Up on tick up: a throw is live on its ticks 17 and 18, and nobody up for 8 ticks
+# or less is taken.
+func _waking(t: Check) -> void:
+	for case: Array in [[9, 18], [10, 0]]:
+		_start()
+		var up: int = case[0]
+		k.fighter(1).action = "rise"
+		k.fighter(1).action_tick = int(k.rules.combat.rise_ticks) - up + 1
+		k.hold(T)
+		k.hold(0, 0, up - 2)
+		t.equal(k.fighter(1).action, "rise", "still getting up before tick %d" % up)
+		k.hold(0)
+		t.equal(k.fighter(1).action, "idle", "up on tick %d" % up)
+		var grabbed: int = 0
+		for tick: int in range(up + 1, 30):
+			k.hold(0)
+			if grabbed == 0 and not _events("grab").is_empty():
+				grabbed = k.state.tick
+		t.equal(grabbed, case[1], "up on tick %d, grabbed on tick %d" % [up, grabbed])
 
 
 func _what_beats_what(t: Check) -> void:
@@ -179,13 +206,14 @@ func _deflect(t: Check) -> void:
 	k.hold(0, 0, 9)
 	k.hold(0, D2)
 	t.equal(k.fighter(1).action, "deflect", "Guard with toward is a Deflect")
-	while _events("deflected").is_empty():
-		k.hold(0)
+	_until(t, func() -> bool: return not _events("deflected").is_empty())
 	t.equal([_events("deflected", 1).size(), k.fighter(0).action, k.fighter(1).action, k.fighter(1).health],
 			[1, "stagger", "idle", 1000], "the strike is caught and the defender is free")
 	t.equal(k.state.freeze, 9, "both freeze a moment")
 	var staggered: int = 0
-	while k.fighter(0).action == "stagger":
+	for i: int in 80:
+		if k.fighter(0).action != "stagger":
+			break
 		var frozen: int = k.state.freeze
 		k.hold(0)
 		staggered += int(frozen == 0)
@@ -204,50 +232,55 @@ func _deflect(t: Check) -> void:
 # Active from its tick 2 to its tick 13, then 18 ticks of rest.
 func _window(t: Check) -> void:
 	for early: int in range(1, 19):
-		var began: int = s.begin("Straight Cut", 15000)
-		k.hold(0, 0, 16 - early)
-		k.hold(0, D2)
+		# The cut lands on its tick 17. For a Deflect older than 16 ticks at the
+		# hit, it is pressed with the cut or before it.
+		var began: int = 0
+		if early <= 16:
+			began = s.begin("Straight Cut", 15000)
+			k.hold(0, 0, 16 - early)
+			k.hold(0, D2)
+		else:
+			_start(15000)
+			if early == 18:
+				k.hold(0, D2)
+			began = k.state.tick + 1
+			k.hold(V, D2)
 		s.contact(began)
-		var tick: int = early
-		t.equal(_events("deflected").size(), int(tick >= 2 and tick <= 13),
-				"a Deflect on its tick %d" % tick)
+		var hit: Array = _events("deflected") + _events("hit")
+		t.ok(not hit.is_empty(), "the cut arrives for Deflect tick %d" % early)
+		t.equal(_events("deflected").size(), int(early >= 2 and early <= 13),
+				"a Deflect on its tick %d" % early)
 	_start(60000)
 	k.hold(0, D2)
 	var held: int = 1
-	while k.fighter(1).action == "deflect":
-		k.hold(0)
-		held += 1
+	held += _until(t, func() -> bool: return k.fighter(1).action != "deflect")
 	t.equal(held - 1, 31, "one that catches nothing is 31 ticks")
 	t.equal(_events("deflect_failed", 1).size(), 1, "and says so once")
 
 
 # Player 1 attacks and is deflected; player 2 follows up with a Straight Cut and
 # player 1 answers this many ticks into the stagger.
-func _answered(wait: int, again: bool = false) -> void:
+func _answered(t: Check, wait: int) -> void:
 	_start(15000)
 	k.hold(H)
 	k.hold(0, 0, 6)
 	k.hold(0, D2)
-	while _events("deflected").is_empty():
-		k.hold(0)
+	_until(t, func() -> bool: return not _events("deflected").is_empty())
 	k.hold(0, 0, 9)
 	k.hold(0, V)
 	k.hold(0, 0, wait)
 	k.hold(D1)
-	if again:
-		k.hold(0)
-		k.hold(D1)
 
 
 func _answer(t: Check) -> void:
 	# The cut lands on its tick 17.
 	for wait: int in range(5, 18):
-		_answered(wait)
+		_answered(t, wait)
 		k.hold(0, 0, 40)
 		var into: int = 17 - (wait + 2) + 1
 		t.equal(_events("deflected", 0).size(), int(into >= 1 and into <= 7),
 				"an answer %d ticks before the hit" % (into - 1))
-	_answered(12)
+	_answered(t, 12)
 	k.hold(0, 0, 20)
 	t.equal([k.fighter(1).action, k.fighter(0).action], ["stagger", "idle"],
 			"an answer that works turns it round")
@@ -264,14 +297,38 @@ func _answer(t: Check) -> void:
 		k.hold(0, 0, wait)
 		k.hold(D1)
 		var more: int = 0
-		while k.fighter(0).action == "stagger":
-			k.hold(0)
-			more += 1
+		more = _until(t, func() -> bool: return k.fighter(0).action != "stagger")
 		t.equal(more + wait + 1, maxi(26, wait + 25) + 1, "a failed answer on tick %d" % (wait + 1))
-	# Only once, and only against the direct follow-up.
-	_answered(0, true)
+	# Only once: a second press, timed to catch the cut, is not an answer.
+	_answered(t, 0)
+	k.hold(0, 0, 11)
+	t.equal(k.fighter(0).action, "stagger", "still held after an answer too soon")
+	k.hold(D1)
 	k.hold(0, 0, 30)
-	t.equal(_events("deflected", 0).size(), 0, "there is one answer and no second")
+	t.equal([_events("deflected", 0).size(), k.fighter(0).health < 1000], [0, true],
+			"there is one answer and no second")
+	_early_press(t)
+
+
+# A press made during the attack that is then deflected does not spend the answer;
+# one made in the freeze that follows does.
+func _early_press(t: Check) -> void:
+	for late: bool in [false, true]:
+		_start(15000)
+		k.hold(H)
+		k.hold(0, 0, 6)
+		k.hold(0, D2)
+		for i: int in 40:
+			if not _events("deflected").is_empty():
+				break
+			# Pressed again and again, so that one is remembered at the Deflect.
+			k.hold(0 if late or i % 2 == 0 else D1)
+		t.equal(_events("deflected", 1).size(), 1, "deflected")
+		if late:
+			k.hold(D1)
+		k.hold(0, 0, 12)
+		t.equal(k.fighter(0).answer, 0 if late else 1, "the answer after a press %s" % (
+				"in the freeze" if late else "before the Deflect"))
 
 
 # Deflected in the air, the attacker falls straight down and serves it there.
@@ -289,8 +346,24 @@ func _in_the_air(t: Check) -> void:
 	var x: int = k.fighter(0).x
 	var launched: bool = false
 	k.hold(0, 0, 9)
-	while int(k.fighter(0).y) > 0:
+	for i: int in 80:
+		if int(k.fighter(0).y) <= 0:
+			break
 		k.hold(0)
 		launched = launched or k.fighter(0).action != "stagger"
 	t.equal([launched, k.fighter(0).x, k.fighter(0).action], [false, x, "stagger"],
 			"it drops where it was and staggers on the ground")
+	# A jump high enough to outlast the stagger still ends it on the ground.
+	_start(15000)
+	k.fighter(0).action = "stagger"
+	k.fighter(0).action_tick = 0
+	k.fighter(0).stun = 26
+	k.fighter(0).parried = 1
+	k.fighter(0).y = 200000
+	k.fighter(0).gravity = k.rules.combat.gravity
+	k.fighter(0).rise = 0
+	k.hold(0, 0, 40)
+	t.ok(int(k.fighter(0).y) > 0 and k.fighter(0).action == "stagger", "held while in the air")
+	_until(t, func() -> bool: return int(k.fighter(0).y) == 0, 0, 200)
+	k.hold(0, 0, 2)
+	t.equal(k.fighter(0).action, "idle", "and free once down")

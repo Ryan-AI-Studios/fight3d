@@ -101,7 +101,11 @@ func _against_the_computer(t: Check) -> void:
 	var resets: int = 0
 	for i: int in 12000:
 		var was: String = game.session.state.phase
-		game.step(game._words())
+		var words: Array = game._words()
+		# Marked while a round closes: the new round must find it gone.
+		if was == "closing":
+			game.computer._defence._serial = 99
+		game.step(words)
 		var state: Dictionary = game.session.state
 		if state.phase == "opening" and was == "closing":
 			rounds.append(state.round)

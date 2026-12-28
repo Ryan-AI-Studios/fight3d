@@ -53,6 +53,10 @@ func _throw(name: String, who: int, word: int) -> void:
 	while _scene.session.state.fighters[who].action != "holding" and done < 60:
 		_play(0)
 		done += 1
+	if _scene.session.state.fighters[who].action != "holding":
+		_failures += 1
+		print("FAIL %s: the throw never took hold" % name)
+		return
 	var at: int = 0
 	for stage: Array in [[8, "grip"], [26, "over"], [29, "over-2"], [33, "back"], [48, "lying"]]:
 		while at < int(stage[0]):
@@ -95,6 +99,7 @@ func _practice() -> void:
 	_play(0, 0, 24)
 	await _save("30-practice-throw")
 	await _run_ticks(150)
+	_scene.reset_positions()
 	_scene.session.state.fighters[0].x = -7500
 	_scene.session.state.fighters[1].x = 7500
 	_play(V)

@@ -194,12 +194,13 @@ func _swing(event: Dictionary) -> void:
 
 
 func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
-	if _falling[i] == null:
+	if _falling[i] == null and _slam[i] == null:
 		return
 	if fighter.action != Reactions.FALL \
 			or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
-		effects.play(_falling[i])
-		_falling[i] = null
+		if _falling[i] != null:
+			effects.play(_falling[i])
+			_falling[i] = null
 		if _slam[i] != null:
 			# Heavy, and on the floor where the body is.
 			var slam: Dictionary = _slam[i]

@@ -29,11 +29,14 @@ func observe(state: Dictionary) -> void:
 	for i: int in 2:
 		var holder: Dictionary = state.fighters[i]
 		if holder.action != Throws.HOLD:
+			# A later break, without a hold seen, must not use this one.
+			if not holder.action in [Throws.TOSS, Throws.BROKE]:
+				_from[i] = {}
 			continue
 		var held: Dictionary = state.fighters[1 - i]
 		var at: Vector3 = _point(holder)
 		var other: Vector3 = _point(held)
-		var drawn: Vector3 = drawn_up(at, other, 1.0)
+		var drawn: Vector3 = drawn_up(at, other, float(held.action_tick) / CLOSE)
 		_from[i] = {"holder": at, "held": drawn, "gap": drawn - other,
 				"yaw": -Units.radians(holder.facing)}
 
@@ -61,7 +64,8 @@ func place(drawn: Dictionary, fighter: Dictionary, other: Dictionary, index: int
 	elif fighter.action == Throws.TOSS and not _from[index].is_empty():
 		var part: float = smoothstep(0.0, 1.0, time / flight)
 		var from: float = _from[index].yaw
-		var turned: float = wrapf(float(drawn.yaw) - from, -PI, PI)
+		# The facing of the state, not the blend toward it, which crosses halfway.
+		var turned: float = wrapf(-Units.radians(fighter.facing) - from, -PI, PI)
 		# Right round for a throw to the far side, and a twist of the hips for one
 		# that keeps the sides.
 		if absf(turned) > PI * 0.5:
