@@ -53,7 +53,7 @@ func _tap(t: Check) -> void:
 	t.ok(absi(_sum(moved, 18) - 14000) <= 10 and moved[18] == 0, "it covers 140 cm, %d" % _sum(moved, 18))
 	t.ok(absi(moved[0] - 850) <= 1, "the body moves on the first tick")
 	t.ok(moved.max() <= 1251, "never faster than 1250 a tick")
-	t.ok(moved[1] > moved[9] and moved[9] > moved[16], "quick at first and settling at the end")
+	t.ok(moved[1] > moved[9] and moved[9] > moved[16], "the speed tails off")
 	# The step it replaces was clear of a vertical's lane on its eighth tick.
 	for held: int in range(1, 9):
 		moved = _moved(held, 8)
@@ -139,8 +139,8 @@ func _out_of_it(t: Check) -> void:
 			"a dash that is caught is a hit like any other")
 
 
-# Each vertical, close and from full reach: a dash begun eight ticks before the
-# hit, the latest the old step could be, gets clear.
+# A dash begun eight ticks before the hit, the latest the old step could be,
+# escapes every vertical at both ranges.
 func _verticals(t: Check) -> void:
 	var tried: int = 0
 	for move: Dictionary in Strike.new().moves.values():
@@ -175,7 +175,7 @@ func _dashing(name: String, range_name: String, side: int, after: int) -> bool:
 	return false
 
 
-# Every grounded horizontal against a dash to each side begun as it begins. At
+# A dash begun as a horizontal begins, up or down, against each of them. At
 # each distance two of them catch either side, one of the two a quick one.
 func _horizontals(t: Check) -> void:
 	var moves: Array = Strike.new().moves.values().filter(func(m: Dictionary) -> bool:

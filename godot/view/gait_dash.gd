@@ -1,6 +1,6 @@
 # The feet of a tap dash, and of the opening it shares with circling: the far
-# leg pushes off, both feet leave the floor, the near one lands ahead and the
-# body rises over it. The sword is dragged behind.
+# leg drives, neither foot is down for a moment, the near one reaches ahead and
+# takes the weight. The sword is dragged behind.
 extends RefCounted
 
 const Units := preload("res://view/units.gd")
