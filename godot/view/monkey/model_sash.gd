@@ -9,9 +9,10 @@ const LIFT: float = 0.014
 const END: float = 0.13
 
 
-## floor_y is the floor's height in the skeleton's own space. It acts only near
-## the floor and while the hips are upright: in a roll or on his back "in front of
-## him" has no meaning, and the cloth would whip round.
+## floor_y is the floor's height in the skeleton's own space. It lays the cloth
+## out only near the floor and while the hips are upright: in a roll or on his back
+## "in front of him" has no meaning, and the cloth would whip round. There it is
+## only kept from going under the floor.
 static func lay(skeleton: Skeleton3D, floor_y: float) -> void:
 	var first: int = skeleton.find_bone("SashEnd1")
 	if first < 0:
@@ -20,8 +21,6 @@ static func lay(skeleton: Skeleton3D, floor_y: float) -> void:
 	var ahead: Vector3 = hips.basis.z
 	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
 	var upright: float = smoothstep(0.35, 0.65, hips.basis.y.normalized().y)
-	if upright <= 0.0:
-		return
 	var above: Transform3D = skeleton.get_bone_global_pose(skeleton.get_bone_parent(first))
 	var low: float = floor_y + LIFT
 	var rest := Vector3.DOWN
@@ -40,6 +39,13 @@ static func lay(skeleton: Skeleton3D, floor_y: float) -> void:
 			var next: Vector3 = (way * (1.0 - near) + flat * near).normalized()
 			turned = Basis(Quaternion(way, next)) * turned
 			way = next
+		# Still under the floor: up to it, the way it already points.
+		var least: float = clampf((low - at.origin.y) / length, -1.0, 1.0)
+		if way.y < least:
+			var along: Vector3 = (Vector3(way.x, 0.0, way.z) + ahead * 0.05).normalized()
+			var above_floor: Vector3 = (along * sqrt(1.0 - least * least) + Vector3.UP * least).normalized()
+			turned = Basis(Quaternion(way, above_floor)) * turned
+			way = above_floor
 		var roll: float = upright * smoothstep(0.25, 0.75, Vector2(way.x, way.z).length()) \
 				* (1.0 - smoothstep(0.04, 0.1, at.origin.y + way.y * length - floor_y))
 		var up: Vector3 = Vector3.UP - way * way.y

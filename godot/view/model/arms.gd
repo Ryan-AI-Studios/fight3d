@@ -16,9 +16,9 @@ const POLE_RIGHT := Vector3(-0.45, -1.0, 0.6)
 const CHEST: float = 0.7
 const HILT_MOVE: float = 0.22
 ## A shoulder starts to rise with its arm this far from hanging, and has risen
-## all the way here, in radians.
-const RISE_FROM: float = PI * 4.0 / 9.0
-const RISE_FULL: float = PI * 8.0 / 9.0
+## all the way here, in radians: full where the modeler posed an overhead drop.
+const RISE_FROM: float = PI / 3.0
+const RISE_FULL: float = PI * 0.75
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 		"IndexProximal", "IndexIntermediate", "IndexDistal", "MiddleProximal", "MiddleIntermediate",
 		"MiddleDistal", "RingProximal", "RingIntermediate", "RingDistal", "LittleProximal",

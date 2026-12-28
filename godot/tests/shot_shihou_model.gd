@@ -15,7 +15,7 @@ const CELL := Vector2i(660, 500)
 const STATES: Dictionary = {"idle": 40, "guard": 24, "duck": 24, "walk": 30, "blockstun": 16,
 	"takeoff": 4, "air": 30, "land": 6, "dash": 16, "run": 40, "throw": 24, "holding": 20,
 	"held": 20, "toss": 20, "broke": 20, "deflect": 24, "stagger": 24, "launched": 30, "fall": 24,
-	"lie": 30, "roll": 30, "rise": 30}
+	"lie": 30, "roll": 30, "rise": 30, "dazed": 40}
 
 var _view: MatchView
 var _label: Label
