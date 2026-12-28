@@ -66,8 +66,9 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		var under: float = floor_at + HAND_FLOOR - rig.at(side + "LowerArm").y
 		if under > 0.0:
 			var up: Vector3 = Vector3.UP * under
+			bent += up * 8.0
 			got = arms.place(i, palm + (up if i == 0 and free > 0.0 else Vector3.ZERO), hand, trunk, 0.0,
-					bent + up * 8.0)
+					bent)
 		# Short of its place, the hand slides along the staff rather than let go.
 		for attempt: int in 3:
 			if (i == 0 and free > 0.0) or got.distance_to(palm) < 0.01:
@@ -102,12 +103,15 @@ func _turn_to_reach(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
 	return _chest(joints, Basis(Vector3.UP, by) * trunk)
 
 
-# Turns the chest, with the head still where the stand-in looks.
+# Turns the chest, with the head left looking where it did. Curled into a ball
+# the neck stays curled too.
 func _chest(joints: Dictionary, trunk: Basis) -> Basis:
+	var neck: Quaternion = rig.turned("Neck").get_rotation_quaternion()
+	var head: Basis = rig.turned("Head")
 	rig.turn("UpperChest", trunk)
-	var head: Basis = (joints.head as Transform3D).basis.orthonormalized()
-	rig.turn("Neck", Basis(rig.turned("UpperChest").get_rotation_quaternion().slerp(
-			head.get_rotation_quaternion(), 0.5)))
+	var between: Quaternion = rig.turned("UpperChest").get_rotation_quaternion().slerp(
+			head.get_rotation_quaternion(), 0.5)
+	rig.turn("Neck", Basis(between.slerp(neck, minf(float(joints.get("tuck", 0.0)) * 4.0, 1.0))))
 	rig.turn("Head", head)
 	return rig.turned("UpperChest")
 
@@ -189,4 +193,8 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 
 # The elbow's way square to the arm's line, swung round it.
 static func _swing_of(pole: Vector3, line: Vector3, swing: float) -> Vector3:
-	return (pole - line * pole.dot(line)).normalized().rotated(line, swing)
+	var square: Vector3 = pole - line * pole.dot(line)
+	# An elbow asked to go along its own arm has no way of its own.
+	if square.length_squared() < 1e-8:
+		square = line.cross(Vector3.UP if absf(line.y) < 0.9 else Vector3.RIGHT)
+	return square.normalized().rotated(line.normalized(), swing)

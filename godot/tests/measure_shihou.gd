@@ -84,7 +84,10 @@ func _state(side: int, name: String, move: Dictionary, tick: int) -> Dictionary:
 		return state
 	fighter.action = name
 	if name in ["walk", "run", "dash"]:
-		fighter.x += (tick if side == 0 else -tick) * (450 if name == "walk" else 1100)
+		# Both go, so that neither passes through the other.
+		var gone: int = (tick if side == 0 else -tick) * (450 if name == "walk" else 1100)
+		state.fighters[0].x += gone
+		state.fighters[1].x += gone
 	if name == "air":
 		fighter.y = int(sin(PI * tick / 31.0) * 6000.0)
 	return state
@@ -127,8 +130,8 @@ func _measure(side: int, name: String) -> Array:
 	var along: Vector3 = placed.basis.x.normalized()
 	var half: float = float(joints.tip) + (joints.grips as Vector2).x
 	var right: Vector3 = (joints.sword as Transform3D).origin
-	var left: Vector3 = placed.origin + along * (joints.grips as Vector2).y
-	left = joints.off_hand
+	# Where the stand-in draws its left claw: short of the grip when its arm is.
+	var left: Vector3 = joints.off_hand
 	var staff: Transform3D = model.staff.transform
 	var ends: Array = [staff * Vector3(0.0, -0.9, 0.0), staff * Vector3(0.0, 0.9, 0.0)]
 	var on_staff: float = 0.0
@@ -176,12 +179,11 @@ func _measure(side: int, name: String) -> Array:
 		if named == "Root":
 			continue
 		var low: float = (floor_at - rig.at(named).y) * 100.0
-		if low > float(found[5]):
-			found[5] = low
-			if low > 2.0:
-				var bones: Dictionary = _rows.get_or_add("low bones", {})
-				var key: String = "%s %s" % [name, named]
-				bones[key] = maxf(bones.get(key, 0.0), snappedf(low, 0.1))
+		found[5] = maxf(found[5], low)
+		if low > 2.0:
+			var bones: Dictionary = _rows.get_or_add("low bones", {})
+			var key: String = "%s %s" % [name, named]
+			bones[key] = maxf(bones.get(key, 0.0), snappedf(low, 0.1))
 	for end: Vector3 in ends:
 		found[5] = maxf(found[5], (floor_at - end.y) * 100.0)
 	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -191,7 +193,7 @@ func _measure(side: int, name: String) -> Array:
 	mine = [rig.at("Hips"), rig.at("RightFoot"), rig.at("LeftFoot"), rig.at("WeaponR"),
 			rig.at("WeaponL"), ends[0], ends[1], rig.at("Head")]
 	theirs = [(joints.hips as Transform3D).origin, joints.ankles[1], joints.ankles[0], right,
-			joints.off_hand if joints.free >= 1.0 else left, placed.origin + along * half,
+			left, placed.origin + along * half,
 			placed.origin - along * half, (joints.head as Transform3D).origin]
 	for i: int in PARTS.size():
 		mine[i] += lift
