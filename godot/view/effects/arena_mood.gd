@@ -143,10 +143,10 @@ func face(camera: Transform3D) -> void:
 	fill.light_energy = lerpf(FILL_MOST, FILL_LEAST, clampf(with_sun * 0.5 + 0.5, 0.0, 1.0))
 
 
-## The floor as bare stone, without its pool of light: for the Final Stroke,
-## where the torn paper is the one bright thing.
-func hush(on: bool) -> void:
-	_stone.set_shader_parameter("bare", 1.0 if on else 0.0)
+## The floor brought back towards bare stone, without its pool of light, by 0 to
+## 1: for the Final Stroke, where the torn paper is the one bright thing.
+func hush(amount: float) -> void:
+	_stone.set_shader_parameter("bare", amount)
 
 
 ## Medium smooths edges its own way, and would build its pipelines at the first

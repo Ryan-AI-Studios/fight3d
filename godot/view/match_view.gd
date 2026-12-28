@@ -189,7 +189,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)
-	arena.hush(final.behind_shown())
+	arena.hush(final.floor_calm())
 
 
 # The gait between the two states, with its feet brought into the body's space.
