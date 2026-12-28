@@ -74,6 +74,10 @@ func _names(t: Check) -> void:
 			"with the same values as before")
 	bare.show("shock", 100.0)
 	t.ok(bare.shapes(0.0).Blink == 0.8, "and pain where a scene asks for shock")
+	bare.show("serene", 150.0)
+	var at_ease: Dictionary = bare.shapes(0.0)
+	bare.show("neutral", 150.0)
+	t.ok(at_ease == bare.shapes(0.0), "and its neutral where one asks for serene")
 	var together: int = 0
 	var starts: Array[float] = []
 	for tick: int in 7200:
