@@ -17,7 +17,7 @@ const GLOW_THRESHOLD: float = 1.15
 ## Marker stones round the rim.
 const MARKS: int = 16
 ## The mist's color as light, for the sky and for what fades into it.
-const MIST := Vector3(0.118, 0.127, 0.139)
+const MIST := Vector3(0.105, 0.113, 0.124)
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -74,7 +74,7 @@ func build(radius: float = 9.0) -> void:
 	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.65, 0.7, 0.0)
 	sun.light_color = Color(1.0, 0.96, 0.92)
-	sun.light_energy = 1.35
+	sun.light_energy = 1.15
 	sun.shadow_blur = 2.0
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0

@@ -31,7 +31,7 @@ void fragment() {
 	color *= 1.0 - smoothstep(0.82, 1.0, r) * 0.45;
 	// A soft pool of light in the middle of the court, a touch cool so that fur
 	// reads warm on it, and darker stone toward the wall.
-	vec3 pool = mix(vec3(1.23, 1.29, 1.39), vec3(1.1, 1.12, 1.21), smoothstep(0.25, 0.9, r));
+	vec3 pool = mix(vec3(1.42, 1.5, 1.62), vec3(1.29, 1.31, 1.41), smoothstep(0.25, 0.9, r));
 	color *= mix(pool, vec3(1.0), bare);
 	float shade = 0.0;
 	for (int i = 0; i < 8; i++) {
