@@ -4,6 +4,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
+const LegIk := preload("res://view/leg_ik.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 const MatchView := preload("res://view/match_view.gd")
@@ -24,6 +25,7 @@ func run(t: Check) -> void:
 	_floor(t)
 	_two_times(t)
 	_moves(t)
+	_folds(t)
 	_blade(t)
 	_arms(t)
 
@@ -85,6 +87,30 @@ func _moves(t: Check) -> void:
 				at = half * 0.5
 		t.ok(lowest > -SINK, "%s stays above the floor, lowest %.3f at %.1f" % [move.name, lowest, at])
 		t.ok(turn < TURN, "%s: the drawn blade turns %.0f degrees in a tick" % [move.name, turn])
+	body.free()
+
+
+# A leg folding from straight to as short as it goes turns neither bone about
+# itself: no axis of either jumps between two small steps.
+func _folds(t: Check) -> void:
+	var body := StandIn.new()
+	body.build(1.75, Color.BLUE)
+	var thigh: Node3D = body._thighs[1]
+	var shin: Node3D = body._shins[1]
+	var upper: float = -shin.position.y
+	var lower: float = -body._feet[1].position.y
+	var pole := Vector3(1.0, 0.0, 0.0)
+	var last: Array = []
+	var worst: float = 0.0
+	for i: int in 201:
+		var span: float = lerpf(upper + lower, absf(upper - lower), i / 200.0)
+		LegIk.solve(thigh, shin, thigh.position + Vector3(0.3, -1.0, 0.1).normalized() * span, pole)
+		var whole: Basis = thigh.basis * shin.basis
+		var axes: Array = [thigh.basis.x, thigh.basis.z, whole.x, whole.z]
+		for n: int in last.size():
+			worst = maxf(worst, (axes[n] as Vector3).angle_to(last[n]))
+		last = axes
+	t.ok(worst < 0.5, "neither bone of a folding leg jumps round, %.2f rad in a step" % worst)
 	body.free()
 
 

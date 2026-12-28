@@ -5,7 +5,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
-const LegIk := preload("res://view/leg_ik.gd")
+const MatchView := preload("res://view/match_view.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Units := preload("res://view/units.gd")
 
@@ -30,7 +30,8 @@ func run(t: Check) -> void:
 		_heights(t, move)
 	_ducks(t)
 	_leaps(t)
-	_folds(t)
+	_driven(t)
+	_to_the_chest(t)
 	_one_way(t)
 	_clear_blade(t)
 	_aimed(t)
@@ -88,8 +89,8 @@ func _one_way(t: Check) -> void:
 	var back: float = 0.0
 	for half: int in range(int(move.start) * 2 - 6, int(move.total) * 2):
 		_draw(move, half * 0.5)
-		var foot: Vector3 = _body.ankle(1)
-		var out := Vector2(foot.x, foot.z - 0.105)
+		var foot: Vector3 = _body.ankle(1) - _socket(1)
+		var out := Vector2(foot.x, foot.z)
 		if out.length() > 0.5:
 			back = maxf(back, out.angle() - last if last != INF else 0.0)
 			last = out.angle()
@@ -156,25 +157,81 @@ func _aimed(t: Check) -> void:
 		t.ok(tips[1] < 1.85, "%s is down at head height or lower, %.2f m" % [name, tips[1]])
 
 
-# A leg folding from straight to as short as it goes turns neither bone about
-# itself: no axis of either jumps between two small steps.
-func _folds(t: Check) -> void:
-	var thigh: Node3D = _body._thighs[1]
-	var shin: Node3D = _body._shins[1]
-	var upper: float = -shin.position.y
-	var lower: float = -_body._feet[1].position.y
-	var pole := Vector3(1.0, 0.0, 0.0)
-	var last: Array = []
-	var worst: float = 0.0
-	for i: int in 201:
-		var span: float = lerpf(upper + lower, absf(upper - lower), i / 200.0)
-		LegIk.solve(thigh, shin, thigh.position + Vector3(0.3, -1.0, 0.1).normalized() * span, pole)
-		var whole: Basis = thigh.basis * shin.basis
-		var axes: Array = [thigh.basis.x, thigh.basis.z, whole.x, whole.z]
-		for n: int in last.size():
-			worst = maxf(worst, (axes[n] as Vector3).angle_to(last[n]))
-		last = axes
-	t.ok(worst < 0.5, "neither bone of a folding leg jumps round, %.2f rad in a step" % worst)
+# A sweep is a turn of the pelvis: it goes a long way round between the chamber
+# and the finish, is well ahead of the leg early on, and the sitting foot only
+# pivots where it is.
+func _driven(t: Check) -> void:
+	var move: Dictionary = k.rules.fighters[0].moves["Ankle Tap"]
+	var start: float = float(move.start) - 1.0
+	var wound: float = maxf(start - 5.0, floorf(start * 0.5))
+	var end: float = start + float(move.live)
+	var turns: Array[float] = []
+	var legs: Array[float] = []
+	for time: float in [wound, wound + 1.5, end]:
+		_draw(move, time)
+		var front: Vector3 = (_body._body.transform * _body._hips.transform).basis.x
+		turns.append(atan2(-front.z, front.x))
+		var out: Vector3 = _body.ankle(1) - _socket(1)
+		legs.append(atan2(out.z, out.x))
+	var turned: float = rad_to_deg(turns[2] - turns[0])
+	t.ok(turned >= 60.0 and turned <= 90.0, "the pelvis goes %.0f degrees round" % turned)
+	var hips_part: float = (turns[1] - turns[0]) / (turns[2] - turns[0])
+	var leg_part: float = (legs[0] - legs[1]) / (legs[0] - legs[2])
+	t.ok(hips_part > leg_part + 0.15, "the pelvis is ahead: %.2f of its way, the leg %.2f"
+			% [hips_part, leg_part])
+	var balls: Array[Vector3] = []
+	var strayed: float = 0.0
+	for half: int in range(int(wound * 2.0), int(end * 2.0) + 1):
+		_draw(move, half * 0.5)
+		var foot: Transform3D = (_body._body.transform * _body._hips.transform
+				* _body._thighs[0].transform * _body._shins[0].transform * _body._feet[0].transform)
+		balls.append(foot * Vector3(0.11, 0.0, 0.0))
+		strayed = maxf(strayed, balls.back().distance_to(balls[0]))
+	# Arms are drawn as long as it takes, so the hands must stay within reach.
+	var longest: float = 0.0
+	var worst: String = ""
+	for half: int in int(move.total) * 2:
+		_draw(move, half * 0.5)
+		for side: int in 2:
+			var length: float = _body._arms[side].transform.basis.y.length()
+			if length > longest:
+				longest = length
+				worst = "arm %d at %.1f" % [side, half * 0.5]
+	t.ok(longest < 0.8, "no arm is drawn longer than an arm, %.2f m, %s" % [longest, worst])
+	t.ok(strayed < 0.02, "the sitting foot only pivots, %.3f m" % strayed)
+	print("Sweep: hips turn %.0f degrees, the ball of the standing foot moves %.3f m" % [turned, strayed])
+
+
+# The knee meets the middle of the other fighter's trunk, whichever of the two
+# is taller, point blank or at the limit of the move. That height is the one the
+# match's own view aims with.
+func _to_the_chest(t: Check) -> void:
+	var move: Dictionary = k.rules.fighters[0].moves["Flying Knee"]
+	var up: float = float(k.rules.combat.up_height) / Units.METER
+	var time: float = float(move.start) - 1.0
+	var fighter: Dictionary = k.fighter(0)
+	fighter.action = "attack"
+	fighter.attack = move.name
+	fighter.y = int(k.rules.combat.up_height)
+	for who: int in 2:
+		var body := StandIn.new()
+		body.build(float(k.rules.fighters[who].height) / Units.METER, Color.BLUE)
+		for other: int in 2:
+			var chest: float = MatchView.CHEST * float(k.rules.fighters[other].height) / Units.METER
+			for apart: float in [0.8, float(move.reach) / Units.METER]:
+				body.pose(fighter, k.rules, time, time, {"chest": Vector3(apart, chest - up, 0.0)})
+				var knee: Vector3 = body.knee(1) + Vector3.UP * up
+				t.ok(absf(knee.y - chest) < 0.08, "%d's knee at %.2f m finds %d's chest at %.2f m" % [
+						who, knee.y, other, chest])
+				t.ok(apart - knee.x > 0.0 and apart - knee.x < 0.3,
+						"and gets to it from %.2f m, %.2f m short" % [apart, apart - knee.x])
+		body.free()
+	fighter.y = 0
+
+
+# Where a hip joint is drawn.
+func _socket(i: int) -> Vector3:
+	return _body._body.transform * _body._hips.transform * _body._thighs[i].position
 
 
 # A flying knee reads as a leap and not a kneel: the striking knee above the
@@ -199,11 +256,11 @@ func _ducks(t: Check) -> void:
 		for tick: int in range(int(k.rules.combat.low_profile_from),
 				int(move.start) + int(move.live)):
 			_draw(move, tick - 1)
-			for part: Node in _body._spine.get_children():
+			for part: Node in _body._head.get_children():
 				var mesh: Mesh = (part as MeshInstance3D).mesh
 				if mesh is SphereMesh:
 					var head: Transform3D = _body._body.transform * _body._hips.transform \
-							* _body._spine.transform * (part as Node3D).transform
+							* _body._spine.transform * _body._head.transform
 					top = maxf(top, head.origin.y + (mesh as SphereMesh).radius)
 		print("Kick %s: head no higher than %.2f m while ducking" % [name, top])
 		t.ok(top < 1.3, "%s gets under a high cut, head at %.2f m" % [name, top])

@@ -16,6 +16,7 @@ var _height: float = 1.75
 var _body: Node3D
 var _hips: Node3D
 var _spine: Node3D
+var _head: Node3D
 var _thighs: Array[Node3D] = []
 var _shins: Array[Node3D] = []
 var _feet: Array[Node3D] = []
@@ -45,8 +46,9 @@ func build(height: float, color: Color) -> void:
 	var ball := SphereMesh.new()
 	ball.radius = head
 	ball.height = head * 2.0
-	Shapes.add(_spine, ball, skin, Vector3(0.0, _trunk + neck, 0.0))
-	Shapes.box(_spine, Vector3(0.07, 0.05, head * 1.5), front, Vector3(head, _trunk + neck, 0.0))
+	_head = Shapes.joint(_spine, Vector3(0.0, _trunk + neck, 0.0))
+	Shapes.add(_head, ball, skin, Vector3.ZERO)
+	Shapes.box(_head, Vector3(0.07, 0.05, head * 1.5), front, Vector3(head, 0.0, 0.0))
 	for side: float in [-1.0, 1.0]:
 		var thigh: Node3D = Shapes.joint(_hips, Vector3(0.0, 0.0, side * height * 0.06))
 		Shapes.capsule(thigh, height * 0.045, leg * 0.55, limb, Vector3(0.0, -leg * 0.25, 0.0))
@@ -83,6 +85,10 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	# A finished air attack goes back to the jump's own pose.
 	if not move.is_empty() and attack_time < float(move.total):
 		var chest: Vector3 = walking.get("chest", Vector3.INF)
+		if move.kind == "kick" and move.direction == "up" and chest != Vector3.INF:
+			# Aimed from where the kick hits, up off the floor, not from where the
+			# body is just now.
+			chest.y += float(int(fighter.y) - int(rules.combat.up_height)) / Units.METER
 		var base: Dictionary = {}
 		if move.kind == "kick":
 			if move.direction == "air":
@@ -113,16 +119,22 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	# spin turns a lying body about its own length.
 	_body.basis = Basis(Vector3.RIGHT, float(shape.spin) * spin_side) * Basis(Vector3.BACK, tip)
 	_body.position = Vector3(sin(tip) * _height * 0.4, float(shape.lift), 0.0)
-	# Hips first, then the trunk set in the body's space, so that turning the
-	# hips does not carry the trunk's lean round with them.
+	# The trunk's turn is the hips' and its own, so it leans the way its chest
+	# faces; tilt and recline are the body's, whichever way it faces.
 	var twist: float = shape.get("twist", 0.0)
-	_hips.position = Vector3(float(shape.get("drive", 0.0)), float(shape.hip), 0.0)
+	_hips.position = Vector3(float(shape.get("drive", 0.0)), float(shape.hip),
+			float(shape.get("sway", 0.0)))
 	_hips.rotation = Vector3(0.0, twist, 0.0)
-	_spine.basis = _hips.basis.inverse() * Basis(Vector3.RIGHT, float(shape.get("tilt", 0.0))) \
+	_spine.basis = _hips.basis.inverse() * Basis(Vector3.BACK, float(shape.get("recline", 0.0))) \
+			* Basis(Vector3.RIGHT, float(shape.get("tilt", 0.0))) \
 			* Basis(Vector3.UP, twist + float(shape.yaw)) * Basis(Vector3.BACK, -float(shape.lean))
+	# The head turns back to the front as far as a neck goes.
+	_head.rotation.y = -clampf(wrapf(twist + float(shape.yaw), -PI, PI), -1.2, 1.2) \
+			* float(shape.get("look", 0.0))
 	for i: int in 2:
 		if shape.has("feet"):
 			_reach(i, shape.feet[i], _knee_way(i, shape.feet[i], shape.get("kneeup", 0.0)))
+			_feet[i].basis *= Basis(Vector3.UP, float(shape.get("pivot" if i == 0 else "turn1", 0.0)))
 			if i == 0:
 				_feet[i].basis *= Basis(Vector3.BACK, -1.2 * float(shape.get("toe", 0.0)))
 			continue
