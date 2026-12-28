@@ -67,7 +67,6 @@ render_mode unshaded, cull_front, blend_mix, depth_draw_never, shadows_disabled,
 uniform float amount = 1.0;
 uniform float spread = 0.0;
 uniform float facing = 0.0;
-uniform float drift = 0.0;
 uniform vec3 tip = vec3(0.0, 1.0, 0.0);
 uniform vec3 paper : source_color = vec3(0.82, 0.8, 0.74);
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
@@ -95,7 +94,7 @@ void fragment() {
 			vec4(-0.44, 0.31, -0.047, 2.0), vec4(0.36, -0.005, 0.09, 2.0),
 			vec4(1.7, 0.12, 0.14, 1.0), vec4(-2.1, 0.18, -0.1, 0.0));
 	for (int i = 0; i < 6; i++) {
-		vec2 c = cloud(noise, p, places[i].xy + vec2(drift * (i % 2 == 0 ? 1.0 : -1.0), 0.0),
+		vec2 c = cloud(noise, p, places[i].xy,
 				places[i].z, int(places[i].w));
 		color = mix(color, paper * 1.12, c.x);
 		color = mix(color, vec3(0.05, 0.06, 0.07), c.y * 0.85);
@@ -136,14 +135,13 @@ func _init() -> void:
 ## spread is how far the ink has bled from tip, in radians; facing the level
 ## angle of the way the camera looks.
 func show_at(center: Vector3, tip: Vector3, spread: float, amount: float, facing: float,
-		drift: float, reduced: bool) -> void:
+		reduced: bool) -> void:
 	position = center
 	visible = spread > 0.0 and amount > 0.0
 	_paint.set_shader_parameter("tip", (tip - center).normalized())
 	_paint.set_shader_parameter("spread", spread)
 	_paint.set_shader_parameter("amount", amount)
 	_paint.set_shader_parameter("facing", facing)
-	_paint.set_shader_parameter("drift", drift)
 	_paint.set_shader_parameter("paper", DIM_PAPER if reduced else PAPER)
 
 

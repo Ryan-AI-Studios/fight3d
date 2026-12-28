@@ -75,8 +75,7 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 		var cloud: MeshInstance3D = _clouds[i]
 		cloud.visible = hung > 0.0
 		cloud.basis = turned.scaled(Vector3.ONE * float(DRIFTING[i][3]) * maxf(swell, 0.01))
-		cloud.position = (ride.foot as Vector3) + turned * (where * swell
-				+ Vector3(0.0004 * t * (1.0 if i % 2 == 0 else -1.0), 0.0, 0.0))
+		cloud.position = (ride.foot as Vector3) + turned * (where * swell)
 		(cloud.material_override as ShaderMaterial).set_shader_parameter("amount", hung)
 	(_peak.material_override as ShaderMaterial).set_shader_parameter("grounded",
 			smoothstep(float(Scene.LAND) - 14.0, float(Scene.LAND), t))
@@ -95,11 +94,12 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 		tip = camera.global_position + (tip - camera.global_position).normalized() * 45.0
 	_sky.show_at(spots.to, tip, bled * bled * 2.6 + bled * 0.9,
 			1.0 - smoothstep(float(Scene.RING) + 6.0, float(Scene.DOWN) + 20.0, t),
-			atan2(ahead.z, ahead.x), t * 0.00025, effects.reduced_flash)
+			atan2(ahead.z, ahead.x), effects.reduced_flash)
 	_impact.show_at(t - Scene.RING, float(Scene.RING - Scene.LAND), spots.to)
 	if t >= float(Scene.LAND) and t < float(Scene.RING) + 6.0 and not _shaken:
 		_shaken = true
-		effects.screen.shake(0.3)
+		# Slight: more would flash, with the dark rock over the pale paper.
+		effects.screen.shake(0.08)
 
 
 func stop(_effects: Effects) -> void:

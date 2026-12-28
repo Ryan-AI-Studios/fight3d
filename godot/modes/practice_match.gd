@@ -249,8 +249,15 @@ func help_line() -> String:
 	return HELP_KEYS
 
 
+## Where a match shows who recovers first, the player's Energy moves are named.
 func advantage_line() -> String:
-	return ""
+	var mine: Dictionary = session.rules.fighters[session.state.fighters[0].who]
+	var named: PackedStringArray = []
+	for move: Dictionary in mine.moves.values():
+		if int(move.energy) != 0 or int(move.ultimate) != 0:
+			named.append("%s: %s" % [move.name,
+					String(move.input).replace("E", "Energy").replace("U", "Ultimate")])
+	return "     ".join(named)
 
 
 func _process(delta: float) -> void:

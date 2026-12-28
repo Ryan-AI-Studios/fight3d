@@ -16,13 +16,15 @@ const Units := preload("res://view/units.gd")
 const HOP: int = 45
 const GROW: int = 62
 const SIT: int = 150
-const DROP: int = 222
+const DROP: int = 238
 const LAND: int = 240
 const RING: int = 246
-const SHRINK: int = 258
+const SHRINK: int = 248
 const DOWN: int = 284
 const EASED: int = 298
 const YAWN: int = 304
+## The camera's cut to the whole mountain.
+const WIDE: int = 112
 ## The planted staff's top, how high the peak's foot hangs and how high above
 ## its foot he sits.
 const TOP: float = MonkeyPose.HALF * 2.0 + StandParts.CLEAR + 0.005
@@ -74,8 +76,8 @@ static func places(state: Dictionary, rules: Dictionary) -> Dictionary:
 static func path(t: float, spots: Dictionary) -> Dictionary:
 	var plant: Vector3 = spots.plant
 	var to: Vector3 = spots.to
-	var swell: float = smoothstep(105.0, 165.0, t)
-	var over: float = smoothstep(108.0, 176.0, t)
+	var swell: float = smoothstep(105.0, 215.0, t)
+	var over: float = smoothstep(108.0, 215.0, t)
 	var flat: Vector3 = plant.lerp(to, over)
 	var top: float = lerpf(TOP, HANGS + SEAT, smoothstep(float(GROW), 158.0, t))
 	if t >= float(DROP):
@@ -157,38 +159,27 @@ static func _struck(t: float, rules: Dictionary, height: float) -> Dictionary:
 	return pose
 
 
-static func _mixed(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
-	return {"from": (from.from as Vector3).lerp(to.from, part),
-			"to": (from.to as Vector3).lerp(to.to, part), "fov": lerpf(from.fov, to.fov, part)}
-
-
-## {"from", "to", "fov"}: close as he plants the staff and rides it up, wide as
-## the mountain hangs and falls, close again on the two after. The side it is on
-## comes from the state's view angle.
+## {"from", "to", "fov"}: still pictures joined by cuts, as a large thing moving
+## past the eye would flash. Close as he plants the staff; both as he hops on
+## and rides it up; wide as the mountain hangs and falls;
+## the two once it is gone. The side it is on comes from the state's view angle.
 static func camera(t: float, state: Dictionary, rules: Dictionary, height: float,
 		_side: Vector3) -> Dictionary:
 	var spots: Dictionary = places(state, rules)
 	var from: Vector3 = spots.from
 	var to: Vector3 = spots.to
 	var across: Vector3 = spots.across
-	var head: Vector3 = from + Vector3.UP * height * 0.72 + (spots.way as Vector3) * 0.3
-	var shot: Dictionary = {"from": head + across * 3.0 + Vector3.UP * 0.15, "to": head, "fov": 36.0}
-	var seat: Vector3 = path(t, spots).seat
-	var rider: Vector3 = seat + Vector3.UP * 0.35
-	shot = _mixed(shot, {"from": rider + across * 4.6 + Vector3.UP * 0.1, "to": rider, "fov": 40.0},
-			smoothstep(float(HOP) - 8.0, float(HOP) + 6.0, t))
-	# Up with him as the staff grows, until the other is out of the picture.
-	var above: Vector3 = seat + Vector3.UP * 0.82
-	shot = _mixed(shot, {"from": above + across * 3.4, "to": above, "fov": 36.0},
-			smoothstep(float(GROW) + 2.0, float(GROW) + 20.0, t))
+	if t < float(HOP):
+		var head: Vector3 = from + Vector3.UP * height * 0.72 + (spots.way as Vector3) * 0.3
+		return {"from": head + across * 3.0 + Vector3.UP * 0.15, "to": head, "fov": 36.0}
+	if t < float(WIDE):
+		var both: Vector3 = ((spots.plant as Vector3) + to) * 0.5 + Vector3.UP * 2.55
+		return {"from": both + across * 8.6, "to": both, "fov": 40.0}
 	var middle: Vector3 = (from + to) * 0.5
-	var far: float = 7.7 + from.distance_to(to)
-	var look: float = lerpf(3.25, 1.6, smoothstep(float(DROP), float(LAND), t))
-	shot = _mixed(shot, {"from": middle + across * far + Vector3.UP * 1.7,
-			"to": middle + Vector3.UP * look, "fov": 44.0}, smoothstep(112.0, 150.0, t))
-	# High while he is still up on the staff, then down with him.
+	if t < float(DOWN):
+		var far: float = 7.7 + from.distance_to(to)
+		return {"from": middle + across * far + Vector3.UP * 1.7,
+				"to": middle + Vector3.UP * 3.0, "fov": 44.0}
 	var between: Vector3 = (to + (spots.head as Vector3) * CHEST + (spots.rest as Vector3)) * 0.5 \
-			+ Vector3.UP * lerpf(1.75, 0.85, smoothstep(float(DOWN), float(EASED), t))
-	var closer: float = lerpf(5.0, 4.2, clampf((t - DOWN) / 46.0, 0.0, 1.0))
-	return _mixed(shot, {"from": between + across * closer + Vector3.UP * 1.25, "to": between,
-			"fov": 36.0}, smoothstep(float(SHRINK) + 4.0, float(DOWN) + 6.0, t))
+			+ Vector3.UP * 1.3
+	return {"from": between + across * 5.6 + Vector3.UP * 1.5, "to": between, "fov": 36.0}
