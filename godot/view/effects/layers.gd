@@ -102,6 +102,18 @@ func spawn(kind: String, at: Vector3, life: float, delay: float, params: Diction
 		layer.material.set_shader_parameter("life", life)
 
 
+## Takes the white and the heat out of layers already playing.
+func calm(power: float) -> void:
+	for kind: String in _pools:
+		for layer: Layer in _pools[kind]:
+			if not layer.active:
+				continue
+			if layer.values.has("white"):
+				layer.material.set_shader_parameter("white", 0.0)
+			if layer.values.has("power"):
+				layer.material.set_shader_parameter("power", minf(layer.values["power"], power))
+
+
 ## A short colored light that falls on the fighters around a hit.
 func flare(at: Vector3, color: Color, energy: float, life: float) -> void:
 	if not lights_allowed:

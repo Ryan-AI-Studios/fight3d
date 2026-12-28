@@ -180,9 +180,11 @@ func _ripples(t: RefCounted) -> void:
 		effects.play(_event(kind, {"strength": 0.3, "duration": 0.1}))
 		t.equal(effects.screen.get("_ripple_power"), 0.0, "no ripple from a light " + kind)
 		# A beam fires after its charge, which is when its ripple would come.
-		for i: int in 14:
-			effects.advance(0.05)
-		t.equal(effects.screen.get("_ripple_power"), 0.0, "still no ripple from a light " + kind)
+		var most: float = 0.0
+		for i: int in 42:
+			effects.advance(1.0 / 60.0)
+			most = maxf(most, effects.screen.get("_ripple_power"))
+		t.equal(most, 0.0, "no ripple at any step after a light " + kind)
 		effects.free()
 	for kind: String in ["hit", "counter", "launch"]:
 		var effects := Effects.new()

@@ -133,6 +133,14 @@ func _tick(slot: Dictionary, delta: float) -> bool:
 	return true
 
 
+## Applies a new heat to the projectiles and auras already playing.
+func set_power(power: float) -> void:
+	for pool: Array[Dictionary] in [_orbs, _auras]:
+		for slot: Dictionary in pool:
+			if slot.active:
+				_param(slot, "power", power)
+
+
 func clear() -> void:
 	for pool: Array[Dictionary] in [_orbs, _auras]:
 		for slot: Dictionary in pool:

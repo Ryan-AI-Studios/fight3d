@@ -22,6 +22,19 @@ func _initialize() -> void:
 		print("Usage: ... -- <folder> [styles] [actions]")
 		quit(1)
 		return
+	var unknown: PackedStringArray = []
+	if args.size() > 1:
+		for style_name: String in args[1].split(","):
+			if not Look.STYLE_NAMES.has(style_name):
+				unknown.append("style '%s'" % style_name)
+	if args.size() > 2:
+		for action: String in args[2].split(","):
+			if not FRAMES.has(action):
+				unknown.append("action '%s'" % action)
+	if not unknown.is_empty():
+		printerr("Unknown " + ", ".join(unknown))
+		quit(1)
+		return
 	_run(args)
 
 
@@ -44,6 +57,7 @@ func _run(args: PackedStringArray) -> void:
 	var styles: PackedStringArray = args[1].split(",") if args.size() > 1 else Look.STYLE_NAMES
 	var names: Array = Array(args[2].split(",")) if args.size() > 2 else FRAMES.keys()
 	print("adapter %s, viewport %s" % [RenderingServer.get_video_adapter_name(), root.size])
+	var unsaved: int = 0
 	for style_name: String in styles:
 		for action: String in names:
 			lab.clear()
@@ -59,6 +73,9 @@ func _run(args: PackedStringArray) -> void:
 				await process_frame
 				await RenderingServer.frame_post_draw
 				var image: Image = root.get_texture().get_image()
-				image.save_png(folder.path_join("%s-%s-%02d.png" % [action, style_name, frame]))
-	print("Shots done")
-	quit(0)
+				var path: String = folder.path_join("%s-%s-%02d.png" % [action, style_name, frame])
+				if image.save_png(path) != OK:
+					printerr("Could not save " + path)
+					unsaved += 1
+	print("Shots done, pictures not saved: %d" % unsaved)
+	quit(1 if unsaved > 0 else 0)

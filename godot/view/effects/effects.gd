@@ -67,6 +67,13 @@ func set_quality(level: int) -> void:
 func set_reduced_flash(on: bool) -> void:
 	reduced_flash = on
 	screen.reduced = on
+	_set_heat()
+	# Someone turning this on needs it for what is on screen now.
+	beams.set_calm(on, hits.heat)
+	energy.set_power(hits.heat)
+	if on:
+		layers.calm(hits.heat)
+		screen.calm()
 
 
 func attach_blade(who: int, inner: Node3D, outer: Node3D) -> void:
@@ -79,11 +86,9 @@ func play(event: Dictionary) -> bool:
 	var s: Spec = Spec.read(event)
 	if not KINDS.has(s.kind):
 		return false
-	if event.has("id") and not _first_time("%s/%s/%d" % [event.id, s.kind, s.who]):
+	if event.get("id") != null and not _first_time("%s/%s/%d" % [event.id, s.kind, s.who]):
 		return false
-	var camera: Camera3D = _camera()
-	hits.lean = _screen_angle(camera, s.direction)
-	hits.right = camera.global_basis.x if camera != null else Vector3.RIGHT
+	_aim(s)
 	_set_heat()
 	match s.kind:
 		"swing":
@@ -126,6 +131,13 @@ func play(event: Dictionary) -> bool:
 	return true
 
 
+## Where the camera is now decides which way flat layers lean.
+func _aim(s: Spec) -> void:
+	var camera: Camera3D = _camera()
+	hits.lean = _screen_angle(camera, s.direction)
+	hits.right = camera.global_basis.x if camera != null else Vector3.RIGHT
+
+
 ## Reduced flash keeps every shape but leaves the middle in the signature color.
 ## Contacts themselves are not rationed: they are too small on screen to count
 ## as flashes. Only the full-picture ones are.
@@ -150,7 +162,7 @@ func _swing(s: Spec) -> void:
 
 
 func _beam_fired(s: Spec) -> void:
-	hits.lean = _screen_angle(_camera(), s.direction)
+	_aim(s)
 	_set_heat()
 	hits.muzzle(s)
 	screen.shake(0.075)

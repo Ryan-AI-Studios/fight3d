@@ -31,6 +31,7 @@ var _label: Label
 var _slow: bool = false
 var _times := PackedFloat32Array()
 var _time_at: int = 0
+var _recorded: int = 0
 var _until_text: float = 0.0
 
 
@@ -69,15 +70,12 @@ func _ready() -> void:
 
 ## Warms the effects up behind a black frame.
 func _warm_up() -> void:
-	var was: bool = automatic
-	automatic = false
 	var cover := ColorRect.new()
 	cover.color = Color.BLACK
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_label.get_parent().add_child(cover)
 	await effects.warm_up(Vector3(0.0, 1.2, 0.0))
 	cover.queue_free()
-	automatic = was
 
 
 func frame_camera() -> void:
@@ -113,11 +111,12 @@ func step(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if not automatic:
+	if not automatic or not warmed:
 		return
 	step(delta * (0.15 if _slow else 1.0))
 	_times[_time_at] = delta * 1000.0
 	_time_at = (_time_at + 1) % _times.size()
+	_recorded = mini(_recorded + 1, _times.size())
 	_until_text -= delta
 	if _until_text <= 0.0:
 		_until_text = 0.25
@@ -131,7 +130,7 @@ func _show_text() -> void:
 		total += time
 		worst = maxf(worst, time)
 	_label.text = "%s\nframe %.1f ms average, %.1f worst of last %d    style %s    quality %s    reduced flash %s\n%s" % [
-			HELP, total / _times.size(), worst, _times.size(), Look.STYLE_NAMES[style],
+			HELP, total / maxi(_recorded, 1), worst, _recorded, Look.STYLE_NAMES[style],
 			["low", "medium", "high"][effects.quality], "on" if effects.reduced_flash else "off",
 			RenderingServer.get_video_adapter_name()]
 

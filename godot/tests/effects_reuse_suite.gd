@@ -18,6 +18,9 @@ func run(t: RefCounted) -> void:
 	_openings(t)
 	_beam_shape(t)
 	_lab(t)
+	_calm_at_once(t)
+	_null_ids(t)
+	_lab_energy(t)
 
 
 func _event(kind: String, extra: Dictionary = {}) -> Dictionary:
@@ -91,6 +94,10 @@ func _opened(effects: Effects, kind: String) -> float:
 	return most
 
 
+func _busy(effects: Effects, kind: String) -> bool:
+	return _pool(effects.layers, kind).any(func(layer: RefCounted) -> bool: return layer.get("active"))
+
+
 ## Big contacts stay whole for four ticks and are open over the target after.
 func _openings(t: RefCounted) -> void:
 	for kind: String in ["hit", "counter", "launch"]:
@@ -105,9 +112,15 @@ func _openings(t: RefCounted) -> void:
 		effects.free()
 	var light := Effects.new()
 	light.play(_event("hit", {"strength": 0.3}))
-	for tick: int in 8:
+	var playing: int = 0
+	var most: float = 0.0
+	for tick: int in 30:
 		light.advance(1.0 / 60.0)
-	t.equal(_opened(light, "flash"), 0.0, "a light hit does not open")
+		if _busy(light, "flash"):
+			playing += 1
+			most = maxf(most, _opened(light, "flash"))
+	t.ok(playing > 7, "the light flash is watched past the time a heavy one opens")
+	t.equal(most, 0.0, "a light hit does not open on any tick")
 	light.free()
 
 
@@ -161,6 +174,69 @@ func _lab(t: RefCounted) -> void:
 	t.ok(float(actions.get("_heavy_in")) > 0.0, "a heavy hit is pending")
 	actions.run("worst")
 	t.equal(actions.get("_heavy_in"), 0.0, "a second worst moment drops it")
+	for fighter: LabFighter in fighters:
+		fighter.free()
+	effects.free()
+
+
+## Turning reduced flash on changes what is already on screen, with no new event
+## and no time passing.
+func _calm_at_once(t: RefCounted) -> void:
+	var effects := Effects.new()
+	effects.play(_event("beam"))
+	effects.play(_event("aura_start", {"who": 1}))
+	effects.advance(0.56)
+	effects.play(_event("counter"))
+	var beam: RefCounted = (effects.beams.get("_beams") as Array)[0]
+	var body := (beam.get("body") as MeshInstance3D).material_override as ShaderMaterial
+	t.ok(float(body.get_shader_parameter("punch")) > 0.0, "the beam starts hard")
+	effects.set_reduced_flash(true)
+	t.equal(body.get_shader_parameter("punch"), 0.0, "a firing beam loses its hard frame at once")
+	t.equal(body.get_shader_parameter("power"), 0.35, "and its heat")
+	t.ok(not effects.hits.glare and effects.hits.heat == 0.35, "and so does the next contact")
+	var white: float = 0.0
+	for layer: RefCounted in _pool(effects.layers, "flash"):
+		var value: Variant = (layer.get("material") as ShaderMaterial).get_shader_parameter("white")
+		if layer.get("active") and value != null:
+			white = maxf(white, value)
+	t.equal(white, 0.0, "flashes already playing lose their white")
+	t.ok(effects.screen.get("_flash_age") >= effects.screen.FLASH_LIFE, "the full-picture flash ends")
+	t.equal(effects.shake_offset(), Vector2.ZERO, "and the shake")
+	effects.free()
+
+
+func _null_ids(t: RefCounted) -> void:
+	var effects := Effects.new()
+	t.ok(effects.play(_event("hit", {"id": null})), "an id of null is no id")
+	t.ok(effects.play(_event("hit", {"id": null})), "so a second one plays too")
+	effects.free()
+
+
+func _lab_energy(t: RefCounted) -> void:
+	var effects := Effects.new()
+	var fighters: Array[LabFighter] = []
+	for i: int in 2:
+		var fighter := LabFighter.new()
+		fighter.build(1.7, i == 1)
+		fighter.dress(i, Color.BLUE)
+		fighters.append(fighter)
+	var actions := LabActions.new(effects, fighters)
+	actions.run("charge")
+	t.equal(fighters[0].energy, 1.0, "a charge lights the fighter")
+	for tick: int in 60:
+		actions.advance(1.0 / 60.0)
+	t.equal(fighters[0].energy, 0.25, "and lets go when it ends")
+	actions.run("aura")
+	actions.run("ultimate")
+	for tick: int in 120:
+		actions.advance(1.0 / 60.0)
+	t.equal(fighters[0].energy, 0.8, "an ending ultimate leaves the aura lit")
+	actions.reset()
+	actions.run("worst")
+	actions.run("ultimate")
+	for tick: int in 85:
+		actions.advance(1.0 / 60.0)
+	t.equal(fighters[0].energy, 1.0, "an ending aura leaves the ultimate lit")
 	for fighter: LabFighter in fighters:
 		fighter.free()
 	effects.free()

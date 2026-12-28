@@ -8,6 +8,15 @@ const FighterPaint := preload("res://view/effects/fighter_paint.gd")
 const Look := preload("res://view/effects/look.gd")
 
 
+var _unsaved: int = 0
+
+
+func _save(image: Image, path: String) -> void:
+	if image.save_png(path) != OK:
+		printerr("Could not save " + path)
+		_unsaved += 1
+
+
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if args.is_empty():
@@ -114,7 +123,7 @@ func _glow_check(lab: Lab, folder: String) -> int:
 			print("FAIL glow check, " + what)
 			wrong += 1
 		if round_index < 3:
-			pictures[0].save_png(folder.path_join("idle-%s.png" % Look.STYLE_NAMES[style]))
+			_save(pictures[0], folder.path_join("idle-%s.png" % Look.STYLE_NAMES[style]))
 	return wrong
 
 
@@ -155,9 +164,9 @@ func _run(folder: String) -> void:
 		for i: int in 3:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(folder.path_join("fighters-%s.png" % Look.STYLE_NAMES[style]))
+		_save(root.get_texture().get_image(), folder.path_join("fighters-%s.png" % Look.STYLE_NAMES[style]))
 	panel.queue_free()
 	tube.queue_free()
 	var wrong: int = await _glow_check(lab, folder)
-	print("Shots done, glow check failures: %d" % wrong)
-	quit(1 if wrong > 0 else 0)
+	print("Shots done, glow check failures: %d, pictures not saved: %d" % [wrong, _unsaved])
+	quit(1 if wrong > 0 or _unsaved > 0 else 0)

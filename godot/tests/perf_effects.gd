@@ -10,7 +10,12 @@ var _lab: Lab
 
 
 func _initialize() -> void:
-	_run(OS.get_cmdline_user_args())
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.size() > 0 and not (args[0].is_valid_float() and float(args[0]) > 0.0):
+		printerr("The seconds per case must be a number above zero, got '%s'" % args[0])
+		quit(1)
+		return
+	_run(args)
 
 
 func _run(args: PackedStringArray) -> void:

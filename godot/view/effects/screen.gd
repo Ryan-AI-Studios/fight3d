@@ -55,6 +55,13 @@ func shake(amount: float) -> void:
 		_shake = maxf(_shake, amount)
 
 
+## Ends a flash, ripple or shake that is already under way.
+func calm() -> void:
+	_flash_age = FLASH_LIFE
+	_ripple_age = RIPPLE_LIFE
+	_shake = 0.0
+
+
 ## Meters to move the camera by this frame, across and up.
 func shake_offset() -> Vector2:
 	return Vector2(sin(_clock * 83.0), cos(_clock * 67.0)) * _shake

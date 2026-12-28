@@ -89,6 +89,18 @@ func start(s: Spec, power: float, fire: bool) -> void:
 	beam.muzzle.position = s.at
 
 
+## Applies the reduced-flash setting to beams already playing.
+func set_calm(on: bool, power: float) -> void:
+	calm = on
+	for beam: Beam in _beams:
+		if not beam.active:
+			continue
+		for node: MeshInstance3D in [beam.body, beam.ground, beam.muzzle, beam.head]:
+			_param(node, &"power", power)
+		if beam.fired:
+			_firing(beam)
+
+
 func advance(delta: float) -> void:
 	_clock = fposmod(_clock + delta, 1000.0)
 	for beam: Beam in _beams:
