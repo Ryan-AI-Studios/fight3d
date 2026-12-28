@@ -1,6 +1,6 @@
 # The staff fighter's stand-in: short, wide in the shoulders and long in the
 # arm, with a tail and a staff that both hands slide along.
-extends "res://view/stand_in.gd"
+extends "res://view/monkey/monkey_ground.gd"
 
 const Gait := preload("res://view/gait.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
@@ -21,6 +21,7 @@ var _claws: Array[MeshInstance3D] = []
 var _tail: Array[MeshInstance3D] = []
 var _forearms: Array[MeshInstance3D] = []
 var _elbows: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _shoulders: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _tail_points: Array[Vector3] = []
 ## What the trail of a blow without the staff follows: a foot or the free hand.
 var _striker_root: Node3D
@@ -32,6 +33,8 @@ var _middle := Vector3.ZERO
 var _grips := Vector2.ZERO
 var _free: float = 0.0
 var _tail_shape := Vector3.ZERO
+## How far the back is rounded into a ball, from 0 to 1.
+var _tuck: float = 0.0
 
 
 func build(height: float, color: Color) -> void:
@@ -156,6 +159,7 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 
 func _hold(shape: Dictionary) -> void:
 	_head.scale = Vector3.ONE
+	_tuck = shape.get("tuck", 0.0)
 	if shape.get("grounded", false):
 		_ground(shape)
 	var along: Vector3 = (shape.blade as Vector3).normalized()
@@ -180,6 +184,7 @@ func _hold(shape: Dictionary) -> void:
 	for i: int in 2:
 		var sign_of: float = -1.0 if i == 0 else 1.0
 		var shoulder: Vector3 = trunk * Vector3(0.0, _trunk * 0.85, sign_of * _height * SHOULDER)
+		_shoulders[i] = shoulder
 		var at: Vector3 = hand
 		if i == 0:
 			at = _middle + along * _grips.y
@@ -199,34 +204,12 @@ func _hold(shape: Dictionary) -> void:
 		var across: Vector3 = way.cross(Vector3.UP if absf(way.y) < 0.95 else Vector3.BACK).normalized()
 		_hands[i].transform = Transform3D(Basis(way, across.cross(way), across), at)
 	for nail: MeshInstance3D in _claws:
-		nail.visible = _by == "claw"
+		# Not by hiding: a finished model hides the whole stand-in.
+		nail.transparency = 0.0 if _by == "claw" else 1.0
 	_head.rotation.y += float(shape.get("glance", 0.0))
 	_tail_shape = shape.get("tail", Vector3(-0.3, 0.0, 1.5))
 	_wag()
 	_point_striker(claw, trunk)
-
-
-# Turning over, he rides on whatever of him is lowest, hop above the floor. A
-# staff that lies beside him is then set where the pose has it over the floor.
-func _ground(shape: Dictionary) -> void:
-	# A back rounded into a ball is shorter from hips to neck.
-	var short: float = 1.0 - 0.35 * float(shape.get("tuck", 0.0))
-	_spine.basis = _spine.basis * Basis.from_scale(Vector3(1.0, short, 1.0))
-	_head.scale = Vector3(1.0, 1.0 / short, 1.0)
-	var trunk: Transform3D = _body.transform * _hips.transform * _spine.transform
-	var head: float = _height * 0.075
-	var low: float = (trunk * _head.position).y - head
-	for part: Vector2 in [Vector2(0.0, 0.11), Vector2(0.5, 0.13), Vector2(1.0, 0.12)]:
-		low = minf(low, (trunk * Vector3(0.0, _trunk * part.x, 0.0)).y - part.y)
-	for i: int in 2:
-		low = minf(low, minf(knee(i).y - 0.06, ankle(i).y - ANKLE))
-	if not shape.has("world_staff"):
-		low = minf(low, (_body.transform * (shape.hand as Vector3)).y - 0.06)
-	_body.position.y += float(shape.get("hop", 0.0)) - position.y - low
-	if shape.has("world_staff"):
-		var into: Transform3D = _body.transform.affine_inverse()
-		shape.hand = into * (shape.world_staff[0] as Vector3)
-		shape.blade = into.basis * (shape.world_staff[1] as Vector3)
 
 
 func _wag() -> void:
@@ -286,9 +269,11 @@ func joints() -> Dictionary:
 	out.off_hand = _body.transform * _off_hand
 	out.elbows = [_body.transform * _elbows[0], _body.transform * _elbows[1]]
 	out.staff = _body.transform * Transform3D(_staff.basis, _middle)
+	out.shoulders = [_body.transform * _shoulders[0], _body.transform * _shoulders[1]]
 	out.grips = _grips
 	out.free = _free
 	out.tail = _tail_shape
+	out.tuck = _tuck
 	return out
 
 

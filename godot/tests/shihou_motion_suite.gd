@@ -16,11 +16,6 @@ const FINE: float = 0.02
 const LIMITS: Array[float] = [0.45, 0.8, 0.8, 0.75, 0.75, 1.65, 1.65]
 ## The most hips and feet may go in a fiftieth of one: more is a jump.
 const JUMP: float = 0.025
-## His legs change at once going into a ball and out of it: what hips, right foot
-## and left foot jump there now, and may not go past.
-const BALLED: Dictionary = {"Shoulder Roll": [0.07, 0.13, 0.29],
-		"Tumbling Swing": [0.37, 0.4, 0.8]}
-
 var _body: Node3D
 var _rules: Dictionary
 var _state: Dictionary
@@ -35,8 +30,7 @@ func run(t: Check) -> void:
 		var reach: float = float(_rules.fighters[0].moves[name].reach) / Units.METER
 		for far: float in [1.0, reach, reach + 0.2]:
 			var where: String = "%s aimed %.1f m off" % [name, far]
-			_check(t, where, _walk(name, far, 1.0), _walk(name, far, FINE),
-					BALLED.get(name, [JUMP, JUMP, JUMP]))
+			_check(t, where, _walk(name, far, 1.0), _walk(name, far, FINE), [JUMP, JUMP, JUMP])
 	var combat: Dictionary = _rules.combat
 	var lasts: Dictionary = {"takeoff": 4, "land": 4, "fall": combat.fall_ticks,
 			"lie": combat.lie_ticks, "roll": combat.roll_ticks, "rise": combat.rise_ticks,

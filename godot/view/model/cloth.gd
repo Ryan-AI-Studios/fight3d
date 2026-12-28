@@ -28,6 +28,9 @@ const FLOOR: float = 0.03
 const UPRIGHT: float = 0.5
 ## What a trouser leg keeps of its stiffness then.
 const LIMP: float = 0.05
+## A sash's long end lies lower, and on the floor slides out ahead, never under him.
+const END_FLOOR: float = 0.014
+const SLIDE: float = 0.006
 ## A trouser's third bone turns with the shin up to this far.
 const KNEE_FOLLOW: float = 1.396
 ## Kind, bones, stiffness, radius, length past the last bone, what it stays out of,
@@ -40,6 +43,8 @@ const KINDS: Array = [
 	["CoatSide", 3, 0.045, 0.035, 0.28, "coat", 0.75], ["CoatDrape", 3, 0.045, 0.035, 0.09, "body", 0.75],
 	["Ponytail", 5, 0.02, 0.012, 0.13, "head", 0.7], ["FrontLock", 3, 0.12, 0.0, 0.04, "", 0.9],
 	["Cord", 2, 0.02, 0.012, 0.09, "hips", 0.8],
+	["SashFront", 3, 0.05, 0.01, 0.1, "skirt", 0.8], ["SashSide", 3, 0.05, 0.01, 0.1, "skirt", 0.8],
+	["SashBack", 3, 0.05, 0.01, 0.1, "skirt", 0.8], ["SashEnd", 4, 0.05, 0.02, 0.13, "skirt", 0.8],
 ]
 ## Name, the bones it runs between (or a bone and a way from it), how thick.
 const LIMBS: Dictionary = {
@@ -47,6 +52,7 @@ const LIMBS: Dictionary = {
 	"shinL": ["LeftLowerLeg", "LeftFoot", 0.05], "shinR": ["RightLowerLeg", "RightFoot", 0.05],
 	"footL": ["LeftFoot", "LeftToes", 0.05], "footR": ["RightFoot", "RightToes", 0.05],
 	"belly": ["Hips", "Chest", 0.11], "chest": ["Chest", "Neck", 0.12], "head": ["Neck", "Head", 0.1],
+	"tail": ["Tail1", "Tail4", 0.045],
 }
 
 
@@ -65,6 +71,8 @@ class Chain:
 	## below the knee; -1 behind, kept off the floor and behind the calf.
 	var side: int = 0
 	var knee: int = -1
+	var floor: float = FLOOR
+	var slide: float = 0.0
 	## [limb name, per point how near it may come]
 	var limbs: Array = []
 
@@ -102,6 +110,9 @@ func _add(side: String, kind: Array) -> void:
 	chain.carried = kind[6]
 	chain.hangs = String(kind[0]).begins_with("Coat") or kind[0] == "Ponytail"
 	chain.side = 1 if kind[0] == "HakamaFront" else (-1 if kind[0] == "HakamaBack" else 0)
+	if kind[0] == "SashEnd":
+		chain.floor = END_FLOOR
+		chain.slide = SLIDE
 	if (kind[0] as String).begins_with("Hakama"):
 		chain.knee = skeleton.find_bone(side + "LowerLeg")
 	var names: Array = []
@@ -117,6 +128,8 @@ func _add(side: String, kind: Array) -> void:
 			names = ["head", "chest", "belly"]
 		"hips":
 			names = ["belly", "thighL", "thighR"]
+		"skirt":
+			names = ["belly", "thighL", "thighR", "shinL", "shinR", "tail"]
 	for limb: String in names:
 		var ends: Array = LIMBS[limb]
 		var a: int = skeleton.find_bone(ends[0])
@@ -235,7 +248,10 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		# The first length leaves the head or belt as it was modelled.
 		if chain.hangs and k > 0:
 			next = from + Turns.drooped((next - from).normalized(), DROOP) * length
-		next.y = maxf(next.y, floor_y + FLOOR)
+		if chain.slide > 0.0 and next.y <= floor_y + chain.floor:
+			var ahead: Vector3 = to_world.basis * skeleton.get_bone_global_pose(chain.parent).basis.z
+			next += Vector3(ahead.x, 0.0, ahead.z).normalized() * chain.slide * _up
+		next.y = maxf(next.y, floor_y + chain.floor)
 		chain.points[k + 1] = next
 
 
