@@ -8,6 +8,16 @@ const Measure := preload("res://tests/contact_measure.gd")
 const LIMIT: float = 0.27
 ## And the farthest from the height the move names, on a standing opponent.
 const HEIGHT_LIMIT: float = 0.4
+## And on an opponent reeling or launched, whose body has already moved off.
+const REELING_LIMIT: float = 0.55
+## The most in one tick, as stand_suite and motion_suite have them for moves
+## with no opponent to aim at.
+const BLADE: float = 75.0
+const HIPS: float = 0.12
+## A little more than motion_suite's: at full reach the air kick's foot already
+## moved this far before it stepped in, and the flying knee's hips this far.
+const FOOT: float = 0.41
+const KNEE_HIPS: float = 0.31
 
 
 func run(t: RefCounted) -> void:
@@ -27,4 +37,21 @@ func run(t: RefCounted) -> void:
 		t.ok(not cases.is_empty(), name + " can hit something")
 		t.ok(worst <= LIMIT, "%s: the flash is %.2f m from the weapon (%s)" % [name, worst, at])
 		t.ok(height <= HEIGHT_LIMIT, "%s: the flash is %.2f m off its height" % [name, height])
+		var reeling: float = measure.reeling(entry[0], entry[1])
+		print("Reeling %s: %.2f" % [name, reeling])
+		t.ok(reeling <= REELING_LIMIT, "%s: the flash is %.2f m from the weapon on one reeling" % [name, reeling])
+		for case: Dictionary in measure.misses(entry[0], entry[1]):
+			t.ok(not case.hit, "%s is a miss by the rules (%s)" % [name, case.name])
+			t.ok(case.gap > 0.0, "%s: a miss is not drawn touching (%s)" % [name, case.name])
+		var move: Dictionary = measure.rules.fighters[entry[0]].moves[entry[1]]
+		var kick: bool = move.kind == "kick"
+		var knee: bool = kick and move.height == "mid" and move.direction == "up"
+		for spot: Array in measure.corners(entry[0], entry[1]):
+			var most: Dictionary = measure.speeds(entry[0], entry[1], spot[0], spot[1])
+			var where: String = "%s aimed at %d, %d" % [name, spot[0], spot[1]]
+			if kick:
+				t.ok(most.hips <= (KNEE_HIPS if knee else HIPS), "%s: the hips move %.2f m in a tick" % [where, most.hips])
+				t.ok(most.foot <= FOOT, "%s: the foot moves %.2f m in a tick" % [where, most.foot])
+			else:
+				t.ok(most.blade < BLADE, "%s: the blade turns %.0f degrees in a tick" % [where, most.blade])
 	measure.free_bodies()

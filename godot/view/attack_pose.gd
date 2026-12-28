@@ -20,6 +20,10 @@ const DRAWN: Vector3 = Vector3(-0.9, 0.0, 0.44)
 ## and how far this side of its middle a blow meets a body.
 const CHEST: float = 0.7
 const SURFACE: float = 0.22
+## Feet this far up have jumped a low, as combat.json's low_clear_height has it.
+const JUMPED: float = 0.2
+## The most a swing's last tick should turn the blade, in radians.
+const LAST_TURN: float = 1.2
 ## Ticks after the live ones to carry the blade through to where it ends.
 const THROUGH: float = 4.0
 
@@ -40,15 +44,24 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary = 
 
 
 ## Where an attack is drawn to land, in the attacker's space: at the height the
-## move names on the opponent, or straight ahead if there is none to aim by. One
-## out of reach is not reached for.
+## move names on the opponent, or straight ahead if there is none to aim by. It
+## never follows one the move cannot touch: not out of its reach or its lane,
+## and a low not up after one who has jumped it.
 static func contact(move: Dictionary, height: float, chest: Vector3) -> Vector3:
 	var reach: float = float(move.reach) / Units.METER
 	var aim: float = height * float(AIM[move.height])
 	if chest == Vector3.INF:
 		return Vector3(reach * 0.75, aim, 0.0)
-	return Vector3(clampf(chest.x - SURFACE, 0.2, reach),
-			clampf(chest.y + aim - height * CHEST, aim - 0.9, aim + 0.9), chest.z)
+	# How far off the floor the opponent is, or below the attacker.
+	var off: float = chest.y - height * CHEST
+	var level: float = clampf(aim + off, aim - 0.9, aim + 0.9)
+	if move.height == "low" and off >= JUMPED:
+		level = clampf(off - 0.15, 0.05, aim)
+	var aside: float = chest.z
+	if move.kind != "horizontal":
+		var lane: float = float(move.cover) / Units.METER
+		aside = clampf(aside, -lane, lane)
+	return Vector3(clampf(chest.x - SURFACE, 0.2, reach), level, aside)
 
 
 ## How far above where the rules have it an up attack is drawn, so that the body
@@ -88,7 +101,8 @@ static func _cut(move: Dictionary, time: float, height: float, chest: Vector3) -
 	var pose: Dictionary
 	if time < start:
 		var part: float = clampf((time - swing) / maxf(start - swing, 1.0), 0.0, 1.0)
-		pose = _swung(move, height, chest, wound, pow(part, 1.5))
+		pose = _swung(move, height, chest, wound,
+				pow(part, _quickening(move, height, chest, wound, start - swing)))
 		pose.length = length
 		return pose
 	var last: float = maxf(end - 1.0 - start, 1.0)
@@ -105,17 +119,35 @@ static func _cut(move: Dictionary, time: float, height: float, chest: Vector3) -
 	return _blend(done, guard(height), clampf((back - 0.55) / 0.45, 0.0, 1.0))
 
 
+# How sharply the swing speeds up into the contact. A wide one speeds up less,
+# so that its last tick still turns no more than the eye can follow.
+static func _quickening(move: Dictionary, height: float, chest: Vector3, wound: Dictionary,
+		ticks: float) -> float:
+	var landed: Vector3 = _landed(move, height, chest, 0.0).blade
+	var from: Vector3 = (wound.blade as Vector3).normalized()
+	var turn: float = from.angle_to(landed)
+	if move.kind == "horizontal":
+		turn = absf(atan2(from.z, from.x) - atan2(landed.z, landed.x))
+	var share: float = clampf(LAST_TURN / maxf(turn, 0.01), 0.05, 0.9)
+	return clampf(log(1.0 - share) / log(1.0 - 1.0 / maxf(ticks, 2.0)), 1.0, 1.5)
+
+
 # The blade on the opponent. creep runs from 0 to 1 over the later live ticks,
 # moving on a little the way the cut travels.
 static func _landed(move: Dictionary, height: float, chest: Vector3, creep: float) -> Dictionary:
 	var pose: Dictionary = _stance(move, height)
 	var at: Vector3 = contact(move, height, chest)
-	var hands := Vector3(HANDS_OUT, clampf(at.y + (0.2 if move.height == "low" else 0.0),
-			float(pose.hip), height * 0.95), 0.04)
+	# A cut coming down has its hands above the spot, so the blade slopes onto
+	# it and does not read as a thrust.
+	var over: float = 0.2 if move.height == "low" else 0.0
+	if move.kind == "vertical" and move.on_hit != "launch":
+		over = 0.2
+	var hands := Vector3(HANDS_OUT, clampf(at.y + over, float(pose.hip), height * 0.95), 0.04)
 	var from: Vector3 = hands
 	if move.direction == "air":
 		from = Vector3(0.0, height * 0.73, 0.0)
-	var way := Vector3(maxf(at.x - from.x, 0.5), at.y - from.y, at.z - from.z).normalized()
+	var way := Vector3(maxf(at.x - from.x, 1.2 if over > 0.0 and move.direction != "air" else 0.5), at.y - from.y,
+			at.z - from.z).normalized()
 	if move.direction == "air":
 		hands = from + way * HANDS_OUT
 	var round_to: float = atan2(way.z, way.x)

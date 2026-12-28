@@ -12,6 +12,8 @@ extends RefCounted
 
 ## The figures below are for a fighter this tall, in meters.
 const TALL: float = 1.75
+## The fewest ticks over which a kick steps in to its opponent.
+const STEPPING: float = 15.0
 
 const KickSweep := preload("res://view/kick_sweep.gd")
 const KickAir := preload("res://view/kick_air.gd")
@@ -64,11 +66,13 @@ static func _contact(move: Dictionary, height: float, chest: Vector3) -> Vector3
 # wind-up, and only for an opponent within reach.
 static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest: Vector3,
 		move: Dictionary, time: float, swing: float, start: float, end: float, rest: float) -> void:
-	var weight: float = clampf((time - swing) / maxf(start - swing, 1.0), 0.0, 1.0)
+	# A step takes its time, however late the leg goes out.
+	var from: float = maxf(minf(swing, start - STEPPING), 0.0)
+	var weight: float = clampf((time - from) / maxf(start - from, 1.0), 0.0, 1.0)
 	if time > end - 1.0:
 		weight = 1.0 - clampf((time - end + 1.0) / maxf(rest * 0.5, 1.0), 0.0, 1.0)
 	weight *= clampf((float(move.reach) / Units.METER + 0.8 - chest.x) / 0.4, 0.0, 1.0)
-	var by: float = clampf(at.x - 0.1 - (struck.feet[1] as Vector3).x, -0.55, 0.85) * weight
+	var by: float = clampf(at.x - 0.1 - (struck.feet[1] as Vector3).x, -0.55, 0.65 if move.direction == "air" else 0.82) * weight
 	var foot := Vector3(by, 0.0, 0.0)
 	if by < 0.0:
 		pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + foot]

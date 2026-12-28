@@ -10,8 +10,6 @@ func _initialize() -> void:
 	var full: bool = OS.get_cmdline_user_args().has("full")
 	print("move | fixed: first/worst | flash: first/worst | gap to body | worst case | height off")
 	for entry: Array in measure.moves():
-		if entry[0] > 0 and measure.rules.fighters[entry[0]].name == measure.rules.fighters[0].name:
-			continue
 		var cases: Array = measure.measure(entry[0], entry[1])
 		var worst: Dictionary = {"fixed": 0.0, "placed": 0.0, "gap": 0.0, "height": 0.0}
 		var first: Dictionary = {"fixed": 0.0, "placed": 0.0}
