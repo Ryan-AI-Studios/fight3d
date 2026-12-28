@@ -6,7 +6,7 @@ extends RefCounted
 
 const Ultimate := preload("res://sim/ultimate.gd")
 const Units := preload("res://view/units.gd")
-const Storm := preload("res://view/energy/ultimate_scene.gd")
+const ScenePose := preload("res://view/scene_pose.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 
 const STEP_FROM: int = 6
@@ -96,32 +96,32 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 
 
 static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -> Dictionary:
-	var calm: Dictionary = Storm._key(height, Vector3(0.3, 0.5, 0.08), Vector3(0.7, -0.7, 0.1), 0.45,
+	var calm: Dictionary = ScenePose.key(height, Vector3(0.3, 0.5, 0.08), Vector3(0.7, -0.7, 0.1), 0.45,
 			0.05, 0.0, Vector2(0.2, -0.3), Vector2(-0.12, -0.2))
-	var stepped: Dictionary = Storm._key(height, Vector3(0.3, 0.52, 0.08), Vector3(0.75, -0.55, 0.1),
+	var stepped: Dictionary = ScenePose.key(height, Vector3(0.3, 0.52, 0.08), Vector3(0.75, -0.55, 0.1),
 			0.42, 0.1, 0.0, Vector2(0.55, -0.6), Vector2(-0.4, -0.25))
-	var high: Dictionary = Storm._key(height, Vector3(0.1, 0.98, 0.06), Vector3(-0.45, 0.89, 0.0), 0.44,
+	var high: Dictionary = ScenePose.key(height, Vector3(0.1, 0.98, 0.06), Vector3(-0.45, 0.89, 0.0), 0.44,
 			-0.08, 0.0, Vector2(0.5, -0.5), Vector2(-0.35, -0.2))
-	var level: Dictionary = Storm._key(height, Vector3(0.48, 0.68, 0.02), Vector3(0.95, 0.3, 0.0), 0.41,
+	var level: Dictionary = ScenePose.key(height, Vector3(0.48, 0.68, 0.02), Vector3(0.95, 0.3, 0.0), 0.41,
 			0.14, 0.0, Vector2(0.65, -0.7), Vector2(-0.45, -0.25))
-	var low: Dictionary = Storm._key(height, Vector3(0.4, 0.36, 0.02), Vector3(0.7, -0.71, 0.0), 0.37,
+	var low: Dictionary = ScenePose.key(height, Vector3(0.4, 0.36, 0.02), Vector3(0.7, -0.71, 0.0), 0.37,
 			0.3, 0.0, Vector2(0.85, -1.1), Vector2(-0.55, -0.35))
-	var upright: Dictionary = Storm._key(height, Vector3.ZERO, along * -1.0, 0.45, 0.02, 0.0,
+	var upright: Dictionary = ScenePose.key(height, Vector3.ZERO, along * -1.0, 0.45, 0.02, 0.0,
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
 	upright.hand = mouth + along * 0.75 * (1.0 - smoothstep(float(SHEATHE), float(CLICK), t))
 	if t < float(STEP_FROM):
 		return calm
 	if t < float(STEP_TO):
-		return Storm._mix(calm, stepped, smoothstep(float(STEP_FROM), float(STEP_TO), t))
+		return ScenePose.mix(calm, stepped, smoothstep(float(STEP_FROM), float(STEP_TO), t))
 	if t < float(CUT_FROM):
-		return Storm._mix(stepped, high, smoothstep(float(STEP_TO), float(RAISE), t))
+		return ScenePose.mix(stepped, high, smoothstep(float(STEP_TO), float(RAISE), t))
 	# Slow all the way, only easing at the two ends.
 	var down: float = smoothstep(float(CUT_FROM), float(CUT_TO), t)
 	if t < float(TURN):
-		return Storm._mix(high, level, down * 2.0) if down < 0.5 \
-				else Storm._mix(level, low, down * 2.0 - 1.0)
-	return Storm._mix(low, upright, smoothstep(float(TURN), float(SHEATHE), t))
+		return ScenePose.mix(high, level, down * 2.0) if down < 0.5 \
+				else ScenePose.mix(level, low, down * 2.0 - 1.0)
+	return ScenePose.mix(low, upright, smoothstep(float(TURN), float(SHEATHE), t))
 
 
 ## {"from", "to", "fov"}: from the side, close, for the step, the cut and the

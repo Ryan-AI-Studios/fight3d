@@ -3,9 +3,9 @@
 # rules know only its length. Ticks below count from its first.
 extends RefCounted
 
+const ScenePose := preload("res://view/scene_pose.gd")
 const Ultimate := preload("res://sim/ultimate.gd")
 const Units := preload("res://view/units.gd")
-const AttackPose := preload("res://view/attack_pose.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 
 ## The camera cuts, and nowhere else.
@@ -111,47 +111,26 @@ static func _struck(t: float, rules: Dictionary, height: float) -> Dictionary:
 
 
 static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -> Dictionary:
-	var calm: Dictionary = _key(height, Vector3(0.3, 0.5, 0.06), Vector3(0.75, -0.55, 0.1), 0.45,
+	var calm: Dictionary = ScenePose.key(height, Vector3(0.3, 0.5, 0.06), Vector3(0.75, -0.55, 0.1), 0.45,
 			0.05, 0.0, Vector2(0.2, -0.3), Vector2(-0.12, -0.2))
-	var drawn: Dictionary = _key(height, Vector3(-0.22, 0.46, 0.3), Vector3(-0.95, 0.02, 0.3), 0.36,
+	var drawn: Dictionary = ScenePose.key(height, Vector3(-0.22, 0.46, 0.3), Vector3(-0.95, 0.02, 0.3), 0.36,
 			0.4, -0.8, Vector2(1.0, -1.3), Vector2(-0.75, -0.35))
-	var passing: Dictionary = _key(height, Vector3(0.45, 0.5, -0.1), Vector3(0.75, 0.05, -0.66), 0.34,
+	var passing: Dictionary = ScenePose.key(height, Vector3(0.45, 0.5, -0.1), Vector3(0.75, 0.05, -0.66), 0.34,
 			0.55, 0.7, Vector2(1.15, -1.2), Vector2(-0.95, -0.2))
-	var done: Dictionary = _key(height, Vector3(0.3, 0.42, -0.34), Vector3(0.2, -0.25, -0.95), 0.37,
+	var done: Dictionary = ScenePose.key(height, Vector3(0.3, 0.42, -0.34), Vector3(0.2, -0.25, -0.95), 0.37,
 			0.35, 0.45, Vector2(0.95, -1.3), Vector2(-0.6, -0.4))
-	var upright: Dictionary = _key(height, Vector3.ZERO, along * -1.0, 0.45, 0.04, 0.0,
+	var upright: Dictionary = ScenePose.key(height, Vector3.ZERO, along * -1.0, 0.45, 0.04, 0.0,
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
 	upright.hand = mouth + along * 0.75 * (1.0 - smoothstep(float(SHEATHE) + 8.0, float(CLICK), t))
 	if t < float(SIDE):
 		return calm
 	if t < float(DASH):
-		return _mix(calm, drawn, smoothstep(float(SIDE), float(SIDE) + 50.0, t))
+		return ScenePose.mix(calm, drawn, smoothstep(float(SIDE), float(SIDE) + 50.0, t))
 	if t < float(SHEATHE):
-		var cut: Dictionary = _mix(drawn, passing, smoothstep(float(DASH), float(LINES), t))
-		return _mix(cut, done, smoothstep(float(ARRIVED), float(ARRIVED) + 14.0, t))
-	return _mix(done, upright, smoothstep(float(SHEATHE), float(SHEATHE) + 16.0, t))
-
-
-# hand and hip are in fractions of the height where they go up.
-static func _key(height: float, hand: Vector3, blade: Vector3, hip: float, lean: float,
-		yaw: float, front: Vector2, back: Vector2) -> Dictionary:
-	var pose: Dictionary = AttackPose.guard(height)
-	pose.merge({"hand": Vector3(hand.x, height * hand.y, hand.z), "blade": blade.normalized(),
-			"hip": height * hip, "lean": lean, "yaw": yaw, "legs": [front, back],
-			"tip": 0.0, "lift": 0.0, "spin": 0.0}, true)
-	return pose
-
-
-static func _mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
-	var pose: Dictionary = from.duplicate()
-	for key: String in ["hand", "blade"]:
-		pose[key] = (from[key] as Vector3).lerp(to[key], part)
-	for key: String in ["hip", "lean", "yaw"]:
-		pose[key] = lerpf(from[key], to[key], part)
-	pose.legs = [(from.legs[0] as Vector2).lerp(to.legs[0], part),
-			(from.legs[1] as Vector2).lerp(to.legs[1], part)]
-	return pose
+		var cut: Dictionary = ScenePose.mix(drawn, passing, smoothstep(float(DASH), float(LINES), t))
+		return ScenePose.mix(cut, done, smoothstep(float(ARRIVED), float(ARRIVED) + 14.0, t))
+	return ScenePose.mix(done, upright, smoothstep(float(SHEATHE), float(SHEATHE) + 16.0, t))
 
 
 ## {"from", "to", "fov"}: the close look at his face, the low one from the side as
