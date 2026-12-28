@@ -27,7 +27,7 @@ func build(height: float, color: Color) -> void:
 	var body: Material = Shapes.material(color)
 	var limb: Material = Shapes.material(color.darkened(0.35))
 	var skin: Material = Shapes.material(Color(0.82, 0.68, 0.55))
-	var front: Material = Shapes.material(Color(1.0, 0.95, 0.8), 0.6)
+	var front: Material = Shapes.material(Color(0.74, 0.7, 0.6), 0.2)
 	_body = Shapes.joint(self, Vector3.ZERO)
 	_hips = Shapes.joint(_body, Vector3(0.0, leg, 0.0))
 	_spine = Shapes.joint(_hips, Vector3.ZERO)
@@ -60,7 +60,7 @@ func build(height: float, color: Color) -> void:
 	Shapes.box(_sword, Vector3(0.24, 0.05, 0.05), limb, Vector3(-0.04, 0.0, 0.0))
 	Shapes.box(_sword, Vector3(0.03, 0.14, 0.1), front, Vector3(0.09, 0.0, 0.0))
 	_blade = Shapes.box(_sword, Vector3(1.0, 0.075, 0.025),
-			Shapes.material(Color(0.82, 0.9, 1.0), 0.35), Vector3.ZERO)
+			Shapes.material(Color(0.62, 0.69, 0.78), 0.15), Vector3.ZERO)
 
 
 ## Each time is a tick with the fraction toward the next: the body goes by the

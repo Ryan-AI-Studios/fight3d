@@ -74,10 +74,14 @@ func _dress(i: int, name: String, height: float) -> void:
 	_named.append(name)
 	# Only these have models the game can drive yet.
 	var art: Dictionary = Art.manifest(name) if models and MODELLED.has(name) else {}
+	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):
+		if art.is_empty():
+			# A stand-in is lit as a finished model is, or its far side goes black.
+			(shape as GeometryInstance3D).set_layer_mask_value(Arena.MODEL_LAYER, true)
+		else:
+			(shape as GeometryInstance3D).visible = false
 	if art.is_empty():
 		return
-	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):
-		(shape as GeometryInstance3D).visible = false
 	_models[i] = ModelFighter.new()
 	add_child(_models[i])
 	# The second of two alike wears a lighter cloth.
