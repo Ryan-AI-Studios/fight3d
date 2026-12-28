@@ -15,13 +15,12 @@ static func shape(pose: Dictionary, action: String, time: float, rules: Dictiona
 		"holding":
 			_reach(pose, height, 1.0)
 		"held":
-			pose.lean = -0.3
-			pose.hand = Vector3(0.1, height * 0.42, 0.5)
-			pose.blade = Vector3(0.2, -0.8, 0.5)
+			# Pulled in by the collar, the sword still in one hand.
+			pose.lean = 0.12
+			pose.hand = Vector3(0.0, height * 0.45, 0.42)
+			pose.blade = Vector3(-0.3, -0.25, 0.9)
 		"toss":
 			_reach(pose, height, 1.0)
-			pose.yaw = 0.8
-			pose.off_hand = Vector3(0.2, height * 0.55, -0.65)
 		"broke":
 			pose.lean = -0.3
 			pose.legs = [Vector2(0.5, -0.5), Vector2(-0.45, -0.3)]
@@ -52,3 +51,33 @@ static func _reach(pose: Dictionary, height: float, part: float) -> void:
 	pose.blade = (pose.blade as Vector3).lerp(Vector3(-0.8, -0.3, 0.5), part)
 	pose.off_hand = (pose.hand as Vector3).lerp(Vector3(0.78, height * 0.74, -0.12), part)
 	pose.balance = part
+
+
+## Ticks a deflected sword takes to be knocked from the cut into the stagger.
+const KNOCK: float = 7.0
+
+
+## A deflected cut's sword swings back from where it was stopped, up and over,
+## and does not jump. swung is the hand and blade it was stopped with.
+static func knocked(pose: Dictionary, swung: Array, time: float) -> void:
+	if swung.is_empty() or time >= KNOCK:
+		return
+	var part: float = smoothstep(0.0, 1.0, maxf(time, 0.0) / KNOCK)
+	var rest: Vector3 = (pose.blade as Vector3).normalized()
+	# By way of up and back, so that it never cuts through the floor or the body.
+	var high: Vector3 = Vector3(-0.5, 0.8, 0.4).normalized()
+	var from: Vector3 = swung[1]
+	pose.blade = from.slerp(high, part * 2.0) if part < 0.5 else high.slerp(rest, part * 2.0 - 1.0)
+	pose.hand = (swung[0] as Vector3).lerp(pose.hand, part)
+
+
+## The free hand on the other's collar, while the sword hand stays back. chest
+## is where the other's chest or middle is drawn.
+static func grip(pose: Dictionary, chest: Vector3, height: float) -> void:
+	if chest == Vector3.INF:
+		return
+	var shoulder := Vector3(0.05, height * 0.75, -0.1)
+	var collar: Vector3 = chest + Vector3(-0.1, height * 0.06, 0.0)
+	pose.off_hand = shoulder + (collar - shoulder).limit_length(height * 0.42)
+	pose.balance = 1.0
+

@@ -6,6 +6,7 @@ const Units := preload("res://view/units.gd")
 const Look := preload("res://view/effects/look.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const MatchView := preload("res://view/match_view.gd")
+const ThrowView := preload("res://view/throw_view.gd")
 
 ## Itsuki is drawn in two blues so that two of him can be told apart.
 const STYLES: Dictionary = {"Itsuki": Look.Style.ANIME, "Shihou": Look.Style.DONGHUA}
@@ -48,6 +49,8 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 				result.append(_deflected(event, state, rules))
 			"escape":
 				result.append(_clash(event, state, rules))
+			"grab":
+				result.append(_grip(event, state, rules))
 			"launch":
 				var blow: Dictionary = _blow(event, state, rules)
 				blow.flash = not countered.has(event.who)
@@ -105,6 +108,21 @@ static func _clash(event: Dictionary, state: Dictionary, rules: Dictionary) -> D
 	return result
 
 
+# A small flash where the hand takes hold, at the collar drawn up to it.
+static func _grip(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var holder: Dictionary = state.fighters[event.who]
+	var held: Dictionary = state.fighters[1 - int(event.who)]
+	var from: Vector3 = Units.point(holder.x, holder.y, holder.z)
+	var to: Vector3 = ThrowView.drawn_up(from, Units.point(held.x, held.y, held.z), 1.0)
+	result.kind = "hit"
+	result.strength = 0.05
+	result.direction = (to - from).normalized()
+	result.position = from.lerp(to, 0.75) \
+			+ Vector3.UP * float(rules.fighters[held.who].height) / Units.METER * 0.68
+	return result
+
+
 static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
 	var who: int = event.who
 	var attacker: Dictionary = state.fighters[who]
@@ -119,6 +137,8 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	forward = forward.normalized() if forward.length() > 0.001 else Vector3.RIGHT
 	var result: Dictionary = _base(event, state, rules)
 	result.move = event.move
+	# A throw strikes when the back meets the floor, not at the grip.
+	result.lands = event.move == "Throw"
 	result.strength = strength(event.strength, rules)
 	result.direction = travel(move, forward)
 	result.target = stands

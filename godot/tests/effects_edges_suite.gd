@@ -20,6 +20,7 @@ class PlacedTrail extends Trail:
 
 func run(t: RefCounted) -> void:
 	_blade_gone(t)
+	_cut_short(t)
 	_slow_frame(t)
 	_layers(t)
 	_no_scene(t)
@@ -31,6 +32,26 @@ func run(t: RefCounted) -> void:
 func _swing(effects: Effects, live: float) -> RefCounted:
 	effects.play({"kind": "swing", "position": Vector3.UP, "duration": live})
 	return (effects.get("_trails") as Array)[0]
+
+
+# A stopped swing's ribbon keeps no later place, however the blade moves then.
+func _cut_short(t: RefCounted) -> void:
+	for advanced: int in [0, 2]:
+		var trail := PlacedTrail.new()
+		var inner := Node3D.new()
+		var outer := Node3D.new()
+		trail.start(0, [inner, outer], Vector3.UP, Vector3.RIGHT, 0.5, 0, Color.BLUE, 1.0, 0.0)
+		for i: int in advanced:
+			trail.advance(0.02)
+		trail.finish()
+		var kept: int = trail._count
+		outer.position = Vector3(0.0, 3.0, 0.0)
+		trail.hold()
+		trail.advance(0.02)
+		t.equal(trail._count, kept, "cut short after %d frames, it takes no new place" % advanced)
+		trail.node.free()
+		inner.free()
+		outer.free()
 
 
 func _blade_gone(t: RefCounted) -> void:

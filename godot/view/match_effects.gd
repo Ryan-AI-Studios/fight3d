@@ -8,6 +8,7 @@ const Contacts := preload("res://view/match_contacts.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Look := preload("res://view/effects/look.gd")
+const Units := preload("res://view/units.gd")
 
 ## One long frame moves the effects no further than this.
 const LONGEST_STEP: float = 0.05
@@ -39,6 +40,8 @@ var _past: Array = [[], []]
 var _swinging: Array[String] = ["", ""]
 ## Per fighter: the dust of a knockdown that waits for the body to land.
 var _falling: Array = [null, null]
+## Per fighter: the blow of a throw, which waits for the same moment.
+var _slam: Array = [null, null]
 var _clock: float = 0.0
 var _tick: int = 0
 var _phase: String = ""
@@ -162,8 +165,17 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_swing(event)
 		elif event.kind == "knockdown":
 			_falling[1 - who] = event
+		elif event.get("lands", false):
+			_slam[1 - who] = event
 		else:
 			effects.play(event)
+	# A cut stopped on the tick it began has its trail ended here: nothing above
+	# had seen it running.
+	for event: Dictionary in events:
+		if event.kind == "deflected":
+			var attacker: int = 1 - int(event.who)
+			effects.end_swing(attacker)
+			_swinging[attacker] = ""
 
 
 func _swing(event: Dictionary) -> void:
@@ -188,6 +200,13 @@ func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
 			or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
 		effects.play(_falling[i])
 		_falling[i] = null
+		if _slam[i] != null:
+			# Heavy, and on the floor where the body is.
+			var slam: Dictionary = _slam[i]
+			slam.strength = 1.0
+			slam.position = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.25
+			effects.play(slam)
+			_slam[i] = null
 
 
 ## Once for each drawn frame, after the bodies are posed. waiting is true while
@@ -245,5 +264,6 @@ func clear() -> void:
 		_past[i].clear()
 		_swinging[i] = ""
 		_falling[i] = null
+		_slam[i] = null
 	_held = false
 	_tick = 0

@@ -83,7 +83,7 @@ func _effects(t: Check) -> void:
 	k.hold(0, 0, 40)
 	var thrown: Array = Contacts.read(k.events, k.state, k.rules).map(
 			func(e: Dictionary) -> String: return e.kind)
-	t.equal(thrown, ["hit", "knockdown"], "a throw lands like a blow")
+	t.equal(thrown, ["hit", "hit", "knockdown"], "a small flash at the grip, then the throw")
 	k.reset()
 	s.apart(10000)
 	k.hold(InputWord.THROW, InputWord.THROW)
