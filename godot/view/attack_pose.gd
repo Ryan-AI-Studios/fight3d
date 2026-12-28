@@ -7,6 +7,7 @@ extends RefCounted
 
 const Units := preload("res://view/units.gd")
 const KickPose := preload("res://view/kick_pose.gd")
+const Thrust := preload("res://view/thrust_pose.gd")
 
 ## How high each attack height is aimed, as a fraction of standing height.
 const AIM: Dictionary = {"high": 0.84, "mid": 0.58, "low": 0.2}
@@ -86,8 +87,10 @@ static func _cut(move: Dictionary, time: float, height: float, chest: Vector3) -
 	var start: float = float(move.start) - 1.0
 	var end: float = start + float(move.live)
 	var rest: float = float(move.total)
-	var wound: Dictionary = _wind_up(move, height)
-	var done: Dictionary = _finish(move, height)
+	var thrust: bool = Thrust.is_thrust(move)
+	var wound: Dictionary = Thrust.wind_up(_stance(move, height), move, height,
+			contact(move, height, chest)) if thrust else _wind_up(move, height)
+	var done: Dictionary = _landed(move, height, chest, 1.0) if thrust else _finish(move, height)
 	if move.direction == "air" and chest != Vector3.INF:
 		var tip: float = clampf(atan2(chest.y - height * 0.73, maxf(chest.x, 0.3)), -1.2, 0.0)
 		_tip(wound, height, tip)
@@ -103,7 +106,8 @@ static func _cut(move: Dictionary, time: float, height: float, chest: Vector3) -
 		var part: float = clampf((time - swing) / maxf(start - swing, 1.0), 0.0, 1.0)
 		pose = _swung(move, height, chest, wound,
 				pow(part, _quickening(move, height, chest, wound, start - swing)))
-		pose.length = length
+		# A thrust's blade is seen all the way, so it lengthens as it goes.
+		pose.length = lerpf(BLADE, length, part) if thrust else length
 		return pose
 	var last: float = maxf(end - 1.0 - start, 1.0)
 	if time <= end - 1.0:
@@ -141,6 +145,8 @@ static func _quickening(move: Dictionary, height: float, chest: Vector3, wound: 
 static func _landed(move: Dictionary, height: float, chest: Vector3, creep: float) -> Dictionary:
 	var pose: Dictionary = _stance(move, height)
 	var at: Vector3 = contact(move, height, chest)
+	if Thrust.is_thrust(move):
+		return Thrust.landed(pose, height, at, HANDS_OUT, creep)
 	# A cut coming down has its hands above the spot, so the blade slopes onto
 	# it and does not read as a thrust.
 	var over: float = 0.2 if move.height == "low" else 0.0
@@ -176,6 +182,8 @@ static func _swung(move: Dictionary, height: float, chest: Vector3, wound: Dicti
 		part: float) -> Dictionary:
 	var landed: Dictionary = _landed(move, height, chest, 0.0)
 	var pose: Dictionary = _blend(wound, landed, part)
+	if Thrust.is_thrust(move):
+		return pose
 	var from: Vector3 = (wound.blade as Vector3).normalized()
 	var to: Vector3 = landed.blade
 	if move.kind == "horizontal":
