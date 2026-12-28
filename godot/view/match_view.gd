@@ -76,6 +76,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				shape)
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
+	_camera.set("jumps_to", float(_rules.movement.jump_peak) / Units.METER)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)
 
 

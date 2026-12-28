@@ -41,7 +41,7 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_advantage = _across(970.0, 30)
 	_help = _across(1020.0, 26)
-	_corner = _across(930.0, 34)
+	_corner = _across(890.0, 30)
 	_corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_corner.offset_left = EDGE
 

@@ -24,6 +24,7 @@ func run(t: Check) -> void:
 		_attacks(t, trial.name())
 		if int(want[0]) == 22000:
 			_again(t)
+			_again_after_attack(t)
 			_camera(t)
 		else:
 			_no_second(t, trial.name())
@@ -99,7 +100,7 @@ func _attacks(t: Check, name: String) -> void:
 	var begun: int = 0
 	var was: int = 0
 	for i: int in 120:
-		# Guard is held for a horizontal in the air, pressed every other tick.
+		# A horizontal pressed every other tick.
 		var word: int = (H if i % 2 == 0 else 0) | (J if twice and i == 20 else 0)
 		k.hold(word)
 		var now: int = k.fighter(0).attack_tick
@@ -111,6 +112,22 @@ func _attacks(t: Check, name: String) -> void:
 	t.equal(begun, 2 if twice else 1, "%s: attacks in one flight" % name)
 
 
+# Jump pressed during an air attack that ends in the air is not lost, on any
+# tick of it: the second jump comes when the attack is over.
+func _again_after_attack(t: Check) -> void:
+	var total: int = k.rules.fighters[0].moves["Air Cut"].total
+	for press: int in range(1, total):
+		k.reset()
+		k.hold(J)
+		k.hold(0, 0, int(k.rules.movement.takeoff_ticks) + 2)
+		k.hold(H)
+		t.equal(k.fighter(0).attack, "Air Cut", "an air attack starts")
+		k.hold(0, 0, press - 1)
+		k.hold(J)
+		k.hold(0, 0, total - press)
+		t.equal(k.fighter(0).air_jumps, 1, "Jump pressed on tick %d of the attack" % (press + 1))
+
+
 # The match camera holds both fighters, head and feet, at the top of two jumps.
 func _camera(t: Check) -> void:
 	var camera := FightCamera.new()
@@ -120,6 +137,7 @@ func _camera(t: Check) -> void:
 	for apart: float in [0.7, 4.0, 12.0]:
 		var low := Vector3(-apart * 0.5, 0.0, 0.0)
 		var high := Vector3(apart * 0.5, top, 0.0)
+		camera.jumps_to = top
 		camera.place(low, high, 0.0, Vector2(1280.0, 720.0))
 		var half: float = tan(deg_to_rad(camera.fov) * 0.5)
 		for point: Vector3 in [low, high + Vector3.UP * 1.9]:
@@ -139,9 +157,13 @@ func _switch(t: Check) -> void:
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_F2
 	key.pressed = true
+	scene.hub_node.hub.handle(key)
 	scene._unhandled_input(key)
 	scene._process(0.0)
 	t.equal([scene.session.state.tick, scene.session.rules.movement.jump_peak], [0, 17000],
 			"F2 changes the jump and starts the match again")
-	t.ok(scene.hud._corner.text.contains("B  high"), "and the corner says which")
+	t.ok(scene.hud._corner.text.contains("B  high") and scene.hud._corner.text.contains("1.7 m"),
+			"and the corner says which, and what it is")
+	t.ok(not scene.hub_node.hub.router.devices.has(scene.hub_node.hub.router.KEYBOARD),
+			"and the key joins no one to the match")
 	scene.free()

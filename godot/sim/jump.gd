@@ -32,6 +32,14 @@ static func is_over(fighter: Dictionary, movement: Dictionary) -> bool:
 	return height_on(fighter, movement, int(fighter.action_tick) + 1) <= 0
 
 
+## Whether a pressed Jump keeps its memory: an attack is under way that ends
+## while there is still a second jump to be had. total is the attack's ticks.
+static func waits(fighter: Dictionary, movement: Dictionary, total: int) -> bool:
+	var left: int = total - int(fighter.attack_tick)
+	return int(movement.second_jump_peak) > 0 and int(fighter.air_jumps) == 0 and left > 0 \
+			and left < int(movement.air_ticks) - int(fighter.action_tick)
+
+
 ## Whether a pressed Jump starts the second jump now.
 static func can_again(fighter: Dictionary, movement: Dictionary) -> bool:
 	return int(fighter.jump_buffer) > 0 and int(movement.second_jump_peak) > 0 \

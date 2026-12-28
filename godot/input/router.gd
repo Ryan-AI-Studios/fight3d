@@ -137,7 +137,9 @@ func layout_for(slot: int) -> String:
 static func _is_join_press(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		return key.pressed and not key.echo and not Codes.RESERVED_KEYS.has(Codes.physical(key))
+		# F1 and F2 are the match's own keys, and take no one's place in it.
+		return key.pressed and not key.echo and not Codes.RESERVED_KEYS.has(Codes.physical(key)) \
+				and Codes.physical(key) not in [KEY_F1, KEY_F2]
 	if event is InputEventJoypadButton:
 		var button := event as InputEventJoypadButton
 		return button.pressed and not Codes.RESERVED_BUTTONS.has(int(button.button_index))

@@ -30,8 +30,8 @@
   "jump_away_speed": 400,
   "second_jump_peak": 0,
   "jump_trial": [
-    {"name": "B  high", "air_ticks": 32, "jump_peak": 17000, "jump_toward_speed": 800, "jump_away_speed": 600, "second_jump_peak": 0},
-    {"name": "C  soaring, two jumps", "air_ticks": 38, "jump_peak": 22000, "jump_toward_speed": 1000, "jump_away_speed": 800, "second_jump_peak": 12000}
+    {"name": "B  high", "note": "1.7 m up, 0.53 s in the air, carries farther. One jump, one attack.", "air_ticks": 32, "jump_peak": 17000, "jump_toward_speed": 800, "jump_away_speed": 600, "second_jump_peak": 0},
+    {"name": "C  soaring", "note": "2.2 m up, 0.63 s. Press Jump again in the air for a second jump and attack.", "air_ticks": 38, "jump_peak": 22000, "jump_toward_speed": 1000, "jump_away_speed": 800, "second_jump_peak": 12000}
   ],
   "button_buffer_ticks": 6,
   "directional_window_ticks": 8,

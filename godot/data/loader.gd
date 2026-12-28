@@ -107,8 +107,8 @@ static func check_rules(rules: Dictionary) -> String:
 			return "movement: %s must be at least %d" % [field, least]
 	for version: Variant in movement.jump_trial:
 		if not version is Dictionary or typeof(version.get("name")) != TYPE_STRING \
-				or version.size() != JUMP.size() + 1:
-			return "movement: jump_trial must hold a name and %s" % ", ".join(JUMP)
+				or typeof(version.get("note")) != TYPE_STRING or version.size() != JUMP.size() + 2:
+			return "movement: jump_trial must hold a name, a note and %s" % ", ".join(JUMP)
 		for field: String in JUMP:
 			var least: int = 0 if field == "second_jump_peak" else 1
 			if typeof(version.get(field)) != TYPE_INT or int(version[field]) < least:

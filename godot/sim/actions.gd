@@ -45,7 +45,9 @@ static func age_buffers(fighter: Dictionary, rules: Dictionary) -> void:
 		var buffers: Array = fighter.buffers
 		for i: int in buffers.size():
 			buffers[i] = maxi(int(buffers[i]) - 1, 0)
-		fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
+		if not (fighter.action == AIR and fighter.attack != "" and Jump.waits(
+				fighter, rules.movement, Attacks.move_of(fighter, rules).total)):
+			fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
 	fighter.dash_wait = maxi(int(fighter.dash_wait) - 1, 0)
 
 

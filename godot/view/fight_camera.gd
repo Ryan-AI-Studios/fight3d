@@ -12,6 +12,9 @@ const MARGIN: float = 2.6
 const HIGH: float = 1.1
 const BACK: float = 2.0
 
+## The height the jump in use reaches, in meters. Up to HIGH the camera stays put.
+var jumps_to: float = 0.0
+
 
 func _init() -> void:
 	fov = FIELD_OF_VIEW
@@ -34,7 +37,8 @@ func place(first: Vector3, second: Vector3, view: float, size: Vector2) -> void:
 	var rise: float = maxf(first.y, second.y)
 	var distance: float = maxf(NEAREST, (apart + MARGIN) * 0.5 / half_width)
 	# Far enough back that a high jumper and the floor are both in the picture.
-	distance = maxf(distance, NEAREST + maxf(rise - HIGH, 0.0) * BACK)
+	if jumps_to > HIGH:
+		distance = maxf(distance, NEAREST + maxf(rise - HIGH, 0.0) * BACK)
 	var target: Vector3 = (first + second) * 0.5
 	target.y = 0.95 + rise * 0.5
 	position = target - into_screen * distance + Vector3.UP * (distance * 0.2)

@@ -130,7 +130,7 @@ func _process(_delta: float) -> void:
 		lines.append("Press any button on each player's controller or keyboard to join.")
 		notice = "\n".join(lines)
 	hud.set_lines(HELP + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
-	hud.set_corner("F2: jump " + trial.name())
+	hud.set_corner("Jump %s     (F2 changes it)\n%s" % [trial.name(), trial.note()])
 
 
 func _unhandled_input(event: InputEvent) -> void:
