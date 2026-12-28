@@ -143,6 +143,9 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 		hand = Vector3(cos(round_to) * hand.x, hand.y, sin(round_to) * hand.x + 0.08)
 		pose.yaw = float(pose.yaw) + 0.2 * creep
 		pose.twist = float(pose.twist) + 0.2 * creep
+	# A long sweep is struck with the rear elbow low, never up beside his face.
+	if int(move.get("grown", 0)) != 0 and move.kind == "horizontal":
+		hand.y = minf(hand.y, float(pose.hip) + 0.22)
 	var span: float = hand.distance_to(mark)
 	# A grown staff meets the blow that much further out.
 	var grown: float = MonkeyStaff.FRONT if int(move.get("grown", 0)) != 0 else 0.0

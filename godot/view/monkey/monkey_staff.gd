@@ -11,6 +11,8 @@ const GROW_TICKS: float = 10.0
 const FRONT: float = 0.45
 const REAR: float = 0.25
 const THICKER: float = 0.15
+## How far the front hand is from its shoulder in a long blow, in meters.
+const FRONT_ARM: float = 0.64
 
 
 ## How far out the staff is at this time of a move, from 0 to 1. It draws back
@@ -31,6 +33,26 @@ static func half(out: float) -> float:
 ## wrap, since the front runs out further than the rear.
 static func shift(out: float) -> float:
 	return (FRONT - REAR) * 0.5 * out
+
+
+## How much a long blow is being struck at this time of a move, from 0 to 1.
+static func striking(move: Dictionary, time: float) -> float:
+	var start: float = float(move.start)
+	var end: float = start + float(move.live)
+	return grown(move, time) * smoothstep(start - 8.0, start - 2.0, time) \
+			* (1.0 - smoothstep(end + 3.0, end + 10.0, time))
+
+
+## Where along the staff the front hand holds, from its middle: in a long blow it
+## slides out until that arm is all but straight. from is the front shoulder.
+static func front_grip(grips: Vector2, tip: float, middle: Vector3, along: Vector3,
+		from: Vector3, weight: float) -> float:
+	var apart: Vector3 = middle - from
+	var back: float = apart.dot(along)
+	var under: float = back * back - apart.length_squared() + FRONT_ARM * FRONT_ARM
+	if weight <= 0.0 or under <= 0.0:
+		return grips.y
+	return lerpf(grips.y, clampf(sqrt(under) - back, grips.x + 0.2, tip), weight)
 
 
 ## [middle, along, grip] of a staff planted upright under the body, as far as

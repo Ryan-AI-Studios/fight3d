@@ -43,6 +43,7 @@ var _rides: bool = false
 ## The staff's half length as last posed, and how far Long Staff has run out.
 var _half: float = MonkeyPose.HALF
 var _grown: float = 0.0
+var _striking: float = 0.0
 var _rod: MeshInstance3D
 var _caps: Array[MeshInstance3D] = []
 var _stance_data: Dictionary = {}
@@ -55,7 +56,6 @@ var _knocked: bool = false
 
 func build(height: float, color: Color) -> void:
 	super(height, color)
-	# Narrow legs apart and a wide chest, unlike the swordsman's.
 	var paint: Material = Shapes.material(color)
 	var limb: Material = Shapes.material(color.darkened(0.35))
 	Shapes.box(_spine, Vector3(height * 0.15, height * 0.09, height * 0.3), paint,
@@ -100,6 +100,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	# The last frame of a move on the floor keeps its last pose: without one his
 	# legs would flick to another stance for that frame.
 	_grown = 0.0
+	_striking = 0.0
 	_stance_data = rules.fighters[fighter.who].get("perch", {})
 	var sat: int = int(fighter.perch) if int(fighter.perch) > 0 else int(fighter.off_perch)
 	_sat = float(sat) + action_time - floorf(action_time)
@@ -109,6 +110,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		if move.direction != "air":
 			attack_time = minf(attack_time, float(move.total) - 0.01)
 		_grown = MonkeyStaff.grown(move, attack_time)
+		_striking = MonkeyStaff.striking(move, attack_time)
 	super(fighter, rules, action_time, attack_time, walking)
 	_jade.show(fighter, rules, get_process_delta_time())
 
@@ -197,7 +199,8 @@ func _hold(shape: Dictionary) -> void:
 		_shoulders[i] = shoulder
 		var at: Vector3 = hand
 		if i == 0:
-			at = _middle + along * _grips.y
+			at = _middle + along * MonkeyStaff.front_grip(_grips, _half - 0.05, _middle, along,
+					shoulder, _striking)
 			at = at.lerp(shape.get("off_hand", at), _free)
 			at = shoulder + (at - shoulder).limit_length(ARM)
 			_off_hand = at

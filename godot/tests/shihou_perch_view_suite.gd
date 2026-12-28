@@ -35,6 +35,7 @@ func run(t: Check) -> void:
 	_mirror(t)
 	_heads(t)
 	_sweep(t)
+	_long_arms(t)
 	_body.free()
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
@@ -227,6 +228,25 @@ func _sweep(t: Check) -> void:
 	var at: Vector3 = event.position
 	t.ok(at.y <= 0.7 and Vector2(at.x, at.z).length() <= 0.05, "%s shows low on the staff: %v" % [name, at])
 	scene.free()
+
+
+# Long Staff strikes with the front arm long and the rear elbow low.
+func _long_arms(t: Check) -> void:
+	for move: Dictionary in _rules.fighters[0].moves.values():
+		if not move.has("long"):
+			continue
+		var tick: int = int(move.long.start)
+		var fighter: Dictionary = _attacking(move.name, tick, 0)
+		fighter.long = 1
+		_body.call("pose", fighter, _rules, float(tick), float(tick) - 1.0,
+				{"chest": Vector3(3.0, 1.2, 0.0)})
+		var joints: Dictionary = _body.call("joints")
+		var front: float = (joints.off_hand as Vector3).distance_to(joints.shoulders[0])
+		var elbow: float = (joints.elbows[1] as Vector3).y - (joints.shoulders[1] as Vector3).y
+		t.ok(front >= 0.6, "%s: the front arm is long, %.2f m" % [move.name, front])
+		# Mountain Fall lands bent double, head down: its shoulders are lower than its hands.
+		t.ok(elbow <= 0.02 or move.name == "Mountain Fall",
+				"%s: the rear elbow is low, %.2f m by the shoulder" % [move.name, elbow])
 
 
 # Without the art the staff still grows at both ends, from the same grip.
