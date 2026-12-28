@@ -1,0 +1,162 @@
+# One swing's trail. While the swing is live it remembers where the blade was
+# and draws a smooth ribbon through those places.
+extends RefCounted
+
+const Meshes := preload("res://view/effects/meshes.gd")
+const Textures := preload("res://view/effects/textures.gd")
+
+const SHADER := preload("res://view/effects/shaders/trail.gdshader")
+const KEPT: int = 48
+## Seconds of blade history the ribbon shows.
+const SPAN: float = 0.1
+const FADE: float = 0.14
+
+var node: MeshInstance3D
+var active: bool = false
+var who: int = -1
+var _material: ShaderMaterial
+var _inner_from: Node3D
+var _outer_from: Node3D
+## True when this swing follows a weapon and not an arc of its own.
+var _on_blade: bool = false
+var _times := PackedFloat32Array()
+var _inner := PackedVector3Array()
+var _outer := PackedVector3Array()
+var _shown_inner := PackedVector3Array()
+var _shown_outer := PackedVector3Array()
+var _count: int = 0
+var _age: float = 0.0
+var _live: float = 0.0
+# Without an attached blade the swing is an arc worked out from the event.
+var _centre: Vector3
+var _forward: Vector3
+var _reach: float = 1.3
+
+
+func _init() -> void:
+	node = Meshes.node(Meshes.trail(), SHADER, 3)
+	_material = node.material_override as ShaderMaterial
+	_material.set_shader_parameter("noise", Textures.noise())
+	_times.resize(KEPT)
+	_inner.resize(KEPT)
+	_outer.resize(KEPT)
+	_shown_inner.resize(Meshes.TRAIL_POINTS)
+	_shown_outer.resize(Meshes.TRAIL_POINTS)
+
+
+## blade holds the inner and outer marker, or is empty.
+func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, live: float,
+		style: int, color: Color, power: float, seed_value: float) -> void:
+	who = owner_index
+	_on_blade = blade.size() == 2
+	_inner_from = blade[0] if _on_blade and is_instance_valid(blade[0]) else null
+	_outer_from = blade[1] if _on_blade and is_instance_valid(blade[1]) else null
+	_centre = centre
+	_forward = forward
+	_live = clampf(live, 0.03, 1.5)
+	_age = 0.0
+	_count = 0
+	active = true
+	node.visible = false
+	_material.set_shader_parameter("style", style)
+	_material.set_shader_parameter("color", color)
+	_material.set_shader_parameter("power", power)
+	_material.set_shader_parameter("seed", seed_value)
+	if _blade_gone():
+		stop()
+		return
+	_sample()
+
+
+## A weapon that was freed or taken out of the scene has nothing left to follow.
+func _blade_gone() -> bool:
+	return _on_blade and not (is_instance_valid(_inner_from) and is_instance_valid(_outer_from)
+			and _placed(_inner_from) and _placed(_outer_from))
+
+
+## Whether a marker is in the scene. Tests, which have no scene, answer for it.
+func _placed(marker: Node3D) -> bool:
+	return marker.is_inside_tree()
+
+
+func _place(marker: Node3D) -> Vector3:
+	return marker.global_position
+
+
+## Turns a trail already on screen down; it never turns one up.
+func calm(power: float) -> void:
+	var now: Variant = _material.get_shader_parameter("power")
+	if active and now != null:
+		_material.set_shader_parameter("power", minf(now, power))
+
+
+func stop() -> void:
+	active = false
+	node.visible = false
+
+
+func _sample() -> void:
+	var near: Vector3
+	var far: Vector3
+	if _on_blade:
+		near = _place(_inner_from)
+		far = _place(_outer_from)
+	else:
+		var turn: float = lerpf(2.1, -0.7, clampf(_age / _live, 0.0, 1.0))
+		var out: Vector3 = _forward * cos(turn) + Vector3.UP * sin(turn)
+		near = _centre + out * _reach * 0.3
+		far = _centre + out * _reach
+	for i: int in range(mini(_count, KEPT - 1), 0, -1):
+		_times[i] = _times[i - 1]
+		_inner[i] = _inner[i - 1]
+		_outer[i] = _outer[i - 1]
+	_times[0] = _age
+	_inner[0] = near
+	_outer[0] = far
+	_count = mini(_count + 1, KEPT)
+
+
+func advance(delta: float) -> void:
+	if not active:
+		return
+	if _blade_gone():
+		stop()
+		return
+	var before_end: bool = _age < _live
+	_age += delta
+	# A slow frame may jump past the end: take the last sample there, and show
+	# the ribbon for this frame however late it is.
+	var crossed: bool = before_end and _age > _live + 0.0001
+	if crossed:
+		var now: float = _age
+		_age = _live
+		_sample()
+		_age = now
+	elif _age <= _live + 0.0001:
+		_sample()
+	var after: float = maxf(_age - _live, 0.0)
+	if crossed:
+		after = minf(after, FADE * 0.5)
+	if after >= FADE:
+		stop()
+		return
+	if _count < 2:
+		return
+	# Newest first. After the live ticks the old end keeps catching up.
+	var newest: float = _times[0]
+	var oldest: float = maxf(_times[_count - 1], (newest if crossed else _age) - SPAN)
+	oldest = minf(oldest, newest - 0.001)
+	var at: int = 0
+	for i: int in Meshes.TRAIL_POINTS:
+		var time: float = lerpf(newest, oldest, float(i) / (Meshes.TRAIL_POINTS - 1))
+		while at < _count - 2 and _times[at + 1] > time:
+			at += 1
+		var t: float = clampf((_times[at] - time) / maxf(_times[at] - _times[at + 1], 0.0001), 0.0, 1.0)
+		var before: int = maxi(at - 1, 0)
+		var last: int = mini(at + 2, _count - 1)
+		_shown_inner[i] = _inner[at].cubic_interpolate(_inner[at + 1], _inner[before], _inner[last], t)
+		_shown_outer[i] = _outer[at].cubic_interpolate(_outer[at + 1], _outer[before], _outer[last], t)
+	_material.set_shader_parameter("inner", _shown_inner)
+	_material.set_shader_parameter("outer", _shown_outer)
+	_material.set_shader_parameter("fade", 1.0 - after / FADE)
+	node.visible = true
