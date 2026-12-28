@@ -86,6 +86,7 @@ func shake_offset() -> Vector2:
 
 func set_drain(on: bool, keep: Color) -> void:
 	_draining = on
+	held = false
 	if on:
 		_material.set_shader_parameter("keep", keep)
 

@@ -98,7 +98,7 @@ func _smooth(t: Check, most: Dictionary, what: String) -> void:
 func _throw(t: Check, name: String, who: int, what: String) -> void:
 	_start(8.0)
 	var rules: Dictionary = _scene.session.rules
-	var move: Dictionary = rules.fighters[0].moves[name]
+	var move: Dictionary = rules.fighters[who].moves[name]
 	var show: Energy = _scene.effects.energy_show
 	var words: Array = [0, 0]
 	words[who] = _words.word(name, who)
@@ -109,6 +109,9 @@ func _throw(t: Check, name: String, who: int, what: String) -> void:
 	var blade: float = INF
 	var low: float = INF
 	var began: int = 0
+	var strayed: float = 0.0
+	var gathered: int = 0
+	var let_go: int = 0
 	_tick(words)
 	for i: int in int(move.total) + 4:
 		var fighter: Dictionary = _scene.session.state.fighters[who]
@@ -120,17 +123,25 @@ func _throw(t: Check, name: String, who: int, what: String) -> void:
 		if fighter.attack == name:
 			var facing: Vector3 = _scene.view.get("_camera").global_basis.z
 			if at < int(move.start):
+				gathered += 1
 				var charge: Vector3 = show._glows[who].mesh.get_aabb().get_center() - facing * 0.05
 				light = maxf(light, charge.distance_to(now.palm))
 			var beam: bool = move.kind == "beam"
 			var fired: bool = at == int(move.start)
 			if beam and at >= int(move.start) and at < int(move.start) + int(move.live):
+				let_go += 1
 				light = maxf(light, (show._palms[who].position - facing * 0.06).distance_to(now.palm))
 				var from: Array[Vector3] = Energy.muzzle(fighter, move, rules)
 				start = maxf(start, (now.palm as Vector3).distance_to(from[0]))
 				light = maxf(light, (show.beams._beams[who].spec.at as Vector3).distance_to(now.palm))
 				blade = minf(blade, _off_line(now, from) - float(move.cover) / Units.METER)
+				# The recoil moves the beam's root back, never its end.
+				var spec: RefCounted = show.beams._beams[who].spec
+				var end: Vector3 = (spec.at as Vector3) + (spec.direction as Vector3) * float(spec.length)
+				var length: float = float(int(move.reach) - int(move.from)) / Units.METER
+				strayed = maxf(strayed, end.distance_to(from[0] + from[1] * length))
 			elif not beam and fired:
+				let_go += 1
 				began += _scene.session.state.projectiles.size()
 				var shot: Dictionary = _scene.session.state.projectiles[0]
 				var way := Vector3(shot.vx, 0.0, shot.vz).normalized()
@@ -142,12 +153,15 @@ func _throw(t: Check, name: String, who: int, what: String) -> void:
 				light = maxf(light, back.distance_to(now.palm))
 				blade = _off_line(now, [spot, way]) - float(move.cover) / Units.METER
 		_tick([0, 0])
+	t.ok(gathered > 0 and let_go > 0, "%s: it is gathered and let go (%d, %d)" % [what, gathered,
+			let_go])
 	t.ok(light <= NEAR, "%s: the light starts at the palm (%.3f m)" % [what, light])
 	# A shot has flown one tick when it is first seen.
 	var allowed: float = NEAR if move.kind == "beam" else NEAR + float(move.speed) / Units.METER
 	t.ok(start <= allowed, "%s: the palm is where the rules start it (%.3f m)" % [what, start])
 	t.ok(blade > 0.0 and (move.kind == "beam" or began > 0),
 			"%s: the blade is outside what hits (%.3f m clear)" % [what, blade])
+	t.ok(strayed < 0.005, "%s: the beam ends where the rules have it (%.3f m off)" % [what, strayed])
 	t.ok(low > 0.02, "%s: the point stays above the floor (%.3f)" % [what, low])
 	_smooth(t, most, what)
 
@@ -172,6 +186,7 @@ func _cut_short(t: Check, name: String, who: int, what: String) -> void:
 	var last: Dictionary = _drawn(who)
 	var most: Dictionary = {}
 	var hit: int = -1
+	var charged: bool = false
 	_tick(words)
 	for i: int in 90:
 		var staggered: bool = _scene.session.state.fighters[who].action == "stagger"
@@ -180,7 +195,10 @@ func _cut_short(t: Check, name: String, who: int, what: String) -> void:
 		last = now
 		if hit < 0 and staggered:
 			hit = i
+		elif hit < 0:
+			charged = charged or _scene.effects.energy_show._charges[who]
 		_tick(cut if i == 1 else [0, 0])
 	t.ok(hit > 0 and hit < 30, "%s: the blow lands during the charge (%d)" % [what, hit])
+	t.ok(charged, "%s: he was gathering when it landed" % what)
 	t.ok(not _scene.effects.energy_show._charges[who], "%s: the charge is gone" % what)
 	_smooth(t, most, what)

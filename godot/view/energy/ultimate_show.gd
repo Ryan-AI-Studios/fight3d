@@ -58,7 +58,9 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 	_burst.show_at(chest, t - Scene.CLICK, color, effects.reduced_flash)
 	if t >= Scene.CLICK and not _clicked:
 		_clicked = true
-		_dust(who, Contacts.style(who, state, rules), chest, way, color, effects)
+		# Its drifting and its light would be a change of their own.
+		if not effects.reduced_flash:
+			_dust(who, Contacts.style(who, state, rules), chest, way, color, effects)
 
 
 # Thin and still until the click, then opening in one wave and only fading.
@@ -72,7 +74,7 @@ func _cuts(t: float, chest: Vector3, way: Vector3, color: Color, calm: bool) -> 
 	var wave: float = smoothstep(0.0, Burst.RISE[int(calm)], since) if after else 0.0
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var facing: Vector3 = camera.global_basis.z if camera != null else Vector3.BACK
-	var glare: float = 0.55 if calm else 1.0
+	var glare: float = 0.3 if calm else 1.0
 	_glow.color = Color(color.r * 1.7, color.g * 1.7, color.b * 1.9,
 			lerpf(0.45, 0.85, wave) * left * glare)
 	_core.color = Color(1.0, 1.0, 1.0) * lerpf(1.1, 1.4, wave) * glare

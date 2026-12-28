@@ -99,8 +99,8 @@ func _wind(t: Check, s: Kit, sounds: MatchSounds) -> void:
 
 
 func _scene(t: Check, s: Kit, sounds: MatchSounds) -> void:
-	_start(s, sounds, "Eye of the Storm", 18000)
-	var heard: Array[String] = _listen(s, sounds, 400)
+	var heard: Array[String] = _start(s, sounds, "Eye of the Storm", 18000)
+	heard.append_array(_listen(s, sounds, 400))
 	var at: int = -1
 	for name: String in ["storm_open", "storm_draw", "storm_cuts", "storm_sheathe", "storm_click",
 			"storm_burst"]:

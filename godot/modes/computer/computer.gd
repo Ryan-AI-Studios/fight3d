@@ -101,7 +101,7 @@ func _decide() -> int:
 		mind.hands.start(punish)
 		return mind.hands.next(me, mind.rules, mind.tick)
 	var shot: int = _energy.answer_shot()
-	if shot > 0:
+	if shot > 0 and not _energy.gives_way(shot, _defence.lands_in()):
 		return shot
 	var guard: int = _defence.answer()
 	# Nothing is pressed while waiting to deflect, unless a blow comes first.
@@ -109,6 +109,8 @@ func _decide() -> int:
 		return 0
 	if guard >= 0:
 		return guard
+	if shot > 0:
+		return shot
 	var throwing: int = _throwing.reach()
 	if throwing >= 0:
 		return throwing

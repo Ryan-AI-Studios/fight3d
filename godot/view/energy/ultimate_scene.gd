@@ -63,10 +63,11 @@ static func places(state: Dictionary, rules: Dictionary) -> Array[Vector3]:
 	var limit: float = float(rules.arena.radius) / Units.METER - INSIDE
 	# Straight on where the wall leaves room, else off to whichever side has it.
 	var end: Vector3 = to + way * PAST
-	for turn: float in [PI * 0.25, -PI * 0.25, PI * 0.5, -PI * 0.5, PI * 0.75]:
+	for turn: float in [PI * 0.25, -PI * 0.25, PI * 0.5, -PI * 0.5, PI * 0.75, -PI * 0.75, PI]:
 		if end.length() <= limit:
 			break
 		end = to + way.rotated(Vector3.UP, turn) * PAST
+	end = end.limit_length(limit)
 	return [from, to, end]
 
 

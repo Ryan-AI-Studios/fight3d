@@ -123,7 +123,8 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, heat: flo
 				"color": color, "style": Contacts.style(i, state, rules), "length": length - back,
 				"width": width,
 				"duration": float(move.live) / 60.0}), heat * 0.4, true, start / 60.0)
-		beams.pose(i, tick / 60.0, _clashed(state, rules, length))
+		# From further back by as much, so that its end stays where the rules have it.
+		beams.pose(i, tick / 60.0, _clashed(state, rules, length) - back)
 		if _fired[i] < 0 or _fired[i] > int(state.tick):
 			_fired[i] = state.tick
 		if tick < start + float(move.live):

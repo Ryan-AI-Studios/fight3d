@@ -100,11 +100,22 @@ func answer_shot() -> int:
 	if ticks > GUARD_LEAD:
 		return -1
 	# Toward is let go until then, so that it counts as a new press.
-	if ticks > DEFLECT_LEAD or int(_mind.me.held) & Intent.TOWARD != 0:
+	var held: bool = int(_mind.me.held) & Intent.TOWARD != 0
+	if held and ticks <= 1:
+		# Too late to press it anew: a guard is what is left.
+		_answer = "guard"
+		return InputWord.GUARD
+	if ticks > DEFLECT_LEAD or held:
 		return 0
 	_answer = "guard"
 	deflecting = true
 	return Relative.TOWARD | InputWord.GUARD
+
+
+## Whether word, a standing guard against a shot, gives way to the answer to a
+## blow that lands no later. blow is the ticks until it does, or -1.
+func gives_way(word: int, blow: int) -> bool:
+	return word == InputWord.GUARD and blow >= 0 and blow <= _arrives()
 
 
 func _holds_back() -> bool:

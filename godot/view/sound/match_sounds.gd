@@ -42,7 +42,7 @@ const HITS: Array[String] = ["hit_light", "hit_kick", "hit_heavy"]
 var player: SoundPlayer
 ## The names played by the last drawn frame, for tests.
 var played: Array[String] = []
-## [name, tick, place in the world].
+## [name, tick, place in the world] and for a lasting sound its fighter.
 var _waiting: Array = []
 ## Per fighter: what will be heard when the falling body lands, or "".
 var _falling: Array[String] = ["", ""]
@@ -68,6 +68,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	for name: String in _energy.stops(state, rules):
 		player.stop(name)
 		_waiting = _waiting.filter(func(entry: Array) -> bool: return entry[0] != name)
+	for gone: Array in _energy.ended:
+		player.stop(gone[0], gone[1])
+		_waiting = _waiting.filter(func(entry: Array) -> bool:
+				return entry.size() < 4 or entry[0] != gone[0] or entry[3] != gone[1])
 	_waiting.append_array(_energy.cues)
 	_waiting = _waiting.filter(_fresh)
 	for id: int in _heard.keys():
@@ -138,24 +142,25 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 		return
 	var due: Dictionary = {}
 	for entry: Array in _waiting.filter(_fresh):
-		due[entry[0]] = entry[2]
+		due[[entry[0], entry[3] if entry.size() > 3 else -1]] = entry[2]
 	_waiting.clear()
 	var hit: String = ""
 	for name: String in HITS:
-		if due.has(name):
+		if due.has([name, -1]):
 			if hit != "":
-				due.erase(hit)
+				due.erase([hit, -1])
 			hit = name
 	played.clear()
-	var names: Array = due.keys()
-	names.sort_custom(func(a: String, b: String) -> bool: return PRIORITY[a] > PRIORITY[b])
-	for name: String in names:
+	var keys: Array = due.keys()
+	keys.sort_custom(func(a: Array, b: Array) -> bool: return PRIORITY[a[0]] > PRIORITY[b[0]])
+	for key: Array in keys:
+		var name: String = key[0]
 		played.append(name)
 		var at := Vector2.ZERO
 		if camera != null:
 			at = camera.get_viewport().get_visible_rect().size * 0.5 if ROUNDS.has(name) \
-					else camera.unproject_position(due[name])
-		player.play(name, PRIORITY[name], at)
+					else camera.unproject_position(due[key])
+		player.play(name, PRIORITY[name], at, key[1])
 
 
 ## A restart or rematch: nothing of the last fight is heard.
