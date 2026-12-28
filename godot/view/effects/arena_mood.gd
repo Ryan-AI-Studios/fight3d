@@ -5,6 +5,7 @@ extends Node3D
 const Meshes := preload("res://view/effects/meshes.gd")
 const Textures := preload("res://view/effects/textures.gd")
 const Look := preload("res://view/effects/look.gd")
+const BackLight := preload("res://view/effects/arena_light.gd")
 
 const SKY := preload("res://view/effects/shaders/sky.gdshader")
 const FLOOR := preload("res://view/effects/shaders/floor.gdshader")
@@ -18,12 +19,13 @@ var sun: DirectionalLight3D
 ## A soft light from beside the camera, for finished models only, so that whoever
 ## stands with their back to the sun is still seen.
 var fill: DirectionalLight3D
+var back: BackLight
 
 ## The render layer of what the fill lights.
 const MODEL_LAYER: int = 2
 ## Its strength looking with the sun and against it.
-const FILL_LEAST: float = 0.15
-const FILL_MOST: float = 1.1
+const FILL_LEAST: float = 0.2
+const FILL_MOST: float = 0.85
 
 
 func build(radius: float = 9.0) -> void:
@@ -61,17 +63,21 @@ func build(radius: float = 9.0) -> void:
 	add_child(world)
 	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(-0.75, 0.55, 0.0)
-	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.light_color = Color(1.0, 0.93, 0.85)
+	sun.light_energy = 1.05
+	sun.shadow_blur = 2.0
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.6
 	add_child(sun)
 	fill = DirectionalLight3D.new()
-	fill.light_color = Color(0.86, 0.9, 1.0)
+	fill.light_color = Color(0.72, 0.82, 1.0)
 	fill.light_cull_mask = 1 << (MODEL_LAYER - 1)
 	fill.shadow_enabled = false
 	add_child(fill)
+	back = BackLight.new()
+	add_child(back)
 	var disc := CylinderMesh.new()
 	disc.top_radius = radius
 	disc.bottom_radius = radius
@@ -82,6 +88,7 @@ func build(radius: float = 9.0) -> void:
 	stone.set_shader_parameter("noise", Textures.noise())
 	stone.set_shader_parameter("radius", radius)
 	_add(disc, stone, Vector3(0.0, -0.15, 0.0))
+	back.build(stone, MODEL_LAYER)
 	var rim := TorusMesh.new()
 	# The inner edge is the wall: nobody's body passes it.
 	rim.inner_radius = radius
@@ -114,6 +121,7 @@ func _add(mesh: Mesh, material: Material, at: Vector3) -> void:
 
 ## Turns the fill to the side the camera sees.
 func face(camera: Transform3D) -> void:
+	back.face(camera)
 	var ahead: Vector3 = -camera.basis.z
 	fill.rotation = Vector3(-0.35, atan2(-ahead.x, -ahead.z) - 0.5, 0.0)
 	var with_sun: float = Vector2(ahead.x, ahead.z).normalized().dot(

@@ -26,5 +26,6 @@ void sky() {
 		color = mix(color, rock, inside);
 	}
 	color = mix(vec3(0.13, 0.128, 0.13), color, smoothstep(-0.12, -0.005, up));
-	COLOR = color;
+	// Darker than the fighters, so that they stand off it.
+	COLOR = color * 0.72;
 }
