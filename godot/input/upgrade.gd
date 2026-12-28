@@ -17,9 +17,10 @@ const SPARE: Dictionary = {
 }
 
 
-## data is a parsed save. Returns {"data", "message"}: the same data and no
-## message unless it is from before Jump.
-static func add_jump(data: Variant, slot: int) -> Dictionary:
+## data is a parsed save and taken the inputs the other player holds on the
+## shared keyboard. Returns {"data", "message"}: the same data and no message
+## unless it is from before Jump.
+static func add_jump(data: Variant, slot: int, taken: Array = []) -> Dictionary:
 	var same: Dictionary = {"data": data, "message": ""}
 	if not data is Dictionary or not data.get("layouts") is Dictionary \
 			or not Presets.NAMES.has(str(data.get("preset"))):
@@ -36,8 +37,11 @@ static func add_jump(data: Variant, slot: int) -> Dictionary:
 	if untouched:
 		next.layouts = fresh
 	for layout: String in Presets.LAYOUTS:
-		if not untouched:
-			next.layouts[layout]["jump"] = _spare(next.layouts[layout], fresh[layout].jump, layout)
+		var others: Array = taken if layout == "kb_shared" else []
+		var clash: bool = (fresh[layout].jump as Array).any(
+				func(binding: Array) -> bool: return others.has(binding[0]))
+		if not untouched or clash:
+			next.layouts[layout]["jump"] = _spare(next.layouts[layout], fresh[layout].jump, layout, others)
 		var names: PackedStringArray = []
 		for binding: Array in next.layouts[layout].jump:
 			names.append(Labels.binding(binding, "xbox"))
@@ -50,22 +54,43 @@ static func add_jump(data: Variant, slot: int) -> Dictionary:
 	return {"data": next, "message": note}
 
 
-# The preset's Jump bindings that are free here, or the first spare input.
-static func _spare(actions: Dictionary, wanted: Array, layout: String) -> Array:
+## Every input the bindings of one layout use. A file may hold anything.
+static func inputs(actions: Dictionary, but: String = "") -> Array:
 	var used: Array = []
 	for action: String in actions:
-		# Whether the file is any good is judged later; here it may hold anything.
-		if not actions[action] is Array:
+		# Whether the file is any good is judged later.
+		if action == but or not actions[action] is Array:
 			continue
 		for binding: Variant in actions[action]:
 			if binding is Array:
 				used.append_array(binding)
+	return used
+
+
+# The preset's Jump bindings that are free here, or the first free input. With
+# none at all free the preset's is shared: an empty list would fail the file.
+static func _spare(actions: Dictionary, wanted: Array, layout: String, others: Array) -> Array:
+	var used: Array = inputs(actions, "jump") + others
 	var free: Array = wanted.filter(
 			func(binding: Array) -> bool: return not used.has(binding[0]))
 	if not free.is_empty():
 		return free
-	for entry: Variant in SPARE["pad" if layout == "pad" else "kb"]:
+	var kind: String = "pad" if layout == "pad" else "key"
+	for entry: Variant in SPARE["pad" if layout == "pad" else "kb"] + _all(kind):
 		var id: String = entry if entry is String else Codes.key(entry)
 		if not used.has(id):
 			return [[id]]
-	return []
+	return wanted
+
+
+static func _all(kind: String) -> Array:
+	var all: Array = []
+	if kind == "pad":
+		for button: int in JOY_BUTTON_SDL_MAX:
+			all.append(Codes.button(button))
+	else:
+		var keys: Array = range(KEY_A, KEY_Z + 1) + range(KEY_F1, KEY_F12 + 1)
+		keys.append_array(range(KEY_KP_MULTIPLY, KEY_KP_9 + 1))
+		for key: int in keys:
+			all.append(Codes.key(key))
+	return all.filter(func(id: String) -> bool: return Codes.is_valid(id, kind))

@@ -55,16 +55,19 @@ func _knee_lands(t: Check) -> void:
 	var body: Node3D = _view._bodies[0]
 	var last: float = INF
 	var worst: float = 0.0
+	var checked: int = 0
 	for i: int in 60:
 		var older: Dictionary = k.state.duplicate(true)
 		k.hold(0)
 		_view.observe(k.state)
 		for blend: float in [0.1, 0.5, 0.9]:
 			_view.draw_between(older, k.state, blend)
-			var hips: float = body.position.y + body._body.position.y + body._hips.position.y
+			var hips: float = body.position.y + (body._body.transform * body._hips.position).y
 			if int(k.fighter(0).attack_tick) >= 20 and last != INF:
 				worst = maxf(worst, absf(hips - last))
+				checked += 1
 			last = hips
+	t.ok(checked > 20, "the landing was drawn, %d times" % checked)
 	t.ok(worst < 0.09, "the hips of a landing knee move %.3f m between draws" % worst)
 
 

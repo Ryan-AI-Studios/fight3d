@@ -30,6 +30,7 @@ func run(t: Check) -> void:
 	_cadence(t)
 	_sidestep(t)
 	_two_sidesteps(t)
+	_dash(t)
 	_run_into_sidestep(t)
 	_starting_and_stopping(t)
 	_memory(t)
@@ -157,13 +158,48 @@ func _sidestep(t: Check) -> void:
 func _two_sidesteps(t: Check) -> void:
 	_start()
 	for step: int in 2:
-		var followed: Array = [false, false]
+		var from: Array = _tick(0)[2]
+		var far: Array = [0.0, 0.0]
+		var lifted: Array = [false, false]
 		for i: int in 30:
 			var feet: Array = _tick(Kit.U if i == 0 else 0)[2]
-			if k.fighter(0).action == "step":
+			if k.fighter(0).action in ["step", "dash"]:
 				for foot: int in 2:
-					followed[foot] = followed[foot] or (feet[foot] as Vector3).y > DOWN_AT
-		t.equal(followed, [true, true], "both feet move during sidestep %d in a row" % (step + 1))
+					lifted[foot] = lifted[foot] or (feet[foot] as Vector3).y > DOWN_AT
+					var went: Vector3 = (feet[foot] as Vector3) - (from[foot] as Vector3)
+					far[foot] = maxf(far[foot], Vector2(went.x, went.z).length())
+		t.equal(lifted, [true, true], "both feet lift in sidestep %d in a row" % (step + 1))
+		t.ok(far[0] > 0.8 and far[1] > 0.8, "and both go with the fighter, %s" % [far])
+
+
+# A tap leaves the floor, long and low, leaning into the movement with the sword
+# behind it. Circling, on the same ticks, does none of that for long.
+func _dash(t: Check) -> void:
+	for side: int in [Kit.U, Kit.D]:
+		var airborne: int = 0
+		var widest: float = 0.0
+		var seen: Array = []
+		for held: bool in [false, true]:
+			_start()
+			var from: int = k.fighter(0).z
+			for i: int in 18:
+				var feet: Array = _tick(side if held or i == 0 else 0)[2]
+				var body: Node3D = _view._bodies[0]
+				var way: float = signf(int(k.fighter(0).z) - from)
+				if not held:
+					airborne += int(minf(feet[0].y, feet[1].y) > DOWN_AT)
+					widest = maxf(widest, (feet[0] as Vector3).distance_to(feet[1]))
+				if i == 9 or i == 17:
+					var head: Vector3 = body.transform * (body._body.transform * body._hips.transform
+							* body._spine.transform * body._head.transform).origin
+					var tip: Vector3 = body.global_basis * body.blade_direction()
+					seen.append([(head.z - int(k.fighter(0).z) / float(Units.METER)) * way, tip.z * way])
+		print("Gait dash: off the floor %d ticks, stride %.2f m, lean and sword %s" % [airborne,
+				widest, seen])
+		t.ok(airborne >= 3, "both feet are off the floor for a moment, %d ticks" % airborne)
+		t.ok(widest > 0.65, "a long stride, %.2f m" % widest)
+		t.ok(seen[0][0] > 0.15 and seen[0][1] < -0.7, "leaning into it, sword behind: %s" % [seen[0]])
+		t.ok(seen[1][1] > -0.5, "and the sword is back by the end: %s" % [seen[1]])
 
 
 # A foot the run had in the air comes down as the sidestep begins: it neither

@@ -9,6 +9,11 @@ const Strike := preload("res://tests/strike_kit.gd")
 const Fx := preload("res://sim/fx.gd")
 const InputWord := preload("res://sim/input_word.gd")
 
+## Full reach, in units from the tip of an attack: 5 cm inside it, for every
+## fighter. Closer to the tip than about 4 cm, the drift of a single tick of any
+## movement is enough to get out, and no player can feel so thin a band.
+const FULL: int = -500
+
 var k := Kit.new()
 
 
@@ -20,6 +25,7 @@ func run(t: Check) -> void:
 	_out_of_it(t)
 	_verticals(t)
 	_horizontals(t)
+	_again_and_again(t)
 
 
 # Distance really moved on each tick after holding up for some ticks.
@@ -92,28 +98,38 @@ func _again(t: Check) -> void:
 		t.equal(began, want, "a second dash pressed on tick %d" % press)
 
 
-# Attack, Guard and Jump wait for tick 10 of a dash, and a button pressed from
-# tick 4 on is still remembered then. During the opening nothing waits.
+# Attack, Guard and Jump wait for tick 10 of a dash. No press made before is
+# lost: it comes out then. Up to the tick of release nothing waits.
 func _out_of_it(t: Check) -> void:
 	for case: Array in [[InputWord.KICK, "attack"], [Kit.J, "takeoff"], [Kit.G, "guard"]]:
-		for press: int in range(3, 13):
+		for press: int in range(1, 13):
 			k.reset()
-			k.hold(Kit.U)
 			var out: int = -1
-			for tick: int in range(2, 18):
+			for tick: int in range(1, 18):
 				# Guard is held, the others pressed once.
 				var down: bool = tick == press or (case[0] == Kit.G and tick > press)
-				k.hold(case[0] if down else 0)
+				k.hold((Kit.U if tick == 1 else 0) | (case[0] if down else 0))
 				if out < 0 and k.fighter(0).action == case[1]:
 					out = tick
-			var want: int = maxi(press, 10)
-			if case[0] != Kit.G and press < 4:
-				want = -1
+			# The tap is let go on tick 2.
+			var want: int = press if press <= 2 else maxi(press, 10)
 			t.equal(out, want, "%s pressed on tick %d of a dash" % [case[1], press])
 		k.reset()
 		k.hold(Kit.U, 0, 3)
 		k.hold(Kit.U | case[0])
 		t.equal(k.fighter(0).action, case[1], "nothing waits before the tap has become a dash")
+	# Several presses are settled as remembered ones always are.
+	k.reset()
+	k.hold(Kit.U)
+	k.hold(0, 0, 2)
+	k.hold(InputWord.KICK)
+	k.hold(Kit.J)
+	k.hold(InputWord.VERTICAL)
+	k.hold(0, 0, 4)
+	t.equal([k.fighter(0).action, k.fighter(0).attack], ["attack", "Heaven Splitter"],
+			"Vertical beats Kick, and any attack beats Jump, aimed as the tap was")
+	k.hold(0, 0, 60)
+	t.equal(k.fighter(0).action, "idle", "and the others do not follow")
 	# Nothing protects a dash: a hit lands on it as on a step.
 	var strike := Strike.new()
 	var began: int = strike.begin("First Wind", 9000)
@@ -141,7 +157,7 @@ func _verticals(t: Check) -> void:
 # Whether an attack lands on a fighter who dashes this many ticks into it.
 func _dashing(name: String, range_name: String, side: int, after: int) -> bool:
 	var strike := Strike.new()
-	var full: int = strike.edge(name, -200)
+	var full: int = strike.edge(name, FULL)
 	var distance: int = {"close": 9000, "middle": (9000 + full) >> 1, "full": full}[range_name]
 	var began: int = strike.begin(name, distance)
 	# A follow-up waits for its parent to let it.
@@ -175,7 +191,7 @@ func _horizontals(t: Check) -> void:
 			for move: Dictionary in moves:
 				var hit: bool = _dashing(move.name, range_name, side, 0)
 				var strike := Strike.new()
-				var full: int = strike.edge(move.name, -200)
+				var full: int = strike.edge(move.name, FULL)
 				print("TABLE %s|%s|%s|%d|%d|%d" % [move.name, range_name, "up" if side == Kit.U else "down",
 						move.start, full, int(hit)])
 				if hit:
@@ -183,3 +199,57 @@ func _horizontals(t: Check) -> void:
 					fast += int(int(move.start) <= quick)
 			t.ok(caught.size() >= 2 and fast >= 1, "%s, %s: caught by %s" % [range_name,
 					"up" if side == Kit.U else "down", caught])
+
+
+# A fighter who does nothing but dash can be caught: against one who only
+# repeats one horizontal, the best for the range, some of them land.
+func _again_and_again(t: Check) -> void:
+	var moves: Array = Strike.new().moves.values().filter(func(m: Dictionary) -> bool:
+		return m.kind == "horizontal" and m.direction not in ["air", "run"] and m.string == 1)
+	for range_name: String in ["close", "middle", "full"]:
+		for turns: bool in [true, false]:
+			var best: Array = [0.0, "", 0, 0]
+			for move: Dictionary in moves:
+				var found: Array = _repeat(move.name, range_name, turns)
+				var rate: float = float(found[0]) / maxi(found[1], 1)
+				if rate > float(best[0]):
+					best = [rate, move.name, found[0], found[1]]
+			print("REPEAT %s, %s: %s lands %d of %d" % [range_name,
+					"changing sides" if turns else "one side", best[1], best[2], best[3]])
+			t.ok(best[2] > 0, "dashing for ever is caught at %s range" % range_name)
+
+
+# Plays a minute of it. Returns how many attacks hit and how many were begun.
+func _repeat(name: String, range_name: String, turns: bool) -> Array:
+	var strike := Strike.new()
+	var full: int = strike.edge(name, FULL)
+	var distance: int = {"close": 9000, "middle": (9000 + full) >> 1, "full": full}[range_name]
+	var side: int = Kit.U
+	var landed: int = 0
+	var begun: int = 0
+	for tick: int in 3600:
+		var attacker: Dictionary = strike.k.fighter(0)
+		var dasher: Dictionary = strike.k.fighter(1)
+		var press: int = 0
+		# Each attack is at a dasher who could get out of it, not one still hit.
+		if tick % 2 == 0 and attacker.attack == "" and dasher.action in ["idle", "dash", "step"]:
+			# Each attack starts from the range asked for.
+			strike.apart(distance)
+			press = strike.press(name)
+		var dash: int = 0
+		if tick % 2 == 0 and (dasher.action == "idle" \
+				or dasher.action == "dash" and int(dasher.action_tick) >= 13):
+			dash = side
+			if turns:
+				side = Kit.D if side == Kit.U else Kit.U
+		var was: Array = [attacker.attack, int(attacker.attack_tick)]
+		var before: int = strike.k.events.size()
+		strike.k.hold(press, dash)
+		for event: Dictionary in strike.k.events.slice(before):
+			landed += int(event.kind == "hit" and event.who == 0 and event.move == name)
+		var now: Dictionary = strike.k.fighter(0)
+		begun += int(now.attack == name and (was[0] != name or int(now.attack_tick) < was[1]))
+		strike.k.fighter(1).health = 1000
+		strike.k.fighter(0).health = 1000
+		strike.k.state.clock = 3600
+	return [landed, begun]

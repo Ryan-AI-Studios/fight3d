@@ -37,12 +37,14 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 		fighter.jump_buffer = int(rules.movement.button_buffer_ticks) + 1
 
 
-## Counts the buffers down at the end of a tick.
-static func age_buffers(fighter: Dictionary) -> void:
-	var buffers: Array = fighter.buffers
-	for i: int in buffers.size():
-		buffers[i] = maxi(int(buffers[i]) - 1, 0)
-	fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
+## Counts the buffers down at the end of a tick. While a dash is committed an
+## attack or a Jump keeps its memory, so that no press made then is lost.
+static func age_buffers(fighter: Dictionary, rules: Dictionary) -> void:
+	if not _committed(fighter, rules.movement):
+		var buffers: Array = fighter.buffers
+		for i: int in buffers.size():
+			buffers[i] = maxi(int(buffers[i]) - 1, 0)
+		fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
 	fighter.dash_wait = maxi(int(fighter.dash_wait) - 1, 0)
 
 
@@ -118,8 +120,8 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	var held: int = fighter.held
 	var pressed: int = int(read.pressed) & Intent.DIRECTIONS
 	# A dash is a commitment: for its first ticks nothing else comes out of it.
-	# A button pressed meanwhile stays remembered as long as it always is.
-	if action == DASH and tick + 1 < int(movement.dash_commit_ticks):
+	# A button pressed meanwhile comes out as soon as that is over.
+	if _committed(fighter, movement) and tick + 1 < int(movement.dash_commit_ticks):
 		Dash.remember(fighter, movement, pressed)
 		fighter.action_tick = tick + 1
 		return ""
@@ -167,6 +169,10 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		return _keep(fighter, IDLE)
 	fighter.move = held
 	return _keep(fighter, RUN)
+
+
+static func _committed(fighter: Dictionary, movement: Dictionary) -> bool:
+	return fighter.action == DASH and int(fighter.action_tick) < int(movement.dash_commit_ticks)
 
 
 static func _move_off(fighter: Dictionary, movement: Dictionary, move: int) -> String:

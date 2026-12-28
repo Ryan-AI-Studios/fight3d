@@ -198,8 +198,8 @@ func _punish(t: Check) -> void:
 
 func _sidestep(t: Check) -> void:
 	# A step begun n ticks before the first live tick has moved for n + 1 ticks
-	# by then: 8 clears a Vertical, 7 does not.
-	for case: Array in [["Straight Cut", 6, 1], ["Straight Cut", 7, 0], ["Straight Cut", 8, 0],
+	# by then. Tapped, so a dash: it clears a Vertical sooner than the step did.
+	for case: Array in [["Straight Cut", 3, 1], ["Straight Cut", 6, 0], ["Straight Cut", 7, 0], ["Straight Cut", 8, 0],
 			["First Wind", 7, 1], ["First Wind", 8, 1]]:
 		var start: int = s.moves[case[0]].start
 		s.begin(case[0], 19000)

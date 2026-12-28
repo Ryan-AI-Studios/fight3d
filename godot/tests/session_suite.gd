@@ -27,7 +27,7 @@ func run(t: Check) -> void:
 
 
 func _record(t: Check) -> void:
-	k.seed_with(43)
+	k.seed_with(44)
 	k.reset()
 	var state: Dictionary = k.state
 	for tick: int in TICKS:

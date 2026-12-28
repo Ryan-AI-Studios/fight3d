@@ -99,7 +99,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		Results.apply(state, rules, contacts, tick, events)
 		# 7. Timers, the view angle and match flow.
 		for fighter: Dictionary in fighters:
-			Actions.age_buffers(fighter)
+			Actions.age_buffers(fighter, rules)
 		state.clock = maxi(int(state.clock) - 1, 0)
 		ViewAngle.follow(state, rules.movement.view_turn_rate)
 	state.tick = tick
