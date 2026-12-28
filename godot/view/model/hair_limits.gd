@@ -5,21 +5,21 @@
 extends RefCounted
 
 
-## way is a bone's direction and rest its modelled one, both in the frame the bone
-## hangs from. left is the fighter's left side, where out is +x.
+## way is a bone's direction and rest its modelled one, both of length 1 and in
+## the frame the bone hangs from, however the bone lies in it. left is the
+## fighter's left side, where out is +x.
 static func held(way: Vector3, rest: Vector3, limit: Dictionary, left: bool) -> Vector3:
+	var turn := Quaternion(rest, way)
+	if turn.w < 0.0:
+		turn = -turn
+	if turn.get_angle() < 0.0001:
+		return way
+	# The turn from rest as one arrow: z is away from the face, x towards the skin.
+	var by: Vector3 = turn.get_axis() * turn.get_angle()
 	var out: float = 1.0 if left else -1.0
-	# Angles from straight down: to the side away from the face, and forward.
-	var side: float = angle_difference(atan2(rest.x * out, -rest.y), atan2(way.x * out, -way.y))
-	var front: float = angle_difference(atan2(rest.z, -rest.y), atan2(way.z, -way.y))
-	side = clampf(side, -deg_to_rad(limit["in"]), deg_to_rad(limit.out))
-	front = clampf(front, -deg_to_rad(limit.back), deg_to_rad(limit.front))
-	# Both at once turn no further than the widest of them alone.
 	var most: float = deg_to_rad(maxf(maxf(limit["in"], limit.out), maxf(limit.back, limit.front)))
-	var far: float = Vector2(side, front).length()
-	if far > most and far > 0.0:
-		side *= most / far
-		front *= most / far
-	side += atan2(rest.x * out, -rest.y)
-	front += atan2(rest.z, -rest.y)
-	return Vector3(tan(side) * out, -1.0, tan(front)).normalized()
+	by.z = clampf(by.z * out, -deg_to_rad(limit["in"]), deg_to_rad(limit.out)) * out
+	by.x = clampf(by.x, -deg_to_rad(limit.front), deg_to_rad(limit.back))
+	# Turned about several axes at once, no further than the widest of them alone.
+	by = by.limit_length(most)
+	return Basis(by.normalized(), by.length()) * rest if by.length() > 0.0001 else rest

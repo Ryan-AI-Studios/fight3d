@@ -103,7 +103,7 @@ static func moments(state: Dictionary, i: int, move: Dictionary, attack_time: fl
 		return [plain]
 	if String(state.get("phase", "")) in [Rounds.CLOSING, Rounds.OVER] \
 			and int(state.get("winner", -1)) == i and move.is_empty():
-		return ["smirk", "grin", plain]
+		return ["grin", "smirk", plain]
 	var out: Array[String] = []
 	if rides or String(move.get("name", "")) == "Drawn Breath":
 		out.append("serene")
@@ -184,7 +184,8 @@ func shapes(shut: float) -> Dictionary:
 	lids = 1.0
 	for side: String in (["L", "R"] if has_table() else [""]):
 		var closed: float = float(out.get("Blink" + side, out.get("Blink", 0.0)))
-		var live: float = shut if shut > closed else 0.0
+		# Without a table of its own, a blink works on the squint as it always has.
+		var live: float = shut if shut > closed or not has_table() else 0.0
 		var both: float = maxf(closed, shut)
 		lids = minf(lids, both)
 		out["Blink" + side] = both

@@ -15,6 +15,8 @@ const TABLE: Dictionary = {
 	"wink": {"BlinkL": 1.0, "SquintL": 1.0, "BlinkR": 0.2, "SquintR": 0.4},
 	"wide": {"BrowUpL": 1.3, "WideL": 1.1, "StretchL": -1.2},
 	"blink": {"BlinkL": 1.0, "BlinkR": 1.0, "BrowUpL": 0.2},
+	"smirk": {"CornerL": 1.0},
+	"grin": {"CornerL": 1.2},
 }
 const LIMIT: Dictionary = {"in": 2.0, "out": 10.0, "back": 3.0, "front": 5.0}
 
@@ -97,7 +99,9 @@ func _moments(t: Check) -> void:
 	t.equal(Face.moments(_state("guard"), 0, {}, 0.0, false)[0], "angry", "angry on guard")
 	t.equal(Face.moments(_state("dazed"), 0, {}, 0.0, false)[0], "dazed", "dazed before a stroke")
 	t.equal(Face.moments(_state("stagger"), 0, {}, 0.0, false)[0], "pain", "pain when hit")
-	t.equal(Face.moments(_state("idle", "over"), 0, {}, 0.0, false)[0], "smirk", "pleased to win")
+	var won: Array[String] = Face.moments(_state("idle", "over"), 0, {}, 0.0, false)
+	t.equal(_shown("neutral").first_of(won), "grin", "a head with a grin grins when it wins")
+	t.equal(Face.new([], null, 0.0, {"smirk": {}}).first_of(won), "smirk", "one without smirks")
 	t.equal(Face.moments(_state("idle", "over"), 1, {}, 0.0, false)[0], "neutral", "the other not")
 	t.equal(Face.moments(_state("attack", "fight", "stagger"), 0, jab, 11.0, false)[0], "grin",
 			"a grin when a mocking blow lands")
@@ -107,9 +111,9 @@ func _moments(t: Check) -> void:
 			"on_hit": "stagger", "energy": 1}
 	t.equal(Face.moments(_state("attack"), 0, cast, 11.0, false)[0], "shout", "Energy is shouted")
 	t.equal(Face.moments(_state("idle"), 0, {}, 0.0, true)[0], "serene", "serene on the staff")
-	t.equal(_shown("neutral").first_of(["smirk", "grin", "wink"]), "wink",
+	t.equal(_shown("neutral").first_of(["serene", "wink"]), "wink",
 			"the first the head has")
-	t.equal(_shown("neutral").first_of(["smirk"]), "neutral", "or its neutral")
+	t.equal(_shown("neutral").first_of(["serene"]), "neutral", "or its neutral")
 
 
 # A head bone with an eye to each side, facing +z.
@@ -175,6 +179,15 @@ func _locks(t: Check) -> void:
 		var other: Vector3 = HairLimits.held((way * Vector3(-1.0, 1.0, 1.0)).normalized(), rest,
 				LIMIT, false)
 		t.ok(_angles(other * Vector3(-1.0, 1.0, 1.0)).distance_to(held) < 0.01, "mirrored on the right")
+	# A lock that lies level, swept back, stays so and is held all the same.
+	for level: Vector3 in [Vector3(0.7, 0.0, -0.7), Vector3(-0.6, 0.05, -0.8).normalized()]:
+		level = level.normalized()
+		t.ok(HairLimits.held(level, level, LIMIT, true).distance_to(level) < 0.001,
+				"a level lock rests as modelled")
+		for axis: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+			var thrown: Vector3 = Basis(axis, 1.2) * level
+			var back: Vector3 = HairLimits.held(thrown, level, LIMIT, true)
+			t.ok(rad_to_deg(back.angle_to(level)) <= 10.01, "and turns no further than it may")
 	var skeleton: Skeleton3D = _lock()
 	(Engine.get_main_loop() as SceneTree).root.add_child(skeleton)
 	var cloth := Cloth.new(skeleton)

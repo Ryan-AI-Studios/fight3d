@@ -146,7 +146,9 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	# He falls under the peak, where turning him is not seen.
 	if t >= float(LAND) - 3.0 and (spots.head as Vector3).dot(way) < 0.0:
 		turned[1 - who] = yaw
-	face[who] = "shout" if t >= float(DROP) - 6.0 and t < float(RING) else "neutral"
+	# At his ease up there, until it all comes down.
+	face[who] = "shout" if t >= float(DROP) - 6.0 and t < float(RING) \
+			else ("serene" if t >= float(GROW) and t < float(DROP) else "neutral")
 	pose[1 - who] = _struck(t, rules, heights[1 - who])
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "sheathed": 0.0}
 
