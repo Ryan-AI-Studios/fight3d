@@ -44,9 +44,15 @@ static func read(event: Dictionary) -> RefCounted:
 	return spec
 
 
+## Infinity and not-a-number would spread into positions and sizes.
 static func _number(value: Variant, fallback: float) -> float:
-	return float(value) if value is int or value is float else fallback
+	if value is int or value is float:
+		var number: float = value
+		return number if is_finite(number) else fallback
+	return fallback
 
 
 static func _vector(value: Variant, fallback: Vector3) -> Vector3:
-	return value if value is Vector3 else fallback
+	if value is Vector3 and (value as Vector3).is_finite():
+		return value
+	return fallback

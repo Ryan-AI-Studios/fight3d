@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { main, parseArgs, reviewable, splitDiffs, validateMetadata, failureText, REPO } from '../review-pr.mjs';
+import { main, parseArgs, reviewable, splitDiffs, validateMetadata, failureText, REPO, onlyAnId } from '../review-pr.mjs';
 
 const HEAD = 'a'.repeat(40);
 const metadata = {
@@ -126,9 +126,14 @@ test('inputs are validated', () => {
   assert.deepEqual(splitDiffs([], 10), { parts: [], tooLarge: [] });
 });
 
+// A diff as git writes it for a new file of these lines.
+const newFile = (...lines) => 'diff --git a/x b/x\nnew file mode 100644\nindex 0000000..1111111\n' +
+  `--- /dev/null\n+++ b/x\n@@ -0,0 +1${lines.length > 1 ? `,${lines.length}` : ''} @@\n` +
+  lines.map(line => `+${line}\n`).join('');
+
 test('shaders are sent, and ID files are covered by rule and named in the output', t => {
   const diffs = { 'godot/a.gdshader': '+void fragment() {}\n', 'godot/b.gdshaderinc': '+float x;\n',
-    'godot/a.gdshader.uid': '+++ b/godot/a.gdshader.uid\n+uid://abc123\n', 'godot/odd.uid': '+uid://abc\n+more\n' };
+    'godot/a.gdshader.uid': newFile('uid://abc123'), 'godot/odd.uid': newFile('uid://abc', 'more') };
   let sent = '';
   const run = review(t, { diffs, agy: prompt => { sent += prompt; return 'fine'; } });
   assert.deepEqual(run.result.parts.flatMap(part => part.paths),
@@ -142,9 +147,18 @@ test('shaders are sent, and ID files are covered by rule and named in the output
 test('a deleted or changed ID file is sent', t => {
   const diffs = { 'godot/gone.gd.uid': '--- a/godot/gone.gd.uid\n+++ /dev/null\n-uid://abc\n',
     'godot/moved.gd.uid': '--- a/godot/moved.gd.uid\n+++ b/godot/moved.gd.uid\n-uid://old\n+uid://new\n',
-    'godot/new.gd.uid': '--- /dev/null\n+++ b/godot/new.gd.uid\n+uid://abc\n' };
+    'godot/new.gd.uid': newFile('uid://abc') };
   const run = review(t, { diffs });
   assert.deepEqual(run.result.parts.flatMap(part => part.paths), ['godot/gone.gd.uid', 'godot/moved.gd.uid']);
+});
+
+test('only a new file with exactly one ID is covered by rule', () => {
+  assert.equal(onlyAnId('a.uid', newFile('uid://abc')), true);
+  assert.equal(onlyAnId('a.uid', newFile('uid://abc') + '\\ No newline at end of file\n'), true);
+  for (const lines of [['uid://abc', 'uid://def'], ['uid://abc', '++ more'], ['text']])
+    assert.equal(onlyAnId('a.uid', newFile(...lines)), false, lines.join());
+  const appended = '--- a/a.uid\n+++ b/a.uid\n@@ -1 +1,2 @@\n uid://old\n+uid://new\n';
+  assert.equal(onlyAnId('a.uid', appended), false);
 });
 
 test('command files are sent', () => {
