@@ -45,7 +45,7 @@ static func _key(code: Key) -> InputEventKey:
 func _first_screen(t: Check) -> void:
 	var front := _front()
 	t.equal(Front.MAIN.map(func(item: Array) -> String: return item[1]),
-			["Two Players", "Against the Computer", "Free Practice", "Quit"], "the choices")
+			["Two Players", "Against the Computer", "Free Practice", "Sound", "Quit"], "the choices")
 	t.equal(front.menu.current(), "two", "the first is marked")
 	front._unhandled_input(_key(KEY_DOWN))
 	front._unhandled_input(_key(KEY_ENTER))
@@ -139,7 +139,7 @@ func _leaving(t: Check) -> void:
 		game.open_controls()
 		var rows: Array = game.controls.model.rows()
 		t.ok((rows.back() as Array).has("menu"), "the controls offer the first screen")
-		t.equal(game.controls.view.buttons["menu"].text, "First screen", "by name")
+		t.equal(game.controls.view.buttons["menu"].text, "Main menu", "by name")
 		game.controls.model.activate("done")
 		t.ok(front.running == game and game.controls == null, "Done goes on with the match")
 		game.open_controls()

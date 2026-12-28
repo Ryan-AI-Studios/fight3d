@@ -101,11 +101,15 @@ func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, wher
 		var early: Dictionary = AttackPose.at(move, half * 0.5 - NEAR, height, {}, chest)
 		var late: Dictionary = AttackPose.at(move, half * 0.5 + NEAR, height, {}, chest)
 		var turned: float = rad_to_deg((early.blade as Vector3).angle_to(late.blade))
+		var gap: float = (early.hand as Vector3).distance_to(late.hand)
+		# No number is an endless seam, which nothing after it hides.
+		turned = turned if is_finite(turned) else INF
+		gap = gap if is_finite(gap) else INF
 		if turned > seam:
 			seam = turned
 			seam_at = half * 0.5
-		if (early.hand as Vector3).distance_to(late.hand) > parted:
-			parted = (early.hand as Vector3).distance_to(late.hand)
+		if gap > parted:
+			parted = gap
 			parted_at = half * 0.5
 	t.ok(seam < SEAM, "%s: the blade has a seam of %.1f degrees at tick %.1f" % [where, seam, seam_at])
 	t.ok(parted < SEAM_MOVES, "%s: the hands have a seam of %.3f m at tick %.1f" % [where, parted, parted_at])

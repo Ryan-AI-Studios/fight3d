@@ -12,7 +12,7 @@ const TestPanel := preload("res://ui/test_panel.gd")
 const LAYOUT_TITLES: Dictionary = {"pad": "Controller", "kb_solo": "Keyboard, 1 player",
 	"kb_shared": "Keyboard, 2 players"}
 const FIXED: Dictionary = {"join": "Join devices", "test": "Test mode", "done": "Done",
-	"menu": "First screen"}
+	"menu": "Main menu"}
 
 var model: Model
 var buttons: Dictionary = {} # id -> Button
