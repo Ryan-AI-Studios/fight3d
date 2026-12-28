@@ -10,6 +10,18 @@ static func marker(parent: Node3D, at: Vector3) -> Node3D:
 	return result
 
 
+## What a trail hangs on, on the sword that is seen (model may be null): two
+## markers along the blade, and two across the point for a thrust's streak.
+## Children of the sword, so they follow it and its drawn length.
+static func weapon_markers(model: Node3D, blade: Node3D) -> Array:
+	if model != null:
+		var sword: Node3D = model.weapon
+		return [[marker(sword, Vector3(0.0, 0.0, -0.16)), marker(sword, Vector3(0.0, 0.0, -1.1))],
+				[marker(sword, Vector3(0.0, -0.035, -1.08)), marker(sword, Vector3(0.0, 0.035, -1.08))]]
+	return [[marker(blade, Vector3(-0.45, 0.0, 0.0)), marker(blade, Vector3(0.5, 0.0, 0.0))],
+			[marker(blade, Vector3(0.49, -0.035, 0.0)), marker(blade, Vector3(0.49, 0.035, 0.0))]]
+
+
 ## The line about a changed setting, on its own layer under owner.
 static func message_label(owner: Node) -> Label:
 	var layer := CanvasLayer.new()

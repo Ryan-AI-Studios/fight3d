@@ -108,3 +108,13 @@ test('rejects likely tokens', () => {
     'AI' + 'za' + 'd'.repeat(35), 'sk' + '-ant-' + 'e'.repeat(30), '-----BEGIN ' + 'RSA PRIVATE KEY-----'];
   for (const fake of fakes) assert.match(checkFiles(new Map([['notes.txt', fake]]))[0], /token/, fake.slice(0, 6));
 });
+
+test('refuses art, whatever it is called, and anything in the art folder', () => {
+  const art = ['godot/art/fighters/a/fighter.json', 'godot/art/x.gdshader', 'godot/private/notes.txt',
+    'godot/view/body.glb', 'a.gltf', 'a.GLB', 'a.bin', 'a.obj', 'a.fbx', 'a.blend', 'a.blend1', 'a.png',
+    'a.jpg', 'a.jpeg', 'a.webp', 'a.tga', 'a.exr', 'a.hdr', 'a.bmp', 'a.ktx', 'a.ktx2', 'a.dds'];
+  for (const path of art) assert.equal(checkFiles(new Map([[path, '']])).length, 1, path);
+  // A binary model under another name is still a model.
+  assert.equal(checkFiles(new Map([['godot/view/body.dat', 'glTF\u0002\u0000']])).length, 1);
+  assert.deepEqual(checkFiles(new Map([['godot/view/model/retarget.gd', 'extends RefCounted\n']])), []);
+});

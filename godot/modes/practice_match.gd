@@ -176,7 +176,7 @@ func _menu_items() -> Array:
 	for id: String in SHOWN:
 		var on: bool = view.debug.visible if id == "shapes" else show[id]
 		items.append([id, "%s:  %s" % [SHOWN[id], "shown" if on else "hidden"]])
-	items.append_array([["controls", "Controls"], ["first", "First screen"], ["resume", "Resume"]])
+	items.append_array([["controls", "Controls"], ["first", "Main menu"], ["resume", "Resume"]])
 	return items
 
 

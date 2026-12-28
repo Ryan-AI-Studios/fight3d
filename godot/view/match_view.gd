@@ -7,8 +7,13 @@ const StandIn := preload("res://view/stand_in.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 const DebugView := preload("res://view/debug_view.gd")
 const Gait := preload("res://view/gait.gd")
+const Art := preload("res://view/model/art.gd")
+const ModelFighter := preload("res://view/model/model_fighter.gd")
 const ThrowView := preload("res://view/throw_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
+
+## Off for the tests, which measure stand-ins: posing models as well takes far longer.
+static var models: bool = true
 
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
@@ -20,6 +25,9 @@ var debug: Node3D
 var arena: Arena
 var _rules: Dictionary
 var _bodies: Array[Node3D] = []
+## Per fighter: the finished model posed after the stand-in, or null.
+var _models: Array[ModelFighter] = [null, null]
+var _named: Array[String] = []
 var _camera: Camera3D
 var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 var _throws := ThrowView.new()
@@ -39,12 +47,32 @@ func build(rules: Dictionary) -> void:
 		body.build(height, COLORS[i])
 		_bodies.append(body)
 		heights.append(height)
+		_dress(i, String(rules.fighters[i].name).to_lower(), height)
 	_camera = FightCamera.new()
 	add_child(_camera)
 	debug = DebugView.new()
 	add_child(debug)
 	debug.build(rules, heights)
 	debug.visible = false
+
+
+# Shows the finished model in the stand-in's place, when its art is there. The
+# hidden stand-in still makes every pose.
+func _dress(i: int, name: String, height: float) -> void:
+	_named.append(name)
+	var art: Dictionary = Art.manifest(name) if models else {}
+	if art.is_empty():
+		return
+	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):
+		(shape as GeometryInstance3D).visible = false
+	_models[i] = ModelFighter.new()
+	add_child(_models[i])
+	# The second of two alike wears a lighter cloth.
+	_models[i].build(art, height, COLORS[i], i, i == 1 and _bodies.size() > 1 and _named[0] == name)
+
+
+func model(i: int) -> ModelFighter:
+	return _models[i]
 
 
 func body(i: int) -> Node3D:
@@ -65,6 +93,9 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	if newer.phase == "opening" and older.phase != "opening":
 		older = newer
 		_gaits = [Gait.new(), Gait.new()]
+		for model: ModelFighter in _models:
+			if model != null:
+				model.reset()
 	observe(older)
 	observe(newer)
 	for i: int in 2:
@@ -102,9 +133,16 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		_bodies[i].rotation.y = yaw
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
 				shape)
+		if _models[i] != null:
+			_models[i].position = at
+			_models[i].rotation.y = yaw
+			_models[i].follow(_bodies[i].call("joints"), to, {} if to.attack == "" \
+					else _rules.fighters[i].moves[to.attack], float(newer.tick) + into,
+					float(to.attack_tick) + into, shape.chest)
 		debug.call("show_fighter", i, points[i], yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", drawn[0].at, drawn[1].at, view * Units.TURN / TAU)
+	arena.face(_camera.transform)
 
 
 # The gait between the two states, with its feet brought into the body's space.
