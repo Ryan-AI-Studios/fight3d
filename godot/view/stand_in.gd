@@ -93,11 +93,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 			_swung = [shape.hand, (shape.blade as Vector3).normalized()]
 		var rise: float = 0.0
 		if move.direction == "up":
-			rise = AttackPose.hop(move, rules, attack_time)
-			shape.lift = float(shape.lift) + rise
-			if shape.has("feet"):
-				shape.feet = [(shape.feet[0] as Vector3) + Vector3.UP * rise,
-						(shape.feet[1] as Vector3) + Vector3.UP * rise]
+			rise = _rise(shape, move, rules, attack_time)
 		# Toes point down only off the floor; on it they would go through.
 		var off: float = float(fighter.y) / Units.METER + rise
 		shape.toe = float(shape.get("toe", 0.0)) * clampf(off / 0.2, 0.0, 1.0)
@@ -119,7 +115,18 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
 
 
-# The three a fighter of another build and weapon makes its own, with _hold.
+# The four a fighter of another build and weapon makes its own, with _hold.
+# An up move leaves the floor. Returns how much higher it is drawn for that.
+func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) -> float:
+	var rise: float = AttackPose.hop(move, rules, time)
+	shape.lift = float(shape.lift) + rise
+	if shape.has("feet"):
+		shape.feet = [(shape.feet[0] as Vector3) + Vector3.UP * rise,
+				(shape.feet[1] as Vector3) + Vector3.UP * rise]
+	return rise
+
+
+
 # The legs as walking has them are drawn for this build's stance.
 func _stance(walking: Dictionary) -> Dictionary:
 	return walking

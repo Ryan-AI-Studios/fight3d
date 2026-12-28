@@ -10,6 +10,7 @@ const AttackPose := preload("res://view/attack_pose.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const Moves := preload("res://view/monkey/monkey_moves.gd")
 const Stunts := preload("res://view/monkey/monkey_stunts.gd")
+const Travel := preload("res://view/monkey/monkey_travel.gd")
 
 ## The ticks the last, fast part of a blow takes. A claw has less far to go.
 const SNAP: float = 6.0
@@ -44,7 +45,25 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 	elif move.height == "high":
 		target.y += 0.05
 	if row.has("stunt"):
-		return _out(Stunts.at(row.stunt, move, time, _ready_pose(), target), height)
+		var pose: Dictionary
+		match row.stunt:
+			"roll":
+				pose = Travel.shoulder(time, move, _ready_pose(), target)
+			"vault":
+				pose = Travel.vault(time, move, _ready_pose(), target)
+			_:
+				pose = Stunts.at(row.stunt, move, time, _ready_pose(), target)
+		return _out(pose, height)
+	var swung: Dictionary = _swing_at(move, row, time, target)
+	if row.has("wheel"):
+		swung = Travel.wheel(time, swung)
+	if row.has("tumble"):
+		swung = Travel.tumble(time, _ready_pose(), swung)
+	return _out(swung, height)
+
+
+static func _swing_at(move: Dictionary, row: Dictionary, time: float,
+		target: Vector3) -> Dictionary:
 	var start: float = float(move.start) - 1.0
 	var end: float = start + float(move.live)
 	var ready: Dictionary = _ready_pose()
@@ -55,30 +74,26 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 		# There by two thirds of the way, then held and coiling a little more.
 		var part: float = smoothstep(0.0, 1.0, time / maxf(swing * 0.8, 1.0))
 		var pose: Dictionary = _blend(ready, wound, part, "straight")
-		if row.has("spin"):
-			# Wheels beside him while he gathers, and ends where it is drawn back.
-			pose.dir = Basis(Vector3.BACK, -TAU * float(row.spin) * smoothstep(0.0, 1.0,
-					time / maxf(swing, 1.0))) * (pose.dir as Vector3)
 		var coil: float = clampf((time - swing * 0.8) / maxf(swing * 0.2, 1.0), 0.0, 1.0)
 		pose.hip = float(pose.hip) - 0.03 * coil
-		return _out(pose, height)
+		return pose
 	var landed: Dictionary = _landed(move, row, target, 0.0)
 	if time < start:
 		var part: float = clampf((time - swing) / maxf(start - swing, 1.0), 0.0, 1.0)
-		return _out(_blend(wound, landed, pow(part, 1.35), row.swing), height)
+		return _blend(wound, landed, pow(part, 1.35), row.swing)
 	if time <= end - 1.0:
-		return _out(_landed(move, row, target,
-				(time - start) / maxf(end - 1.0 - start, 1.0)), height)
+		return _landed(move, row, target,
+				(time - start) / maxf(end - 1.0 - start, 1.0))
 	var last: Dictionary = _landed(move, row, target, 1.0)
 	var done: Dictionary = last.merged(row.get("done", {}), true)
 	var after: float = maxf(float(move.total) - end, 1.0)
 	var carried: float = clampf(after * 0.6, 1.0, THROUGH)
 	var through: float = clampf((time - end + 1.0) / carried, 0.0, 1.0)
 	if through < 1.0:
-		return _out(_blend(last, done, through, row.swing), height)
+		return _blend(last, done, through, row.swing)
 	var from: float = end - 1.0 + carried + after * 0.3
 	var back: float = smoothstep(0.0, 1.0, (time - from) / maxf(end - 1.0 + after - from, 1.0))
-	return _out(_blend(done, ready, back, "straight"), height)
+	return _blend(done, ready, back, "straight")
 
 
 # The guard, with the hand in place of the staff's middle.

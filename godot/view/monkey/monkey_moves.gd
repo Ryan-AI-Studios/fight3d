@@ -3,7 +3,8 @@
 # guard before, at and after the blow. from is where the right hand waits for
 # it, over how far above the blow that hand is, apart how far up the staff the
 # left one holds, aim what is added to the blow's height, sink how much lower
-# the hips drop and spin the wheels made while gathering. glance turns the head
+# the hips drop, wheel spins the staff round before him and tumble turns him
+# over while the move gathers. glance turns the head
 # away while a move gathers; the staff itself never misleads.
 extends RefCounted
 
@@ -24,8 +25,8 @@ const BACKHAND: Dictionary = {"swing": "round", "apart": 0.3,
 	"done": {"hand": Vector3(0.0, 0.95, 0.4), "dir": Vector3(-0.6, 0.0, 0.8), "yaw": -0.35,
 		"twist": -0.5, "tail": Vector3(-0.2, -0.9, 1.2)}}
 
-# A whole wheel beside him, then out and round.
-const WHEELED: Dictionary = {"swing": "round", "apart": 0.3, "spin": 1.0,
+# A whole wheel before him, then out and round.
+const WHEELED: Dictionary = {"swing": "round", "apart": 0.3, "wheel": true,
 	"wound": {"hand": Vector3(0.05, 0.95, 0.42), "dir": Vector3(-0.5, 0.75, 0.43), "grip": -0.05,
 		"grip2": -0.3, "hip": 0.54, "lean": 0.18, "yaw": -0.3, "twist": -0.45, "glance": 0.5,
 		"tail": Vector3(0.2, -0.6, 1.8)},
@@ -143,6 +144,10 @@ static func of(move: Dictionary) -> Dictionary:
 	if row.is_empty():
 		row = SWEPT if move.kind == "horizontal" \
 				else (KICKED if move.kind == "kick" else DROPPED)
+	if move.name == "Tumbling Swing":
+		var tumbled: Dictionary = row.duplicate()
+		tumbled.tumble = true
+		return tumbled
 	if move.direction not in ["up", "air"] or row.has("by"):
 		return row
 	# In the air the legs are drawn up, and the whole staff swings over them.

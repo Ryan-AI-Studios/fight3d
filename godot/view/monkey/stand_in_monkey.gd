@@ -3,6 +3,7 @@
 extends "res://view/stand_in.gd"
 
 const Gait := preload("res://view/gait.gd")
+const Travel := preload("res://view/monkey/monkey_travel.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 const Tail := preload("res://view/monkey/tail.gd")
@@ -98,6 +99,16 @@ func _crouched(legs: Dictionary) -> Dictionary:
 	return out
 
 
+# His leaps are drawn as high as their own flight has them, not only as high as
+# the rules lift him.
+func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) -> float:
+	if not Travel.FLIGHTS.has(move.name):
+		return super(shape, move, rules, time)
+	var off: float = Travel.offset(move, rules, time)
+	Travel.fly(shape, move, time, off, position.y)
+	return off
+
+
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	_by = "staff"
 	return MonkeyPose.of(action, time, rules, _height)
@@ -110,6 +121,8 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 
 
 func _hold(shape: Dictionary) -> void:
+	if shape.get("grounded", false):
+		_ground(shape)
 	var along: Vector3 = (shape.blade as Vector3).normalized()
 	var grip: float = shape.get("grip", -0.3)
 	var hand: Vector3 = shape.hand
@@ -156,6 +169,25 @@ func _hold(shape: Dictionary) -> void:
 	_tail_shape = shape.get("tail", Vector3(-0.3, 0.0, 1.5))
 	_wag()
 	_point_striker(claw, trunk)
+
+
+# Turning over, he rides on whatever of him is lowest, hop above the floor. A
+# staff that lies beside him is then set where the pose has it over the floor.
+func _ground(shape: Dictionary) -> void:
+	var trunk: Transform3D = _body.transform * _hips.transform * _spine.transform
+	var head: float = _height * 0.075
+	var low: float = (trunk * _head.position).y - head
+	for part: Vector2 in [Vector2(0.0, 0.11), Vector2(0.5, 0.13), Vector2(1.0, 0.12)]:
+		low = minf(low, (trunk * Vector3(0.0, _trunk * part.x, 0.0)).y - part.y)
+	for i: int in 2:
+		low = minf(low, minf(knee(i).y - 0.06, ankle(i).y - ANKLE))
+	if not shape.has("world_staff"):
+		low = minf(low, (_body.transform * (shape.hand as Vector3)).y - 0.06)
+	_body.position.y += float(shape.get("hop", 0.0)) - position.y - low
+	if shape.has("world_staff"):
+		var into: Transform3D = _body.transform.affine_inverse()
+		shape.hand = into * (shape.world_staff[0] as Vector3)
+		shape.blade = into.basis * (shape.world_staff[1] as Vector3)
 
 
 func _wag() -> void:
