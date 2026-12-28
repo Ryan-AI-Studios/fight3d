@@ -3,6 +3,7 @@
 extends "res://modes/match_mode.gd"
 
 const Computer := preload("res://modes/computer/computer.gd")
+const Rounds := preload("res://sim/rounds.gd")
 
 var level: String = "normal"
 ## Set before the scene starts for a match that can be played again. 0 picks one.
@@ -23,19 +24,23 @@ func _ready() -> void:
 	computer = Computer.new(session.rules, level, seed_value, 1)
 	hud.set_title(0, "%s  (you)" % session.rules.fighters[0].name)
 	hud.set_title(1, "%s  (computer, %s)" % [session.rules.fighters[1].name, level])
+	hud.set_speakers(["You", "The computer"])
 
 
+# Only a round being fought is the computer's: a Jump of its own between rounds
+# would start the next match by itself.
 func _words() -> Array:
 	var words: Array = super()
-	if _over == 0:
+	if session.state.phase == Rounds.FIGHT:
 		words[1] = computer.word(session.state)
+	else:
+		words[1] = 0
 	return words
 
 
-func winner_text(player: int) -> String:
-	return "You win the round" if player == 0 else "The computer wins the round"
-
-
-func new_round() -> void:
-	super()
-	computer.reset()
+# Each new round is met with nothing of the last one.
+func step(words: Array) -> void:
+	var was: String = session.state.phase
+	super(words)
+	if session.state.phase == Rounds.OPENING and was != Rounds.OPENING:
+		computer.reset()

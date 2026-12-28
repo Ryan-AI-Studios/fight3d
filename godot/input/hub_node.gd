@@ -21,7 +21,9 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	hub.handle(hub.pads.filter(event))
+	# Out of focus, a controller's readings are not kept either.
+	if hub.sampler.focused:
+		hub.handle(hub.pads.filter(event))
 
 
 func _notification(what: int) -> void:

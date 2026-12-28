@@ -5,6 +5,7 @@ extends RefCounted
 const VISIBLE: Array[String] = ["x", "y", "z", "facing", "action", "action_tick", "attack",
 	"attack_tick", "health"]
 const REMEMBERED: int = 6
+const GUARDING: Array[String] = ["guard", "duck", "blockstun"]
 
 var delay: int
 ## The opponent as last seen. {} before anything has been.
@@ -17,6 +18,8 @@ var recent: Array[String] = []
 var began: int = 0
 ## The newest tick at which the opponent was seen to lose health.
 var hurt_at: int = 0
+## The tick since which it has been seen to guard or duck, or -1.
+var guarding_from: int = -1
 
 var _waiting: Array[Dictionary] = []
 
@@ -49,6 +52,10 @@ func _see(next: Dictionary) -> void:
 		began = int(next.tick) - int(next.attack_tick)
 	if not seen.is_empty() and int(next.health) < int(seen.health):
 		hurt_at = next.tick
+	if not GUARDING.has(next.action):
+		guarding_from = -1
+	elif guarding_from < 0:
+		guarding_from = next.tick
 	seen = next
 
 

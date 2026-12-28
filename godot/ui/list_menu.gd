@@ -51,13 +51,19 @@ func show_items(title: String, items: Array, note: String = "") -> void:
 		button.text = item[1]
 		button.custom_minimum_size.x = 760
 		button.add_theme_font_size_override("font_size", _size)
-		button.pressed.connect(clicked.emit.bind(item[0]))
+		button.pressed.connect(_on_pressed.bind(item[0]))
 		_column.add_child(button)
 		_buttons.append(button)
 		_ids.append(item[0])
 	_column.move_child(_note, -1)
 	cursor = clampi(cursor, 0, _ids.size() - 1)
 	_paint()
+
+
+# A click moves the cursor there too, so that what follows acts on it.
+func _on_pressed(id: String) -> void:
+	point_at(id)
+	clicked.emit(id)
 
 
 func set_text(id: String, text: String) -> void:

@@ -23,7 +23,7 @@ var message: String = ""
 var testing: bool = false
 var leaving: bool = false # closed to go back to the first screen
 var capture: Capture
-# Empty, or {"text": String, "options": [[id, label]]} plus what is waiting.
+# Empty, or {"text", "options": [[id, label]]} plus what is waiting.
 var dialog: Dictionary = {}
 var menu := MenuInput.new()
 # Set by the screen from the connected controller's name.
@@ -51,7 +51,6 @@ func attach() -> void:
 
 # Drops whatever was waiting: a capture, a question, joining or test mode.
 func leave() -> void:
-	# The prompt for what is dropped here would otherwise stay on screen.
 	if capture != null or testing or hub.joining:
 		message = "Nothing changed."
 	capture = null
@@ -297,4 +296,4 @@ func _on_joined(slot: int, device: int) -> void:
 
 
 func _on_lost(slot: int) -> void:
-	message = "Player %d's controller disconnected. Press a button on it, or Enter for the keyboard." % (slot + 1)
+	message = Words.lost(hub, slot)

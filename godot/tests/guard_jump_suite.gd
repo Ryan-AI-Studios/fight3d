@@ -18,7 +18,7 @@ func _guard(t: Check) -> void:
 	k.reset()
 	k.hold(Kit.G)
 	t.equal(k.fighter(0).action, "guard", "guard from the first tick")
-	k.hold(Kit.G | Kit.R, 0, 20)
+	k.hold(Kit.G | Kit.L, 0, 20)
 	t.equal([k.fighter(0).action, k.fighter(0).x], ["guard", -15000], "standing guard stands still")
 	k.hold(Kit.G | Kit.D, 0, 30)
 	t.equal([k.fighter(0).action, k.fighter(0).z], ["duck", 0], "ducking guard while down is held")

@@ -32,7 +32,10 @@ func _init(mind: Mind, defence: Defence) -> void:
 
 func reset() -> void:
 	_move = {}
+	_engaged = 0
+	_idle = Idle.STAND
 	_idle_left = 0
+	_braced = 0
 	_wait = _mind.dice.between(20, 50)
 
 

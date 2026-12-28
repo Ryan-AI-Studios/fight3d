@@ -137,7 +137,10 @@ func layout_for(slot: int) -> String:
 static func _is_join_press(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var key := event as InputEventKey
-		return key.pressed and not key.echo and not Codes.RESERVED_KEYS.has(Codes.physical(key))
+		# F1 to F4 are the game's own keys, and take no one's place in a match.
+		var code: int = Codes.physical(key)
+		return key.pressed and not key.echo and not Codes.RESERVED_KEYS.has(code) \
+				and (code < KEY_F1 or code > KEY_F4)
 	if event is InputEventJoypadButton:
 		var button := event as InputEventJoypadButton
 		return button.pressed and not Codes.RESERVED_BUTTONS.has(int(button.button_index))

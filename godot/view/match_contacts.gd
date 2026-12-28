@@ -6,11 +6,13 @@ const Units := preload("res://view/units.gd")
 const Look := preload("res://view/effects/look.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const MatchView := preload("res://view/match_view.gd")
+const ThrowView := preload("res://view/throw_view.gd")
 
 ## Itsuki is drawn in two blues so that two of him can be told apart.
 const STYLES: Dictionary = {"Itsuki": Look.Style.ANIME, "Shihou": Look.Style.DONGHUA}
 ## Damage of the lightest move, which strength starts from.
 const LIGHTEST: float = 30.0
+const THROWN: Dictionary = {"height": "mid", "kind": "throw", "direction": "", "on_hit": "knockdown"}
 ## Meters from the middle of the one hit to where the blow meets them.
 const SURFACE: float = AttackPose.SURFACE
 
@@ -43,6 +45,12 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 			"hit":
 				if not countered.has(event.who) and not thrown.has(event.who):
 					result.append(_blow(event, state, rules))
+			"deflected":
+				result.append(_deflected(event, state, rules))
+			"escape":
+				result.append(_clash(event, state, rules))
+			"grab":
+				result.append(_grip(event, state, rules))
 			"launch":
 				var blow: Dictionary = _blow(event, state, rules)
 				blow.flash = not countered.has(event.who)
@@ -71,11 +79,57 @@ static func _base(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 			"color": color(who, state, rules)}
 
 
+# Gold, where the two blades meet. Its "who" is the one who deflected.
+static func _deflected(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var defender: Dictionary = state.fighters[event.who]
+	var attacker: Dictionary = state.fighters[1 - int(event.who)]
+	var forward := Vector3(float(int(attacker.x) - int(defender.x)), 0.0,
+			float(int(attacker.z) - int(defender.z))).normalized()
+	result.kind = "deflect"
+	result.strength = 0.7
+	result.direction = forward
+	result.position = Units.point(event.x, event.y, event.z) + forward * SURFACE * 2.0 \
+			+ Vector3.UP * 0.3
+	return result
+
+
+# A broken throw: the two knock each other off, between them.
+static func _clash(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var first: Dictionary = state.fighters[0]
+	var second: Dictionary = state.fighters[1]
+	var from: Vector3 = Units.point(first.x, first.y, first.z)
+	var to: Vector3 = Units.point(second.x, second.y, second.z)
+	result.kind = "block"
+	result.strength = 0.3
+	result.direction = (to - from).normalized()
+	result.position = (from + to) * 0.5 + Vector3.UP * 1.2
+	return result
+
+
+# A small flash where the hand takes hold, at the collar drawn up to it.
+static func _grip(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var holder: Dictionary = state.fighters[event.who]
+	var held: Dictionary = state.fighters[1 - int(event.who)]
+	var from: Vector3 = Units.point(holder.x, holder.y, holder.z)
+	var to: Vector3 = ThrowView.drawn_up(from, Units.point(held.x, held.y, held.z), 1.0)
+	result.kind = "hit"
+	result.strength = 0.05
+	result.direction = (to - from).normalized()
+	result.position = from.lerp(to, 0.75) \
+			+ Vector3.UP * float(rules.fighters[held.who].height) / Units.METER * 0.68
+	return result
+
+
 static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
 	var who: int = event.who
 	var attacker: Dictionary = state.fighters[who]
 	var target: Dictionary = state.fighters[1 - who]
-	var move: Dictionary = rules.fighters[attacker.who].moves[event.move]
+	# A throw is no move of the fighter's list; it lands on the body's middle.
+	var move: Dictionary = THROWN if event.move == "Throw" \
+			else rules.fighters[attacker.who].moves[event.move]
 	var height: float = float(rules.fighters[target.who].height) / Units.METER
 	var from: Vector3 = Units.point(attacker.x, attacker.y, attacker.z)
 	var stands: Vector3 = Units.point(target.x, target.y, target.z)
@@ -83,8 +137,10 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	forward = forward.normalized() if forward.length() > 0.001 else Vector3.RIGHT
 	var result: Dictionary = _base(event, state, rules)
 	result.move = event.move
+	# A throw strikes when the back meets the floor, not at the grip.
+	result.lands = event.move == "Throw"
 	# By the move and not by what a combo leaves of it, as the hit's freeze is.
-	result.strength = strength(move.damage, rules)
+	result.strength = strength(int(move.get("damage", rules.combat.throw_damage)), rules)
 	result.direction = travel(move, forward)
 	result.target = stands
 	if event.kind == "swing":

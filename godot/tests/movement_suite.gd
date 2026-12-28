@@ -110,6 +110,8 @@ func _run(t: Check) -> void:
 	k.hold(Kit.U | Kit.R)
 	t.equal(k.fighter(0).action, "run", "a run turns without a new step")
 	t.ok(absi(_length(0) - 708) <= 1, "diagonal run is the average")
+	# Guard within 4 ticks of a press toward would be a Deflect.
+	k.hold(Kit.U | Kit.R, 0, 5)
 	k.hold(Kit.G | Kit.R)
 	t.equal([k.fighter(0).action, _length(0)], ["guard", 0], "guard stops a run at once")
 	k.hold(Kit.R)

@@ -108,6 +108,8 @@ func _scene() -> Versus:
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	scene.set_physics_process(false)
 	scene.set_process(false)
+	# Past the opening, so that presses count.
+	scene.session.state.phase = "fight"
 	scene.session.state.fighters[0].x = -8500
 	scene.session.state.fighters[1].x = 8500
 	return scene
