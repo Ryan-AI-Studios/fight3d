@@ -50,6 +50,10 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 				return
 			# The held scene plays out before anything is decided.
 			if int(state.scene_left) > 0:
+				# The winning blow traded with an Ultimate: its scene has the
+				# moment, and no stroke is offered after it.
+				for fighter: Dictionary in state.fighters:
+					fighter.felled = 0
 				return
 			var winner: int = _decided(state)
 			if winner == NOBODY:

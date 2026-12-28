@@ -29,29 +29,38 @@ func _scene(t: Check) -> void:
 		kit.input()
 		var length: int = int(kit.rules.fighters[0].final_ticks)
 		t.equal(length, 300, "Itsuki's lasts five seconds")
-		# One of the ticks is the one the request was read on.
-		kit.run(20, 0, InputWord.HORIZONTAL, InputWord.JUMP)
-		kit.run(1)
-		t.ok(int(kit.state.scene_left) > length - 40, "Jump does not skip its first second")
+		# Jump pressed afresh by each, again and again, through the first second.
+		var at: int = 0
+		while length - int(kit.state.scene_left) < 60:
+			var jump: int = InputWord.JUMP if at % 6 < 3 else 0
+			kit.tick(0, jump | InputWord.HORIZONTAL, jump)
+			at += 1
+		t.equal(int(kit.state.scene_left), length - 60, "Jump does not skip its first second")
 		var fighter: Dictionary = kit.state.fighters[1]
 		t.equal([fighter.action, fighter.health], [Reactions.DAZED, 0], "nothing moves")
-		kit.run(60)
+		kit.run(6)
 		if skip:
+			for who: int in 2:
+				var again: Dictionary = kit.state.duplicate(true)
+				var words: Array = [0, 0]
+				words[who] = InputWord.JUMP
+				Match.advance(again, kit.rules, words)
+				t.equal(int(again.scene_left), 0, "after it, player %d may skip" % (who + 1))
 			kit.tick(0, 0, InputWord.JUMP)
-			t.equal(int(kit.state.scene_left), 0, "after it, either player may skip")
 		else:
-			kit.run(int(kit.state.scene_left))
-		t.equal([kit.state.phase, kit.state.wins, kit.state.fighters[1].action],
-				[Rounds.CLOSING, [3, 2], Reactions.FALL], "then the match closes")
+			kit.run(int(kit.state.scene_left) - 1)
+			t.equal([kit.state.phase, int(kit.state.scene_left)], [Rounds.FINISH, 1],
+					"it lasts its whole length")
+			kit.run(1)
 		t.equal(kit.state.scene_by, [0, 0], "no scene is left marked")
 		t.equal([kit.kinds("final_end"), kit.kinds("round_end"), kit.kinds("final_fall")], [1, 1, 0],
 				"once")
 		kit.run(int(kit.rules.combat.round_close_ticks))
 		t.equal(kit.state.phase, Rounds.OVER, "as usual")
 		kit.tick(0, InputWord.JUMP)
-		t.equal([kit.state.final_by, kit.state.final_left,
-				kit.state.fighters[0].offered, kit.state.fighters[0].asked, kit.state.fighters[0].felled],
-				[-1, 0, 0, 0, 0], "a new match begins with nothing of it")
+		t.equal([kit.state.final_by, kit.state.final_left], [-1, 0], "a new match begins with nothing of it")
+		for one: Dictionary in kit.state.fighters:
+			t.equal([one.offered, one.asked, one.felled], [0, 0, 0], "nor does either fighter")
 
 
 # Nothing done, the loser falls 180 ticks after the winner could first move,

@@ -29,7 +29,10 @@ func reset() -> void:
 
 func word() -> int:
 	var me: Dictionary = _mind.me
+	# The pause is counted from when it can move, however long its blow took.
 	if _at < 0:
+		if not _mind.can_act():
+			return 0
 		_takes = _mind.dice.chance(_mind.level.final_percent)
 		_at = _mind.tick + int(_mind.level.final_wait) + _mind.dice.below(20)
 	if not _takes or _mind.tick < _at or not _mind.can_act() and _step == 0:

@@ -8,6 +8,7 @@ const Events := preload("res://tests/input_events.gd")
 const Hub := preload("res://input/hub.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Computer := preload("res://modes/computer/computer.gd")
+const Levels := preload("res://modes/computer/levels.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const ComputerMatch := preload("res://modes/computer_match.gd")
@@ -95,6 +96,10 @@ func _computer(t: Check) -> void:
 			kit.kill(1, "Straight Cut")
 			kit.state.fighters[1].x = far
 			computer.reset()
+			# It is asked from the blow on; its pause is counted from when it can move.
+			while kit.state.phase == Rounds.FINISH and (kit.state.fighters[1].attack != ""
+					or int(kit.state.freeze) > 0):
+				kit.tick(1, computer.word(kit.state))
 			var ticks: int = 0
 			while kit.state.phase == Rounds.FINISH and int(kit.state.scene_left) == 0 and ticks < 400:
 				kit.tick(1, computer.word(kit.state))
@@ -106,7 +111,7 @@ func _computer(t: Check) -> void:
 	t.ok(taken.hard >= 36, "Hard nearly always: %d of 40" % taken.hard)
 	t.ok(taken.easy <= 12, "Easy seldom: %d of 40" % taken.easy)
 	t.ok(taken.normal > taken.easy and taken.normal < taken.hard, "Normal between: %d" % taken.normal)
-	t.ok(soonest >= 25, "after a pause that looks human: %d" % soonest)
+	t.ok(soonest >= int(Levels.of("hard").final_wait), "after a pause that looks human: %d" % soonest)
 
 
 # Walking in with toward still held, Down only tapped, then Energy.
@@ -168,19 +173,20 @@ func _against(t: Check) -> void:
 			if kit.state.phase == Rounds.OVER:
 				break
 		t.equal([kit.state.phase, kit.state.wins[winner], scene],
-				["over", 3, int(kit.rules.fighters[0].final_ticks)],
+				["over", 3, int(kit.rules.fighters[winner].final_ticks)],
 				"winner %d: the whole scene, then over" % winner)
-		t.equal(pressed, 0, "beaten, the computer presses nothing")
-		# Nor on any dice: asked again of the same standing loser.
-		kit.setup(0)
-		kit.kill(0, "Straight Cut")
-		for level: String in ["easy", "normal", "hard"]:
-			var computer := Computer.new(kit.rules, level, 3, 1)
-			var said: int = 0
-			var beaten: Dictionary = kit.state.duplicate(true)
-			for i: int in 400:
-				said |= computer.word(beaten)
-				beaten.tick += 1
-			t.equal(said, 0, level + ": a beaten computer says nothing")
+		if winner == 0:
+			t.equal(pressed, 0, "beaten, the computer presses nothing")
+			# Nor on any dice: asked again of the same standing loser.
+			kit.setup(0)
+			kit.kill(0, "Straight Cut")
+			for level: String in ["easy", "normal", "hard"]:
+				var computer := Computer.new(kit.rules, level, 3, 1)
+				var said: int = 0
+				var beaten: Dictionary = kit.state.duplicate(true)
+				for i: int in 400:
+					said |= computer.word(beaten)
+					beaten.tick += 1
+				t.equal(said, 0, level + ": a beaten computer says nothing")
 		game.get_parent().remove_child(game)
 		game.queue_free()
