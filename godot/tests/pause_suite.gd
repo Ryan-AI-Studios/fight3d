@@ -15,6 +15,7 @@ func run(t: Check) -> void:
 	_pause(t)
 	_keys(t)
 	_presses(t)
+	_jump(t)
 	await _close_in_tree(t)
 	_still_while_waiting(t)
 	await _shown_again(t)
@@ -121,6 +122,24 @@ func _presses(t: Check) -> void:
 	scene.controls.handle(_key(KEY_U, false))
 	scene.close_controls()
 	t.ok(_quiet(scene, 60), "a tap made in the menu does not attack")
+	scene.free()
+
+
+# Jump is no attack, but a press that joins or closes a screen does not jump.
+func _jump(t: Check) -> void:
+	var scene := _match()
+	_send(scene, KEY_SPACE, true)
+	_ticks(scene, 30)
+	t.equal(scene.session.state.fighters[0].action, "idle", "joining with Jump does not jump")
+	scene.open_controls()
+	scene.close_controls()
+	_ticks(scene, 30)
+	t.equal(scene.session.state.fighters[0].action, "idle", "nor does holding it out of the controls")
+	_send(scene, KEY_SPACE, false)
+	_ticks(scene, 1)
+	_send(scene, KEY_SPACE, true)
+	_ticks(scene, 1)
+	t.equal(scene.session.state.fighters[0].action, "takeoff", "the next press does")
 	scene.free()
 
 

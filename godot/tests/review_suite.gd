@@ -59,7 +59,7 @@ func _buffered_direction(t: Check) -> void:
 
 func _landing_press(t: Check) -> void:
 	k.reset()
-	k.hold(Kit.G | Kit.U)
+	k.hold(Kit.J)
 	k.hold(0, 0, 3)
 	while int(k.fighter(0).action_tick) < int(k.rules.movement.air_ticks) \
 			or k.fighter(0).action != "air":
@@ -75,7 +75,7 @@ func _landing_press(t: Check) -> void:
 
 func _jump_push(t: Check) -> void:
 	k.reset()
-	k.hold(Kit.G | Kit.U | Kit.R)
+	k.hold(Kit.J | Kit.R)
 	k.hold(Kit.R, 0, 6)
 	var f: Dictionary = k.fighter(0)
 	var leap: int = f.vx

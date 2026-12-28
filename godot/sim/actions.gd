@@ -22,7 +22,7 @@ static func is_free(action: String) -> bool:
 	return action in [IDLE, STEP, RUN, GUARD, DUCK]
 
 
-## Remembers buttons, and an up press made with Guard held, until they can be used.
+## Remembers buttons, Jump among them, until they can be used.
 ## A button keeps the direction that went with it when it was pressed, since a
 ## wait or a freeze must not change which attack was asked for.
 static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tick: int) -> void:
@@ -31,7 +31,7 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 		if int(read.buttons) & InputWord.BUTTONS[i] != 0:
 			buffers[i] = int(rules.movement.button_buffer_ticks) + 1
 			fighter.aimed[i] = History.recent_direction(fighter, rules, tick)
-	if int(read.pressed) & Intent.UP != 0 and int(fighter.word) & InputWord.GUARD != 0:
+	if int(read.buttons) & InputWord.JUMP != 0:
 		fighter.jump_buffer = int(rules.movement.button_buffer_ticks) + 1
 
 
@@ -114,12 +114,13 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	var tick: int = fighter.action_tick
 	var held: int = fighter.held
 	var pressed: int = int(read.pressed) & Intent.DIRECTIONS
-	if int(fighter.word) & InputWord.GUARD != 0:
-		if int(fighter.jump_buffer) > 0:
-			fighter.jump_buffer = 0
-			return _begin(fighter, TAKEOFF)
+	# An attack wins over a Jump pressed with it.
 	if Attacks.try_start(fighter, opponent, rules, false):
+		fighter.jump_buffer = 0
 		return ""
+	if int(fighter.jump_buffer) > 0:
+		fighter.jump_buffer = 0
+		return _begin(fighter, TAKEOFF)
 	if int(fighter.word) & InputWord.GUARD != 0:
 		return _keep(fighter, DUCK if held & Intent.DOWN != 0 else GUARD)
 	if action == STEP:

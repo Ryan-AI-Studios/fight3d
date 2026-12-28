@@ -63,6 +63,9 @@ func _short_presses(t: Check) -> void:
 func _chords(t: Check) -> void:
 	for gap: int in range(0, 7):
 		var hub := _hub()
+		# No preset pairs two buttons now, so this player does.
+		hub.profiles[0].layouts["pad"]["ultimate"] = [["btn:9", "btn:10"]]
+		hub.profiles[0].layouts["pad"]["energy"] = [["btn:4"]]
 		_send(hub, [Events.button(JOY_BUTTON_LEFT_SHOULDER, true)])
 		for i: int in gap:
 			t.equal(hub.sample()[0], 0, "one Ultimate button does nothing")

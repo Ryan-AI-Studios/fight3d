@@ -11,7 +11,8 @@ const L: int = InputWord.LEFT
 const U: int = InputWord.UP
 const D: int = InputWord.DOWN
 const G: int = InputWord.GUARD
-const SIZE := Vector2i(340, 420)
+const J: int = InputWord.JUMP
+const SIZE := Vector2i(440, 520)
 
 var _scene: Node
 var _camera: Camera3D
@@ -63,7 +64,7 @@ func _take(from: Vector3) -> Image:
 	_scene._older = _scene.session.state.duplicate(true)
 	await process_frame
 	var fighter: Dictionary = _scene.session.state.fighters[0]
-	var at: Vector3 = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.85
+	var at: Vector3 = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.75
 	if from != Vector3.ZERO:
 		_camera.position = at + from
 		_camera.look_at(at)
@@ -122,13 +123,13 @@ func _kick(pieces: Array, name: String, before: Array, press: int,
 
 
 # One kick from before the press to after the last tick, twelve frames.
-func _whole(name: String, before: Array, press: int, apart: float = 4.0) -> void:
+func _whole(name: String, before: Array, press: int, apart: float = 4.0, ticks: int = 0) -> void:
 	await _reset(apart)
 	_scene.view._bodies[1].visible = false
 	_play(0, 2)
 	for part: Array in before:
 		_play(part[0], part[1])
-	var total: int = _scene.session.rules.fighters[0].moves[name].total
+	var total: int = ticks if ticks > 0 else int(_scene.session.rules.fighters[0].moves[name].total)
 	var pieces: Array = [await _take(Vector3.ZERO)]
 	_play(press)
 	var played: int = 1
@@ -157,7 +158,7 @@ func _run() -> void:
 	var rest: Array = []
 	await _kick(rest, "Flying Knee", [], U | K)
 	await _kick(rest, "Slide", [[R, 24]], R | K, 7.0)
-	await _kick(rest, "Air Kick", [[G | U, 1], [G, 6]], K)
+	await _kick(rest, "Air Kick", [[J, 1], [0, 6]], K)
 	await _save("kicks-others", rest, 2)
 	# A rising cut in mid swing, and a low vertical at the end of its swing.
 	var blades: Array = []
@@ -173,15 +174,15 @@ func _run() -> void:
 	await _whole("Ankle Tap", [], D | K)
 	await _whole("Flying Knee", [], U | K)
 	await _whole("Slide", [[R, 24]], R | K, 7.0)
-	await _whole("Air Kick", [[G | U, 1], [G, 6]], K)
+	await _whole("Air Kick", [[J, 1], [0, 6]], K, 4.0, 24)
 	# Each attack from the air at the top of a jump, the opponent in frame.
 	_size = Vector2i(760, 560)
 	var aimed: Array = []
 	for case: Array in [["Air Kick", K], ["Air Cut", InputWord.HORIZONTAL],
 			["Air Drop", InputWord.VERTICAL]]:
 		await _reset(1.2)
-		_play(G | U)
-		_play(G, 8)
+		_play(J)
+		_play(0, 8)
 		_play(case[1])
 		var move: Dictionary = _scene.session.rules.fighters[0].moves[case[0]]
 		var last: int = int(move.start) + int(move.live) - 1

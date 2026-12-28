@@ -52,7 +52,7 @@ func _guard(t: Check) -> void:
 	# A jumper holding Guard cannot block.
 	k.reset()
 	s.apart(15000)
-	k.hold(0, Kit.G | Kit.U)
+	k.hold(0, Kit.J)
 	k.hold(V, Kit.G, 17)
 	k.hold(0, Kit.G, 3)
 	t.equal([_events_of("block").size(), _events_of("hit").size()], [0, 1], "no guard in the air")

@@ -29,11 +29,11 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 				fighter.vz = fighter.leap_z
 				Motion.add_push(fighter)
 				return
-			held = int(fighter.held) & (Intent.TOWARD | Intent.AWAY)
-			if held & Intent.TOWARD != 0:
-				distance = movement.jump_toward_speed
-			elif held & Intent.AWAY != 0:
-				distance = movement.jump_away_speed
+			# Sideways goes at the away speed, a diagonal between its two.
+			held = int(fighter.held) & Intent.DIRECTIONS
+			if held != 0:
+				distance = _blend(held, movement.jump_toward_speed, movement.jump_away_speed,
+						movement.jump_away_speed)
 		_:
 			if Motion.set_velocity(fighter, opponent, rules):
 				return

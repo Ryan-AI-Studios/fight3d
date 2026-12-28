@@ -77,6 +77,9 @@ func _advantage(t: Check) -> void:
 	var idle: Dictionary = Strike.new().k.state
 	watch.observe([{"kind": "hit", "move": "First Wind"}], idle, Strike.new().k.rules)
 	t.equal(watch._free, [-1, -1] as Array[int], "no one is free on the tick of a hit")
+	watch.observe([{"kind": "hit", "move": "First Wind"}, {"kind": "block", "move": "Heel"}], idle,
+			Strike.new().k.rules)
+	t.equal(watch._what, "First Wind hit and Heel blocked", "two contacts on a tick are both named")
 
 
 # An attack begun on the first free tick still counts from that tick, and a
