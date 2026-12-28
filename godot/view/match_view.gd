@@ -7,6 +7,8 @@ const StandIn := preload("res://view/stand_in.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 const DebugView := preload("res://view/debug_view.gd")
 const Gait := preload("res://view/gait.gd")
+const Art := preload("res://view/model/art.gd")
+const ModelFighter := preload("res://view/model/model_fighter.gd")
 
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
@@ -18,6 +20,8 @@ var debug: Node3D
 var arena: Arena
 var _rules: Dictionary
 var _bodies: Array[Node3D] = []
+## Per fighter: the finished model posed after the stand-in, or null.
+var _models: Array[ModelFighter] = [null, null]
 var _camera: Camera3D
 var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 
@@ -35,12 +39,30 @@ func build(rules: Dictionary) -> void:
 		body.build(height, COLORS[i])
 		_bodies.append(body)
 		heights.append(height)
+		_dress(i, String(rules.fighters[i].name).to_lower(), height)
 	_camera = FightCamera.new()
 	add_child(_camera)
 	debug = DebugView.new()
 	add_child(debug)
 	debug.build(rules, heights)
 	debug.visible = false
+
+
+# Shows the finished model in the stand-in's place, when its art is there. The
+# hidden stand-in still makes every pose.
+func _dress(i: int, name: String, height: float) -> void:
+	var art: Dictionary = Art.manifest(name)
+	if art.is_empty():
+		return
+	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):
+		(shape as GeometryInstance3D).visible = false
+	_models[i] = ModelFighter.new()
+	add_child(_models[i])
+	_models[i].build(art, height)
+
+
+func model(i: int) -> ModelFighter:
+	return _models[i]
 
 
 func body(i: int) -> Node3D:
@@ -79,6 +101,10 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
 				shape)
+		if _models[i] != null:
+			_models[i].position = at
+			_models[i].rotation.y = yaw
+			_models[i].follow(_bodies[i].call("joints"))
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)

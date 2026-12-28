@@ -240,3 +240,19 @@ static func _stretch(tube: MeshInstance3D, from: Vector3, to: Vector3) -> void:
 	var up: Vector3 = span.normalized() if span.length() > 0.001 else Vector3.UP
 	var side: Vector3 = up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
 	tube.transform = Transform3D(Basis(side, up * length, side.cross(up)), (from + to) * 0.5)
+
+
+## Where the last pose put every part, in this node's space, for a model to copy.
+## Index 0 is the left side. sword has the blade along its x, its origin in the
+## main hand and the point tip meters away.
+func joints() -> Dictionary:
+	var hips: Transform3D = _body.transform * _hips.transform
+	var out: Dictionary = {"body": _body.transform, "hips": hips,
+			"trunk": hips * _spine.transform, "head": hips * _spine.transform * _head.transform,
+			"sword": _body.transform * _sword.transform, "tip": 0.1 + _blade.scale.x,
+			"off_hand": _body.transform * (_arms[0].transform * Vector3(0.0, 0.5, 0.0)),
+			"legs": [], "knees": [knee(0), knee(1)], "ankles": [ankle(0), ankle(1)], "feet": []}
+	for i: int in 2:
+		out.legs.append(hips * _thighs[i].position)
+		out.feet.append((hips * _thighs[i].transform * _shins[i].transform * _feet[i].transform).basis)
+	return out
