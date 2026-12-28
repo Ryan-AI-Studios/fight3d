@@ -3,6 +3,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Events := preload("res://tests/input_events.gd")
+const Presets := preload("res://input/presets.gd")
 const Profile := preload("res://input/profile.gd")
 const Store := preload("res://input/store.gd")
 
@@ -14,6 +15,7 @@ func run(t: Check) -> void:
 	_rebinding(t)
 	_saving(t)
 	_damaged(t)
+	_from_before_jump(t)
 	_user_folder(t)
 
 
@@ -59,6 +61,36 @@ func _saving(t: Check) -> void:
 	t.ok(again.is_changed(), "still marked changed")
 	var other: Profile = Store.load_profile(_folder, 0)["profile"]
 	t.equal(other.preset, "standard", "the other player has their own file")
+
+
+# A save made before Jump had a button keeps what its owner chose.
+func _from_before_jump(t: Check) -> void:
+	for preset: String in Presets.NAMES:
+		_write_old(preset, Presets.build_before_jump(preset, 0))
+		var loaded: Dictionary = Store.load_profile(_folder, 0)
+		var profile: Profile = loaded.profile
+		t.equal([profile.preset, profile.is_changed()], [preset, false], "%s gets the new preset" % preset)
+		t.ok((loaded.message as String).contains("Jump"), "and is told")
+		t.equal(Store.load_profile(_folder, 0).message, "", "once")
+	# Their own binding sits on the button the preset would give Jump.
+	var own: Dictionary = Presets.build_before_jump("standard", 0)
+	own["pad"]["energy"] = [["btn:4"]]
+	own["pad"]["throw"] = [["btn:0"]]
+	own["kb_solo"]["guard"] = [["key:%d" % KEY_SPACE]]
+	_write_old("standard", own)
+	var loaded: Dictionary = Store.load_profile(_folder, 0)
+	var layouts: Dictionary = (loaded.profile as Profile).layouts
+	for layout: String in own:
+		for action: String in own[layout]:
+			t.equal(layouts[layout][action], own[layout][action], "%s %s is kept" % [layout, action])
+	t.equal(layouts["pad"]["jump"], [["trig:4"]], "Jump takes a free button")
+	t.equal(layouts["kb_solo"]["jump"], [["key:%d" % KEY_V]], "and a free key")
+	t.ok((loaded.message as String).contains("LT") and (loaded.message as String).contains("unchanged"),
+			"the message says which: %s" % loaded.message)
+
+
+func _write_old(preset: String, layouts: Dictionary) -> void:
+	_write(JSON.stringify({"version": 1, "preset": preset, "layouts": layouts}))
 
 
 # The game saves straight into user://. Never touches a save already there.

@@ -12,7 +12,8 @@ const ENERGY: int = 128
 const GUARD: int = 256
 const THROW: int = 512
 const ULTIMATE: int = 1024
-const ALL: int = 2047
+const JUMP: int = 2048
+const ALL: int = 4095
 
 const DIRECTIONS: int = UP | DOWN | LEFT | RIGHT
 ## Attack buttons, in the order of a fighter's buffers.

@@ -11,6 +11,7 @@ const L: int = InputWord.LEFT
 const U: int = InputWord.UP
 const D: int = InputWord.DOWN
 const G: int = InputWord.GUARD
+const J: int = InputWord.JUMP
 const SIZE := Vector2i(340, 420)
 
 var _scene: Node
@@ -154,7 +155,7 @@ func _run() -> void:
 	var rest: Array = []
 	await _kick(rest, "Flying Knee", [], U | K)
 	await _kick(rest, "Slide", [[R, 24]], R | K, 7.0)
-	await _kick(rest, "Air Kick", [[G | U, 1], [G, 6]], K)
+	await _kick(rest, "Air Kick", [[J, 1], [0, 6]], K)
 	await _save("kicks-others", rest, 2)
 	# A rising cut in mid swing, and a low vertical at the end of its swing.
 	var blades: Array = []
@@ -170,15 +171,15 @@ func _run() -> void:
 	await _whole("Ankle Tap", [], D | K)
 	await _whole("Flying Knee", [], U | K)
 	await _whole("Slide", [[R, 24]], R | K, 7.0)
-	await _whole("Air Kick", [[G | U, 1], [G, 6]], K)
+	await _whole("Air Kick", [[J, 1], [0, 6]], K)
 	# Each attack from the air at the top of a jump, the opponent in frame.
 	_size = Vector2i(760, 560)
 	var aimed: Array = []
 	for case: Array in [["Air Kick", K], ["Air Cut", InputWord.HORIZONTAL],
 			["Air Drop", InputWord.VERTICAL]]:
 		await _reset(1.2)
-		_play(G | U)
-		_play(G, 8)
+		_play(J)
+		_play(0, 8)
 		_play(case[1])
 		var move: Dictionary = _scene.session.rules.fighters[0].moves[case[0]]
 		var last: int = int(move.start) + int(move.live) - 1

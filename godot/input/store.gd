@@ -2,6 +2,7 @@
 extends RefCounted
 
 const Profile := preload("res://input/profile.gd")
+const Upgrade := preload("res://input/upgrade.gd")
 
 const MAX_BYTES: int = 65536
 
@@ -20,9 +21,14 @@ static func load_profile(folder: String, slot: int) -> Dictionary:
 	if file != null and file.get_length() <= MAX_BYTES:
 		# JSON.new().parse reports bad text without printing an engine error.
 		var parser := JSON.new()
-		if parser.parse(file.get_buffer(file.get_length()).get_string_from_ascii()) == OK \
-				and profile.from_data(parser.data):
-			return {"profile": profile, "message": ""}
+		if parser.parse(file.get_buffer(file.get_length()).get_string_from_ascii()) == OK:
+			var upgraded: Dictionary = Upgrade.add_jump(parser.data, slot)
+			if profile.from_data(upgraded.data):
+				# Saved at once, so that the player is told only this once.
+				if upgraded.message != "":
+					file.close()
+					save_profile(folder, profile)
+				return {"profile": profile, "message": upgraded.message}
 	if file != null:
 		file.close()
 	var number: int = 1

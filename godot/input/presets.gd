@@ -10,16 +10,18 @@ const TITLES: Dictionary = {"standard": "Standard", "weapon": "Classic Weapon Fi
 const LAYOUTS: PackedStringArray = ["pad", "kb_solo", "kb_shared"]
 
 const TABLE: Dictionary = {
-	"standard": {"horizontal": ["x"], "vertical": ["y"], "kick": ["b"], "energy": ["a"],
-		"guard": ["rt"], "throw": ["lt"], "ultimate": ["lb", "rb"]},
+	"standard": {"horizontal": ["x"], "vertical": ["y"], "kick": ["b"], "energy": ["rb"],
+		"guard": ["rt"], "throw": ["lt"], "ultimate": ["lb"], "jump": ["a"]},
 	"weapon": {"guard": ["a"], "horizontal": ["x"], "vertical": ["y"], "kick": ["b"],
-		"throw": ["rb"], "energy": ["rt"], "ultimate": ["lt"]},
+		"throw": ["rb"], "energy": ["rt"], "ultimate": ["lt"], "jump": ["lb"]},
 	"classic3d": {"horizontal": ["x"], "vertical": ["y"], "kick": ["a"], "energy": ["b"],
-		"guard": ["rb"], "throw": ["lb"], "ultimate": ["rt"]},
+		"guard": ["rb"], "throw": ["lb"], "ultimate": ["rt"], "jump": ["lt"]},
 	# Top row of a stick: x y rb lb. Bottom row: a b rt lt.
 	"arcade": {"horizontal": ["x"], "vertical": ["y"], "kick": ["rb"], "energy": ["lb"],
-		"guard": ["a"], "throw": ["b"], "ultimate": ["rt"]},
+		"guard": ["a"], "throw": ["b"], "ultimate": ["rt"], "jump": ["lt"]},
 }
+# Where a preset differed before Jump had a button.
+const BEFORE_JUMP: Dictionary = {"standard": {"energy": ["a"], "ultimate": ["lb", "rb"]}}
 
 const PAD: Dictionary = {"a": "btn:0", "b": "btn:1", "x": "btn:2", "y": "btn:3",
 	"lb": "btn:9", "rb": "btn:10", "lt": "trig:4", "rt": "trig:5"}
@@ -40,19 +42,33 @@ const SHARED_RIGHT: Dictionary = {"x": [KEY_KP_4, KEY_I], "y": [KEY_KP_5, KEY_O]
 
 
 static func build(preset: String, slot: int) -> Dictionary:
+	var layouts: Dictionary = _build(TABLE[preset], slot)
+	# One player has the whole keyboard, so Space jumps too.
+	(layouts.kb_solo.jump as Array).append([Codes.key(KEY_SPACE)])
+	return layouts
+
+
+## The preset as it was before there was a Jump to bind.
+static func build_before_jump(preset: String, slot: int) -> Dictionary:
+	var table: Dictionary = (TABLE[preset] as Dictionary).duplicate()
+	table.erase("jump")
+	table.merge(BEFORE_JUMP.get(preset, {}), true)
+	return _build(table, slot)
+
+
+static func _build(table: Dictionary, slot: int) -> Dictionary:
 	var right: bool = slot == 1
 	return {
-		"pad": _layout(preset, _pad_positions(), _pad_directions()),
-		"kb_solo": _layout(preset, _key_positions(SOLO), _key_directions(WASD)),
-		"kb_shared": _layout(preset, _key_positions(SHARED_RIGHT if right else SHARED_LEFT),
+		"pad": _layout(table, _pad_positions(), _pad_directions()),
+		"kb_solo": _layout(table, _key_positions(SOLO), _key_directions(WASD)),
+		"kb_shared": _layout(table, _key_positions(SHARED_RIGHT if right else SHARED_LEFT),
 				_key_directions(ARROWS if right else WASD)),
 	}
 
 
 # positions: button name -> ids, any one of which presses it.
-static func _layout(preset: String, positions: Dictionary, directions: Dictionary) -> Dictionary:
+static func _layout(table: Dictionary, positions: Dictionary, directions: Dictionary) -> Dictionary:
 	var layout: Dictionary = directions
-	var table: Dictionary = TABLE[preset]
 	for action: String in table:
 		var names: Array = table[action]
 		var bindings: Array = []

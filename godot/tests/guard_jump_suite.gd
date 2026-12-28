@@ -27,7 +27,9 @@ func _guard(t: Check) -> void:
 	k.reset()
 	k.hold(Kit.U)
 	k.hold(Kit.U | Kit.G, 0, 5)
-	t.equal([k.fighter(0).action, k.fighter(0).y], ["guard", 0], "up held before guard is no jump")
+	k.hold(Kit.G)
+	k.hold(Kit.U | Kit.G)
+	t.equal([k.fighter(0).action, k.fighter(0).y], ["guard", 0], "guard with up is no jump")
 
 
 func _jump(t: Check) -> void:
@@ -36,7 +38,7 @@ func _jump(t: Check) -> void:
 	var heights: Array[int] = []
 	var actions: Array[String] = []
 	for tick: int in 33:
-		k.hold(Kit.G | Kit.U if tick == 0 else 0)
+		k.hold(Kit.J if tick == 0 else 0)
 		heights.append(k.fighter(0).y)
 		actions.append(k.fighter(0).action)
 	t.equal(actions.slice(0, 4), ["takeoff", "takeoff", "takeoff", "takeoff"] as Array[String],
@@ -58,21 +60,21 @@ func _carried(t: Check) -> void:
 	for case: Array in [[Kit.R, -3000], [Kit.L, -24600], [0, -15000]]:
 		k.reset()
 		k.hold(Kit.G)
-		k.hold(Kit.G | Kit.U | case[0])
+		k.hold(Kit.J | case[0])
 		k.hold(case[0], 0, 4)
 		k.hold(0, 0, 40)
 		t.equal([k.fighter(0).x, k.fighter(0).y], [case[1], 0], "jump carried by %d" % case[0])
 
 
 func _buffer(t: Check) -> void:
-	# Press up this many ticks before the first free tick, keeping guard held.
+	# Press Jump this many ticks before the first free tick, keeping guard held.
 	for early: int in [6, 7]:
 		k.reset()
 		k.hold(Kit.G)
-		k.hold(Kit.G | Kit.U)
+		k.hold(Kit.J)
 		k.hold(Kit.G, 0, 31 - early)
 		# The first free tick of the landed fighter is tick 33 of the jump.
-		k.hold(Kit.G | Kit.U)
+		k.hold(Kit.J)
 		k.hold(Kit.G, 0, early)
 		var expected: String = "takeoff" if early == 6 else "guard"
-		t.equal(k.fighter(0).action, expected, "up pressed %d ticks early" % early)
+		t.equal(k.fighter(0).action, expected, "Jump pressed %d ticks early" % early)

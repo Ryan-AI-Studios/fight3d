@@ -205,7 +205,7 @@ func _heights(t: Check) -> void:
 	# A jumper is over a low; a duck is under a high; a running kick ducks too.
 	k.reset()
 	s.apart(12000)
-	k.hold(Strike.K | Kit.D, Kit.G | Kit.U)
+	k.hold(Strike.K | Kit.D, Kit.J)
 	k.hold(0, Kit.G, 16)
 	t.equal(k.events.filter(func(e: Dictionary) -> bool: return e.kind in ["hit", "block"]).size(), 0,
 			"a jump goes over a low")

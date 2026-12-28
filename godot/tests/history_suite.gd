@@ -22,8 +22,9 @@ func run(t: Check) -> void:
 func _words(t: Check) -> void:
 	var bits: Array[int] = [InputWord.UP, InputWord.DOWN, InputWord.LEFT, InputWord.RIGHT,
 			InputWord.HORIZONTAL, InputWord.VERTICAL, InputWord.KICK, InputWord.ENERGY,
-			InputWord.GUARD, InputWord.THROW, InputWord.ULTIMATE, InputWord.ALL]
-	t.equal(bits, [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2047] as Array[int], "input bits")
+			InputWord.GUARD, InputWord.THROW, InputWord.ULTIMATE, InputWord.JUMP,
+			InputWord.ALL]
+	t.equal(bits, [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4095] as Array[int], "input bits")
 	t.equal(InputWord.clean(1 | 2 | 8), 8, "up and down cancel")
 	t.equal(InputWord.clean(4 | 8 | 1), 1, "left and right cancel")
 	t.equal(InputWord.clean(4096 | 16), 16, "unknown bits are dropped")

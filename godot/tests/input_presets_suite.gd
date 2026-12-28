@@ -20,8 +20,9 @@ func run(t: Check) -> void:
 
 func _bits(t: Check) -> void:
 	var values: Array = [Bits.UP, Bits.DOWN, Bits.LEFT, Bits.RIGHT, Bits.HORIZONTAL, Bits.VERTICAL,
-			Bits.KICK, Bits.ENERGY, Bits.GUARD, Bits.THROW, Bits.ULTIMATE]
-	t.equal(values, [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024], "input word bits")
+			Bits.KICK, Bits.ENERGY, Bits.GUARD, Bits.THROW, Bits.ULTIMATE,
+			Bits.JUMP]
+	t.equal(values, [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048], "input word bits")
 
 
 # layout name, device per player
@@ -76,19 +77,23 @@ func _feed(hub: Hub, id: String, pressed: bool, device: int) -> void:
 # The presets match the agreed buttons: A0 B1 X2 Y3 LB9 RB10, triggers 4 and 5.
 func _tables(t: Check) -> void:
 	var expected: Dictionary = {
-		"standard": [["btn:2"], ["btn:3"], ["btn:1"], ["btn:0"], ["trig:5"], ["trig:4"], ["btn:9", "btn:10"]],
-		"weapon": [["btn:2"], ["btn:3"], ["btn:1"], ["trig:5"], ["btn:0"], ["btn:10"], ["trig:4"]],
-		"classic3d": [["btn:2"], ["btn:3"], ["btn:0"], ["btn:1"], ["btn:10"], ["btn:9"], ["trig:5"]],
-		"arcade": [["btn:2"], ["btn:3"], ["btn:10"], ["btn:9"], ["btn:0"], ["btn:1"], ["trig:5"]],
+		"standard": [["btn:2"], ["btn:3"], ["btn:1"], ["btn:10"], ["trig:5"], ["trig:4"], ["btn:9"],
+				["btn:0"]],
+		"weapon": [["btn:2"], ["btn:3"], ["btn:1"], ["trig:5"], ["btn:0"], ["btn:10"], ["trig:4"],
+				["btn:9"]],
+		"classic3d": [["btn:2"], ["btn:3"], ["btn:0"], ["btn:1"], ["btn:10"], ["btn:9"], ["trig:5"],
+				["trig:4"]],
+		"arcade": [["btn:2"], ["btn:3"], ["btn:10"], ["btn:9"], ["btn:0"], ["btn:1"], ["trig:5"],
+				["trig:4"]],
 	}
-	var order: Array = ["horizontal", "vertical", "kick", "energy", "guard", "throw", "ultimate"]
+	var order: Array = ["horizontal", "vertical", "kick", "energy", "guard", "throw", "ultimate", "jump"]
 	for preset: String in expected:
 		var layouts: Dictionary = Presets.build(preset, 0)
 		for i: int in order.size():
 			t.equal(layouts["pad"][order[i]], [expected[preset][i]], "%s %s button" % [preset, order[i]])
 		for layout: String in ["kb_solo", "kb_shared"]:
-			var size: int = 2 if preset == "standard" else 1
-			t.equal((layouts[layout]["ultimate"][0] as Array).size(), size, preset + " ultimate keys")
+			t.equal((layouts[layout]["ultimate"][0] as Array).size(), 1, preset + " ultimate keys")
+		t.equal(layouts["kb_solo"]["jump"].back(), ["key:%d" % KEY_SPACE], preset + " Space jumps alone")
 	# Two players on one keyboard never share a key.
 	for preset: String in Presets.NAMES:
 		var left: Array = _ids(Presets.build(preset, 0)["kb_shared"])

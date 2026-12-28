@@ -5,12 +5,12 @@ const Bits := preload("res://input/bits.gd")
 
 # "toward" has no bit: it turns into LEFT or RIGHT from the side the fighter is on.
 const ALL: PackedStringArray = ["up", "down", "left", "right", "horizontal", "vertical",
-	"kick", "energy", "guard", "throw", "ultimate", "toward"]
+	"kick", "energy", "guard", "throw", "ultimate", "jump", "toward"]
 const REQUIRED: PackedStringArray = ["up", "down", "left", "right", "horizontal", "vertical",
-	"kick", "energy", "guard", "throw", "ultimate"]
+	"kick", "energy", "guard", "throw", "ultimate", "jump"]
 const BIT: Dictionary = {"up": Bits.UP, "down": Bits.DOWN, "left": Bits.LEFT, "right": Bits.RIGHT,
 	"horizontal": Bits.HORIZONTAL, "vertical": Bits.VERTICAL, "kick": Bits.KICK,
-	"energy": Bits.ENERGY, "guard": Bits.GUARD, "throw": Bits.THROW, "ultimate": Bits.ULTIMATE}
+	"energy": Bits.ENERGY, "guard": Bits.GUARD, "throw": Bits.THROW, "ultimate": Bits.ULTIMATE, "jump": Bits.JUMP}
 
 
 static func title(action: String) -> String:

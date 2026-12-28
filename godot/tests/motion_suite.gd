@@ -17,7 +17,7 @@ const KICKS: Dictionary = {
 	"Ankle Tap": [[], Kit.D | K],
 	"Flying Knee": [[], Kit.U | K],
 	"Slide": [[[Kit.R, 24]], Kit.R | K],
-	"Air Kick": [[[Kit.G | Kit.U, 1], [Kit.G, 6]], K],
+	"Air Kick": [[[Kit.J, 1], [Kit.G, 6]], K],
 }
 ## The most each may move in one tick, meters, on top of what the fighter itself
 ## travels: hips and the standing leg settle, the striking leg whips.
@@ -61,7 +61,7 @@ func _air_kick_foot(apart: float) -> float:
 	k.state.tick = 1000 * _starts
 	_starts += 1
 	_view.observe(k.state)
-	k.hold(Kit.G | Kit.U)
+	k.hold(Kit.J)
 	k.hold(Kit.G, 0, 8)
 	var older: Dictionary = k.state.duplicate(true)
 	k.hold(K)

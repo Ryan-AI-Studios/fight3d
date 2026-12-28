@@ -123,7 +123,7 @@ func _process(_delta: float) -> void:
 	pause.refresh(controls != null)
 	if not pause.waiting() and hub_router.devices.has(hub_router.NONE):
 		notice = "Press any button on each player's controller or keyboard to join."
-	hud.set_lines(HELP, notice, advantage.text if view.debug.visible else "")
+	hud.set_lines(HELP + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -174,8 +174,9 @@ func close_controls() -> void:
 		_swallowed[i] = held[i] & _attack_buttons()
 
 
+# Jump among them: a press that only joins or closes a screen does nothing else.
 static func _attack_buttons() -> int:
-	var buttons: int = 0
+	var buttons: int = InputWord.JUMP
 	for bit: int in InputWord.BUTTONS:
 		buttons |= bit
 	return buttons

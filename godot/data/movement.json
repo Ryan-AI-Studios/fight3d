@@ -11,7 +11,7 @@
   "step_redirect_ticks": 3,
   "step_restart_tick": 9,
   "run_toward_speed": 867,
-  "run_side_speed": 733,
+  "run_side_speed": 550,
   "run_away_speed": 567,
   "turn_rate": 125,
   "view_turn_rate": 68,
