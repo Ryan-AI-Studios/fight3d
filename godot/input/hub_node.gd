@@ -21,7 +21,7 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	hub.handle(event)
+	hub.handle(hub.pads.filter(event))
 
 
 func _notification(what: int) -> void:

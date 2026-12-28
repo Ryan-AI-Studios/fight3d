@@ -14,6 +14,7 @@ var _down: Dictionary = {} # id -> tick of the press
 var _latched: Dictionary = {} # id -> tick of a press not yet read
 var _sticks: Dictionary = {"ls": Stick.new(), "rs": Stick.new()}
 var _stick_down: Dictionary = {} # id -> tick the direction began
+var _axes: Dictionary = {} # axis -> where it is now
 
 
 func feed(event: InputEvent, tick: int) -> void:
@@ -30,6 +31,7 @@ func feed(event: InputEvent, tick: int) -> void:
 
 func _motion(event: InputEventJoypadMotion, tick: int) -> void:
 	var value: float = event.axis_value
+	_axes[event.axis] = value
 	match event.axis:
 		JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y:
 			(_sticks["ls"] as Stick).move(event.axis == JOY_AXIS_LEFT_X, value)
@@ -41,6 +43,14 @@ func _motion(event: InputEventJoypadMotion, tick: int) -> void:
 				_set_down(id, true, tick)
 			elif value < TRIGGER_RELEASE - SLACK:
 				_set_down(id, false, tick)
+
+
+func axis(index: int) -> float:
+	return _axes.get(index, 0.0)
+
+
+func is_down(id: String) -> bool:
+	return _down.has(id)
 
 
 func _set_down(id: String, pressed: bool, tick: int) -> void:
