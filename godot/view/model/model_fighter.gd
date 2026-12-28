@@ -12,6 +12,7 @@ const Scabbard := preload("res://view/model/scabbard.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const Face := preload("res://view/model/face.gd")
 const StaffPose := preload("res://view/monkey/model_staff.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
 
@@ -133,13 +134,24 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff
-		# Long Staff draws the same staff out along its own length.
-		staff.scale_object_local(Vector3(1.0, joints.get("stretch", 1.0), 1.0))
+		_grow_staff(joints.get("grown", 0.0))
 		staff.visible = not joints.get("rides", false)
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
 	face.show(face_wanted if face_wanted != "" \
 			else Face.expression_of(fighter.action, move, attack_time), time)
+
+
+# Long Staff runs out at both ends of the same staff, the wraps and the hands
+# where they were. Along the mesh, down is the striking end. The shader's own
+# thickening would lengthen it too, so the node is widened instead.
+func _grow_staff(out: float) -> void:
+	var paint := staff.material_override as ShaderMaterial
+	paint.set_shader_parameter("grow_down", MonkeyStaff.FRONT * out)
+	paint.set_shader_parameter("grow_up", MonkeyStaff.REAR * out)
+	staff.position += staff.basis.y.normalized() * MonkeyStaff.shift(out)
+	var thick: float = 1.0 + MonkeyStaff.THICKER * out
+	staff.scale_object_local(Vector3(thick, 1.0, thick))
 
 
 ## What swings after the pose: the tail, then the cloth, then the sash's long end

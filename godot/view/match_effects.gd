@@ -172,7 +172,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 					if fighter.attack == event.move and not ViewMoves.thrown_or_fired(
 							Attacks.move_of(fighter, rules)) else {}
 			_landing.append([event, move])
-		elif not _landing.is_empty():
+		# One on the staff is not moved to a body; dust waits for the drawn staff.
+		elif not _landing.is_empty() or event.kind == "grow" or event.get("on_staff", false):
 			_landing.append([event, {}])
 		else:
 			_show(event)
@@ -198,6 +199,8 @@ func _show(event: Dictionary) -> void:
 func _land_blows(on_bodies: bool = true) -> void:
 	for blow: Array in _landing:
 		var event: Dictionary = blow[0]
+		if on_bodies and event.kind == "grow":
+			event.position = Parts.staff_end(_view.body(event.who))
 		# One struck down in the same tick no longer has its blade out.
 		if on_bodies and not (blow[1] as Dictionary).is_empty():
 			var who: int = event.who
@@ -255,7 +258,7 @@ func frame(delta: float, waiting: bool, state: Dictionary, rules: Dictionary) ->
 	energy_show.draw(state, rules, _view, effects.hits.heat)
 	ultimate_show.draw(state, rules, _view.blend_drawn, effects)
 	effects.advance(step, _held)
-	_shake()
+	Parts.shake(get_viewport().get_camera_3d(), effects.shake_offset())
 
 
 func _remember(state: Dictionary, rules: Dictionary) -> void:
@@ -274,14 +277,6 @@ func _remember(state: Dictionary, rules: Dictionary) -> void:
 				weapon[0].global_position, weapon[1].global_position])
 		while _clock - float(_past[i][0][0]) > KEPT_SECONDS:
 			_past[i].pop_front()
-
-
-func _shake() -> void:
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	var by: Vector2 = effects.shake_offset()
-	camera.position += camera.basis.x * by.x + camera.basis.y * by.y
 
 
 ## A restart or rematch: nothing of the last fight stays.

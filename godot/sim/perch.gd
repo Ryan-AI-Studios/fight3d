@@ -58,11 +58,13 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> bool:
 	var tick: int = fighter.action_tick
 	if fighter.action == HOP:
 		if tick >= int(stance.hop_ticks):
+			fighter.off_perch = 0
 			return false
 	elif is_settled(fighter, rules) and (int(fighter.word) & InputWord.GUARD != 0
 			or int(fighter.jump_buffer) > 0
 			or int(fighter.perch) > int(stance.enter_ticks) + int(stance.stay_ticks)):
 		fighter.jump_buffer = 0
+		fighter.off_perch = fighter.perch
 		fighter.perch = 0
 		fighter.action = HOP
 		fighter.action_tick = 1

@@ -18,7 +18,7 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 	var combat: Dictionary = rules.combat
 	# What each was doing and how high, before any of this tick's blows told.
 	var before: Array = state.fighters.map(func(fighter: Dictionary) -> Array:
-			return [fighter.action, int(fighter.y), Perch.is_up(fighter, rules)])
+			return [fighter.action, int(fighter.y), Perch.is_up(fighter, rules), int(fighter.perch)])
 	for contact: Dictionary in contacts:
 		var attacker: Dictionary = state.fighters[contact.attacker]
 		var move: Dictionary = contact.move
@@ -131,7 +131,7 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		_fall(attacker, target, combat)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
 		if before[1 - index][2]:
-			target.off_perch = 1
+			target.off_perch = before[1 - index][3]
 			Events.emit(events, tick, "knocked_off", index, at, damage, move.name)
 	elif move.on_hit == "launch":
 		_react(target, Reactions.LAUNCHED)

@@ -76,7 +76,8 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"felled": 0, "offered": 0, "asked": 0, "down_at": -1000,
 		# Stances: ticks on the weapon, a held move drawn out, a blow's openings,
 		# and the path of a roll round the opponent.
-		# off_perch says a knockdown began up there; only the picture reads it.
+		# off_perch is how long he had sat when he hopped or was knocked off the
+		# weapon; only the picture reads it.
 		"perch": 0, "long": 0, "rhythm": 0, "opened": 0, "off_perch": 0,
 		"roll_x": 0, "roll_z": 0, "roll_from": 0, "roll_far": 0, "roll_side": 0,
 	}

@@ -72,3 +72,15 @@ static func land(effects: Effects, falling: Array, slam_wait: Array, i: int, fig
 			slam.position = Units.point(fighter.x, 0, fighter.z) + Vector3.UP * 0.25
 			effects.play(slam)
 			slam_wait[i] = null
+
+
+## The striking end of the staff as drawn, in the match view's space.
+static func staff_end(body: Node3D) -> Vector3:
+	var joints: Dictionary = body.call("joints")
+	var half: float = float(joints.tip) + (joints.grips as Vector2).x
+	return body.transform * ((joints.staff as Transform3D) * Vector3(half, 0.0, 0.0))
+
+
+static func shake(camera: Camera3D, by: Vector2) -> void:
+	if camera != null:
+		camera.position += camera.basis.x * by.x + camera.basis.y * by.y

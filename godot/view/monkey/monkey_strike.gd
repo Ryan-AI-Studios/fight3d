@@ -9,6 +9,7 @@ const Units := preload("res://view/units.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const Moves := preload("res://view/monkey/monkey_moves.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const Stunts := preload("res://view/monkey/monkey_stunts.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
 
@@ -144,9 +145,11 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 		pose.twist = float(pose.twist) + 0.2 * creep
 	var span: float = hand.distance_to(mark)
 	# A grown staff meets the blow that much further out.
-	var grown: float = 0.7 if int(move.get("grown", 0)) != 0 else 0.0
+	var grown: float = MonkeyStaff.FRONT if int(move.get("grown", 0)) != 0 else 0.0
 	var along: float = clampf(span, NEAR, FAR + grown)
-	var step: float = clampf(span - along, 0.0, STEP + float(row.get("lunge", 0.0)))
+	# What the front end does not run out to, a longer step covers.
+	var further: float = float(row.get("lunge", 0.0)) + (MonkeyStaff.REAR if grown > 0.0 else 0.0)
+	var step: float = clampf(span - along, 0.0, STEP + further)
 	var flat := Vector3(mark.x - hand.x, 0.0, mark.z - hand.z)
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.RIGHT
 	hand += flat * step

@@ -99,7 +99,7 @@ func _knocked(t: Check) -> void:
 	s.hold(0, 0, 20)
 	var told: Array[String] = _told(s, _spread(0, 40), [Stance.V] + _spread(0, 39))
 	t.equal(told.count("knocked_off"), 1, "told once")
-	t.equal([s.me().action, s.me().off_perch], ["fall", 1], "and marked while he falls")
+	t.ok(s.me().action == "fall" and int(s.me().off_perch) > 20, "and marked while he falls")
 	s.run_out(200)
 	s.apart(18000)
 	_told(s, _spread(0, 60), [Stance.V] + _spread(0, 59))

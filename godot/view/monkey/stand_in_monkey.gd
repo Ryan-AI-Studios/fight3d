@@ -9,7 +9,6 @@ const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const MonkeyPerch := preload("res://view/monkey/monkey_perch.gd")
 
 ## The actions drawn by monkey_perch.gd.
-const STANCES: Array[String] = ["perch", "hop_off", "false_step"]
 
 const SHOULDER: float = 0.155
 const ARM: float = 0.66
@@ -48,6 +47,10 @@ var _rod: MeshInstance3D
 var _caps: Array[MeshInstance3D] = []
 var _stance_data: Dictionary = {}
 var _lofted: float = 0.0
+## How long he has sat on his staff, or had when he left it, and whether it was
+## a blow that put him off it.
+var _sat: float = 0.0
+var _knocked: bool = false
 
 
 func build(height: float, color: Color) -> void:
@@ -98,6 +101,9 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	# legs would flick to another stance for that frame.
 	_grown = 0.0
 	_stance_data = rules.fighters[fighter.who].get("perch", {})
+	var sat: int = int(fighter.perch) if int(fighter.perch) > 0 else int(fighter.off_perch)
+	_sat = float(sat) + action_time - floorf(action_time)
+	_knocked = fighter.action == "fall" and int(fighter.off_perch) > 0
 	if fighter.attack != "":
 		var move: Dictionary = Attacks.move_of(fighter, rules)
 		if move.direction != "air":
@@ -110,12 +116,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	_by = "staff"
 	_rules = rules
-	if action in STANCES:
-		var shape: Dictionary = MonkeyPose.of("idle", time, rules, _height)
-		shape.erase("feet")
-		shape.merge(MonkeyPerch.of(action, time, rules, _stance_data, _height), true)
-		return shape
-	return MonkeyPose.of(action, time, rules, _height)
+	return MonkeyPerch.shaped(action, time, rules, _stance_data, _height, _sat, _knocked)
 
 
 # He has no sword, and his Energy bends nothing: neither is eased into.
@@ -143,7 +144,7 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 	_by = MonkeyStrike.by(move)
 	if move.direction == "perch":
 		_by = "staff" if move.kind == "vertical" else "feet"
-		return MonkeyPerch.attack(move, time, _height, base, chest)
+		return MonkeyPerch.attack(move, time, _height, chest, _sat)
 	# His hands aim from where the flight will have the body.
 	if Travel.FLIGHTS.has(move.name) and chest != Vector3.INF:
 		chest.y -= Travel.offset(move, _rules, time)
@@ -169,11 +170,13 @@ func _hold(shape: Dictionary) -> void:
 		along = -_above_floor(hand, -along, _half + grip)
 	_middle = hand - along * grip
 	if planted > 0.0:
-		var stood: Array = MonkeyStaff.stand(hand, along, grip, planted, _half, _body.position.y)
+		var stood: Array = MonkeyStaff.stand(hand, along, grip, planted, _half, _body.position.y,
+				shape.get("planted_lean", 0.0))
 		_middle = stood[0]
 		along = stood[1]
 		grip = stood[2]
-	_rod.scale.y = _half / MonkeyPose.HALF
+	var thick: float = 1.0 + MonkeyStaff.THICKER * _grown
+	_rod.scale = Vector3(thick, _half / MonkeyPose.HALF, thick)
 	for i: int in 2:
 		_caps[i].position.x = (i * 2 - 1) * (_half - 0.045)
 	_grips = Vector2(grip, shape.get("grip2", 0.1) - MonkeyStaff.shift(_grown))
@@ -273,7 +276,7 @@ func strikers(move: Dictionary) -> Array:
 func joints() -> Dictionary:
 	var out: Dictionary = super()
 	out.tip = _half - _grips.x
-	out.stretch = _half / MonkeyPose.HALF
+	out.grown = _grown
 	out.off_hand = _body.transform * _off_hand
 	out.elbows = [_body.transform * _elbows[0], _body.transform * _elbows[1]]
 	out.staff = _body.transform * Transform3D(_staff.basis, _middle)
