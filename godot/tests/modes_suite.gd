@@ -190,7 +190,7 @@ func _leaving(t: Check) -> void:
 		await _tree().process_frame
 		t.ok(game.menu != null and game.menu.get_script() == game.PauseMenu
 				and game.menu.list.current() == "resume", "it still asks properly")
-		game._on_chosen("resume", 0)
+		game.menu._unhandled_input(_key(KEY_ENTER))
 		t.ok(front.running == game and game.menu == null, "and the answer is heard")
 		# A lost controller: its "Paused" is not hidden, and Start leads to the controls.
 		game.open_controls()

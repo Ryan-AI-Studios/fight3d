@@ -15,13 +15,16 @@ const BOTH: int = 2
 
 
 ## Whether this round's end is one to offer it on: the match is taken, by one
-## fighter, with a clean grounded strike, and that fighter has a scene.
+## fighter still on their feet, with a clean grounded strike, and that fighter has
+## a scene.
 static func due(state: Dictionary, rules: Dictionary, winner: int) -> bool:
 	if winner == BOTH:
 		return false
 	var mine: Dictionary = state.fighters[winner]
 	var after: int = int(state.wins[winner]) + 1
 	return int(state.fighters[1 - winner].health) == 0 and int(mine.felled) != 0 \
+			and int(mine.y) == 0 and mine.action != Reactions.LAUNCHED \
+			and not Reactions.is_down(mine.action) \
 			and after >= int(rules.combat.rounds_to_win) and after > int(state.wins[1 - winner]) \
 			and int(rules.fighters[mine.who].final_ticks) > 0
 

@@ -94,6 +94,9 @@ func _computer(t: Check) -> void:
 			# The killing blow is placed, then the computer walks in from any distance.
 			var far: int = kit.state.fighters[1].x
 			kit.state.fighters[1].x = int(kit.state.fighters[0].x) + 14000
+			# A full bar tempts it: a beam or a shot would pass through, and cost.
+			var full: int = int(kit.rules.combat.energy_segment) * int(kit.rules.combat.energy_segments)
+			kit.state.fighters[1].energy = full
 			kit.kill(1, "Straight Cut")
 			kit.state.fighters[1].x = far
 			computer.reset()
@@ -101,9 +104,6 @@ func _computer(t: Check) -> void:
 			while kit.state.phase == Rounds.FINISH and (kit.state.fighters[1].attack != ""
 					or int(kit.state.freeze) > 0):
 				kit.tick(1, computer.word(kit.state))
-			# A full bar tempts it: a beam or a shot would pass through, and cost.
-			var full: int = int(kit.rules.combat.energy_segment) * int(kit.rules.combat.energy_segments)
-			kit.state.fighters[1].energy = full
 			var said: int = 0
 			var ticks: int = 0
 			while kit.state.phase == Rounds.FINISH and int(kit.state.scene_left) == 0 and ticks < 400:

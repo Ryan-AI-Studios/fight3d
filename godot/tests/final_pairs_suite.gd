@@ -55,26 +55,31 @@ func _played(t: Check, game: MatchMode, who: String, has_stroke: bool) -> void:
 		t.ok(state.fighters[1].action != Reactions.DAZED, who + ": and the loser falls")
 		return
 	t.equal([state.phase, state.fighters[1].action], [Rounds.FINISH, Reactions.DAZED], who + ": offered")
+	# Watched from the input on, the scene's first ticks among them.
+	var seen: Array = [false, false, []]
 	for word: Array in [[InputWord.DOWN, 2], [0, 1], [InputWord.RIGHT | InputWord.ENERGY, 3], [0, 5]]:
 		_word = word[0]
 		for i: int in int(word[1]):
 			_tick(game)
+			_watch(game, seen)
 	state = game.session.state
 	var length: int = int(state.scene_left)
 	t.ok(length > 0, who + ": the scene is held")
-	var cues: Array = []
-	var hidden: bool = false
-	var taken: bool = false
 	for i: int in length + 5:
 		_tick(game)
-		state = game.session.state
-		if int(state.scene_left) > 0:
-			taken = taken or UltimateScene.striker(state) >= 0
-			hidden = hidden or not game.hud._help.visible
-		cues.append_array(game.sounds._energy.cues.filter(
-				func(cue: Array) -> bool: return String(cue[0]).begins_with("storm")))
-	t.equal([taken, hidden, cues, state.phase], [false, false, [], Rounds.CLOSING],
+		_watch(game, seen)
+	t.equal(seen + [game.session.state.phase], [false, false, [], Rounds.CLOSING],
 			who + ": no Ultimate is shown or heard, the bottom line stays, and the match closes")
+
+
+# seen: an Ultimate was shown, the bottom line was hidden, its sounds asked for.
+func _watch(game: MatchMode, seen: Array) -> void:
+	var state: Dictionary = game.session.state
+	if int(state.scene_left) > 0:
+		seen[0] = seen[0] or UltimateScene.striker(state) >= 0
+		seen[1] = seen[1] or not game.hud._help.visible
+	seen[2].append_array(game.sounds._energy.cues.filter(
+			func(cue: Array) -> bool: return String(cue[0]).begins_with("storm")))
 
 
 func _tick(game: MatchMode) -> void:
