@@ -116,6 +116,11 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 		_material.set_shader_parameter(name, _values[name])
 
 
+## Whether he stands before the ink and the torn paper.
+func behind_shown() -> bool:
+	return _backdrop.visible
+
+
 ## A value the picture was last drawn with.
 func shown(name: String) -> float:
 	return float(_values.get(name, 0.0))

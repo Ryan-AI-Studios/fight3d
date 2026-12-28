@@ -24,6 +24,7 @@ var sun: DirectionalLight3D
 ## A soft light from beside the camera, for finished models only, so that whoever
 ## stands with their back to the sun is still seen.
 var fill: DirectionalLight3D
+var _stone: ShaderMaterial
 var back: BackLight
 
 ## The render layer of what the fill lights.
@@ -31,6 +32,9 @@ const MODEL_LAYER: int = 2
 ## The fill's strength looking with the sun and against it.
 const FILL_LEAST: float = 0.06
 const FILL_MOST: float = 0.6
+## Edge smoothing at each effect quality, low first.
+const SMOOTHING: Array[Viewport.MSAA] = [
+	Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 
 
 func build(radius: float = 9.0) -> void:
@@ -90,6 +94,7 @@ func build(radius: float = 9.0) -> void:
 	disc.height = 0.3
 	disc.radial_segments = 96
 	var stone := ShaderMaterial.new()
+	_stone = stone
 	stone.shader = FLOOR
 	stone.set_shader_parameter("noise", Textures.noise())
 	stone.set_shader_parameter("radius", radius)
@@ -137,7 +142,15 @@ func face(camera: Transform3D) -> void:
 	fill.light_energy = lerpf(FILL_MOST, FILL_LEAST, clampf(with_sun * 0.5 + 0.5, 0.0, 1.0))
 
 
+## The floor as bare stone, without its pool of light: for the Final Stroke,
+## where the torn paper is the one bright thing.
+func hush(on: bool) -> void:
+	_stone.set_shader_parameter("bare", 1.0 if on else 0.0)
+
+
 func set_quality(level: int) -> void:
+	if is_inside_tree():
+		get_viewport().msaa_3d = SMOOTHING[level]
 	for i: int in 7:
 		environment.set_glow_level(i, 1.0 if (Look.GLOW_LEVELS[level] as Array).has(i) else 0.0)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if level == Look.Quality.LOW \
