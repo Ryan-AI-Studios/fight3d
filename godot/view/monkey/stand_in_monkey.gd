@@ -149,6 +149,8 @@ func _over(shape: Dictionary, over: Dictionary, rules: Dictionary) -> void:
 		shape.merge(_shape_of("stagger", 8.0, rules), true)
 		for key: String in ["hand", "blade", "length", "off_hand", "balance"]:
 			laid.erase(key)
+		if laid.has("slack"):
+			shape.off_hand = Vector3(0.15, _height * 0.32, -0.28)
 	shape.merge(laid, true)
 
 

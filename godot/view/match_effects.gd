@@ -104,6 +104,8 @@ func warm_up() -> void:
 		await effects.warm_up(WARM_AT)
 	if is_inside_tree():
 		await EnergyWarm.run(effects, _view, WARM_AT)
+	if is_inside_tree():
+		await _view.final.warm_up(WARM_AT)
 	layer.queue_free()
 	warming = false
 
@@ -156,7 +158,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		if _swinging[i] != "" and fighter.attack != _swinging[i]:
 			effects.end_swing(i)
 			_swinging[i] = ""
-		_land_dust(i, fighter, rules)
+		Parts.land(effects, _falling, _slam, i, fighter, rules)
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
 		if event.kind == "knockdown" and state.fighters[1 - who].action == "lie":
@@ -227,10 +229,6 @@ func _swing(event: Dictionary) -> void:
 func _weapon_markers(who: int, move: String) -> Array:
 	# Shihou's poke streaks as a thrust does, though his own poses draw it.
 	return _points[who] if Thrust.THRUSTS.has(move) or move == "Stone Poke" else _blades[who]
-
-
-func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
-	Parts.land(effects, _falling, _slam, i, fighter, rules)
 
 
 ## Once for each drawn frame, after the bodies are posed. waiting is true while

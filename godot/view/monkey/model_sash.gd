@@ -36,13 +36,17 @@ static func lay(skeleton: Skeleton3D, floor_y: float) -> void:
 		if near > 0.0:
 			var drop: float = clampf((low - at.origin.y) / length, -1.0, 1.0)
 			var flat: Vector3 = ahead * sqrt(1.0 - drop * drop) + Vector3(0.0, drop, 0.0)
-			var next: Vector3 = (way * (1.0 - near) + flat * near).normalized()
+			# Turned part way, not blended: opposite directions would blend to nothing.
+			var next: Vector3 = Quaternion.IDENTITY.slerp(Quaternion(way, flat), near) * way
 			turned = Basis(Quaternion(way, next)) * turned
 			way = next
 		# Still under the floor: up to it, the way it already points.
 		var least: float = clampf((low - at.origin.y) / length, -1.0, 1.0)
 		if way.y < least:
 			var along: Vector3 = (Vector3(way.x, 0.0, way.z) + ahead * 0.05).normalized()
+			# Hanging straight down from a man flat on his back: any level way.
+			if along == Vector3.ZERO:
+				along = Vector3.FORWARD
 			var above_floor: Vector3 = (along * sqrt(1.0 - least * least) + Vector3.UP * least).normalized()
 			turned = Basis(Quaternion(way, above_floor)) * turned
 			way = above_floor

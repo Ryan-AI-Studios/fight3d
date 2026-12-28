@@ -17,6 +17,7 @@ const ComputerMatch := preload("res://modes/computer_match.gd")
 func run(t: Check) -> void:
 	_keyboard(t)
 	_controller(t)
+	_unspent(t)
 	_computer(t)
 	_walking(t)
 	_against(t)
@@ -81,6 +82,34 @@ func _controller(t: Check) -> void:
 		t.equal(result, [1, 0], "controller, %s: the stroke, and no sidestep" % case[0])
 
 
+# Offered the stroke, nothing of Energy starts or is paid for, by any way in.
+func _unspent(t: Check) -> void:
+	for case: Array in [["Energy", InputWord.ENERGY], ["the Ultimate", InputWord.ULTIMATE]]:
+		var kit := _offer()
+		var full: int = _fill(kit)
+		kit.run(2, 0, case[1])
+		kit.run(2)
+		var me: Dictionary = kit.state.fighters[0]
+		t.ok(me.attack == "" and int(me.energy) == full, "%s: not started, not paid: %s %d" % [
+				case[0], me.attack, me.energy])
+	# No string leads into an Energy move yet, so one is made to.
+	var kit := _offer()
+	var moves: Dictionary = kit.rules.fighters[kit.state.fighters[0].who].moves
+	moves["Straight Cut"].follow = ["Loose Wind"]
+	_fill(kit)
+	kit.run(2, 0, InputWord.VERTICAL)
+	kit.run(2)
+	kit.run(2, 0, InputWord.ENERGY)
+	var me: Dictionary = kit.state.fighters[0]
+	t.equal([me.attack, me.queued], ["Straight Cut", ""], "nor kept as the next of a string")
+
+
+func _fill(kit: Kit) -> int:
+	var full: int = int(kit.rules.combat.energy_segment) * int(kit.rules.combat.energy_segments)
+	kit.state.fighters[0].energy = full
+	return full
+
+
 func _computer(t: Check) -> void:
 	var taken: Dictionary = {}
 	var soonest: int = 1000
@@ -94,6 +123,9 @@ func _computer(t: Check) -> void:
 			# The killing blow is placed, then the computer walks in from any distance.
 			var far: int = kit.state.fighters[1].x
 			kit.state.fighters[1].x = int(kit.state.fighters[0].x) + 14000
+			# A full bar tempts it: a beam or a shot would pass through, and cost.
+			var full: int = int(kit.rules.combat.energy_segment) * int(kit.rules.combat.energy_segments)
+			kit.state.fighters[1].energy = full
 			kit.kill(1, "Straight Cut")
 			kit.state.fighters[1].x = far
 			computer.reset()
@@ -101,9 +133,6 @@ func _computer(t: Check) -> void:
 			while kit.state.phase == Rounds.FINISH and (kit.state.fighters[1].attack != ""
 					or int(kit.state.freeze) > 0):
 				kit.tick(1, computer.word(kit.state))
-			# A full bar tempts it: a beam or a shot would pass through, and cost.
-			var full: int = int(kit.rules.combat.energy_segment) * int(kit.rules.combat.energy_segments)
-			kit.state.fighters[1].energy = full
 			var said: int = 0
 			var ticks: int = 0
 			while kit.state.phase == Rounds.FINISH and int(kit.state.scene_left) == 0 and ticks < 400:

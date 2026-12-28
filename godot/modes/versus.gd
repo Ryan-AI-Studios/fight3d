@@ -58,6 +58,7 @@ func _ready() -> void:
 	effects = MatchEffects.new()
 	add_child(effects)
 	effects.build(view)
+	view.final.effects = effects.effects
 	effects.warm_up()
 	sounds = MatchSounds.new()
 	add_child(sounds)
@@ -114,6 +115,11 @@ func _physics_process(_delta: float) -> void:
 		hub_node.hub.sample() # what is pressed and let go while waiting is dropped
 
 
+# How far the picture is from the older state to the newest.
+func _blend() -> float:
+	return Engine.get_physics_interpolation_fraction()
+
+
 # The match waits behind the controls screen, for a lost controller, and for a
 # moment after its player is back.
 func _is_waiting() -> bool:
@@ -156,8 +162,7 @@ func _process(delta: float) -> void:
 	if view == null:
 		return
 	# While waiting no newer state is coming, so the latest one is held.
-	view.draw_between(_older, session.state,
-			1.0 if _is_waiting() else Engine.get_physics_interpolation_fraction())
+	view.draw_between(_older, session.state, 1.0 if _is_waiting() else _blend())
 	effects.frame(delta, _is_waiting(), session.state, session.rules)
 	sounds.frame(_is_waiting(), get_viewport().get_camera_3d())
 	var hub_router: Object = hub_node.hub.router
