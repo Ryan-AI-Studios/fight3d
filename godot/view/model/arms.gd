@@ -9,8 +9,9 @@ const Reach := preload("res://view/model/reach.gd")
 const SHRUG: float = 0.6
 ## The furthest the second hand turns round the hilt from the modelled grip.
 const ROUND: float = 1.3
-## The closest the second hand slides toward the first to stay on the hilt.
-const NEAREST: float = 0.085
+## The furthest the chest turns, and the hilt moves, to meet the second hand.
+const CHEST: float = 0.7
+const HILT_MOVE: float = 0.22
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 		"IndexProximal", "IndexIntermediate", "IndexDistal", "MiddleProximal", "MiddleIntermediate",
 		"MiddleDistal", "RingProximal", "RingIntermediate", "RingDistal", "LittleProximal",
@@ -26,16 +27,58 @@ func _init(found: Rig, fingers: Dictionary) -> void:
 	curl = fingers
 
 
-## Puts the second hand on the hilt behind the first, which is at grip, the blade
-## pointing way. hand is its orientation in the modelled grip.
-func second(hand: Basis, grip: Vector3, way: Vector3, behind: float, trunk: Basis) -> void:
-	var back: float = behind
-	while true:
-		var palm: Vector3 = grip - way * back
-		var got: Vector3 = place(0, palm, _round_hilt(hand, way, palm), trunk)
-		if got.distance_to(palm) < 0.015 or back <= NEAREST:
-			return
-		back = maxf(back - 0.025, NEAREST)
+## How far apart the second hand and its place on the hilt were left by hold().
+var gap: float = 0.0
+## Which way hold() left the sword pointing.
+var aimed: Vector3 = Vector3.RIGHT
+
+
+## Puts both hands on the hilt: the main one at palm, the second at the hilt's
+## end. The chest turns to bring the second shoulder in, and when may_move the
+## hilt comes toward it too, turning so that the point stays where it was. Returns
+## where the main hand got to.
+func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float, trunk: Basis,
+		may_move: bool, length: float) -> Vector3:
+	var tip: Vector3 = palm + way * length
+	var target: Vector3 = palm
+	var yaw: float = 0.0
+	var best: Array = []
+	for attempt: int in 9:
+		var chest: Basis = Basis(Vector3.UP, yaw) * trunk
+		rig.turn("UpperChest", chest)
+		var got: Vector3 = place(1, target, main, chest)
+		var aim: Vector3 = way
+		var on: Basis = main
+		var under: Basis = other
+		if may_move:
+			aim = (tip - got).normalized()
+			var turned := Basis(Quaternion(way, aim))
+			on = turned * main
+			under = turned * other
+			got = place(1, target, on, chest)
+		var wanted: Vector3 = got - aim * behind
+		var short: Vector3 = place(0, wanted, _round_hilt(under, aim, wanted), chest) - wanted
+		var strayed: float = 0.0 if may_move else got.distance_to(palm)
+		var score: float = short.length() + maxf(strayed - 0.01, 0.0) * 4.0
+		if best.is_empty() or score < best[0]:
+			best = [score, yaw, target, aim, on, under]
+		if score < 0.012:
+			break
+		var middle: Vector3 = rig.at("UpperChest")
+		var now: Vector3 = rig.at("LeftUpperArm") - middle
+		var toward: Vector3 = wanted - middle
+		var turn: float = Vector2(now.x, -now.z).angle_to(Vector2(toward.x, -toward.z))
+		yaw = clampf(yaw + clampf(turn, -0.14, 0.14), -CHEST, CHEST)
+		if may_move and attempt > 0:
+			target = palm + (target + short * 0.8 - palm).limit_length(HILT_MOVE)
+	# Again as the best try had it.
+	var chest: Basis = Basis(Vector3.UP, best[1]) * trunk
+	rig.turn("UpperChest", chest)
+	aimed = best[3]
+	var got: Vector3 = place(1, best[2], best[4], chest)
+	var wanted: Vector3 = got - aimed * behind
+	gap = (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()
+	return got
 
 
 # The second hand may sit anywhere round the hilt: it takes the side that brings

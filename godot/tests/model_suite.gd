@@ -43,13 +43,9 @@ func run(t: Check) -> void:
 	model.apply(joints, 0.0)
 	var sword: Transform3D = joints.sword
 	t.ok((model.grip as Vector3).distance_to(sword.origin) < 0.03, "the main hand is on the sword")
-	t.ok((model.point as Vector3).is_equal_approx(sword.origin + sword.basis.x.normalized()
-			* float(joints.tip)), "the point is the stand-in's")
-	var way: Vector3 = ((model.point as Vector3) - (model.grip as Vector3)).normalized()
-	var other: Vector3 = rig.at("WeaponL")
-	t.ok(other.distance_to(Geometry3D.get_closest_point_to_segment(other,
-			(model.grip as Vector3) - way * Retarget.GRIP, (model.grip as Vector3) - way * 0.085)) < 0.08,
-			"the other hand is behind it on the hilt")
+	t.ok((model.point as Vector3).distance_to(sword.origin + sword.basis.x.normalized()
+			* float(joints.tip)) < 0.08, "the point is by the stand-in's")
+	t.ok(not model.off_hand.free and model.off_hand.gap < 0.02, "in guard the other hand holds the hilt")
 	for i: int in 2:
 		var side: String = "Left" if i == 0 else "Right"
 		var ankle: Vector3 = rig.at(side + "Foot")
@@ -58,14 +54,29 @@ func run(t: Check) -> void:
 		var line: Vector3 = (ankle + rig.at(side + "UpperLeg")) * 0.5
 		t.ok(rig.at(side + "LowerLeg").x > line.x, side + " knee bends forward")
 		t.ok((rig.at(side + "Foot").z < 0.0) == (i == 0), side + " is on the stand-in's " + side)
+	var loose_hands: int = 0
+	var hovering: int = 0
+	var time: float = 0.0
 	for name: String in strike.moves:
 		strike.begin(name, 16000)
 		for tick: int in int(strike.moves[name].total):
 			strike.k.hold(0, 0)
 			var fighter: Dictionary = strike.k.fighter(0)
 			stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
+			time += 1.0
+			model.state("attack", float(fighter.action_tick), strike.moves[name], time)
 			model.apply(stand.joints(), -100.0)
+			loose_hands += 1 if model.off_hand.free else 0
+			hovering += 1 if not model.off_hand.free and model.off_hand.gap > 0.02 else 0
 		t.ok(rig.at("Head").is_finite() and rig.at("RightHand").is_finite(), name + " gives a pose")
+	t.ok(loose_hands > 0 and hovering == 0, "the other hand is on the hilt or clearly free")
+	strike.k.reset()
+	for tick: int in 8:
+		time += 1.0
+		model.state("stagger", float(tick), {}, time)
+		stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
+		model.apply(stand.joints(), -100.0)
+	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
 	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()

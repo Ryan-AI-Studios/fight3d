@@ -105,7 +105,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].position = at
 			_models[i].rotation.y = yaw
 			_models[i].follow(_bodies[i].call("joints"), to, {} if to.attack == "" \
-					else _rules.fighters[i].moves[to.attack])
+					else _rules.fighters[i].moves[to.attack], float(newer.tick) + into)
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)

@@ -7,6 +7,8 @@ extends RefCounted
 const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
 const Arms := preload("res://view/model/arms.gd")
+const OffHand := preload("res://view/model/off_hand.gd")
+const Lying := preload("res://view/model/lying.gd")
 
 ## From the hand to the point, in every move.
 const LENGTH: float = 1.1
@@ -14,6 +16,8 @@ const LENGTH: float = 1.1
 const KNEE: float = 0.06
 ## The point and the body stay this far above the floor.
 const POINT_FLOOR: float = 0.04
+## States in which a fighter has only the main hand on the sword.
+const LOOSE: Array[String] = ["stagger", "launched", "fall", "lie", "roll"]
 ## A blade in a kick keeps this far from the leg's middle.
 const LEG_CLEAR: float = 0.11
 ## How thick the model is round these bones, for keeping it out of the floor.
@@ -25,7 +29,6 @@ const STAND_ANKLE: float = 0.031
 ## How far behind the main hand the second one grips.
 const GRIP: float = 0.135
 ## The stand-in's second hand sits this far behind its first.
-const STAND_GRIP: float = 0.09
 const MIRROR := Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0))
 
 var rig: Rig
@@ -38,6 +41,14 @@ var point: Vector3
 ## How far the point is from where the stand-in's reaches, in meters. A kick's
 ## sword is held where the arm can, and counts as none.
 var missing: float = 0.0
+var off_hand := OffHand.new()
+var _time: float = -1.0
+var _state: String = ""
+var _kicking: bool = false
+var _attacking: bool = false
+var _step: float = 1.0
+## How much of the lying pose was eased in, from 0 to 1.
+var lying: float = 0.0
 var edge: Vector3 = Vector3.DOWN
 var _height: float
 # What the hips are raised by, for the model's longer legs.
@@ -57,9 +68,22 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 	_lift = _sole - STAND_ANKLE + 0.94 * (model_leg - stand_height * 0.47 * 0.98)
 
 
+## Tells the next apply() what is being posed: the fighter's action and its ticks,
+## the attack made or {}, and the time in ticks, so that changes are eased.
+func state(action: String, action_time: float, move: Dictionary, time: float) -> void:
+	_state = action
+	_kicking = not move.is_empty() and move.kind == "kick"
+	_attacking = not move.is_empty()
+	_step = OffHand.LET_GO if _time < 0.0 or time < _time - 1.0 else clampf(time - _time, 0.0, OffHand.LET_GO)
+	_time = time
+	lying = Lying.amount(action, action_time)
+
+
 ## joints is what the stand-in's joints() gives; floor_at is the floor's height in
 ## its space. In a kick the sword hand does not have to follow.
-func apply(joints: Dictionary, floor_at: float, kicking: bool = false) -> void:
+func apply(joints: Dictionary, floor_at: float) -> void:
+	Lying.ease_in(joints, lying)
+	var kicking: bool = _kicking
 	var sword: Transform3D = joints.sword
 	var along: Vector3 = sword.basis.x.normalized()
 	var target: Vector3 = sword.origin + along * float(joints.tip)
@@ -172,16 +196,19 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	if kicking:
 		way = _clear_of_legs(grip, way)
 	grip = arms.place(1, palm, _hand(way), trunk)
+	var other: Basis = _weapon(way) * MIRROR * held.inverse() * MIRROR
+	grip = off_hand.pose(arms, joints, palm, way, _hand(way), other, GRIP, trunk, grip,
+			_kicking or LOOSE.has(_state), not _attacking, lying, floor_at, _step, LENGTH)
+	way = arms.aimed
 	point = grip + way * LENGTH
 	missing = 0.0 if kicking else point.distance_to(target)
-	var free: Vector3 = joints.off_hand
-	var loose: float = clampf(free.distance_to(sword.origin - along * STAND_GRIP) / 0.15, 0.0, 1.0)
-	if loose < 0.5:
-		arms.second(_weapon(way) * MIRROR * held.inverse() * MIRROR, grip, way, GRIP, trunk)
-	else:
-		arms.place(0, (grip - way * GRIP).lerp(free, loose), Basis.IDENTITY, trunk)
+	# The chest may have turned since the head was.
+	var head: Basis = (joints.head as Transform3D).basis.orthonormalized()
+	rig.turn("Neck", Basis(rig.turned("UpperChest").get_rotation_quaternion().slerp(
+			head.get_rotation_quaternion(), 0.5)))
+	rig.turn("Head", head)
 	arms.close("Right", 1.0)
-	arms.close("Left", 1.0 - 0.65 * loose)
+	arms.close("Left", 1.0 - 0.65 * off_hand.loose())
 
 
 static func _above_floor(hand: Vector3, way: Vector3, floor_at: float) -> Vector3:
@@ -231,4 +258,5 @@ func _turn_edge(along: Vector3, resting: Vector3, tip: Vector3) -> void:
 ## Forgets the last point, so that a new round turns no edge after it.
 func reset() -> void:
 	_last_tip = Vector3.INF
+	_time = -1.0
 	edge = Vector3.DOWN

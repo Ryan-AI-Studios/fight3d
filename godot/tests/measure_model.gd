@@ -5,6 +5,7 @@ extends SceneTree
 
 const Strike := preload("res://tests/strike_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
+const Lying := preload("res://view/model/lying.gd")
 
 ## States that need no move, and how many ticks of each are posed.
 const STATES: Array = [["guard", 12], ["duck", 12], ["blockstun", 12], ["takeoff", 4],
@@ -16,6 +17,8 @@ var _view: MatchView
 var _strike := Strike.new()
 var _rows: Dictionary = {}
 var _low: Dictionary = {}
+## Per row: ticks with the second hand free, and all ticks.
+var _free: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -45,15 +48,17 @@ func _run() -> void:
 		for tick: int in int(state[1]):
 			var newer: Dictionary = _strike.k.state.duplicate(true)
 			newer.fighters[0].action = state[0]
+			newer.tick += tick
 			newer.fighters[0].action_tick = tick + 1
 			_view.draw_between(newer, newer, 1.0)
 			_measure(state[0], false)
 	print("centimeters. short: the point from where it should reach, on live ticks and at worst."
 			+ " floor: bone below it. joint: knee or elbow folded backward, degrees")
-	print("%-18s %7s %7s %7s %7s %7s %7s" % ["", "short", "worst", "hand2", "sole", "floor", "joint"])
+	print(("%-18s %7s %7s %7s %7s %7s %7s" % ["", "short", "worst", "hand2", "sole", "floor", "joint"]) + "   free")
 	for name: String in _rows:
 		var w: Array = _rows[name]
-		print("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f" % [name, w[0], w[1], w[2], w[3], w[4], w[5]])
+		print("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %6d%%" % [name, w[0], w[1], w[2], w[3], w[4], w[5],
+				int(_free[name][0]) * 100 / int(_free[name][1])])
 	print("bones under the floor: ", _low)
 	quit()
 
@@ -65,14 +70,13 @@ func _measure(name: String, live: bool) -> void:
 	var found: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	found[1] = float(model.retarget.missing) * 100.0
 	found[0] = found[1] if live else 0.0
-	# The second hand off the hilt, in moves where the stand-in holds it with two.
-	var grip: Vector3 = model.retarget.grip
-	var way: Vector3 = ((model.retarget.point as Vector3) - grip).normalized()
-	var sword: Transform3D = joints.sword
-	if (joints.off_hand as Vector3).distance_to(sword.origin - sword.basis.x * 0.09) < 0.03:
-		var left: Vector3 = rig.at("WeaponL")
-		found[2] = left.distance_to(Geometry3D.get_closest_point_to_segment(left, grip - way * 0.135,
-				grip - way * 0.085)) * 100.0
+	# While it holds, how far the second hand is off the end of the hilt.
+	if not model.retarget.off_hand.free:
+		found[2] = float(model.retarget.off_hand.gap) * 100.0
+	Lying.ease_in(joints, model.retarget.lying)
+	var share: Array = _free.get_or_add(name, [0, 0])
+	share[0] += 1 if model.retarget.off_hand.free else 0
+	share[1] += 1
 	for i: int in 2:
 		var side: String = "Left" if i == 0 else "Right"
 		var foot: Basis = (joints.feet[i] as Basis).orthonormalized()
