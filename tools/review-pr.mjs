@@ -45,9 +45,20 @@ export function reviewable(path) {
   if (/(?:^|\/)\.env|secret|credential|\.(?:pem|key|pfx|p12)$/i.test(path)) {
     throw Error('Refusing to review a potentially sensitive file: ' + path);
   }
-  return /^(?:godot|tools|\.github\/workflows)\/[\w ./-]+\.(?:gd|uid|mjs|json|md|tscn|godot|yml)$/.test(path) ||
-    /^(?:README\.md|\.gitignore|\.gitattributes)$/.test(path);
+  return /^(?:godot|tools|\.github\/workflows)\/[\w ./-]+\.(?:gd|gdshader|gdshaderinc|uid|mjs|json|md|tscn|godot|yml)$/.test(path) ||
+    /^(?:README\.md|\.gitignore|\.gitattributes|[\w -]+\.cmd)$/.test(path) ||
+    /^(?:godot|tools|\.github\/workflows)\/[\w ./-]+\.cmd$/.test(path);
 }
+
+// A new Godot ID file that holds only its ID needs no reader. A deleted or
+// changed one can break references, so it is sent like other text.
+export const onlyAnId = (path, diff) => {
+  if (!path.endsWith('.uid')) return false;
+  const lines = diff.split('\n');
+  const added = lines.filter(line => /^\+(?!\+\+ )/.test(line));
+  return added.length > 0 && !lines.some(line => /^-(?!-- )/.test(line)) &&
+    added.every(line => /^\+uid:\/\/[a-z0-9]+\r?$/.test(line));
+};
 
 export function checkDiff(diff) {
   if (SECRET.test(diff)) throw Error('Refusing to send: the diff looks like it holds a token or private key.');
@@ -108,14 +119,16 @@ function publishedDiffs(execute, folder, pr) {
   if (!changed.length) throw Error('The pull request changes no files.');
   const skipped = [];
   const diffs = [];
+  const byRule = [];
   for (const path of changed) {
     if (!reviewable(path)) { skipped.push(path); continue; }
     const diff = inRepo(['diff', '--unified=4', ...range, '--', `:(literal)${path}`]);
     checkDiff(diff);
     if (/^Binary files .* differ$|^GIT binary patch$/m.test(diff)) skipped.push(path);
+    else if (onlyAnId(path, diff)) byRule.push(path);
     else diffs.push({ path, diff });
   }
-  return { base, changed, diffs, skipped };
+  return { base, changed, diffs, skipped, byRule };
 }
 
 export function main(argv, { execute = run, out = fileURLToPath(new URL('../.local/reviews/', import.meta.url)),
@@ -129,10 +142,12 @@ export function main(argv, { execute = run, out = fileURLToPath(new URL('../.loc
       'url,headRefOid,baseRefOid,isCrossRepository,headRepository,headRepositoryOwner']);
     validateMetadata(repo, pr, number);
     // Every file is checked for credentials before any reviewer is contacted.
-    const { base, changed, diffs, skipped } = publishedDiffs(execute, folder, pr);
-    const room = MAX_PROMPT - cost(prompt(number, pr.headRefOid, { paths: [], diff: '' }, 99, 99, changed));
+    const { base, changed, diffs, skipped, byRule } = publishedDiffs(execute, folder, pr);
+    const named = changed.filter(path => !byRule.includes(path));
+    const rule = byRule.length ? `Covered by rule, not sent (Godot ID files): ${byRule.join(', ')}` : '';
+    const room = MAX_PROMPT - cost(prompt(number, pr.headRefOid, { paths: [], diff: '' }, 99, 99, named));
     if (room < MIN_ROOM) {
-      throw Error(`The names of ${changed.length} changed files leave no room for a diff in one prompt. ` +
+      throw Error(`The names of ${named.length} changed files leave no room for a diff in one prompt. ` +
         'Split the pull request.');
     }
     const { parts, tooLarge } = splitDiffs(diffs, room);
@@ -141,8 +156,10 @@ export function main(argv, { execute = run, out = fileURLToPath(new URL('../.loc
     say(`PR #${number}: head ${pr.headRefOid}, merge base ${base}`);
     say(`${changed.length} changed files, ${parts.length} prompts`);
     parts.forEach((part, i) => say(`Part ${i + 1}: ${part.paths.join(', ')}`));
+    if (rule) say(rule);
     if (dryRun) {
-      say(missing.length ? 'Would not review: ' + missing.join(', ') : 'Every changed file would be sent.');
+      say(missing.length ? 'Would not review: ' + missing.join(', ')
+        : `Every changed file would be ${byRule.length ? 'sent or is covered by rule' : 'sent'}.`);
       return { parts, missing };
     }
 
@@ -153,7 +170,7 @@ export function main(argv, { execute = run, out = fileURLToPath(new URL('../.loc
     const sections = [];
     let answered = 0;
     for (const [i, part] of parts.entries()) {
-      const reply = ask(prompt(number, pr.headRefOid, part, i + 1, parts.length, changed));
+      const reply = ask(prompt(number, pr.headRefOid, part, i + 1, parts.length, named));
       if (reply) answered++;
       else missing.push(...part.paths.map(path => path + ' (no reviewer available)'));
       const section = `## Part ${i + 1} of ${parts.length}: ${part.paths.join(', ')}\n\n` +
@@ -161,7 +178,8 @@ export function main(argv, { execute = run, out = fileURLToPath(new URL('../.loc
       say('\n' + section);
       sections.push(section);
     }
-    const coverage = missing.length ? 'PARTIAL. Not reviewed: ' + missing.join(', ') : 'every changed file';
+    const coverage = (missing.length ? 'PARTIAL. Not reviewed: ' + missing.join(', ') : 'every changed file') +
+      (rule ? `. ${rule}` : '');
     say('\nCoverage: ' + coverage);
     mkdirSync(out, { recursive: true });
     const file = join(out, `pr-${number}-${pr.headRefOid.slice(0, 8)}-${Date.now()}.md`);
