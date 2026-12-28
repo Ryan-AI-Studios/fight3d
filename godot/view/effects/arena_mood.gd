@@ -10,6 +10,8 @@ const SKY := preload("res://view/effects/shaders/sky.gdshader")
 const FLOOR := preload("res://view/effects/shaders/floor.gdshader")
 ## Lit surfaces stay below this; only effect colors pass it.
 const GLOW_THRESHOLD: float = 1.15
+## Marker stones round the rim.
+const MARKS: int = 16
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -67,12 +69,24 @@ func build(radius: float = 9.0) -> void:
 	stone.set_shader_parameter("radius", radius)
 	_add(disc, stone, Vector3(0.0, -0.15, 0.0))
 	var rim := TorusMesh.new()
-	rim.inner_radius = radius - 0.06
-	rim.outer_radius = radius + 0.18
+	# The inner edge is the wall: nobody's body passes it.
+	rim.inner_radius = radius
+	rim.outer_radius = radius + 0.22
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.16, 0.15, 0.15)
 	dark.roughness = 1.0
 	_add(rim, dark, Vector3(0.0, 0.04, 0.0))
+	# Low stones outside the wall give the eye something to judge turning by.
+	var stone_block := BoxMesh.new()
+	stone_block.size = Vector3(0.22, 0.5, 0.5)
+	for i: int in MARKS:
+		var angle: float = TAU * float(i) / float(MARKS)
+		var mark := MeshInstance3D.new()
+		mark.mesh = stone_block
+		mark.material_override = dark
+		mark.position = Vector3(cos(angle), 0.0, sin(angle)) * (radius + 0.36) + Vector3.UP * 0.25
+		mark.rotation.y = -angle
+		add_child(mark)
 	set_quality(Look.Quality.HIGH)
 
 

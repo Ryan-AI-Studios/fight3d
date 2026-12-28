@@ -50,14 +50,18 @@ export function reviewable(path) {
     /^(?:godot|tools|\.github\/workflows)\/[\w ./-]+\.cmd$/.test(path);
 }
 
-// A new Godot ID file that holds only its ID needs no reader. A deleted or
-// changed one can break references, so it is sent like other text.
+// A new Godot ID file that holds one ID and nothing else needs no reader. A
+// deleted or changed one can break references, so it is sent like other text.
 export const onlyAnId = (path, diff) => {
   if (!path.endsWith('.uid')) return false;
-  const lines = diff.split('\n');
-  const added = lines.filter(line => /^\+(?!\+\+ )/.test(line));
-  return added.length > 0 && !lines.some(line => /^-(?!-- )/.test(line)) &&
-    added.every(line => /^\+uid:\/\/[a-z0-9]+\r?$/.test(line));
+  const lines = diff.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+  const hunk = lines.indexOf('@@ -0,0 +1 @@');
+  if (hunk < 1) return false;
+  const header = lines.slice(0, hunk);
+  if (!header.some(line => line.startsWith('new file mode ')) || !header.includes('--- /dev/null')) return false;
+  const [id, ...rest] = lines.slice(hunk + 1);
+  return /^\+uid:\/\/[a-z0-9]+$/.test(id ?? '') &&
+    (rest.length === 0 || (rest.length === 1 && rest[0].startsWith('\\ ')));
 };
 
 export function checkDiff(diff) {

@@ -68,6 +68,35 @@ func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, li
 	_sample()
 
 
+## Adds where the weapon was before the swing was reported, newest first, each as
+## [seconds before now, inner, outer].
+func seed_past(past: Array) -> void:
+	if not active:
+		return
+	for entry: Array in past:
+		if _count >= KEPT:
+			break
+		_times[_count] = -float(entry[0])
+		_inner[_count] = entry[1]
+		_outer[_count] = entry[2]
+		_count += 1
+
+
+## No more samples: what is there fades away.
+func finish() -> void:
+	_live = minf(_live, _age)
+
+
+## In a hit's freeze the ribbon stands still. One just begun takes the pose the
+## hit froze, so that there is something to show.
+func hold() -> void:
+	if not active or _age > 0.0 or _blade_gone():
+		return
+	_age = 0.001
+	_sample()
+	_draw(0.0, false)
+
+
 ## A weapon that was freed or taken out of the scene has nothing left to follow.
 func _blade_gone() -> bool:
 	return _on_blade and not (is_instance_valid(_inner_from) and is_instance_valid(_outer_from)
@@ -88,6 +117,11 @@ func calm(power: float) -> void:
 	var now: Variant = _material.get_shader_parameter("power")
 	if active and now != null:
 		_material.set_shader_parameter("power", minf(now, power))
+
+
+## True until it is first advanced.
+func fresh() -> bool:
+	return _age == 0.0
 
 
 func stop() -> void:
@@ -140,6 +174,11 @@ func advance(delta: float) -> void:
 	if after >= FADE:
 		stop()
 		return
+	_draw(after, crossed)
+
+
+## The ribbon from what is remembered; after is how long past the live time.
+func _draw(after: float, crossed: bool) -> void:
 	if _count < 2:
 		return
 	# Newest first. After the live ticks the old end keeps catching up.

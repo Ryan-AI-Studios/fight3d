@@ -47,7 +47,7 @@ void vertex() {
 	vec2 centre = mix((head + tail) * 0.5, head, motes);
 	vec2 offset = centre + u * VERTEX.x * len + vec2(-u.y, u.x) * VERTEX.y * wide * mix(2.0, 3.0, motes);
 	float pick = hash(CUSTOM0.x * 91.7 + CUSTOM0.w * 43.1);
-	fade_v = (CUSTOM0.z < fraction && pick < share && age < 1.0) ? 1.0 - smoothstep(0.6, 1.0, t) : 0.0;
+	fade_v = (CUSTOM0.z < fraction && pick < share && age >= lag * 0.12 && age < 1.0) ? 1.0 - smoothstep(0.6, 1.0, t) : 0.0;
 	if (fade_v <= 0.0) {
 		offset = vec2(0.0);
 	}
@@ -66,7 +66,8 @@ void fragment() {
 	float body = 1.0 - smoothstep(1.0 - max(fwidth(d), 0.001) * 1.5, 1.0, d);
 	float core = 1.0 - smoothstep(0.25, 0.6, mix(abs(p.y) * 1.4 + abs(p.x) * 0.3, round_dot * 1.4, motes));
 	vec3 c = mix(color.rgb * (1.2 + power), vec3(1.0) * (1.2 + 1.0 * power), core * hot_v * step(0.01, power));
-	float alpha = body * fade_v * open_mask(VERTEX, VIEW_MATRIX);
+	// The color is scaled by the same amount as what it covers.
+	float alpha = body * fade_v * open_mask(VERTEX, VIEW_MATRIX) * 0.85;
 	ALBEDO = c * alpha;
-	ALPHA = alpha * 0.85;
+	ALPHA = alpha;
 }
