@@ -10,9 +10,10 @@ const VOICES: int = 8
 const PITCH: float = 0.04
 ## Left to right across the screen: how far a sound leans to its side.
 const LEAN: float = 0.5
-## A 2D voice in the middle reaches each speaker this far under its file, as
-## measured, so this gives it back.
-const GAIN: float = 5.6
+## A 2D voice in the middle reaches each speaker 5.6 decibels under its file, as
+## measured. This gives back all but 2 of them, so that no sound alone, at the
+## screen's edge where it is about 1 higher, reaches the limiter's ceiling.
+const GAIN: float = 3.6
 ## The sound that must stand out. Rather than being louder, everything else is
 ## this many decibels quieter while it starts, then comes back.
 const OVER_ALL: String = "deflect"
