@@ -22,6 +22,10 @@ const JUMP: float = 0.5
 const KEPT: float = 0.9
 const GRAVITY := Vector3(0.0, -9.8, 0.0)
 const FLOOR: float = 0.03
+## The hips point at least this far up on a body that is on its feet.
+const UPRIGHT: float = 0.5
+## What a trouser leg keeps of its stiffness then.
+const LIMP: float = 0.05
 ## A trouser's third bone turns with the shin up to this far.
 const KNEE_FOLLOW: float = 1.396
 ## Kind, bones, stiffness, radius, length past the last bone, what it stays out of,
@@ -66,6 +70,8 @@ class Chain:
 var skeleton: Skeleton3D
 var chains: Array[Chain] = []
 var _owed: float = 0.0
+## How far up the hips point, from 1 upright to -1 upside down.
+var _up: float = 1.0
 var _placed: bool = false
 var _root: Vector3
 var _capsules: Dictionary = {}
@@ -151,6 +157,9 @@ func update(delta: float, floor_y: float) -> void:
 			chain.points[k] += travel * chain.carried
 			chain.past[k] += travel * chain.carried
 	_owed = minf(_owed + delta, LONGEST)
+	var hips: int = maxi(skeleton.find_bone("Hips"), 0)
+	_up = (to_world.basis * skeleton.get_bone_global_pose(hips).basis
+			* skeleton.get_bone_global_rest(hips).basis.inverse() * Vector3.UP).normalized().y
 	_capsules.clear()
 	for limb: String in LIMBS:
 		var a: int = skeleton.find_bone(LIMBS[limb][0])
@@ -204,7 +213,8 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 				+ GRAVITY * (HEAVY if chain.side > 0 else 1.0) * STEP * STEP
 		chain.past[k + 1] = now
 		var way: Vector3 = (folded if k >= 2 else basis) * chain.seg[k] * scale
-		next = next.lerp(from + way, chain.stiffness)
+		# Off its feet a trouser leg keeps little of its shape and falls with its weight.
+		next = next.lerp(from + way, chain.stiffness * (1.0 if _up >= UPRIGHT or chain.knee < 0 else LIMP))
 		var length: float = way.length()
 		next = from + (next - from).normalized() * length
 		if chain.side != 0 and chain.knee >= 0:

@@ -1,6 +1,7 @@
 # How far a finished model's drawn blade or foot is from the flash of each hit,
 # every move played from its first tick. Needs the private art:
 # godot --headless --path godot --script res://tests/measure_contact_model.gd
+# Not part of verify.
 extends SceneTree
 
 const Measure := preload("res://tests/contact_measure.gd")

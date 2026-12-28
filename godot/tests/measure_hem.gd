@@ -1,6 +1,7 @@
 # How often the trousers' front hem flies above the knee, and the back hem lies
 # on the floor, over the run, dash, jump and every move. Needs the private art:
 # godot --headless --path godot --script res://tests/measure_hem.gd
+# Not part of verify.
 extends SceneTree
 
 const Kit := preload("res://tests/sim_kit.gd")

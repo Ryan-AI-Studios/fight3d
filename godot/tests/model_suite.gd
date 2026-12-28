@@ -1,5 +1,6 @@
 # A finished model follows its stand-in, and a fighter without art keeps the
-# stand-in. The skeleton here is made up: no art is needed.
+# stand-in. The skeleton here is made up: no art is needed. The real models in a
+# match are not checked by verify: run the measure_*.gd scripts with the art.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -252,6 +253,12 @@ func _hair(t: Check, skeleton: Skeleton3D) -> void:
 		over += 1 if frame > 10 and front.points[-1].y > knee.y else 0
 	t.equal(over, 0, "the front hem never flies above the knee")
 	skeleton.position = Vector3.ZERO
+	skeleton.reset_bone_poses()
+	# Thrown head over heels.
+	skeleton.set_bone_pose_rotation(skeleton.find_bone("Hips"), Quaternion(Vector3.RIGHT, PI))
+	for frame: int in 90:
+		cloth.update(1.0 / 60.0, -1.0)
+	t.ok(front.points[-1].y < front.points[0].y, "upside down, a trouser leg falls with its weight")
 	skeleton.reset_bone_poses()
 	skeleton.position.x = 20.0
 	cloth.update(1.0 / 60.0, 0.0)
