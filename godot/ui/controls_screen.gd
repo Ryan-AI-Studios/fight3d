@@ -64,7 +64,7 @@ func _listen() -> void:
 
 
 func handle(event: InputEvent) -> void:
-	model.handle(event)
+	model.handle(hub.pads.filter(event))
 	_update_style()
 
 
@@ -73,6 +73,7 @@ func tick() -> void:
 	var before: String = model.message
 	model.tick()
 	view.panel.show_lit(lights.update(hub, model.player, model.layout))
+	view.check.update(hub, model.player)
 	if model.message != before:
 		view.refresh()
 

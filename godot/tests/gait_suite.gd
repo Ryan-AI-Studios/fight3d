@@ -114,7 +114,7 @@ func _cadence(t: Check) -> void:
 		_start(row[2])
 		var walked: Dictionary = _walk(row[1], row[3], 30)
 		found[row[0]] = walked
-		print("Gait %s: %.2f steps a second at %.2f m/s, slide %.3f m, a foot down %.0f%%" % [row[0],
+		print("Gait %s: %.2f steps/s while moving %.2f m/s, slide %.3f m, a foot down %.0f%%" % [row[0],
 				walked.steps, walked.speed, walked.slide, walked.down * 100.0])
 		t.ok(walked.down >= GROUNDED, "%s: a foot is down %.0f%% of the time" % [row[0],
 				walked.down * 100.0])

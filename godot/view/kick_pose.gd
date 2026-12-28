@@ -99,7 +99,7 @@ static func _back_heel(ready: Dictionary) -> Array:
 	return [wound, struck, struck]
 
 
-# Knee to the chest, then straight out at the belly with the trunk upright.
+# A push: folded up high first, then driven into the belly, standing tall.
 static func _push_kick(ready: Dictionary) -> Array:
 	var wound: Dictionary = _make(ready, {"hip": 0.8, "lean": 0.08,
 			"feet": [Vector3(-0.02, 0.031, -0.1), Vector3(0.18, 0.72, 0.1)],

@@ -47,6 +47,15 @@ func peek(device: int) -> Dictionary:
 	return (_devices[device] as DeviceState).peek() if _devices.has(device) else {}
 
 
+# Where an axis of this device is now, and whether an input of it is held.
+func axis(device: int, index: int) -> float:
+	return (_devices[device] as DeviceState).axis(index) if _devices.has(device) else 0.0
+
+
+func is_down(device: int, id: String) -> bool:
+	return _devices.has(device) and (_devices[device] as DeviceState).is_down(id)
+
+
 # Call exactly once per tick. Returns device -> {input id: press tick}.
 func read_tick() -> Dictionary:
 	var frame: Dictionary = {}

@@ -3,11 +3,13 @@
 extends RefCounted
 
 const Actions := preload("res://input/actions.gd")
+const Pads := preload("res://input/pads.gd")
 const Profile := preload("res://input/profile.gd")
 const Router := preload("res://input/router.gd")
 const Sampler := preload("res://input/sampler.gd")
 const Store := preload("res://input/store.gd")
 
+var pads := Pads.new()
 var sampler := Sampler.new()
 var router := Router.new()
 var profiles: Array[Profile] = []
@@ -33,7 +35,7 @@ func handle(event: InputEvent) -> void:
 	if not sampler.focused:
 		return
 	sampler.feed(event)
-	if joining or router.lost.has(true):
+	if joining or router.lost.has(true) or router.can_reclaim(Sampler.device_of(event)):
 		router.try_join(event, profiles)
 
 
@@ -42,6 +44,7 @@ func set_focus(value: bool) -> void:
 
 
 func connection_changed(device: int, connected: bool) -> void:
+	pads.drop(device)
 	if not connected:
 		sampler.drop(device)
 		router.disconnect_device(device)
