@@ -42,7 +42,7 @@ func build(height: float, color: Color) -> void:
 	# Narrow legs apart and a wide chest, unlike the swordsman's.
 	var paint: Material = Shapes.material(color)
 	var limb: Material = Shapes.material(color.darkened(0.35))
-	var jade: Material = Shapes.material(Color(0.2, 0.85, 0.6), 0.5)
+	var jade: Material = Shapes.material(Color(0.2, 0.85, 0.6), 0.2)
 	Shapes.box(_spine, Vector3(height * 0.15, height * 0.09, height * 0.3), paint,
 			Vector3(0.0, _trunk * 0.82, 0.0))
 	# Round ears and a muzzle.
