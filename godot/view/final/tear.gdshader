@@ -55,6 +55,11 @@ float line(float y, float torn) {
 	return mix(0.53, 0.47, y) + ragged * torn;
 }
 
+// How far into the picture its torn upper or lower edge reaches, at x.
+float ragged(float x, float seed) {
+	return noise(vec2(x * 17.0, seed)) * 0.014 + noise(vec2(x * 80.0, seed + 2.0)) * 0.005;
+}
+
 // The white fibre a torn edge shows, as wide as it is at this height.
 float fibre(vec2 at, float seed) {
 	float wide = 0.0015 + 0.009 * pow(noise(vec2(at.y * 13.0, seed)), 2.0);
@@ -82,19 +87,27 @@ void fragment() {
 	if (open > 0.0) {
 		float torn = clamp(open * 8.0, 0.0, 1.0);
 		// The left half slides down; the right, which lies over it, up and aside.
-		vec2 low = uv - vec2(-0.014, 0.055) * open;
-		vec2 high = uv - vec2(0.05, -0.04) * open;
-		float in_low = line(low.y, torn) - low.x;
-		float in_high = high.x - line(high.y, torn);
+		// Most of the gap is the edges drawing back over a picture that stays
+		// put: carried along with them, it would change brighter and darker at
+		// once all over, which counts as flashing.
+		vec2 low = uv - vec2(-0.003, 0.036) * open;
+		vec2 high = uv - vec2(0.012, -0.028) * open;
+		float back = 0.025 * open;
+		float in_low = line(low.y, torn) - low.x - back;
+		float in_high = high.x - line(high.y, torn) - back;
 		// The upper half's edge, seen a little lower: where its shadow falls.
 		vec2 cast_from = high - vec2(-0.008, 0.016);
-		float shadow = smoothstep(-0.022, 0.006, cast_from.x - line(cast_from.y, torn)) * 0.6 * torn;
+		float shadow = smoothstep(-0.022, 0.006, cast_from.x - line(cast_from.y, torn) - back) * 0.6 * torn;
 		vec3 shade = ink;
 		bool gap = false;
 		if (in_high >= 0.0) {
 			shade = texture(screen, high).rgb;
-			if (high.x > 1.0 || high.y > 1.0 || high.y < 0.0) {
+			// Its lower end slid into view: torn as well, not ruled.
+			float foot = 1.0 - high.y - ragged(high.x, 29.0) * torn;
+			if (foot < 0.0) {
 				shade = ink;
+			} else if (foot < fibre(high.yx, 31.0) * 0.6 * torn) {
+				shade = paper * white * 0.7;
 			}
 			float edge = fibre(high, 3.0) * torn;
 			if (in_high < edge) {
@@ -103,8 +116,11 @@ void fragment() {
 		} else {
 			if (in_low >= 0.0) {
 				shade = texture(screen, low).rgb;
-				if (low.x < 0.0 || low.y < 0.0 || low.y > 1.0) {
+				float head = low.y - ragged(low.x, 37.0) * torn;
+				if (head < 0.0) {
 					shade = ink;
+				} else if (head < fibre(low.yx, 41.0) * 0.6 * torn) {
+					shade = paper * white * 0.7;
 				}
 				if (in_low < fibre(low, 17.0) * 0.55 * torn) {
 					shade = paper * white * (0.7 + 0.2 * noise(low * vec2(280.0, 300.0)));
