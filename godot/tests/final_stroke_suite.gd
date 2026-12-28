@@ -20,6 +20,7 @@ func run(t: Check) -> void:
 	_winner_moves(t)
 	_input(t)
 	_data(t)
+	_launcher(t)
 
 
 static func _offer(winner: int = 0, move: String = "Straight Cut") -> Kit:
@@ -228,3 +229,15 @@ func _data(t: Check) -> void:
 	for bad: String in ["0", "-5", "1.5", "\"long\""]:
 		var changed: String = text.replace('"final_scene_ticks": 300', '"final_scene_ticks": ' + bad)
 		t.ok(changed != text and MoveLoader.read_text(changed, "x", rules.combat).error != "", bad + " is refused")
+
+
+# A blow that would have launched leaves the loser on the ground.
+func _launcher(t: Check) -> void:
+	var kit := _offer(0, "Rising Moon")
+	for i: int in 40:
+		kit.tick()
+		var loser: Dictionary = kit.state.fighters[1]
+		if loser.y != 0 or loser.action != Reactions.DAZED:
+			break
+	t.equal([kit.state.fighters[1].y, kit.state.fighters[1].action], [0, Reactions.DAZED],
+			"a launcher leaves the loser standing")

@@ -43,6 +43,7 @@ func _scene(t: Check) -> void:
 			kit.run(int(kit.state.scene_left))
 		t.equal([kit.state.phase, kit.state.wins, kit.state.fighters[1].action],
 				[Rounds.CLOSING, [3, 2], Reactions.FALL], "then the match closes")
+		t.equal(kit.state.scene_by, [0, 0], "no scene is left marked")
 		t.equal([kit.kinds("final_end"), kit.kinds("round_end"), kit.kinds("final_fall")], [1, 1, 0],
 				"once")
 		kit.run(int(kit.rules.combat.round_close_ticks))

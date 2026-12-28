@@ -153,12 +153,16 @@ func _against(t: Check) -> void:
 			mine.append(0)
 		mine.append_array([InputWord.DOWN, InputWord.DOWN, 0, -1, -1, -1])
 		var scene: int = 0
+		var pressed: int = 0
 		for i: int in 900:
 			var word: int = 0
 			if winner == 0 and i < mine.size():
 				word = mine[i] if mine[i] >= 0 else InputWord.RIGHT | InputWord.ENERGY
 			game.input_source = func(player: int) -> int: return word if player == 0 else 0
-			game.step(game._words())
+			var words: Array = game._words()
+			if kit.state.fighters[1].action == "dazed":
+				pressed |= int(words[1])
+			game.step(words)
 			kit.state = game.session.state
 			scene += int(int(kit.state.scene_left) > 0)
 			if kit.state.phase == Rounds.OVER:
@@ -166,5 +170,17 @@ func _against(t: Check) -> void:
 		t.equal([kit.state.phase, kit.state.wins[winner], scene],
 				["over", 3, int(kit.rules.fighters[0].final_ticks)],
 				"winner %d: the whole scene, then over" % winner)
+		t.equal(pressed, 0, "beaten, the computer presses nothing")
+		# Nor on any dice: asked again of the same standing loser.
+		kit.setup(0)
+		kit.kill(0, "Straight Cut")
+		for level: String in ["easy", "normal", "hard"]:
+			var computer := Computer.new(kit.rules, level, 3, 1)
+			var said: int = 0
+			var beaten: Dictionary = kit.state.duplicate(true)
+			for i: int in 400:
+				said |= computer.word(beaten)
+				beaten.tick += 1
+			t.equal(said, 0, level + ": a beaten computer says nothing")
 		game.get_parent().remove_child(game)
 		game.queue_free()

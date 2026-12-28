@@ -174,7 +174,8 @@ func _leaving(t: Check) -> void:
 		game.hub_node.hub.router.lost[0] = false
 		game.controls.model.activate("menu")
 		await _tree().process_frame
-		t.ok(game.menu != null and game.menu.list.current() == "resume", "it still asks properly")
+		t.ok(game.menu != null and game.menu.get_script() == game.PauseMenu
+				and game.menu.list.current() == "resume", "it still asks properly")
 		game._on_chosen("resume", 0)
 		t.ok(front.running == game and game.menu == null, "and the answer is heard")
 		# A lost controller: its "Paused" is not hidden, and Start leads to the controls.
