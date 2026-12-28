@@ -4,10 +4,12 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Measure := preload("res://tests/contact_measure.gd")
+const Picture := preload("res://tests/contact_picture_suite.gd")
 const Loader := preload("res://data/loader.gd")
 const Match := preload("res://sim/match.gd")
 const Bodies := preload("res://view/bodies.gd")
 const Units := preload("res://view/units.gd")
+const Gait := preload("res://view/gait.gd")
 
 ## How far the weapon may be from the flash, in meters.
 const MEETS: float = 0.27
@@ -21,6 +23,9 @@ func run(t: Check) -> void:
 	var rules: Dictionary = Loader.load_rules(["shihou", "itsuki"]).rules
 	_floor(t, rules)
 	_meets(t, rules)
+	_speeds(t, rules)
+	_stands(t, rules)
+	_acts(t, rules)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
@@ -70,9 +75,11 @@ func _lowest(body: Node3D) -> float:
 
 
 func _meets(t: Check, rules: Dictionary) -> void:
+	var both: Array[String] = ["shihou", "shihou"]
 	for cross: bool in [true, false]:
-		var measure := Measure.new(rules)
-		measure.cross = cross
+		# Side cases too, against himself as against Itsuki.
+		var measure := Measure.new(rules if cross else Loader.load_rules(both).rules)
+		measure.cross = true
 		for entry: Array in measure.moves():
 			var own: bool = entry[0] == 0
 			# Itsuki on his own kind is contact_suite.gd's.
@@ -80,11 +87,13 @@ func _meets(t: Check, rules: Dictionary) -> void:
 				continue
 			var worst: float = 0.0
 			var highest: float = 0.0
-			var move: Dictionary = rules.fighters[entry[0]].moves[entry[1]]
+			var move: Dictionary = measure.rules.fighters[entry[0]].moves[entry[1]]
 			if int(move.energy) != 0 or int(move.ultimate) != 0:
 				continue
 			for case: Dictionary in measure.measure(entry[0], entry[1]):
 				# Itsuki's blows from beside are aimed as they are at Itsuki.
+				# Itsuki's blows from beside miss by as much against Itsuki, so
+				# they are his own poses' to mend.
 				if case.hit and (own or case.get("side", 0) == 0):
 					worst = maxf(worst, case.placed)
 					if move.height == "high" and case.target == "standing":
@@ -93,6 +102,52 @@ func _meets(t: Check, rules: Dictionary) -> void:
 			t.ok(worst <= MEETS, "%s on %s meets its flash (%.2f m)" % [entry[1], against, worst])
 			if highest > 0.0:
 				var target: int = 1 - int(entry[0]) if cross else int(entry[0])
-				var tall: float = float(rules.fighters[target].height) / Units.METER
+				var tall: float = float(measure.rules.fighters[target].height) / Units.METER
 				t.ok(highest <= tall, "%s is aimed no higher than their head" % entry[1])
 		measure.free_bodies()
+
+
+# The same most in one tick as contact_picture_suite.gd has for Itsuki.
+func _speeds(t: Check, rules: Dictionary) -> void:
+	var measure := Measure.new(rules)
+	for name: String in rules.fighters[0].moves:
+		var move: Dictionary = rules.fighters[0].moves[name]
+		for spot: Array in measure.corners(0, name):
+			var most: Dictionary = measure.speeds(0, name, spot[0], spot[1])
+			var where: String = "%s aimed at %d, %d" % [name, spot[0], spot[1]]
+			if move.kind == "kick":
+				t.ok(most.hips <= Picture.HIPS, "%s: the hips move %.2f m in a tick" % [where, most.hips])
+				t.ok(most.foot <= Picture.FOOT, "%s: the foot moves %.2f m in a tick" % [where, most.foot])
+			else:
+				t.ok(most.blade < Picture.BLADE, "%s: the staff turns %.0f degrees in a tick" % [where, most.blade])
+	measure.free_bodies()
+
+
+# The match hands every body the walk's stance, which is Itsuki's: he keeps his.
+func _stands(t: Check, rules: Dictionary) -> void:
+	var body: Node3D = Bodies.make("Shihou", 1.55, 0)
+	var fighter: Dictionary = Match.new_state(rules).fighters[0]
+	var walking: Dictionary = {"hip": Gait.STAND_HIP, "lean": Gait.STAND_LEAN, "feet": [
+			Vector3(Gait.REST[0].x, Gait.ANKLE, Gait.REST[0].y),
+			Vector3(Gait.REST[1].x, Gait.ANKLE, Gait.REST[1].y)]}
+	body.call("pose", fighter, rules, 0.0, 0.0, walking)
+	var hips: float = (body.get("_hips") as Node3D).position.y
+	var feet: Array = body.call("joints").ankles
+	t.ok(hips < 0.65, "low in a match too (hips %.2f m)" % hips)
+	t.ok((feet[0] as Vector3).distance_to(feet[1]) > 0.6, "and wide")
+	body.free()
+
+
+# A throw, being held and a Deflect are not drawn as his guard.
+func _acts(t: Check, rules: Dictionary) -> void:
+	var body: Node3D = Bodies.make("Shihou", 1.55, 0)
+	var fighter: Dictionary = Match.new_state(rules).fighters[0]
+	body.call("pose", fighter, rules, 10.0, 0.0, {})
+	var guard: Transform3D = body.call("joints").staff
+	for action: String in ["throw", "holding", "toss", "held", "broke", "deflect"]:
+		fighter.action = action
+		body.call("pose", fighter, rules, 10.0, 0.0, {})
+		var staff: Transform3D = body.call("joints").staff
+		t.ok(staff.origin.distance_to(guard.origin) > 0.2
+				or staff.basis.x.angle_to(guard.basis.x) > 0.5, action + " is its own pose")
+	body.free()

@@ -2,6 +2,7 @@
 # arm, with a tail and a staff that both hands slide along.
 extends "res://view/stand_in.gd"
 
+const Gait := preload("res://view/gait.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 const Tail := preload("res://view/monkey/tail.gd")
@@ -71,6 +72,30 @@ func build(height: float, color: Color) -> void:
 				Vector3.ZERO))
 	_striker_root = Shapes.joint(self, Vector3.ZERO)
 	_striker = Shapes.joint(_striker_root, Vector3.ZERO)
+
+
+# The walk is drawn about Itsuki's stance, so each foot, the hips and the lean
+# are moved by how his guard differs from it.
+func _stance(walking: Dictionary) -> Dictionary:
+	var out: Dictionary = walking.duplicate()
+	if out.has("entry"):
+		out.entry = _crouched(out.entry)
+	return _crouched(out) if out.has("feet") else out
+
+
+func _crouched(legs: Dictionary) -> Dictionary:
+	var guard: Dictionary = MonkeyPose.guard(0.0)
+	var scale: float = _height / MonkeyPose.TALL
+	var out: Dictionary = legs.duplicate()
+	var feet: Array[Vector3] = []
+	for i: int in 2:
+		var rest := Vector3(Gait.REST[i].x, 0.031, Gait.REST[i].y)
+		feet.append((legs.feet[i] as Vector3) + (guard.feet[i] as Vector3) * scale - rest)
+		feet[i].y = (legs.feet[i] as Vector3).y
+	out.feet = feet
+	out.hip = float(legs.hip) + float(guard.hip) * scale - Gait.STAND_HIP
+	out.lean = float(legs.lean) + float(guard.lean) - Gait.STAND_LEAN
+	return out
 
 
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:

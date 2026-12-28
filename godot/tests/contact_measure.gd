@@ -159,8 +159,7 @@ func speeds(who: int, name: String, x: int, z: int) -> Dictionary:
 		var chest := Vector3(float(x) / Units.METER, MatchView.CHEST * _height(state.fighters[1])
 				- body.position.y, float(z) / Units.METER)
 		body.call("pose", fighter, rules, float(tick), float(tick), {"chest": chest})
-		var foot: Node3D = body.call("kicking_foot")
-		var hips: Node3D = foot.get_parent().get_parent().get_parent()
+		var hips: Node3D = body.get("_hips")
 		var now: Array = [body.call("blade_direction"), ContactPoint._out(body, hips, Vector3.ZERO),
 				body.call("ankle", 1)]
 		if not before.is_empty():

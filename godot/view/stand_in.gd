@@ -61,6 +61,7 @@ func build(height: float, color: Color) -> void:
 ## entry, the legs as they were when a move began.
 func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float,
 		walking: Dictionary = {}) -> void:
+	walking = _stance(walking)
 	var move: Dictionary = {}
 	if fighter.attack != "":
 		move = ViewMoves.for_body(rules.fighters[fighter.who].moves[fighter.attack])
@@ -118,7 +119,11 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
 
 
-# The two a fighter of another build and weapon makes its own, with _hold.
+# The three a fighter of another build and weapon makes its own, with _hold.
+# The legs as walking has them are drawn for this build's stance.
+func _stance(walking: Dictionary) -> Dictionary:
+	return walking
+
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	return BodyPose.of(action, time, rules, _height)
 

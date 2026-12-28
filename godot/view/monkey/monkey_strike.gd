@@ -11,8 +11,9 @@ const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const Moves := preload("res://view/monkey/monkey_moves.gd")
 const Stunts := preload("res://view/monkey/monkey_stunts.gd")
 
-## The ticks the last, fast part of a blow takes.
-const SNAP: float = 4.0
+## The ticks the last, fast part of a blow takes. A claw has less far to go.
+const SNAP: float = 6.0
+const CLAW_SNAP: float = 4.0
 ## Ticks after the live ones to carry it through.
 const THROUGH: float = 4.0
 ## The furthest the hips step into a blow, in meters.
@@ -48,7 +49,8 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 	var end: float = start + float(move.live)
 	var ready: Dictionary = _ready_pose()
 	var wound: Dictionary = ready.merged(row.wound, true)
-	var swing: float = maxf(start - SNAP, 0.0)
+	var snap: float = CLAW_SNAP if row.get("by", "staff") == "claw" else SNAP
+	var swing: float = maxf(start - snap, 0.0)
 	if time < swing:
 		# There by two thirds of the way, then held and coiling a little more.
 		var part: float = smoothstep(0.0, 1.0, time / maxf(swing * 0.8, 1.0))
@@ -63,17 +65,17 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 	var landed: Dictionary = _landed(move, row, target, 0.0)
 	if time < start:
 		var part: float = clampf((time - swing) / maxf(start - swing, 1.0), 0.0, 1.0)
-		return _out(_blend(wound, landed, pow(part, 1.7), row.swing), height)
+		return _out(_blend(wound, landed, pow(part, 1.35), row.swing), height)
 	if time <= end - 1.0:
 		return _out(_landed(move, row, target,
 				(time - start) / maxf(end - 1.0 - start, 1.0)), height)
 	var last: Dictionary = _landed(move, row, target, 1.0)
 	var done: Dictionary = last.merged(row.get("done", {}), true)
 	var after: float = maxf(float(move.total) - end, 1.0)
-	var carried: float = clampf(after * 0.4, 1.0, THROUGH)
+	var carried: float = clampf(after * 0.6, 1.0, THROUGH)
 	var through: float = clampf((time - end + 1.0) / carried, 0.0, 1.0)
 	if through < 1.0:
-		return _out(_blend(last, done, 1.0 - (1.0 - through) * (1.0 - through), row.swing), height)
+		return _out(_blend(last, done, through, row.swing), height)
 	var from: float = end - 1.0 + carried + after * 0.3
 	var back: float = smoothstep(0.0, 1.0, (time - from) / maxf(end - 1.0 + after - from, 1.0))
 	return _out(_blend(done, ready, back, "straight"), height)
@@ -207,7 +209,7 @@ static func _kick(move: Dictionary, time: float, height: float, base: Dictionary
 		var lane: float = float(move.cover) / Units.METER
 		var start: float = float(move.start) - 1.0
 		var toward: float = clampf(1.0 - maxf(start - time, time - start - float(move.live) + 1.0)
-				/ SNAP, 0.0, 1.0)
+				/ CLAW_SNAP, 0.0, 1.0)
 		pose.feet = [pose.feet[0], (pose.feet[1] as Vector3)
 				+ Vector3(0.0, 0.0, clampf(chest.z, -lane, lane) * toward)]
 	return pose

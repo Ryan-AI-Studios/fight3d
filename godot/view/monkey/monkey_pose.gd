@@ -95,6 +95,52 @@ static func _held(pose: Dictionary, action: String, time: float,
 			pose.free = 1.0
 			pose.claw = Vector3(0.0, 1.2, -0.55)
 			pose.tail = Vector3(0.5, 0.0, 1.2)
+		"attack":
+			# Under every attack, and alone once one is over: the hips stay down.
+			pose.hip = 0.6
+		"throw", "holding", "toss":
+			# The staff held back in one hand, the other reaching to take hold.
+			var part: float = 1.0
+			if action == "throw":
+				part = clampf(time / (float(rules.combat.throw_start) * 0.6), 0.0, 1.0)
+			pose.mid = (pose.mid as Vector3).lerp(Vector3(-0.15, 0.75, 0.38), part)
+			pose.dir = (pose.dir as Vector3).lerp(Vector3(-0.7, -0.15, 0.6), part)
+			pose.grip = lerpf(pose.grip, 0.1, part)
+			pose.claw = Vector3(0.45, 0.8, -0.3).lerp(Vector3(0.75, 1.12, -0.12), part)
+			pose.free = part
+			pose.tail = Vector3(0.2, 0.0, 1.3)
+		"held":
+			# Pulled in by the collar, the staff still in one hand.
+			pose.mid = Vector3(0.0, 0.7, 0.42)
+			pose.dir = Vector3(-0.3, -0.2, 0.9)
+			pose.grip = -0.1
+			pose.free = 1.0
+			pose.claw = Vector3(0.35, 1.05, -0.25)
+			pose.tail = Vector3(0.6, 0.0, 0.6)
+		"broke":
+			# Shoved apart: arms thrown wide.
+			pose.mid = Vector3(0.0, 0.9, 0.45)
+			pose.dir = Vector3(0.2, 0.55, 0.8)
+			pose.grip = -0.1
+			pose.free = 1.0
+			pose.claw = Vector3(0.15, 1.05, -0.6)
+			pose.tail = Vector3(0.5, 0.0, 1.2)
+		"deflect":
+			if time <= float(rules.combat.deflect_last) + 0.5:
+				# The staff high and aslant across him.
+				pose.mid = Vector3(0.45, 1.08, 0.0)
+				pose.dir = Vector3(0.15, 0.35, -0.92)
+				pose.grip = -0.3
+				pose.grip2 = 0.3
+				pose.tail = Vector3(-0.5, 0.0, 1.2)
+			else:
+				# Caught nothing: it has dropped past and he after it.
+				pose.mid = Vector3(0.5, 0.55, -0.1)
+				pose.dir = Vector3(0.45, -0.55, -0.7)
+				pose.grip = -0.3
+				pose.grip2 = 0.15
+				pose.lean = 0.45
+				pose.tail = Vector3(0.4, 0.0, 1.4)
 		"launched", "fall", "lie", "roll", "rise":
 			# Close along the body, clear of the floor under it.
 			pose.mid = Vector3(0.22, 0.8, 0.3)

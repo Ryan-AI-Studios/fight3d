@@ -3,6 +3,9 @@
 extends RefCounted
 
 
+## The most the hips are meant to travel in one tick, in meters.
+const PACE: float = 0.08
+
 ## ready is the guard with the right palm as hand, target where the blow lands.
 static func at(stunt: String, move: Dictionary, time: float, ready: Dictionary,
 		target: Vector3) -> Dictionary:
@@ -24,25 +27,28 @@ static func _roll(time: float, start: float, end: float, total: float, ready: Di
 		target: Vector3) -> Dictionary:
 	var low: Dictionary = ready.merged({"hip": 0.36, "lean": 0.95, "glance": 0.9,
 			"hand": Vector3(0.12, 0.62, 0.3), "dir": Vector3(0.05, 0.05, -1.0), "grip": 0.24,
-			"grip2": -0.24, "tail": Vector3(0.8, 0.0, 1.6)}, true)
-	var dive: float = start - 6.0
+			"grip2": -0.24, "tail": Vector3(0.8, 0.0, 1.6),
+			# Drawn in where the curled legs will have them.
+			"feet": [Vector3(0.1, 0.11, -0.09), Vector3(0.1, 0.11, 0.09)]}, true)
+	var strike := Vector2(maxf(target.x - 0.4, 0.0), clampf(target.y - 0.1, 0.6, 0.95))
+	var dive: float = start - clampf(ceilf(strike.x / PACE), 7.0, start - 2.0)
 	if time < dive:
 		return _between(ready, low, smoothstep(0.0, 1.0, time / maxf(dive * 0.8, 1.0)))
-	var over: float = minf(end + 8.0, total)
+	var over: float = maxf(total - 4.0, end + 1.0)
 	if time >= over:
-		return _between(low, ready, smoothstep(0.0, 1.0, (time - over) / maxf(total - over, 1.0)))
+		var curled: Dictionary = low.merged({"hip": 0.41}, true)
+		return _between(curled, ready, smoothstep(0.0, 1.0, (time - over) / maxf(total - over, 1.0)))
 	var pose: Dictionary = low.duplicate()
 	pose.erase("feet")
 	# Curled about the hips, which sit near the middle it turns on.
 	pose.hip = 0.68
-	var strike := Vector2(maxf(target.x - 0.4, 0.0), clampf(target.y - 0.1, 0.6, 0.95))
 	var aside: float = 0.0
 	var turn: float
 	var middle: Vector2
 	if time < start:
-		var part: float = pow((time - dive) / maxf(start - dive, 1.0), 1.5)
+		var part: float = pow((time - dive) / maxf(start - dive, 1.0), 1.2)
 		turn = -0.6 * part
-		middle = Vector2(0.0, 0.6).lerp(strike, part)
+		middle = Vector2(0.0, 0.46).lerp(strike, part)
 		aside = part
 	elif time <= end:
 		var part: float = (time - start) / maxf(end - start, 1.0)
@@ -52,7 +58,7 @@ static func _roll(time: float, start: float, end: float, total: float, ready: Di
 	else:
 		var part: float = (time - end) / maxf(over - end, 1.0)
 		turn = lerpf(-1.0, -TAU, part)
-		middle = (strike + Vector2(0.08, 0.0)).lerp(Vector2(strike.x * 0.6, 0.55), part)
+		middle = (strike + Vector2(0.08, 0.0)).lerp(Vector2(0.0, 0.5), part)
 		aside = 1.0 - part
 	pose.turn = turn
 	# High enough that his head, curled forward of him, clears the floor.
@@ -68,16 +74,21 @@ static func _leap(time: float, start: float, end: float, total: float, ready: Di
 	var low: Dictionary = ready.merged({"hip": 0.36, "lean": 0.7, "glance": -0.8,
 			"hand": Vector3(-0.1, 0.62, 0.34), "dir": struck.gather, "grip": -0.2, "grip2": 0.15,
 			"tail": Vector3(0.9, 0.0, 1.2)}, true)
-	var spring: float = start - 5.0
+	var far: float = maxf(float(struck.get("drive", 0.0)), 0.0)
+	var spring: float = start - clampf(ceilf(far / PACE), 7.0, start - 2.0)
+	# Too far to cross after a crouch: he is on his way from the first tick.
+	if spring < 6.0 and time < start:
+		return _between(ready, struck, pow(time / maxf(start, 1.0), 1.1))
 	if time < spring:
 		return _between(ready, low, smoothstep(0.0, 1.0, time / maxf(spring * 0.8, 1.0)))
 	if time < start:
-		return _between(low, struck, pow((time - spring) / maxf(start - spring, 1.0), 1.4))
+		return _between(low, struck, pow((time - spring) / maxf(start - spring, 1.0), 1.2))
 	if time <= end:
 		return struck
-	var land: float = minf(end + 9.0, total)
+	var land: float = minf(end + maxf(9.0, ceilf(far * 1.5 / PACE)), total)
 	if time < land:
-		return _between(struck, low, smoothstep(0.0, 1.0, (time - end) / (land - end)))
+		# Slow to fold at first: the hop is still bringing him down.
+		return _between(struck, low, smoothstep(0.0, 1.0, pow((time - end) / (land - end), 1.9)))
 	return _between(low, ready, smoothstep(0.0, 1.0, (time - land) / maxf(total - land, 1.0)))
 
 

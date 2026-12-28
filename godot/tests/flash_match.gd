@@ -37,12 +37,14 @@ static func share(with: PackedFloat32Array, without: PackedFloat32Array) -> floa
 
 func _run(args: PackedStringArray) -> void:
 	var ticks: int = int(args[0]) if args.size() > 0 and args[0].is_valid_int() else 0
-	if ticks <= 0 or (args.size() > 1 and args[1] != "reduced"):
+	if ticks <= 0 or (args.size() > 1 and not args[1] in ["reduced", "full"]):
 		printerr("Usage: ... -- <ticks, more than 0> [reduced]")
 		quit(1)
 		return
 	await process_frame
 	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	if args.size() > 2:
+		scene.fighters.assign(args[2].split(","))
 	root.add_child(scene)
 	# Straight into a fight that never ends, so that no round gets in the way.
 	scene.session.state.phase = "fight"

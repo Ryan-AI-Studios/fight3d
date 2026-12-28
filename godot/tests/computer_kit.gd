@@ -115,8 +115,10 @@ func _tally_damage(state: Dictionary, health: Array, events: Array) -> void:
 		if lost <= 0:
 			continue
 		for event: Dictionary in events:
-			if event.who == 1 - i and event.kind in ["hit", "block"] and event.move != "" \
-					or event.who == i and event.kind == "block" and event.move != "":
+			# A hit names who landed it, a block who blocked it.
+			var by_other: bool = event.who == 1 - i if event.kind == "hit" \
+					else event.who == i and event.kind == "block"
+			if by_other and event.move != "":
 				var by: Dictionary = damage[1 - i]
 				by[event.move] = int(by.get(event.move, 0)) + lost
 				break

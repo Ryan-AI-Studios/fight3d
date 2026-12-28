@@ -67,8 +67,8 @@ const POKED: Dictionary = {"swing": "straight", "from": Vector3(0.24, 0.0, 0.14)
 		"feet": [Vector3(0.24, 0.031, -0.2), Vector3(-0.42, 0.031, 0.24)]},
 	"hit": {"lean": 0.55, "yaw": -0.7, "tail": Vector3(0.45, 0.0, 0.5)}}
 
-# From low behind, up through the legs.
-const HOOKED: Dictionary = {"swing": "over", "from": Vector3(0.3, 0.0, 0.18), "over": -0.42,
+# From low behind, round the side and up.
+const HOOKED: Dictionary = {"swing": "round", "from": Vector3(0.3, 0.0, 0.18), "over": -0.42,
 	"aim": -0.06, "apart": 0.4,
 	"wound": {"hand": Vector3(-0.08, 0.58, 0.36), "dir": Vector3(-0.82, -0.48, 0.3), "grip": -0.35,
 		"grip2": 0.0, "hip": 0.36, "lean": 0.65, "yaw": -0.5, "glance": -0.8,
