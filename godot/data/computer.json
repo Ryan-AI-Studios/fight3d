@@ -1,0 +1,11 @@
+{
+  "easy": {"reaction_ticks": 26, "slow_ticks": 6, "defend_percent": 30, "right_guard_percent": 60,
+    "sidestep_percent": 8, "punish_percent": 10, "habit_percent": 15, "learn_percent": 0,
+    "chain_percent": 0, "jump_percent": 5, "wait_min": 60, "wait_max": 120, "careful_percent": 0},
+  "normal": {"reaction_ticks": 18, "slow_ticks": 4, "defend_percent": 65, "right_guard_percent": 80,
+    "sidestep_percent": 30, "punish_percent": 55, "habit_percent": 50, "learn_percent": 80,
+    "chain_percent": 35, "jump_percent": 5, "wait_min": 25, "wait_max": 65, "careful_percent": 50},
+  "hard": {"reaction_ticks": 13, "slow_ticks": 3, "defend_percent": 85, "right_guard_percent": 92,
+    "sidestep_percent": 40, "punish_percent": 85, "habit_percent": 65, "learn_percent": 90,
+    "chain_percent": 65, "jump_percent": 4, "wait_min": 12, "wait_max": 42, "careful_percent": 80}
+}

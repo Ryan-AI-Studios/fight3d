@@ -18,6 +18,7 @@ var profiles: Array[Profile] = []
 var messages: PackedStringArray = []
 var folder: String = "user://"
 var joining: bool = false
+var offers_first_screen: bool = false # the game was started from it
 
 
 func _init(save_folder: String = "user://") -> void:

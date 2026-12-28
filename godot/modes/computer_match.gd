@@ -1,0 +1,41 @@
+# One player against the computer, which takes player 2's place by producing that
+# player's words and nothing else.
+extends "res://modes/match_mode.gd"
+
+const Computer := preload("res://modes/computer/computer.gd")
+
+var level: String = "normal"
+## Set before the scene starts for a match that can be played again. 0 picks one.
+var seed_value: int = 0
+var computer: Computer
+
+
+func _init() -> void:
+	solo = true
+
+
+func _ready() -> void:
+	super()
+	if session == null:
+		return
+	if seed_value == 0:
+		seed_value = int(Time.get_unix_time_from_system()) + Time.get_ticks_usec()
+	computer = Computer.new(session.rules, level, seed_value, 1)
+	hud.set_title(0, "%s  (you)" % session.rules.fighters[0].name)
+	hud.set_title(1, "%s  (computer, %s)" % [session.rules.fighters[1].name, level])
+
+
+func _words() -> Array:
+	var words: Array = super()
+	if _over == 0:
+		words[1] = computer.word(session.state)
+	return words
+
+
+func winner_text(player: int) -> String:
+	return "You win the round" if player == 0 else "The computer wins the round"
+
+
+func new_round() -> void:
+	super()
+	computer.reset()
