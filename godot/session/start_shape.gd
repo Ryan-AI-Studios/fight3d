@@ -3,7 +3,8 @@ extends RefCounted
 
 ## Lists that are empty in a fresh state, with what one of their entries holds.
 ## A list that is not named here must still be empty.
-const ENTRIES: Dictionary = {"presses": {"at": 0, "new": 0, "held": 0}}
+const ENTRIES: Dictionary = {"presses": {"at": 0, "new": 0, "held": 0},
+		"projectiles": {"who": 0, "move": "", "x": 0, "y": 0, "z": 0, "vx": 0, "vz": 0}}
 
 
 ## True when value has the template's types, keys and list lengths.

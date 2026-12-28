@@ -107,6 +107,9 @@ func _after_a_crossover(t: Check) -> void:
 
 func _buttons(t: Check) -> void:
 	k.reset()
+	# One that cannot act yet.
+	k.fighter(0).action = "stagger"
+	k.fighter(0).stun = 90
 	k.hold(InputWord.ENERGY)
 	t.equal(k.fighter(0).buffers, [0, 0, 0, 6, 0, 0], "a button is remembered")
 	k.hold(InputWord.ENERGY, 0, 5)

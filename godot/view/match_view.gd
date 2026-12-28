@@ -9,6 +9,7 @@ const DebugView := preload("res://view/debug_view.gd")
 const Gait := preload("res://view/gait.gd")
 const Art := preload("res://view/model/art.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
+const ViewMoves := preload("res://view/view_moves.gd")
 const ThrowView := preload("res://view/throw_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 
@@ -137,7 +138,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].position = at
 			_models[i].rotation.y = yaw
 			_models[i].follow(_bodies[i].call("joints"), to, {} if to.attack == "" \
-					else _rules.fighters[i].moves[to.attack], float(newer.tick) + into,
+					else ViewMoves.for_body(_rules.fighters[i].moves[to.attack]), float(newer.tick) + into,
 					float(to.attack_tick) + into, shape.chest)
 		debug.call("show_fighter", i, points[i], yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)

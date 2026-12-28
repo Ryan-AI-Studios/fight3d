@@ -78,6 +78,8 @@ func _effects(t: Check) -> void:
 	s.apart(60000)
 	k.hold(0, InputWord.GUARD | InputWord.LEFT)
 	k.hold(0, 0, 40)
+	t.equal(k.events.filter(func(e: Dictionary) -> bool:
+		return e.kind == "deflect_failed" and e.who == 1).size(), 1, "it was tried and failed")
 	t.equal(Contacts.read(k.events, k.state, k.rules), [], "none for one that did not")
 	k.reset()
 	s.apart(10000)

@@ -18,23 +18,40 @@ static func find(state: Dictionary, rules: Dictionary, index: int) -> Dictionary
 	var target: Dictionary = state.fighters[1 - index]
 	if attacker.attack == "" or int(attacker.hit) != 0 or not is_live(attacker, rules):
 		return {}
-	if Reactions.is_down(target.action) \
-			or int(target.combo_hits) >= int(rules.combat.combo_hit_limit):
-		return {}
 	var move: Dictionary = Attacks.move_of(attacker, rules)
-	if not _height_allows(target, rules, move):
+	# A projectile's own contact is found where it has flown to.
+	if move.kind == "projectile" or not can_touch(target, rules, move) \
+			or not touches(attacker, target, rules, move):
 		return {}
-	if not Shapes.touches(move.kind, move.reach, move.cover, attacker.facing,
+	var contact: Dictionary = judge(attacker, target, rules, move)
+	contact.attacker = index
+	return contact
+
+
+## Whether this target can be hit by this move at all, wherever it is.
+static func can_touch(target: Dictionary, rules: Dictionary, move: Dictionary) -> bool:
+	return not Reactions.is_down(target.action) \
+			and int(target.combo_hits) < int(rules.combat.combo_hit_limit) \
+			and _height_allows(target, rules, move)
+
+
+static func touches(attacker: Dictionary, target: Dictionary, rules: Dictionary,
+		move: Dictionary) -> bool:
+	return Shapes.touches(move.kind, move.reach, move.cover, attacker.facing,
 			int(target.x) - int(attacker.x), int(target.z) - int(attacker.z),
-			rules.movement.body_radius):
-		return {}
-	var deflected: bool = Deflect.catches(target, attacker, rules.combat)
+			rules.movement.body_radius, move.from)
+
+
+## What a move that has reached the target does. Nothing turns a beam aside.
+static func judge(attacker: Dictionary, target: Dictionary, rules: Dictionary,
+		move: Dictionary) -> Dictionary:
+	var deflected: bool = move.kind != "beam" and Deflect.catches(target, attacker, rules.combat)
 	var blocked: bool = not deflected and _blocks(target, move)
 	var starting: bool = target.attack != "" \
 			and int(target.attack_tick) < int(Attacks.move_of(target, rules).start) \
 			or target.action == Throws.REACH \
 			and int(target.action_tick) < int(rules.combat.throw_start)
-	return {"attacker": index, "move": move, "blocked": blocked, "deflected": deflected,
+	return {"move": move, "blocked": blocked, "deflected": deflected,
 			"counter": not blocked and not deflected and starting}
 
 

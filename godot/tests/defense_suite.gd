@@ -190,12 +190,21 @@ func _what_beats_what(t: Check) -> void:
 	k.hold(T)
 	k.hold(0, 0, 4)
 	k.hold(0, InputWord.KICK, 1)
-	k.hold(0, 0, 11)
-	t.equal(_events("grab").size(), 0, "on the same tick too")
+	k.hold(0, 0, 10)
+	t.equal([_events("grab").size(), _events("hit", 1).size()], [0, 0], "neither by tick 16")
+	k.hold(0)
+	t.equal([_events("grab").size(), _events("hit", 1).size()], [0, 1], "on the same tick the strike wins")
+	# Pressed late enough to be live as the throw grabs on its tick 17.
 	_start()
-	k.hold(T, D2)
-	k.hold(0, D2, 20)
-	t.equal(_events("grab").size(), 1, "a throw beats a Deflect")
+	k.hold(T)
+	k.hold(0, 0, 10)
+	k.hold(0, D2)
+	k.hold(0, D2, 4)
+	var live: int = k.fighter(1).action_tick
+	t.ok(k.fighter(1).action == "deflect" and live >= int(k.rules.combat.deflect_first)
+			and live < int(k.rules.combat.deflect_last), "the Deflect is live, on its tick %d" % live)
+	k.hold(0, D2)
+	t.equal(_events("grab").size(), 1, "a throw beats a live Deflect")
 
 
 func _deflect(t: Check) -> void:
@@ -222,8 +231,12 @@ func _deflect(t: Check) -> void:
 	k.hold(0, 0, 6)
 	k.hold(0, D2)
 	k.hold(0, 0, 16)
+	t.equal(_events("deflected", 1).size(), 1, "deflected first")
 	k.hold(0, T)
-	k.hold(0, 0, 40)
+	for i: int in 40:
+		if _events("grab", 1).is_empty():
+			t.equal(k.fighter(0).action, "stagger", "still staggered as the throw comes")
+			k.hold(0)
 	t.equal(_events("grab", 1).size(), 1, "a deflected attacker can be thrown")
 
 

@@ -29,7 +29,7 @@ func _mirrored(t: Check) -> void:
 	k.reset()
 	k.seed_with(14)
 	var bad: int = -1
-	for tick: int in 4000:
+	for tick: int in 9000:
 		var word: int = k.fight_word(0)
 		k.hold(word, _mirror(word))
 		var a: Dictionary = k.fighter(0)
@@ -41,10 +41,18 @@ func _mirrored(t: Check) -> void:
 				"combo_hits", "combo_damage", "push_left", "push_ticks", "rise", "air_hits", "pass_ticks",
 				"throw_press", "throw_safe", "deflect_wait", "parried", "answer", "counter_tick", "riposte"]:
 			same = same and a[key] == b[key]
+		same = same and a.energy == b.energy and _mirrored_shots(k.state.projectiles)
 		if not same and bad < 0:
 			bad = tick
 	t.equal(bad, -1, "first tick where mirrored inputs gave an unmirrored match")
-	_met(t, k, "the mirrored match", ["hit", "launch", "knockdown", "throw", "deflect"])
+	_met(t, k, "the mirrored match", ["hit", "launch", "knockdown", "throw", "deflect", "projectile"])
+
+
+# Every projectile of one has its twin of the other, mirrored.
+static func _mirrored_shots(shots: Array) -> bool:
+	return shots.all(func(shot: Dictionary) -> bool:
+			return shots.any(func(twin: Dictionary) -> bool:
+					return int(twin.who) != int(shot.who) and twin.x == -int(shot.x) and twin.z == shot.z))
 
 
 func _swapped(t: Check) -> void:

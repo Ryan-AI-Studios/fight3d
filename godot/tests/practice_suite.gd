@@ -246,7 +246,7 @@ func _dummies(t: Check) -> void:
 	var strike := Strike.new()
 	var rules: Dictionary = strike.k.rules
 	var grounded: Array = rules.fighters[0].by_input.values().filter(
-			func(name: String) -> bool: return strike.moves[name].direction != "air")
+			func(name: String) -> bool: return strike.moves.get(name, {}).get("direction", "air") != "air")
 	_dummy_defense(t, rules)
 	var unmet: Array = grounded.filter(func(name: String) -> bool:
 			var met_by: Array = _meet("block", [name], rules)
@@ -284,7 +284,9 @@ func _dummies(t: Check) -> void:
 		t.ok(seen, "the dummy can %s" % case[0])
 		if case[1] == "step":
 			went.append(sideways)
-	t.ok(went[0] != 0 and went[0] == -went[1], "up and down go opposite ways: %s" % [went])
+	var held: Array = [InputWord.UP, InputWord.DOWN].map(strike.sideways)
+	t.ok(went == held and held[0] == -held[1] and held[0] != 0,
+			"step up goes up and step down down: %s against %s" % [went, held])
 	t.equal(Dummy.KINDS.size(), Dummy.TITLES.size(), "each habit has a name")
 	t.equal(InputLog.describe(R | H), "toward + H", "inputs are written in words")
 
