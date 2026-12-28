@@ -112,13 +112,15 @@ func block(s: Spec) -> void:
 ## Counter Hit: a second, crossing cut arrives just after the first impact.
 func counter(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 2.3, 0.34, s.color, 0.0, lean)
-	_cut(s, s.color, 3.4, 0.24, lean + 0.75, 0.34, 0.05)
-	_cut(s, s.color, 3.4, 0.24, lean - 0.75, 0.34, 0.1)
-	_flash(s, 1.3, 0.2, s.color, 0.1, lean + 0.7)
-	_sparks(s, s.color, 0.5, 1.7, lean, 1.0, 1.0)
-	_flecks(s, s.color, 1.4, 1.0)
-	_ring(s, s.color, 3.0, 0.36, 0.1, 0.06, s.style)
+	# A countered tap is still a tap: the whole burst grows with the blow.
+	var scale: float = lerpf(0.55, 1.1, s.strength)
+	_flash(s, 2.3 * scale, 0.34, s.color, 0.0, lean)
+	_cut(s, s.color, 3.4 * scale, 0.24 * scale, lean + 0.75, 0.34, 0.05)
+	_cut(s, s.color, 3.4 * scale, 0.24 * scale, lean - 0.75, 0.34, 0.1)
+	_flash(s, 1.3 * scale, 0.2, s.color, 0.1, lean + 0.7)
+	_sparks(s, s.color, 0.5, 1.7 * scale, lean, 1.0, scale)
+	_flecks(s, s.color, 1.4 * scale, scale)
+	_ring(s, s.color, 3.0 * scale, 0.36, 0.1, 0.06, s.style)
 	layers.flare(s.at, s.color, 2.6, 0.24)
 
 
@@ -158,7 +160,8 @@ func muzzle(s: Spec) -> void:
 ## The hit that sends someone up: everything drives skyward off a floor ring.
 func launch(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 2.0, 0.3, s.color, 0.0, lean)
+	if s.flash:
+		_flash(s, 2.0, 0.3, s.color, 0.0, lean)
 	for i: int in 4:
 		var side: float = (i - 1.5) * 0.24
 		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + right * side,

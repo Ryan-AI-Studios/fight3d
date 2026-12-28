@@ -5,6 +5,7 @@ extends Node3D
 const Loader := preload("res://data/loader.gd")
 const Session := preload("res://session/session.gd")
 const MatchView := preload("res://view/match_view.gd")
+const MatchEffects := preload("res://view/match_effects.gd")
 const Advantage := preload("res://view/advantage.gd")
 const Hud := preload("res://ui/fight_hud.gd")
 const PauseOverlay := preload("res://ui/pause_overlay.gd")
@@ -24,6 +25,7 @@ var session: Session
 var controls: ControlsScreen
 var hub_node: HubNode
 var view: MatchView
+var effects: MatchEffects
 var hud: Hud
 var pause: PauseOverlay
 var advantage := Advantage.new()
@@ -45,6 +47,9 @@ func _ready() -> void:
 	view = MatchView.new()
 	add_child(view)
 	view.build(loaded.rules)
+	effects = MatchEffects.new()
+	add_child(effects)
+	effects.build(view)
 	hud = Hud.new()
 	add_child(hud)
 	hud.build(int(loaded.rules.movement.max_health),
@@ -93,8 +98,10 @@ func step(words: Array) -> void:
 	_older = session.state.duplicate(true)
 	session.advance(words)
 	view.observe(session.state)
-	# Effects and sounds will follow these events.
-	advantage.observe(session.take_confirmed(), session.state, session.rules)
+	# Sounds will follow these events too.
+	var events: Array = session.take_confirmed()
+	advantage.observe(events, session.state, session.rules)
+	effects.observe(events, session.state, session.rules)
 	hud.update(session.state)
 
 
@@ -112,12 +119,13 @@ func _words() -> Array:
 	return words
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if view == null:
 		return
 	# While waiting no newer state is coming, so the latest one is held.
 	view.draw_between(_older, session.state,
 			1.0 if _is_waiting() else Engine.get_physics_interpolation_fraction())
+	effects.frame(delta, _is_waiting(), session.state, session.rules)
 	var hub_router: Object = hub_node.hub.router
 	var notice: String = ""
 	pause.refresh(controls != null)

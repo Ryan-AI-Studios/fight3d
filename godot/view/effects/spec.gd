@@ -18,6 +18,8 @@ var speed: float = 9.0
 var target: Vector3 = Vector3.INF
 ## A beam's true hit width in meters.
 var width: float = 0.3
+## False leaves out the flash of an event that shares its contact with another.
+var flash: bool = true
 
 
 static func read(event: Dictionary) -> RefCounted:
@@ -37,6 +39,7 @@ static func read(event: Dictionary) -> RefCounted:
 	spec.length = maxf(_number(event.get("length"), 8.0), 0.1)
 	spec.speed = _number(event.get("speed"), 9.0)
 	spec.target = _vector(event.get("target"), Vector3.INF)
+	spec.flash = event.get("flash") != false
 	spec.width = clampf(_number(event.get("width"), 0.3), 0.05, 2.0)
 	return spec
 

@@ -42,6 +42,10 @@ func build(rules: Dictionary) -> void:
 	debug.visible = false
 
 
+func body(i: int) -> Node3D:
+	return _bodies[i]
+
+
 ## Follows the feet. Call with every state, in order, even those not drawn.
 func observe(state: Dictionary) -> void:
 	for i: int in 2:
