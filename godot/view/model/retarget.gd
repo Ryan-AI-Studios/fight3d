@@ -11,6 +11,8 @@ const Clear := preload("res://view/model/clear.gd")
 const OffHand := preload("res://view/model/off_hand.gd")
 const Wrist := preload("res://view/model/wrist.gd")
 const Lying := preload("res://view/model/lying.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
+const Lunge := preload("res://view/model/lunge.gd")
 
 ## From the hand to the point, in every move.
 const LENGTH: float = 1.1
@@ -49,6 +51,7 @@ var off_hand := OffHand.new()
 var wrist := Wrist.new()
 var _time: float = -1.0
 var _state: String = ""
+var lunge := Lunge.new()
 var _kicking: bool = false
 var _attacking: bool = false
 var _step: float = 1.0
@@ -78,9 +81,14 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 
 
 ## Tells the next apply() what is being posed: the fighter's action and its ticks,
-## the attack made or {}, and the time in ticks, so that changes are eased.
+## the attack made or {}, the time in ticks, so that changes are eased, and the
+## opponent's chest, which the attack is aimed by.
 func state(action: String, action_time: float, move: Dictionary, time: float,
-		attack_time: float = 0.0) -> void:
+		attack_time: float = 0.0, chest: Vector3 = Vector3.INF) -> void:
+	if move.is_empty() or move.kind == "kick":
+		lunge.at(move, attack_time, Vector3.INF)
+	else:
+		lunge.at(move, attack_time, AttackPose.contact(move, _height, chest))
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
 	_attacking = not move.is_empty()
@@ -100,11 +108,15 @@ func state(action: String, action_time: float, move: Dictionary, time: float,
 ## its space. In a kick the sword hand does not have to follow.
 func apply(joints: Dictionary, floor_at: float) -> void:
 	Lying.ease_in(joints, lying)
+	lunge.into(joints)
 	var kicking: bool = _kicking
 	var sword: Transform3D = joints.sword
 	var along: Vector3 = sword.basis.x.normalized()
 	var target: Vector3 = sword.origin + along * float(joints.tip)
-	var palm: Vector3 = sword.origin if kicking else target - along * LENGTH
+	var palm: Vector3 = sword.origin
+	if not kicking:
+		palm += along * lunge.hand_out(sword.origin, along, float(joints.tip) - LENGTH)
+		target = palm + along * LENGTH
 	_turn_edge(along, -sword.basis.y.normalized(), target)
 	var more := Basis.IDENTITY
 	var shift := Vector3.ZERO
@@ -222,7 +234,7 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	grip = arms.place(1, palm, _hand(way), trunk)
 	var other: Basis = _weapon(way) * MIRROR * held.inverse() * MIRROR
 	grip = off_hand.pose(arms, joints, palm, way, _hand(way), other, GRIP, trunk, grip,
-			_kicking or LOOSE.has(_state), not _attacking, lying, floor_at, _step, LENGTH)
+			_kicking or LOOSE.has(_state) or lunge.one_handed, not _attacking, lying, floor_at, _step, LENGTH)
 	way = arms.aimed
 	grip = wrist.pose(arms, grip, way, _hand(way), rig.turned("UpperChest"), _step, floor_at)
 	for attempt: int in 3 if kicking else 0:

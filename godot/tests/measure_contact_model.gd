@@ -20,7 +20,7 @@ func _run() -> void:
 	await process_frame
 	var measure := Measure.new()
 	var named: String = String(measure.rules.fighters[0].name).to_lower()
-	var art: Dictionary = Art.read(named)
+	var art: Dictionary = Art.manifest(named)
 	if art.is_empty():
 		print("SKIPPED: the private art is not here, so nothing was measured or checked")
 		measure.free_bodies()
@@ -64,7 +64,8 @@ func _move(measure: Measure, model: ModelFighter, who: int, name: String) -> Dic
 				var body: Node3D = measure._bodies[who][0]
 				var fighter: Dictionary = measure._state(who, move, target, distance, on).fighters[0]
 				model.transform = body.transform
-				model.follow(body.call("joints"), fighter, move, float(tick) - 1.0, float(tick) - 1.0)
+				model.follow(body.call("joints"), fighter, move, float(tick) - 1.0, float(tick) - 1.0,
+						case.chest)
 				if on < 0:
 					continue
 				var apart: float = _apart(model, move, case.flash)
@@ -82,12 +83,17 @@ func _apart(model: ModelFighter, move: Dictionary, flash: Vector3) -> float:
 	var parts: Array = []
 	if move.kind != "kick":
 		var blade: Transform3D = model.transform * model.weapon.transform
-		parts.append([blade * Vector3(0.0, 0.0, -0.16), blade * Vector3(0.0, 0.0, -1.1)])
+		# The blade itself starts just past the guard.
+		parts.append([blade * Vector3(0.0, 0.0, -0.07), blade * Vector3(0.0, 0.0, -1.1)])
 	else:
 		var rig: RefCounted = model.retarget.rig
 		var ankle: Vector3 = model.transform * (rig.at("RightFoot") as Vector3)
-		var toe: Vector3 = model.transform * (rig.at("RightToes") as Vector3)
-		parts.append([ankle, toe])
+		# The shoe reaches past the toe bone.
+		var toe: Vector3 = model.transform * ((rig.at("RightToes") as Vector3)
+				+ (rig.turned("RightFoot") as Basis).x.normalized() * 0.08)
+		var ball: Vector3 = model.transform * (rig.at("RightToes") as Vector3)
+		parts.append([ankle, ball])
+		parts.append([ball, toe])
 		if move.direction == "up":
 			parts.append([model.transform * (rig.at("RightLowerLeg") as Vector3), ankle])
 	var least: float = INF

@@ -229,6 +229,9 @@ func _case(who: int, move: Dictionary, target: String, distance: int, tick: int,
 		# As drawn in a hit's freeze: one tick back and no blend.
 		body.call("pose", fighter, rules, float(fighter.action_tick) - 1.0,
 				float(fighter.attack_tick) - 1.0, {"chest": chest})
+	var seen: Vector3 = _bodies[who][0].transform.affine_inverse() * (Units.point(
+			state.fighters[1].x, state.fighters[1].y, state.fighters[1].z)
+			+ Vector3.UP * MatchView.CHEST * _height(state.fighters[1]))
 	var event: Dictionary = {"id": 1, "tick": 1, "kind": "hit", "who": 0, "x": state.fighters[1].x,
 			"y": int(state.fighters[1].y) + (int(rules.fighters[state.fighters[1].who].height) >> 1), "z": 0,
 			"strength": move.damage, "move": move.name}
@@ -242,6 +245,6 @@ func _case(who: int, move: Dictionary, target: String, distance: int, tick: int,
 		for i: int in ContactPoint.SAMPLES + 1:
 			gap = minf(gap, ContactPoint.outside(
 					(part[0] as Vector3).lerp(part[1], float(i) / ContactPoint.SAMPLES), skeleton))
-	return {"flash": flash, "fixed": ContactPoint.apart(aim, weapon), "placed": ContactPoint.apart(flash, weapon),
+	return {"chest": seen, "flash": flash, "fixed": ContactPoint.apart(aim, weapon), "placed": ContactPoint.apart(flash, weapon),
 			"gap": maxf(gap, 0.0), "height": flash.y - aim.y,
 			"hit": not Contact.find(state, rules, 0).is_empty()}

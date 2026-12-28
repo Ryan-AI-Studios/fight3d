@@ -8,6 +8,7 @@ const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Wrist := preload("res://view/model/wrist.gd")
 const Arena := preload("res://view/effects/arena_mood.gd")
+const Lunge := preload("res://view/model/lunge.gd")
 const Face := preload("res://view/model/face.gd")
 const Team := preload("res://view/model/team.gd")
 const Retarget := preload("res://view/model/retarget.gd")
@@ -107,6 +108,7 @@ func run(t: Check) -> void:
 		model.apply(stand.joints(), -100.0)
 	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
 	_face(t)
+	_lunge(t)
 	_team(t)
 	_fill(t)
 	_hair(t, made)
@@ -129,6 +131,44 @@ func _face(t: Check) -> void:
 	t.ok(shut.Blink == 1.0 and shut.Squint == 0.0, "the lids never cross")
 	t.ok(Face.blink(Face.BLINK * 0.5) == 1.0 and Face.blink(Face.BLINK_EVERY * 0.5) == 0.0,
 			"the eyes shut now and then")
+
+
+func _lunge(t: Check) -> void:
+	var move: Dictionary = {"name": "Long Thrust", "start": 18, "live": 3, "total": 46}
+	var lunge := Lunge.new()
+	var was: Dictionary = {}
+	var hips: float = 0.0
+	var slid: float = 0.0
+	var reached: float = 0.0
+	for tick: int in 46:
+		lunge.at(move, float(tick), Vector3(2.5, 1.0, 0.0))
+		var joints: Dictionary = _stance()
+		lunge.into(joints)
+		var now: Dictionary = {"hips": (joints.hips as Transform3D).origin, "feet": joints.ankles}
+		reached = maxf(reached, (now.hips as Vector3).x)
+		if not was.is_empty():
+			hips = maxf(hips, (was.hips as Vector3).distance_to(now.hips))
+			for i: int in 2:
+				var from: Vector3 = was.feet[i]
+				var to: Vector3 = now.feet[i]
+				# A foot that goes anywhere is off the floor on the way.
+				if absf(to.x - from.x) > 0.02 and maxf(from.y, to.y) < 0.02:
+					slid = maxf(slid, absf(to.x - from.x))
+		was = now
+	t.ok(reached > 0.7, "a far thrust steps in")
+	t.ok(hips <= 0.12, "the hips gain at most 12 cm in a tick, not %.2f" % hips)
+	t.ok(slid == 0.0, "no foot slides along the floor")
+	t.ok((was.hips as Vector3).x < 0.01, "and steps back again")
+	lunge.at(move, 17.0, Vector3(1.2, 1.0, 0.0))
+	t.ok(lunge.hand_out(Vector3(0.4, 1.0, 0.0), Vector3.RIGHT, 1.0) < 0.1,
+			"the hand stays back where the blade already meets the body")
+
+
+func _stance() -> Dictionary:
+	var at := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.9, 0.0))
+	return {"hips": at, "trunk": at, "head": at, "sword": at, "off_hand": Vector3.ZERO,
+			"ankles": [Vector3(-0.2, 0.0, -0.1), Vector3(0.3, 0.0, 0.1)],
+			"knees": [Vector3.ZERO, Vector3.ZERO], "legs": [Vector3.ZERO, Vector3.ZERO]}
 
 
 # Two copies of one model are told apart by their player's color and cloth.

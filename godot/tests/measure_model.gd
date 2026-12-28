@@ -110,6 +110,7 @@ func _measure(name: String, live: bool) -> void:
 	if not model.retarget.off_hand.free:
 		found[2] = float(model.retarget.off_hand.gap) * 100.0
 	Lying.ease_in(joints, model.retarget.lying)
+	model.retarget.lunge.into(joints)
 	var share: Array = _free.get_or_add(name, [0, 0])
 	share[0] += 1 if model.retarget.off_hand.free else 0
 	share[1] += 1
