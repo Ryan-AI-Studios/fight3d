@@ -13,7 +13,7 @@ const E: int = InputWord.ENERGY
 const U: int = InputWord.ULTIMATE
 const PILLAR: int = InputWord.RIGHT | InputWord.ENERGY
 ## Steps after the press; a scene tick is its step less the strike's start.
-const SCENE: Array = [44, 76, 96, 120, 148, 180, 222, 256, 265, 274, 284, 296, 314, 332, 342, 353,
+const SCENE: Array = [44, 76, 92, 102, 114, 120, 148, 180, 222, 256, 265, 274, 284, 296, 314, 332, 342, 353,
 		372]
 ## page: the sheet a run's pictures go on. press: the word, or 0 for none. at:
 ## the steps to picture after the press. who: which player presses. energy: each

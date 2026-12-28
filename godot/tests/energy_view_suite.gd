@@ -12,6 +12,7 @@ const Burst := preload("res://view/energy/burst.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const Effects := preload("res://view/effects/effects.gd")
 const Check := preload("res://tests/check.gd")
+const JadeShader := preload("res://view/model/jade_shader.gd")
 
 var _scene: Versus
 var _words := Kit.new()
@@ -21,6 +22,7 @@ func run(t: Check) -> void:
 	_cuts(t)
 	_burst(t)
 	_shake(t)
+	_jade(t)
 	var models: bool = MatchView.models
 	MatchView.models = false
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
@@ -42,6 +44,20 @@ func _cuts(t: Check) -> void:
 	for i: int in cuts.size() - 1:
 		t.ok(cuts[i + 1] - cuts[i] >= 60, "each of the camera's views lasts a second (%s)" % [cuts])
 	t.ok(Scene.CLICK < length and Scene.CLICK > length * 3 / 4, "the click is shortly before the end")
+
+
+# Only painted jade lights: cracks a shader hides stay dark, and the paint dims
+# with jade_paint. Any other shader is left alone.
+func _jade(t: Check) -> void:
+	var art: String = "shader_type spatial;\nuniform float glow_on;\nvoid fragment() {\n" \
+			+ "\tfloat glow = 1.0;\n\tif (glow > 0.0) { EMISSION = vec3(max(glow, hid)); }\n}\n"
+	var made: String = JadeShader.code_of(art)
+	t.ok(made.contains("uniform float jade_paint") and made.contains("ALBEDO *= dim")
+			and not made.contains("max(glow, hid)"), "the jade shader is patched: " + made)
+	t.ok(made.find("ALBEDO *= dim") > made.find("EMISSION = vec3") and made.ends_with("EMISSION *= dim;\n}\n"),
+			"the dimming is the last thing its fragment does")
+	var plain: String = "shader_type spatial;\nvoid fragment() { ALBEDO = vec3(1.0); }\n"
+	t.ok(JadeShader.code_of(plain) == plain, "a shader without jade is left as it is")
 
 
 # The click's light brightens once and then only fades, so that it is one flash;

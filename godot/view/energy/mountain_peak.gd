@@ -5,18 +5,33 @@ extends MeshInstance3D
 
 const MountainScene := preload("res://view/energy/mountain_scene.gd")
 
-## Each ridge: where it is (x, z), how high, and how wide along x and z.
-const RIDGES: Array = [[-1.3, 0.3, 1.75, 0.55, 0.72], [-0.66, -0.12, 2.5, 0.52, 0.8],
-		[0.02, -0.05, 2.95, 0.66, 0.84], [0.72, -0.18, 2.3, 0.5, 0.78],
-		[1.34, 0.24, 1.4, 0.5, 0.66]]
-const OUT := Vector2(1.95, 1.25)
-## How far the tops curl back, which they do away from who looks.
+## Each ridge, a finger of the hand: where it is (x, z), how high, and how wide
+## along x and z.
+const RIDGES: Array = [[-1.75, 0.3, 1.45, 0.42, 0.7], [-1.04, -0.1, 2.35, 0.43, 0.8],
+		[-0.32, -0.05, 2.95, 0.46, 0.84], [0.45, -0.18, 2.3, 0.43, 0.78],
+		[1.3, 0.3, 1.7, 0.45, 0.66]]
+const OUT := Vector2(2.2, 1.2)
+## How far the tops curl back, which they do away from who looks, and how far
+## they lean over to one side.
 const CURL: float = 0.5
+const BEND: float = 0.35
 const RINGS: int = 20
 const UNDER: int = 9
 const AROUND: int = 56
 ## Where he sits, above the mesh's foot.
-const SEAT := Vector3(0.02, MountainScene.SEAT, -0.05 - CURL)
+const SEAT := Vector3(0.07, MountainScene.SEAT, -0.05 - CURL)
+
+## The dark brush line round it: a swollen black shell, seen from inside.
+const LINE: String = """
+shader_type spatial;
+render_mode unshaded, cull_front, fog_disabled;
+void vertex() {
+	// By position alone, so that the faces of the shell do not part.
+	vec3 out_of = normalize(vec3(VERTEX.x * 0.6, max(VERTEX.y - 0.7, -0.7), VERTEX.z));
+	VERTEX += out_of * (0.04 + 0.035 * sin(VERTEX.x * 9.0 + VERTEX.y * 7.0 + VERTEX.z * 11.0));
+}
+void fragment() { ALBEDO = vec3(0.006, 0.008, 0.01); }
+"""
 
 const CODE: String = """
 shader_type spatial;
@@ -51,7 +66,7 @@ void fragment() {
 	vec3 color = mix(vec3(tone * 0.97, tone, tone * 1.02), vec3(tone * 1.15, tone, tone * 0.82), torn);
 	// Mist at its foot.
 	float mist = smoothstep(0.75, 0.05, at.y + (noise(at * 2.0) - 0.5) * 0.7) * smoothstep(-0.12, 0.12, at.y);
-	color = mix(color, paper * 0.75, mist * 0.8);
+	color = mix(color, paper * 0.75, mist * 0.65);
 	// Jade in a few deep cracks.
 	float vein = abs(noise(at * vec3(2.2, 0.9, 2.2) + 11.0) - 0.5);
 	float crack = (1.0 - smoothstep(0.022, 0.04, vein)) * smoothstep(0.54, 0.62, noise(at * 1.1 + 4.0))
@@ -67,6 +82,11 @@ func _init() -> void:
 	shader.code = CODE
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
+	var line := Shader.new()
+	line.code = LINE
+	var pen := ShaderMaterial.new()
+	pen.shader = line
+	paint.next_pass = pen
 	material_override = paint
 
 
@@ -79,17 +99,19 @@ static func _noise() -> FastNoiseLite:
 
 
 # The top's height over a point of the base: the highest of the ridges over a
-# low mound, broken into ledges, and flat where he sits.
+# low mound, a little broken, and flat where he sits.
 static func _height(x: float, z: float, edge: float, noise: FastNoiseLite) -> float:
-	var high: float = 0.5 * (1.0 - edge * edge)
+	var high: float = 0.4 * (1.0 - edge * edge)
 	for ridge: Array in RIDGES:
 		var away: float = Vector2((x - float(ridge[0])) / float(ridge[3]),
 				(z - float(ridge[1])) / float(ridge[4])).length()
-		high = maxf(high, float(ridge[2]) * pow(clampf(1.0 - away, 0.0, 1.0), 0.62))
-	var rough: float = noise.get_noise_3d(x * 2.1, high * 1.4, z * 2.1)
-	high += rough * 0.55 * minf(high, 1.0) + absf(noise.get_noise_2d(x * 5.0, z * 5.0)) * 0.22 \
+		if away < 1.0:
+			# Full to near its blunt tip, then a steep flank: notches between.
+			high = maxf(high, float(ridge[2]) * pow(1.0 - pow(away, 1.5), 0.85))
+	var rough: float = noise.get_noise_3d(x * 2.6, high * 1.6, z * 2.6)
+	high += rough * 0.3 * minf(high, 1.0) + absf(noise.get_noise_2d(x * 5.0, z * 5.0)) * 0.08 \
 			* (1.0 - edge)
-	high = lerpf(high, snappedf(high, 0.34), 0.45)
+	high = lerpf(high, snappedf(high, 0.3), 0.3)
 	return clampf(high * clampf((1.0 - edge) * 9.0, 0.0, 1.0), 0.0, MountainScene.SEAT)
 
 
@@ -110,7 +132,7 @@ static func _point(edge: float, turn: float, under: bool, noise: FastNoiseLite) 
 	else:
 		y = _height(x, z, edge, noise)
 	var up: float = clampf(y / MountainScene.SEAT, 0.0, 1.0)
-	return Vector3(x * (1.0 - 0.14 * up * up), y, z - CURL * up * up)
+	return Vector3(x * (1.0 - 0.14 * up * up) + BEND * up * up, y, z - CURL * up * up)
 
 
 static func _rock() -> ArrayMesh:
@@ -135,6 +157,11 @@ static func _rock() -> ArrayMesh:
 					out = out.normalized()
 					if (out.y < 0.0) != under:
 						out = -out
+					# Clockwise from outside, which the outline's shell goes by.
+					if (b - a).cross(c - a).dot(out) > 0.0:
+						var swapped: Vector3 = b
+						b = c
+						c = swapped
 					points.append_array([a, b, c])
 					normals.append_array([out, out, out])
 	var arrays: Array = []

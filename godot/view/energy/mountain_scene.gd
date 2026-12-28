@@ -29,17 +29,22 @@ const TOP: float = MonkeyPose.HALF * 2.0 + StandParts.CLEAR + 0.005
 const HANGS: float = 2.4
 const SEAT: float = 2.6
 const PLANTED: float = 0.45
-const BESIDE: float = 1.1
+## How far to the side of the other's chest he lands, on the far side from the
+## camera, and how far a fallen body reaches from where it stood.
+const BESIDE: float = 0.95
+const CHEST: float = 0.35
+const FALLEN: float = 1.4
 
 
 static func _spot(from: Vector3, way: Vector3, forward: float, right: float) -> Vector3:
 	return from + way * forward + Vector3(-way.z, 0.0, way.x) * right
 
 
-## {"from", "to", "way", "across", "plant", "rest", "turned", "staff"}: the two
-## places, where the staff is planted, where he ends up, which way he then faces
+## {"from", "to", "way", "across", "head", "plant", "rest", "turned", "staff"}:
+## the two places, which way is the camera's side and which way the other's head
+## falls, where the staff is planted, where he ends up, which way he then faces
 ## and where the staff then stands.
-static func places(state: Dictionary, rules: Dictionary, side: Vector3 = Vector3.BACK) -> Dictionary:
+static func places(state: Dictionary, rules: Dictionary) -> Dictionary:
 	var who: int = Scene.striker(state)
 	var mine: Dictionary = state.fighters[who]
 	var theirs: Dictionary = state.fighters[1 - who]
@@ -48,18 +53,17 @@ static func places(state: Dictionary, rules: Dictionary, side: Vector3 = Vector3
 	var way := Vector3(to.x - from.x, 0.0, to.z - from.z)
 	way = way.normalized() if way.length() > 0.001 else Vector3.RIGHT
 	var across := Vector3(-way.z, 0.0, way.x)
-	if across.dot(side) < 0.0:
+	var angle: float = Units.radians(int(state.get("view", 0)))
+	if across.dot(Vector3(-sin(angle), 0.0, cos(angle))) < 0.0:
 		across = -across
 	var limit: float = float(rules.arena.radius) / Units.METER - Scene.INSIDE
-	# Beyond the other, where neither hides the other from the camera beside
-	# them; short of the other where that is the wall.
-	var rest: Vector3 = to + way * BESIDE
-	if rest.length() > limit:
-		rest = to - way * BESIDE
-	rest = rest.limit_length(limit)
-	var toward: Vector3 = (to - rest).normalized()
+	# Away from him as one falls, unless that lays the other through the wall.
+	var head: Vector3 = way if (to + way * FALLEN).length() <= limit + Scene.INSIDE else -way
+	# Beyond the fallen one from the camera, so that neither hides the other.
+	var rest: Vector3 = (to + head * CHEST - across * BESIDE).limit_length(limit)
+	var toward: Vector3 = (to + head * CHEST - rest).normalized()
 	var scale: float = float(rules.fighters[mine.who].height) / Units.METER / MonkeyPose.TALL
-	return {"from": from, "to": to, "way": way, "across": across,
+	return {"from": from, "to": to, "way": way, "across": across, "head": head,
 			"plant": _spot(from, way, PLANTED, 0.02), "rest": rest,
 			"turned": atan2(-toward.z, toward.x),
 			"staff": _spot(rest, toward, 0.12 * scale, 0.38 * scale)}
@@ -131,6 +135,14 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	at[who] = place
 	turned[who] = lerp_angle(yaw, spots.turned, smoothstep(float(DOWN), float(EASED), t))
 	pose[who] = Poses.striker(t, heights[who])
+	# Up there he turns most of the way to the camera, to be read at that size.
+	var across: Vector3 = spots.across
+	var shown: float = smoothstep(float(GROW) - 8.0, float(GROW) + 10.0, t) \
+			- smoothstep(float(DOWN) - 14.0, float(DOWN), t)
+	turned[who] = lerp_angle(turned[who], atan2(-across.z, across.x), 0.8 * shown)
+	# He falls under the peak, where turning him is not seen.
+	if t >= float(LAND) - 3.0 and (spots.head as Vector3).dot(way) < 0.0:
+		turned[1 - who] = yaw
 	face[who] = "shout" if t >= float(DROP) - 6.0 and t < float(RING) else "neutral"
 	pose[1 - who] = _struck(t, rules, heights[1 - who])
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "sheathed": 0.0}
@@ -151,11 +163,11 @@ static func _mixed(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 
 
 ## {"from", "to", "fov"}: close as he plants the staff and rides it up, wide as
-## the mountain hangs and falls, close again on the two after. side is level and
-## points from the fight to the camera that was watching it.
+## the mountain hangs and falls, close again on the two after. The side it is on
+## comes from the state's view angle.
 static func camera(t: float, state: Dictionary, rules: Dictionary, height: float,
-		side: Vector3) -> Dictionary:
-	var spots: Dictionary = places(state, rules, side)
+		_side: Vector3) -> Dictionary:
+	var spots: Dictionary = places(state, rules)
 	var from: Vector3 = spots.from
 	var to: Vector3 = spots.to
 	var across: Vector3 = spots.across
@@ -170,8 +182,8 @@ static func camera(t: float, state: Dictionary, rules: Dictionary, height: float
 	shot = _mixed(shot, {"from": middle + across * far + Vector3.UP * 1.7,
 			"to": middle + Vector3.UP * look, "fov": 44.0}, smoothstep(110.0, 170.0, t))
 	# High while he is still up on the staff, then down with him.
-	var between: Vector3 = (to + (spots.rest as Vector3)) * 0.5 \
-			+ Vector3.UP * lerpf(1.75, 1.0, smoothstep(float(DOWN), float(EASED), t))
-	var closer: float = lerpf(5.0, 4.0, clampf((t - DOWN) / 46.0, 0.0, 1.0))
-	return _mixed(shot, {"from": between + across * closer + Vector3.UP * 0.45, "to": between,
+	var between: Vector3 = (to + (spots.head as Vector3) * CHEST + (spots.rest as Vector3)) * 0.5 \
+			+ Vector3.UP * lerpf(1.75, 0.85, smoothstep(float(DOWN), float(EASED), t))
+	var closer: float = lerpf(5.0, 4.2, clampf((t - DOWN) / 46.0, 0.0, 1.0))
+	return _mixed(shot, {"from": between + across * closer + Vector3.UP * 1.25, "to": between,
 			"fov": 36.0}, smoothstep(float(SHRINK) + 4.0, float(DOWN) + 6.0, t))

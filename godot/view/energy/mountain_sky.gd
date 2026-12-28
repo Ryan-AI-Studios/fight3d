@@ -66,8 +66,11 @@ void fragment() {
 		color = mix(color, vec3(0.05, 0.06, 0.07), c.y * 0.85);
 	}
 	ALBEDO = color;
-	float far = acos(clamp(dot(way, tip), -1.0, 1.0)) - (texture(noise, p * 0.7).r - 0.5) * 0.35;
-	ALPHA = amount * (1.0 - smoothstep(spread - 0.12, spread, far)) * smoothstep(-0.12, 0.05, way.y);
+	float far = acos(clamp(dot(way, tip), -1.0, 1.0)) - (texture(noise, p * 0.7).r - 0.5) * 0.14;
+	// The bleeding front: a wet line of ink, clean paper behind it.
+	float front = smoothstep(spread - 0.09, spread - 0.015, far) * step(spread, 2.6);
+	ALBEDO = mix(ALBEDO, vec3(0.035, 0.045, 0.055), front * 0.9);
+	ALPHA = amount * (1.0 - smoothstep(spread - 0.012, spread, far)) * smoothstep(-0.12, 0.05, way.y);
 }
 """
 

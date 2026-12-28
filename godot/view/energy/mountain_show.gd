@@ -67,7 +67,11 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 		_wrap.position = (column[0] as Vector3) + Vector3.UP * 0.95
 	var bled: float = smoothstep(float(Scene.GROW), float(Scene.GROW) + 80.0, t)
 	var ahead: Vector3 = -view.z
-	_sky.show_at(spots.to, ride.seat, bled * 3.8,
+	# Where the staff's tip is seen against the sky, from the camera.
+	var tip: Vector3 = ride.seat
+	if camera != null:
+		tip = camera.global_position + (tip - camera.global_position).normalized() * 45.0
+	_sky.show_at(spots.to, tip, bled * bled * 2.6 + bled * 0.9,
 			1.0 - smoothstep(float(Scene.RING) + 6.0, float(Scene.DOWN) + 20.0, t),
 			atan2(ahead.z, ahead.x), t * 0.00025, effects.reduced_flash)
 	_impact.show_at(t - Scene.RING, float(Scene.RING - Scene.LAND), spots.to)
