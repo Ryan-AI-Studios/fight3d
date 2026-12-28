@@ -38,7 +38,7 @@ func _mirrored(t: Check) -> void:
 				and b.facing == ((2048 - int(a.facing)) & 4095) and b.side == -int(a.side) \
 				and b.held == a.held and k.state.view == 0
 		for key: String in ["health", "attack", "attack_tick", "hit", "queued", "stun",
-				"combo_hits", "combo_damage", "push_left", "push_ticks", "rise", "air_hits"]:
+				"combo_hits", "combo_damage", "push_left", "push_ticks", "rise", "air_hits", "pass_ticks"]:
 			same = same and a[key] == b[key]
 		if not same and bad < 0:
 			bad = tick

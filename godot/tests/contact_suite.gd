@@ -58,12 +58,31 @@ func _guard(t: Check) -> void:
 	t.equal([_events_of("block").size(), _events_of("hit").size()], [0, 1], "no guard in the air")
 	t.equal(k.fighter(1).action, "fall", "and hit in the air without a launch, they fall")
 	t.equal(_events_of("knockdown").size(), 1, "as a knockdown")
-	# A low guard may be switched while blocking a string.
-	s.begin("First Wind", 15000, Kit.G)
-	k.hold(0, Kit.G)
-	k.hold(H, Kit.G)
-	k.hold(0, Kit.G, 30)
-	t.equal(_events_of("block").size(), 2, "both hits of a string blocked")
+	_guard_switch(t)
+
+
+# No string of Itsuki's has a low follow-up, so one is made low here. The first
+# hit is high, which a crouch goes under, and the second needs the crouch.
+func _guard_switch(t: Check) -> void:
+	var own := Strike.new()
+	var follow: String = own.moves["First Wind"].follow[0]
+	own.moves[follow].height = "low"
+	var low: int = Kit.G | Kit.D
+	for case: Array in [[Kit.G, low, [2, 0], "both hits blocked by ducking in between"],
+			[Kit.G, Kit.G, [1, 1], "standing does not block the low one"],
+			[low, low, [1, 0], "ducking goes under the first and blocks only the second"]]:
+		own.begin("First Wind", 15000, case[0])
+		own.k.hold(0, case[0])
+		own.k.hold(H, case[0])
+		for i: int in 40:
+			if own.k.events.any(func(e: Dictionary) -> bool: return e.kind in ["block", "hit"]) \
+					or own.k.fighter(0).attack != "First Wind":
+				break
+			own.k.hold(0, case[0])
+		own.k.hold(0, case[1], 40)
+		var blocks: int = own.k.events.filter(func(e: Dictionary) -> bool: return e.kind == "block").size()
+		var hits: int = own.k.events.filter(func(e: Dictionary) -> bool: return e.kind == "hit").size()
+		t.equal([blocks, hits], case[2], case[3])
 
 
 func _freeze(t: Check) -> void:

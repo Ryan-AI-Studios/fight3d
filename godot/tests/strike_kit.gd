@@ -115,8 +115,18 @@ func route(names: Array, distance: int) -> Array:
 		if not tap(name):
 			error = "%s never started" % name
 			return []
-		while k.fighter(0).attack != name and k.fighter(0).attack != "":
+		# A queued move has not begun, even when it has the running one's name.
+		var waited: int = 0
+		while k.fighter(0).queued == name:
+			if waited > 200:
+				error = "%s stayed queued" % name
+				return []
 			k.hold(0)
+			waited += 1
+		var f: Dictionary = k.fighter(0)
+		if (f.attack != name or int(f.attack_tick) != 1):
+			error = "%s was dropped" % name
+			return []
 	k.hold(0, 0, 150)
 	return k.events.filter(func(e: Dictionary) -> bool: return e.kind == "hit" and e.who == 0)
 

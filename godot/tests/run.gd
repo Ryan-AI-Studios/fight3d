@@ -1,11 +1,18 @@
-# Runs every *_suite.gd in this folder. A suite has: func run(t) -> void
+# Runs every *_suite.gd in this folder. A suite has: func run(t) -> void, which
+# may await.
 extends SceneTree
 
 const Check := preload("res://tests/check.gd")
 const FOLDER: String = "res://tests/"
 
 
-func _init() -> void:
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	# Suites may add nodes to the tree and wait for frames.
+	await process_frame
 	var t := Check.new()
 	var names: PackedStringArray = DirAccess.get_files_at(FOLDER)
 	names.sort()
@@ -25,7 +32,7 @@ func _init() -> void:
 			continue
 		var before: int = t.checks
 		var suite: RefCounted = script.new()
-		suite.call("run", t)
+		await suite.call("run", t)
 		t.ok(t.checks > before, "suite made no checks")
 	t.suite = "runner"
 	t.ok(suites > 0, "no suites found")

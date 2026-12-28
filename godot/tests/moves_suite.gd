@@ -112,7 +112,8 @@ func _air(t: Check, name: String, start: int, damage: int) -> void:
 	var near: int = s.edge(name, -4000)
 	var began: int = s.begin(name, near)
 	var seen: Dictionary = s.contact(began)
-	t.equal([int(seen.get("tick", 0)) - began + 1, move.damage], [start, damage], name)
+	t.equal([int(seen.get("tick", 0)) - began + 1, 1000 - int(s.k.fighter(1).health)], [start, damage],
+			name)
 	t.equal(seen.get("kind", "nothing"), "hit", name + " hits a standing dummy")
 	var free: Array[int] = s.free_ticks(0)
 	print("%s | %d | - | %d" % [name, start, free[1] - free[0]])

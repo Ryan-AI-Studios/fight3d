@@ -13,7 +13,8 @@ const WHOLE: Array[String] = [
 ]
 ## Used as a divisor or as the length of an action, so never zero.
 const AT_LEAST_ONE: Array[String] = [
-	"push_ticks", "far_push_ticks", "run_past_ticks", "combo_hit_limit", "gravity", "fall_ticks",
+	"push_ticks", "far_push_ticks", "run_past_ticks", "combo_hit_limit", "gravity", "air_hit_gravity",
+	"fall_ticks",
 	"lie_ticks", "roll_ticks", "rise_ticks", "air_attack_land_ticks",
 ]
 
