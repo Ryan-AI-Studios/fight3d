@@ -1,19 +1,23 @@
-# A calm arena so the fighters and their effects stand out: ink-wash sky and
-# ridges, haze, a stone court, three lights, and glow that only effects reach.
+# A calm arena so the fighters and their effects stand out: ink-wash ridges in a
+# morning mist, a stone court light in the middle, three kinds of light, and glow
+# that only effects reach. Dark robes stand off the light court by brightness,
+# pale fur off it by warmth.
 extends Node3D
 
 const Meshes := preload("res://view/effects/meshes.gd")
 const Textures := preload("res://view/effects/textures.gd")
 const Look := preload("res://view/effects/look.gd")
 const BackLight := preload("res://view/effects/arena_light.gd")
-const Looks := preload("res://view/effects/arena_looks.gd")
 
 const SKY := preload("res://view/effects/shaders/sky.gdshader")
 const FLOOR := preload("res://view/effects/shaders/floor.gdshader")
+const STONE := preload("res://view/effects/shaders/stone.gdshader")
 ## Lit surfaces stay below this; only effect colors pass it.
 const GLOW_THRESHOLD: float = 1.15
 ## Marker stones round the rim.
 const MARKS: int = 16
+## The mist's color as light, for the sky and for what fades into it.
+const MIST := Vector3(0.205, 0.22, 0.238)
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -24,26 +28,25 @@ var back: BackLight
 
 ## The render layer of what the fill lights.
 const MODEL_LAYER: int = 2
-var _look: Dictionary = {}
+## The fill's strength looking with the sun and against it.
+const FILL_LEAST: float = 0.06
+const FILL_MOST: float = 0.6
 
 
 func build(radius: float = 9.0) -> void:
-	_look = Looks.now()
 	environment = Environment.new()
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = SKY
 	sky_material.set_shader_parameter("noise", Textures.noise())
-	sky_material.set_shader_parameter("light", _look.sky_light)
-	sky_material.set_shader_parameter("mist_color", _look.mist_color)
-	sky_material.set_shader_parameter("mist", _look.mist)
+	sky_material.set_shader_parameter("mist_color", MIST)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = _look.ambient_color
-	environment.ambient_light_energy = _look.ambient_energy
+	environment.ambient_light_color = Color(0.6, 0.6, 0.62)
+	environment.ambient_light_energy = 0.35
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	# Linear keeps a saturated signature color saturated; white is only ever
 	# what an effect paints white.
@@ -65,18 +68,17 @@ func build(radius: float = 9.0) -> void:
 	world.environment = environment
 	add_child(world)
 	sun = DirectionalLight3D.new()
-	var turn: Vector2 = _look.sun_turn
-	sun.rotation = Vector3(turn.x, turn.y, 0.0)
-	sun.light_color = _look.sun_color
-	sun.light_energy = _look.sun_energy
-	sun.shadow_blur = _look.sun_blur
+	sun.rotation = Vector3(-0.65, 0.7, 0.0)
+	sun.light_color = Color(1.0, 0.96, 0.92)
+	sun.light_energy = 1.5
+	sun.shadow_blur = 2.0
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 30.0
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.6
 	add_child(sun)
 	fill = DirectionalLight3D.new()
-	fill.light_color = _look.fill_color
+	fill.light_color = Color(0.92, 0.95, 1.0)
 	fill.light_cull_mask = 1 << (MODEL_LAYER - 1)
 	fill.shadow_enabled = false
 	add_child(fill)
@@ -91,18 +93,17 @@ func build(radius: float = 9.0) -> void:
 	stone.shader = FLOOR
 	stone.set_shader_parameter("noise", Textures.noise())
 	stone.set_shader_parameter("radius", radius)
-	stone.set_shader_parameter("center", _look.floor_center)
-	stone.set_shader_parameter("edge", _look.floor_edge)
-	stone.set_shader_parameter("spot_dark", _look.floor_spots)
 	_add(disc, stone, Vector3(0.0, -0.15, 0.0))
-	back.build(stone, MODEL_LAYER, _look)
+	back.build(stone, MODEL_LAYER)
 	var rim := TorusMesh.new()
 	# The inner edge is the wall: nobody's body passes it.
 	rim.inner_radius = radius
 	rim.outer_radius = radius + 0.22
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = Color(0.16, 0.15, 0.15)
-	dark.roughness = 1.0
+	# Rim and stones fade into the mist the farther off they are, so that they
+	# are never the hardest contrast behind a fighter.
+	var dark := ShaderMaterial.new()
+	dark.shader = STONE
+	dark.set_shader_parameter("mist_color", MIST)
 	_add(rim, dark, Vector3(0.0, 0.04, 0.0))
 	# Low stones outside the wall give the eye something to judge turning by.
 	var stone_block := BoxMesh.new()
@@ -128,12 +129,12 @@ func _add(mesh: Mesh, material: Material, at: Vector3) -> void:
 
 ## Turns the fill to the side the camera sees.
 func face(camera: Transform3D) -> void:
-	back.face(camera)
+	back.face(camera, sun.basis)
 	var ahead: Vector3 = -camera.basis.z
 	fill.rotation = Vector3(-0.35, atan2(-ahead.x, -ahead.z) - 0.5, 0.0)
 	var with_sun: float = Vector2(ahead.x, ahead.z).normalized().dot(
 			Vector2(-sun.basis.z.x, -sun.basis.z.z).normalized())
-	fill.light_energy = lerpf(_look.fill_most, _look.fill_least, clampf(with_sun * 0.5 + 0.5, 0.0, 1.0))
+	fill.light_energy = lerpf(FILL_MOST, FILL_LEAST, clampf(with_sun * 0.5 + 0.5, 0.0, 1.0))
 
 
 func set_quality(level: int) -> void:

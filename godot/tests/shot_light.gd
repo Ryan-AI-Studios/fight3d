@@ -1,18 +1,19 @@
 # The arena's light, pictured at the same moments every time, so that before and
 # after can be laid side by side. Needs a window:
 # godot --path godot --script res://tests/shot_light.gd -- --out=folder
-#     [--look=mist] [--mask] [--no-sun] [--no-art] [--no-glow] [--only=match]
+#     [--mask] [--no-sun] [--no-art] [--no-glow] [--quality=0] [--only=match]
 # --mask paints the fighters flat, to measure them against what is round them.
 extends SceneTree
 
 const Kit := preload("res://tests/sim_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Units := preload("res://view/units.gd")
-const Looks := preload("res://view/effects/arena_looks.gd")
 const InputWord := preload("res://sim/input_word.gd")
 
 ## Ticks after the press at which the sword arc and the beam are pictured.
 const ARC_TICKS: Array[int] = [13, 15, 17, 19]
+const ULTIMATE_TICKS: Array[int] = [30, 90, 150, 210]
+const OFFER_TICKS: Array[int] = [80]
 const BEAM_TICKS: Array[int] = [36, 40, 44]
 ## Which surfaces the mask paints: a fighter's fur or robe, and the rest of him.
 const MASKED: Array = [["Cloth", Color(1, 0, 1), Color(1, 0, 0)], ["Fur", Color(0, 1, 0), Color(0, 1, 1)]]
@@ -23,6 +24,7 @@ var _glow: bool = true
 var _only: String = ""
 var _mask: bool = false
 var _sun: bool = true
+var _quality: int = 2
 
 
 func _initialize() -> void:
@@ -35,8 +37,6 @@ func _run() -> void:
 			_out = arg.get_slice("=", 1)
 		elif arg.begins_with("--only="):
 			_only = arg.get_slice("=", 1)
-		elif arg.begins_with("--look="):
-			Looks.picked = arg.get_slice("=", 1)
 		elif arg == "--mask":
 			_mask = true
 		elif arg == "--no-sun":
@@ -45,6 +45,8 @@ func _run() -> void:
 			_models = false
 		elif arg == "--no-glow":
 			_glow = false
+		elif arg.begins_with("--quality="):
+			_quality = int(arg.get_slice("=", 1))
 	root.size = Vector2i(1920, 1080)
 	var pair: Array[String] = ["itsuki", "shihou"]
 	await _shot("match", pair, 3.2)
@@ -59,6 +61,9 @@ func _run() -> void:
 			await _shot("near-%s-%d" % [pair[who], turn], pair, 3.2, turn * 0.5, "idle", who)
 	await _effect("arc", InputWord.HORIZONTAL, ARC_TICKS)
 	await _effect("beam", InputWord.RIGHT | InputWord.ENERGY, BEAM_TICKS)
+	await _effect("ultimate", InputWord.ULTIMATE, ULTIMATE_TICKS, 1.8)
+	# A last clean blow at match point, to see the offer of the Final Stroke.
+	await _effect("offer", InputWord.HORIZONTAL, OFFER_TICKS, 1.4, true)
 	quit()
 
 
@@ -73,6 +78,7 @@ func _shot(name: String, pair: Array[String], apart: float, view: float = 0.0,
 	scene.models = _models
 	root.add_child(scene)
 	scene.build(kit.rules)
+	scene.arena.set_quality(_quality)
 	scene.arena.environment.glow_enabled = _glow
 	var older: Dictionary = kit.state.duplicate(true)
 	for tick: int in range(1, 61):
@@ -118,7 +124,8 @@ func _shot(name: String, pair: Array[String], apart: float, view: float = 0.0,
 
 # A real match played tick by tick at a fixed step, so that every look pictures
 # the same moment of an effect.
-func _effect(name: String, word: int, ticks: Array[int]) -> void:
+func _effect(name: String, word: int, ticks: Array[int], apart: float = 3.2,
+		match_point: bool = false) -> void:
 	if _mask or (_only != "" and not name.begins_with(_only)):
 		return
 	var game: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
@@ -129,11 +136,18 @@ func _effect(name: String, word: int, ticks: Array[int]) -> void:
 	while game.effects.warming:
 		await process_frame
 	game.set_process(false)
+	game.effects.set_quality(_quality)
+	game.view.arena.environment.glow_enabled = _glow
+	game.view.arena.sun.visible = _sun
 	for child: Node in game.get_children():
 		if child is CanvasLayer:
 			(child as CanvasLayer).visible = false
-	game.session.state.fighters[0].x = int(Units.METER * -1.6)
-	game.session.state.fighters[1].x = int(Units.METER * 1.6)
+	game.session.state.fighters[0].x = int(Units.METER * apart * -0.5)
+	game.session.state.fighters[1].x = int(Units.METER * apart * 0.5)
+	if match_point:
+		game.session.rules.combat.endless = 0
+		game.session.state.wins[0] = int(game.session.rules.combat.rounds_to_win) - 1
+		game.session.state.fighters[1].health = 1
 	game.session.state.fighters[0].energy = 300
 	var older: Dictionary = game.session.state.duplicate(true)
 	# Stood a while first, so that hair and cloth have settled.
@@ -167,6 +181,9 @@ func _paint(model: Node) -> void:
 			flat.disable_fog = true
 			flat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			flat.albedo_color = marks[1] if own != null and own.resource_name == marks[0] else marks[2]
+			# The sword and the staff, to see that they read against what is behind.
+			if mesh == model.staff or mesh == model.weapon:
+				flat.albedo_color = Color(1, 1, 0)
 			# The stand-in head, which is not his, is left out of every number.
 			if own != null and own.resource_name == "TempHead":
 				flat.albedo_color = Color(0, 0, 1)
