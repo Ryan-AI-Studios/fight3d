@@ -58,7 +58,7 @@ func record(tick: int) -> Dictionary:
 
 static func is_walking(fighter: Dictionary) -> bool:
 	return fighter.attack == "" and int(fighter.y) == 0 \
-			and fighter.action in [Actions.IDLE, Actions.STEP, Actions.RUN, Actions.GUARD]
+			and fighter.action in [Actions.IDLE, Actions.STEP, Actions.DASH, Actions.RUN, Actions.GUARD]
 
 
 static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick: int) -> Dictionary:
