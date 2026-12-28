@@ -58,10 +58,10 @@ export const onlyAnId = (path, diff) => {
   const hunk = lines.indexOf('@@ -0,0 +1 @@');
   if (hunk < 1) return false;
   const header = lines.slice(0, hunk);
-  if (!header.some(line => line.startsWith('new file mode ')) || !header.includes('--- /dev/null')) return false;
+  if (!header.includes('new file mode 100644') || !header.includes('--- /dev/null')) return false;
   const [id, ...rest] = lines.slice(hunk + 1);
   return /^\+uid:\/\/[a-z0-9]+$/.test(id ?? '') &&
-    (rest.length === 0 || (rest.length === 1 && rest[0].startsWith('\\ ')));
+    (rest.length === 0 || (rest.length === 1 && rest[0] === '\\ No newline at end of file'));
 };
 
 export function checkDiff(diff) {

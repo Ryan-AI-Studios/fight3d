@@ -1,15 +1,19 @@
-# Counts large flashes in a busy match: each tick is drawn with and without the
-# effects, and the share of the picture they brighten or darken is measured. Not
-# a suite. Run Godot in a window with --resolution 960x540 and pass:
-# -- <ticks> [reduced]
+# Counts flashing in a busy match, tick by tick: in the picture as shown, in the
+# same picture without the effects, and in what the effects add to it. See
+# flash_count.gd. Not a suite. Run Godot in a window with --resolution 960x540
+# and pass: -- <ticks> [reduced]
 extends SceneTree
 
 const Busy := preload("res://tests/busy_match.gd")
+const FlashCount := preload("res://tests/flash_count.gd")
 
-const SMALL := Vector2i(192, 108)
+const SMALL := Vector2i(96, 54)
 ## A change of relative luminance this large counts, as flash guidelines have it.
 const CHANGE: float = 0.1
-const LARGE: float = 0.2
+## The share of the picture this project limits, and two smaller ones: the
+## usual web guidance is about a fortieth of a screen.
+const AREAS: Array[float] = [0.2, 0.05, 0.025]
+const SIGNALS: Array[String] = ["as shown", "without effects", "added by effects"]
 
 
 func _initialize() -> void:
@@ -41,8 +45,23 @@ static func share(with: Image, without: Image) -> float:
 	return float(changed) / (SMALL.x * SMALL.y)
 
 
+static func _luminances(image: Image) -> PackedFloat32Array:
+	var small: Image = image.duplicate()
+	small.resize(SMALL.x, SMALL.y, Image.INTERPOLATE_BILINEAR)
+	var values := PackedFloat32Array()
+	values.resize(SMALL.x * SMALL.y)
+	for y: int in SMALL.y:
+		for x: int in SMALL.x:
+			values[y * SMALL.x + x] = _luminance(small.get_pixel(x, y))
+	return values
+
+
 func _run(args: PackedStringArray) -> void:
-	var ticks: int = int(args[0]) if args.size() > 0 else 1800
+	var ticks: int = int(args[0]) if args.size() > 0 and args[0].is_valid_int() else 0
+	if ticks <= 0 or (args.size() > 1 and args[1] != "reduced"):
+		printerr("Usage: ... -- <ticks, more than 0> [reduced]")
+		quit(1)
+		return
 	await process_frame
 	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
@@ -53,7 +72,10 @@ func _run(args: PackedStringArray) -> void:
 	if args.has("reduced"):
 		scene.effects.effects.set_reduced_flash(true)
 	var busy := Busy.new()
-	var shares := PackedFloat32Array()
+	var meters: Array = []
+	for area: float in AREAS:
+		meters.append([FlashCount.new(area), FlashCount.new(area), FlashCount.new(area, INF)])
+	var most: float = 0.0
 	var counts: Dictionary = {}
 	for tick: int in ticks:
 		scene.step(busy.words(scene.session.state))
@@ -68,35 +90,23 @@ func _run(args: PackedStringArray) -> void:
 		var without: Image = await _grab()
 		scene.effects.effects.visible = true
 		scene.effects.effects.screen.visible = true
-		shares.append(share(with, without))
-	_report(shares, counts)
+		most = maxf(most, share(with, without))
+		var shown: PackedFloat32Array = _luminances(with)
+		var plain: PackedFloat32Array = _luminances(without)
+		var added := PackedFloat32Array()
+		added.resize(shown.size())
+		for i: int in shown.size():
+			added[i] = shown[i] - plain[i]
+		for row: Array in meters:
+			row[0].add(shown)
+			row[1].add(plain)
+			row[2].add(added)
+	print("ticks %d, reduced flash %s, events %s" % [ticks, args.has("reduced"), counts])
+	print("largest share of the picture the effects changed %.1f%%" % (most * 100.0))
+	for n: int in AREAS.size():
+		for i: int in SIGNALS.size():
+			var meter: RefCounted = meters[n][i]
+			print("over %.1f%% of the picture, %s: %d opposing changes, most flashes in a second %.1f, widest change %.1f%%" % [
+					AREAS[n] * 100.0, SIGNALS[i], meter.changes.size(), meter.flashes_in_a_second(),
+					meter.widest * 100.0])
 	quit(0)
-
-
-func _report(shares: PackedFloat32Array, counts: Dictionary) -> void:
-	# A flash begins when the share rises past the limit.
-	var starts: PackedInt32Array = []
-	var most: float = 0.0
-	var over_five: int = 0
-	var rises_five: PackedInt32Array = []
-	for i: int in shares.size():
-		most = maxf(most, shares[i])
-		if shares[i] > LARGE and (i == 0 or shares[i - 1] <= LARGE):
-			starts.append(i)
-		if shares[i] > 0.05 and (i == 0 or shares[i - 1] <= 0.05):
-			rises_five.append(i)
-	over_five = rises_five.size()
-	print("ticks %d, events %s" % [shares.size(), counts])
-	print("largest share of the picture changed %.1f%%" % (most * 100.0))
-	print("flashes over 20%%: %d, most in one second %d" % [starts.size(), _busiest(starts)])
-	print("changes over 5%%: %d, most in one second %d" % [over_five, _busiest(rises_five)])
-
-
-static func _busiest(starts: PackedInt32Array) -> int:
-	var most: int = 0
-	for start: int in starts:
-		var within: int = 0
-		for other: int in starts:
-			within += 1 if other >= start and other < start + 60 else 0
-		most = maxi(most, within)
-	return most
