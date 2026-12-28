@@ -6,6 +6,7 @@ const Shapes := preload("res://view/shapes.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const GaitDash := preload("res://view/gait_dash.gd")
 const BodyPose := preload("res://view/body_pose.gd")
+const DefensePose := preload("res://view/defense_pose.gd")
 const Units := preload("res://view/units.gd")
 const LegIk := preload("res://view/leg_ik.gd")
 
@@ -83,6 +84,10 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
 	if walking.has("feet"):
 		shape.merge(walking, true)
+	# The one answer to a follow-up is a Deflect made from the stagger.
+	if int(fighter.counter_tick) > 0 \
+			and int(fighter.counter_tick) <= int(rules.combat.deflect_answer_ticks):
+		DefensePose.up(shape, _height)
 	# A finished air attack goes back to the jump's own pose.
 	if not move.is_empty() and attack_time < float(move.total):
 		var chest: Vector3 = walking.get("chest", Vector3.INF)

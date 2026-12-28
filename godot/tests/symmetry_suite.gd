@@ -38,12 +38,13 @@ func _mirrored(t: Check) -> void:
 				and b.facing == ((2048 - int(a.facing)) & 4095) and b.side == -int(a.side) \
 				and b.held == a.held and k.state.view == 0
 		for key: String in ["health", "attack", "attack_tick", "hit", "queued", "stun",
-				"combo_hits", "combo_damage", "push_left", "push_ticks", "rise", "air_hits", "pass_ticks"]:
+				"combo_hits", "combo_damage", "push_left", "push_ticks", "rise", "air_hits", "pass_ticks",
+				"throw_press", "throw_safe", "deflect_wait", "parried", "answer", "counter_tick", "riposte"]:
 			same = same and a[key] == b[key]
 		if not same and bad < 0:
 			bad = tick
 	t.equal(bad, -1, "first tick where mirrored inputs gave an unmirrored match")
-	_met(t, k, "the mirrored match", ["hit", "launch", "knockdown"])
+	_met(t, k, "the mirrored match", ["hit", "launch", "knockdown", "throw", "deflect"])
 
 
 func _swapped(t: Check) -> void:
@@ -68,7 +69,7 @@ func _swapped(t: Check) -> void:
 				bad = tick
 		t.equal(bad, -1, "first tick where swapping players changed match %d" % match_seed)
 		t.ok(turned, "the view turned in match %d" % match_seed)
-		_met(t, k, "match %d" % match_seed, ["hit", "block", "knockdown"])
+		_met(t, k, "match %d" % match_seed, ["hit", "block", "knockdown", "throw", "deflect"])
 
 
 func _soak(t: Check) -> void:
@@ -84,6 +85,10 @@ func _soak(t: Check) -> void:
 	var least: int = 0
 	var pass_limit: int = k.rules.combat.run_past_ticks
 	for tick: int in 20000:
+		# One round for the whole soak, so that the two stay where they fight.
+		for f: Dictionary in k.state.fighters:
+			f.health = 1000
+		k.state.clock = 3600
 		k.hold(k.fight_word(0), k.fight_word(1))
 		var a: Dictionary = k.fighter(0)
 		var b: Dictionary = k.fighter(1)

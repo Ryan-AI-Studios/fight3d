@@ -1,7 +1,6 @@
 # Where one fighter's feet are while standing, stepping and running. The legs go
 # round by how far the body has come between states, and a planted foot keeps its
 # place in the world. It reads states and writes nothing.
-#
 # It remembers the last two ticks. The same tick seen again changes nothing, and
 # any tick but the next one starts over from the state given.
 extends RefCounted

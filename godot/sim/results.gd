@@ -3,7 +3,7 @@
 extends RefCounted
 
 const Fx := preload("res://sim/fx.gd")
-const Attacks := preload("res://sim/attacks.gd")
+const Deflect := preload("res://sim/deflect.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Events := preload("res://sim/events.gd")
 const Combo := preload("res://sim/combo.gd")
@@ -16,10 +16,12 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 		var attacker: Dictionary = state.fighters[contact.attacker]
 		var move: Dictionary = contact.move
 		attacker.hit = 1
-		if not contact.blocked and move.on_hit == "runs_past":
+		if not contact.blocked and not contact.deflected and move.on_hit == "runs_past":
 			_run_past(attacker, state.fighters[1 - int(contact.attacker)], combat)
 		var freeze: int = combat.freeze_light
-		if contact.blocked:
+		if contact.deflected:
+			freeze = combat.freeze_deflect
+		elif contact.blocked:
 			freeze = combat.freeze_block
 		elif int(move.damage) >= int(combat.heavy_damage):
 			freeze = combat.freeze_heavy
@@ -30,7 +32,11 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 		var target: Dictionary = state.fighters[1 - index]
 		var at: Array = [target.x, int(target.y) + (int(rules.fighters[target.who].height) >> 1),
 				target.z]
-		if contact.blocked:
+		if contact.deflected:
+			Deflect.apply(attacker, target, combat)
+			# Its "who" is the one who deflected.
+			Events.emit(events, tick, "deflected", 1 - index, at, contact.move.damage, contact.move.name)
+		elif contact.blocked:
 			_block(attacker, target, combat, contact.move)
 			Events.emit(events, tick, "block", index, at, contact.move.damage, contact.move.name)
 		else:
@@ -58,8 +64,7 @@ static func _push(target: Dictionary, attacker: Dictionary, distance: int, ticks
 
 
 static func _react(target: Dictionary, action: String) -> void:
-	Attacks.clear(target)
-	target.pass_ticks = 0
+	Reactions.clear(target)
 	target.action = action
 	target.action_tick = 0
 
@@ -94,7 +99,7 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		target.air_hits = 0
 		target.push_ticks = 0
 		Events.emit(events, tick, "launch", index, at, damage, move.name)
-	elif move.on_hit == "knockdown":
+	elif move.on_hit == "knockdown" or int(target.health) == 0:
 		_fall(attacker, target, combat)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
 	else:

@@ -295,4 +295,4 @@ func _on_joined(slot: int, device: int) -> void:
 
 
 func _on_lost(slot: int) -> void:
-	message = "Player %d's controller disconnected. Press a button on it, or Enter for the keyboard." % (slot + 1)
+	message = Words.lost(hub, slot)

@@ -75,6 +75,8 @@ func _play(name: String, scene: Array, quality: int) -> void:
 		await process_frame
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	root.add_child(_scene)
+	# Past the opening, so that presses count.
+	_scene.session.state.phase = "fight"
 	_scene.set_physics_process(false)
 	while _scene.effects.warming:
 		await process_frame

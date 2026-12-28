@@ -4,6 +4,7 @@
 extends RefCounted
 
 const AttackPose := preload("res://view/attack_pose.gd")
+const DefensePose := preload("res://view/defense_pose.gd")
 
 
 ## time is the action tick with the fraction between ticks.
@@ -66,6 +67,8 @@ static func of(action: String, time: float, rules: Dictionary, height: float) ->
 			# The legs fold to the hip's height, so the feet stay under it.
 			pose.hip = height * lerpf(0.25, 0.45, up)
 			_fold(pose, height)
+		_:
+			DefensePose.shape(pose, action, time, rules, height)
 	return pose
 
 

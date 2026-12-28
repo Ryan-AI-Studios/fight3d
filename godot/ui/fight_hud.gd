@@ -2,6 +2,7 @@
 extends CanvasLayer
 
 const Styles := preload("res://ui/styles.gd")
+const Calls := preload("res://ui/match_calls.gd")
 
 const WIDTH: float = 700.0
 const EDGE: float = 60.0
@@ -16,6 +17,11 @@ var _help: Label
 var _notice: Label
 var _advantage: Label
 var _max_health: int = 1000
+var _titles: Array[Label] = []
+var _names: Array = []
+var _banner: Label
+var _call: Label
+var _calls := Calls.new()
 
 
 func build(max_health: int, names: Array, colors: Array) -> void:
@@ -28,13 +34,16 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 		_bar(holder, Vector2(left, 40.0), Vector2(WIDTH, 34.0), Color(0.16, 0.05, 0.05))
 		_fills.append(_bar(holder, Vector2(left, 40.0), Vector2(WIDTH, 34.0), colors[i]))
 		var title: Label = _text(holder, Vector2(left, 76.0), 28)
-		title.text = "%s  (player %d)" % [names[i], i + 1]
+		_titles.append(title)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 \
 				else HORIZONTAL_ALIGNMENT_RIGHT
 		var combo: Label = _text(holder, Vector2(left, 140.0), 48)
 		combo.horizontal_alignment = title.horizontal_alignment
 		_combos.append(combo)
+	_names = names
 	_clock = _across(30.0, 48)
+	_banner = _across(170.0, 56)
+	_call = _across(295.0, 36)
 	_notice = _across(120.0, 28)
 	# Long notes break onto more lines instead of running off the screen.
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -81,8 +90,14 @@ func set_lines(help: String, notice: String, advantage: String) -> void:
 	_advantage.text = advantage
 
 
-## Once per tick.
-func update(state: Dictionary) -> void:
+## Once per tick, with its confirmed events.
+func update(state: Dictionary, events: Array = []) -> void:
+	_calls.observe(events, state)
+	_call.text = _calls.text
+	_call.add_theme_color_override("font_color", _calls.color)
+	_banner.text = banner(state)
+	for i: int in 2:
+		_titles[i].text = "%s  (player %d)   rounds: %d" % [_names[i], i + 1, state.wins[i]]
 	_clock.text = str(ceili(float(state.clock) / 60.0))
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
@@ -100,6 +115,29 @@ func update(state: Dictionary) -> void:
 			_lingers[i] = maxi(_lingers[i] - 1, 0)
 			if _lingers[i] == 0:
 				_combos[i].text = ""
+
+
+## What the middle of the screen says between rounds of fighting.
+static func banner(state: Dictionary) -> String:
+	match String(state.phase):
+		"opening":
+			return "Round %d" % state.round
+		"closing":
+			if int(state.winner) == 2:
+				return "Draw: both take the round"
+			return "Player %d takes the round" % (int(state.winner) + 1)
+		"over":
+			var winner: int = 0 if int(state.wins[0]) > int(state.wins[1]) else 1
+			return "Player %d wins the match\nJump to play again" % (winner + 1)
+	return ""
+
+
+func call_text() -> String:
+	return _call.text
+
+
+func banner_text() -> String:
+	return _banner.text
 
 
 func combo_text(player: int) -> String:

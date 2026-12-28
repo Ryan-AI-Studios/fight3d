@@ -8,6 +8,9 @@ const Styles := preload("res://ui/styles.gd")
 
 const WIDTH: float = 380.0
 const SMALL: int = 20
+## Buttons from this one up are on few controllers, so each is shown only once
+## it has been pressed.
+const RARE_FROM: int = 15
 const STICKS: Array = [[JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y], [JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]]
 
 var device_name: Label
@@ -62,6 +65,7 @@ func build() -> void:
 		lamp.autowrap_mode = TextServer.AUTOWRAP_OFF
 		lamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lamp.custom_minimum_size.x = 92
+		lamp.visible = number < RARE_FROM
 		lamps[number] = lamp
 
 
@@ -103,6 +107,8 @@ func update(hub: Hub, player: int) -> void:
 		var used: float = hub.sampler.axis(device, axis)
 		var raw: Variant = hub.pads.raw_trigger(device, axis)
 		bars[i].value = used * 100.0
+		bars[i].visible = found
+		trigger_texts[i].visible = found
 		var title: String = Labels.text("trig:%d" % axis, style)
 		trigger_texts[i].text = "%s: no reading yet. Squeeze it once." % title if raw == null \
 				else "%s: game reads %d%%, system sends %d%%" % [title, roundi(used * 100.0),
@@ -115,6 +121,7 @@ func update(hub: Hub, player: int) -> void:
 	for number: int in lamps:
 		var lit: bool = hub.sampler.is_down(device, "btn:%d" % number)
 		var lamp: Label = lamps[number]
+		lamp.visible = lamp.visible or lit
 		lamp.set_meta("lit", lit)
 		lamp.add_theme_color_override("font_color", Styles.BACKGROUND if lit else Styles.DIM)
 		lamp.add_theme_stylebox_override("normal", Styles.box(Styles.LIT if lit else Styles.PLAIN))

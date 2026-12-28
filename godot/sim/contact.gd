@@ -8,9 +8,11 @@ const Actions := preload("res://sim/actions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Shapes := preload("res://sim/shapes.gd")
+const Deflect := preload("res://sim/deflect.gd")
+const Throws := preload("res://sim/throws.gd")
 
 
-## {} or {"attacker", "move", "blocked", "counter"}.
+## {} or {"attacker", "move", "blocked", "deflected", "counter"}.
 static func find(state: Dictionary, rules: Dictionary, index: int) -> Dictionary:
 	var attacker: Dictionary = state.fighters[index]
 	var target: Dictionary = state.fighters[1 - index]
@@ -26,10 +28,14 @@ static func find(state: Dictionary, rules: Dictionary, index: int) -> Dictionary
 			int(target.x) - int(attacker.x), int(target.z) - int(attacker.z),
 			rules.movement.body_radius):
 		return {}
-	var blocked: bool = _blocks(target, move)
-	var counter: bool = not blocked and target.attack != "" \
-			and int(target.attack_tick) < int(Attacks.move_of(target, rules).start)
-	return {"attacker": index, "move": move, "blocked": blocked, "counter": counter}
+	var deflected: bool = Deflect.catches(target, attacker, rules.combat)
+	var blocked: bool = not deflected and _blocks(target, move)
+	var starting: bool = target.attack != "" \
+			and int(target.attack_tick) < int(Attacks.move_of(target, rules).start) \
+			or target.action == Throws.REACH \
+			and int(target.action_tick) < int(rules.combat.throw_start)
+	return {"attacker": index, "move": move, "blocked": blocked, "deflected": deflected,
+			"counter": not blocked and not deflected and starting}
 
 
 static func is_live(fighter: Dictionary, rules: Dictionary) -> bool:

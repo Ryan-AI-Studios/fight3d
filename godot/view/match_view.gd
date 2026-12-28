@@ -56,6 +56,10 @@ func observe(state: Dictionary) -> void:
 ## blend runs from 0 at the older state to 1 at the newer one.
 func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	var points: Array[Vector3] = []
+	# Both are back at their places for a new round: nothing is drawn between.
+	if newer.phase == "opening" and older.phase != "opening":
+		older = newer
+		_gaits = [Gait.new(), Gait.new()]
 	observe(older)
 	observe(newer)
 	for i: int in 2:

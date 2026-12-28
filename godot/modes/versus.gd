@@ -4,6 +4,7 @@ extends Node3D
 
 const Loader := preload("res://data/loader.gd")
 const Session := preload("res://session/session.gd")
+const Match := preload("res://sim/match.gd")
 const MatchView := preload("res://view/match_view.gd")
 const MatchEffects := preload("res://view/match_effects.gd")
 const Advantage := preload("res://view/advantage.gd")
@@ -42,7 +43,7 @@ func _ready() -> void:
 		push_error(loaded.error)
 		_fail(loaded.error)
 		return
-	session = Session.new(loaded.rules)
+	session = Session.new(loaded.rules, Match.opening_state(loaded.rules))
 	_older = session.state.duplicate(true)
 	view = MatchView.new()
 	add_child(view)
@@ -103,7 +104,7 @@ func step(words: Array) -> void:
 	var events: Array = session.take_confirmed()
 	advantage.observe(events, session.state, session.rules)
 	effects.observe(events, session.state, session.rules)
-	hud.update(session.state)
+	hud.update(session.state, events)
 
 
 func _words() -> Array:

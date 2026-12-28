@@ -10,7 +10,7 @@ const StateHash := preload("res://session/state_hash.gd")
 const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
-const EXPECTED: int = 746210356
+const EXPECTED: int = 2487803191
 const TICKS: int = 6000
 ## Opening as [player 1, player 2, ticks]: into each other, back to the edge, round
 ## it in opposite senses, then guard, duck and jumps. Then walk in and attack:

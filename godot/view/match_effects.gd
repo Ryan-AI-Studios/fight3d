@@ -41,6 +41,7 @@ var _swinging: Array[String] = ["", ""]
 var _falling: Array = [null, null]
 var _clock: float = 0.0
 var _tick: int = 0
+var _phase: String = ""
 var _held: bool = false
 var _waiting: bool = false
 var _message: Label
@@ -142,6 +143,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	# A match that starts over counts from an earlier tick.
 	if int(state.tick) < _tick:
 		clear()
+	# Nor when a new round opens.
+	if state.phase == "opening" and _phase != "opening":
+		clear()
+	_phase = state.phase
 	_tick = state.tick
 	_held = int(state.freeze) > 0
 	last_kinds = events.map(func(event: Dictionary) -> String: return event.kind)
