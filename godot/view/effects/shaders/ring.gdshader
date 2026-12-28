@@ -40,7 +40,7 @@ void fragment() {
 	if (style == 3) {
 		vec4 puff = texture(noise, p * 0.9 + vec2(seed, -age * 0.25));
 		float band = smoothstep(radius - 0.42 * (1.0 - age * 0.3), radius - 0.05, r)
-				* (1.0 - smoothstep(radius - 0.05, radius + 0.08 + (puff.r - 0.5) * 0.3, r));
+				* (1.0 - smoothstep(radius - 0.05, max(radius + 0.08 + (puff.r - 0.5) * 0.3, radius - 0.03), r));
 		float cloud = smoothstep(0.34, 0.66, puff.r + (puff.b - 0.5) * 0.35 - age * 0.2);
 		vec3 dust = mix(color.rgb * 0.45, color.rgb, smoothstep(radius - 0.2, radius, r));
 		out_color = paint(out_color, dust, band * cloud * fade * 0.85);

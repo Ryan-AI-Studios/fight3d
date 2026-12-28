@@ -8,7 +8,8 @@ const float PI2 = 6.28318530718;
 // toward the camera so a hit is not buried in the body it lands on.
 mat4 billboard(mat4 view, mat4 inv_view, mat4 model, vec2 size, float turn, float lift) {
 	vec3 origin = model[3].xyz;
-	vec3 toward = normalize(inv_view[3].xyz - origin);
+	vec3 to_eye = inv_view[3].xyz - origin;
+	vec3 toward = to_eye / max(length(to_eye), 0.001);
 	vec3 right = inv_view[0].xyz;
 	vec3 up = inv_view[1].xyz;
 	vec3 x = right * cos(turn) + up * sin(turn);
@@ -45,6 +46,10 @@ float open_mask(vec3 view_pos, mat4 view) {
 	}
 	vec3 a = (view * vec4(hole_low, 1.0)).xyz;
 	vec3 b = (view * vec4(hole_high, 1.0)).xyz;
+	// An end beside or behind the camera has no place on screen to open over.
+	if (a.z > -0.05 || b.z > -0.05) {
+		return 1.0;
+	}
 	// Both ends are slid along the line of sight to this fragment's depth.
 	vec2 pa = a.xy * (view_pos.z / a.z);
 	vec2 ab = b.xy * (view_pos.z / b.z) - pa;

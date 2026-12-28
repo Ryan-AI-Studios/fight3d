@@ -9,15 +9,26 @@ const STEP: float = 0.03
 const STEPS: int = 36
 
 
-static func run(effects: Node3D, at: Vector3) -> void:
+## False once the effects were freed or taken out of the scene.
+static func _here(effects: Variant) -> bool:
+	return is_instance_valid(effects) and (effects as Node).is_inside_tree()
+
+
+static func run(effects: Variant, at: Vector3) -> void:
 	var was: bool = effects.get("automatic")
 	effects.set("automatic", false)
 	for style: int in Look.STYLE_NAMES.size():
+		if not _here(effects):
+			break
 		for kind: String in ["swing", "hit", "block", "counter", "deflect", "launch", "knockdown", "land",
 				"projectile", "beam", "aura_start", "ultimate_start"]:
 			effects.call("play", {"kind": kind, "style": style, "position": at, "strength": 1.0})
 		for i: int in STEPS:
 			effects.call("advance", STEP)
-			await effects.get_tree().process_frame
-		effects.call("clear")
-	effects.set("automatic", was)
+			await (effects as Node).get_tree().process_frame
+			if not _here(effects):
+				break
+		if is_instance_valid(effects):
+			effects.call("clear")
+	if is_instance_valid(effects):
+		effects.set("automatic", was)

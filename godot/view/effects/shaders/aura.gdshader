@@ -19,7 +19,7 @@ void vertex() {
 void fragment() {
 	// x across -1..1, h from the feet (0) to the top (1).
 	float x = UV.x * 2.0 - 1.0;
-	float h = 1.0 - UV.y;
+	float h = clamp(1.0 - UV.y, 0.0, 1.0);
 	vec4 n = texture(noise, vec2(x * 0.75, h * 0.55 - clock * 0.9));
 	vec4 n2 = texture(noise, vec2(x * 1.6 + 0.4, h * 1.1 - clock * 1.7));
 	float waist = 0.6 * sqrt(clamp(1.0 - pow(h, 3.0), 0.0, 1.0)) * smoothstep(-0.45, 0.25, h) + 0.04;

@@ -3,6 +3,7 @@
 extends Node3D
 
 const StandIn := preload("res://view/stand_in.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
 const FighterPaint := preload("res://view/effects/fighter_paint.gd")
 
 const WINDUP: float = 0.22
@@ -31,10 +32,13 @@ func build(tall: float, has_staff: bool) -> void:
 	staff = has_staff
 	_body = StandIn.new()
 	add_child(_body)
-	_body.build(tall, 1.0, Color.WHITE)
+	_body.build(tall, Color.WHITE)
+	# The stand-in's own sword gives way to the lab's, which has a glowing edge.
+	var held := _body.get("_sword") as Node3D
+	for part: Node in held.get_children():
+		(part as Node3D).visible = false
 	_wrist = Node3D.new()
-	_hand().add_child(_wrist)
-	_wrist.position = Vector3(0.0, -tall * 0.17, 0.0)
+	held.add_child(_wrist)
 	_collect(_body)
 	blade_inner = Node3D.new()
 	blade_outer = Node3D.new()
@@ -54,11 +58,6 @@ func build(tall: float, has_staff: bool) -> void:
 		_rod(Vector3(0.6, -0.022, 0.0), Vector3(0.88, 0.008, 0.018), Color(0.8, 0.85, 0.9), 1.0)
 		blade_inner.position = Vector3(0.28, 0.0, 0.0)
 		blade_outer.position = Vector3(1.04, 0.0, 0.0)
-
-
-func _hand() -> Node3D:
-	var elbows: Variant = _body.get("_elbows")
-	return elbows[1] if elbows is Array and elbows.size() == 2 else _body
 
 
 func _rod(at: Vector3, size: Vector3, color: Color, mark: float) -> void:
@@ -128,46 +127,40 @@ func set_energy(amount: float) -> void:
 
 ## Seconds since a swing began; negative or past its end is the guard stance.
 func pose(swing_time: float) -> void:
-	_body.pose("guard", 0.0, 1)
-	var shoulder: float = 0.55
-	var elbow: float = 1.05
-	var wrist: float = -0.75
-	var lean: float = 0.08
+	var shape: Dictionary = AttackPose.guard(height)
+	shape.merge({"tip": 0.0, "lift": 0.0, "spin": 0.0})
 	if swing_time >= 0.0 and swing_time < WINDUP + LIVE + RECOVER:
-		if swing_time < WINDUP:
-			var t: float = smoothstep(0.0, 1.0, swing_time / WINDUP)
-			shoulder = lerpf(shoulder, 2.75, t)
-			elbow = lerpf(elbow, 0.55, t)
-			wrist = lerpf(wrist, -0.2, t)
-			lean = lerpf(lean, -0.12, t)
-		elif swing_time < WINDUP + LIVE:
-			var t: float = (swing_time - WINDUP) / LIVE
-			t = 1.0 - pow(1.0 - t, 2.0)
-			shoulder = lerpf(2.75, 0.65, t)
-			elbow = lerpf(0.55, 0.2, t)
-			wrist = lerpf(-0.2, -1.45, t)
-			lean = lerpf(-0.12, 0.34, t)
-		else:
-			var t: float = smoothstep(0.0, 1.0, (swing_time - WINDUP - LIVE - 0.12) / (RECOVER - 0.12))
-			shoulder = lerpf(0.65, shoulder, t)
-			elbow = lerpf(0.2, elbow, t)
-			wrist = lerpf(-1.45, wrist, t)
-			lean = lerpf(0.34, lean, t)
-	var swinging: bool = swing_time >= 0.0 and swing_time < WINDUP + LIVE + RECOVER
-	var yaw: float = 0.0
-	if sweep and swinging:
-		# The arm stays level and turns about the upright axis instead.
-		var cut: float = clampf((swing_time - WINDUP) / LIVE, 0.0, 1.0)
-		yaw = lerpf(1.9, -1.6, 1.0 - pow(1.0 - cut, 2.0))
-		shoulder = 1.45
-		elbow = 0.1
-		wrist = -1.55
-		lean = 0.15
-	var shoulders: Variant = _body.get("_shoulders")
-	var spine: Variant = _body.get("_spine")
-	if shoulders is Array and shoulders.size() == 2:
-		(shoulders[1] as Node3D).rotation = Vector3(0.0, yaw, shoulder)
-		(_hand()).rotation.z = elbow
-	if spine is Node3D:
-		(spine as Node3D).rotation.z = -lean
-	_wrist.rotation.z = wrist
+		_swing_pose(shape, swing_time)
+	_body.call("_apply", shape, 1.0)
+
+
+## Raise, cut, return. The blade turns through an angle so its tip draws an arc:
+## upright for an overhead cut, level for a sweep from the far side to the near.
+func _swing_pose(shape: Dictionary, time: float) -> void:
+	var rest: Vector3 = shape.hand
+	var guard_angle: float = atan2((shape.blade as Vector3).y, (shape.blade as Vector3).x)
+	var raised: float = 1.9 if sweep else 2.3
+	var finished: float = -1.6 if sweep else -0.7
+	var angle: float
+	var lean: float
+	# 0 at the guard hand, 1 where the hand follows the cut.
+	var out: float = 1.0
+	if time < WINDUP:
+		var t: float = smoothstep(0.0, 1.0, time / WINDUP)
+		angle = lerpf(0.0 if sweep else guard_angle, raised, t)
+		lean = lerpf(0.08, -0.12, t)
+		out = t
+	elif time < WINDUP + LIVE:
+		var t: float = 1.0 - pow(1.0 - (time - WINDUP) / LIVE, 2.0)
+		angle = lerpf(raised, finished, t)
+		lean = lerpf(-0.12, 0.34, t)
+	else:
+		var t: float = smoothstep(0.0, 1.0, (time - WINDUP - LIVE - 0.12) / (RECOVER - 0.12))
+		angle = lerpf(finished, 0.0 if sweep else guard_angle, t)
+		lean = lerpf(0.34, 0.08, t)
+		out = 1.0 - t
+	var direction := Vector3(cos(angle), 0.0, -sin(angle)) if sweep else Vector3(cos(angle), sin(angle), 0.0)
+	var shoulder := Vector3(0.0, height * 0.72, 0.08)
+	shape.hand = rest.lerp(shoulder + direction * height * 0.24, out)
+	shape.blade = direction
+	shape.lean = 0.15 if sweep else lean

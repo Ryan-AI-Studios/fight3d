@@ -62,7 +62,7 @@ void light() {
 		float deep = 1.0 - smoothstep(step_at - 0.42 - soft, step_at - 0.42 + soft, n + wobble * 2.0);
 		// Hatching only in a narrow band just inside the shadow.
 		float lines = (model_pos.y * 0.8 + model_pos.x * 0.55) * 30.0;
-		float hatch = smoothstep(0.5 - fwidth(lines), 0.5 + fwidth(lines), abs(fract(lines) - 0.5) * 2.0);
+		float hatch = smoothstep(0.5 - max(fwidth(lines), 0.001), 0.5 + max(fwidth(lines), 0.001), abs(fract(lines) - 0.5) * 2.0);
 		float band = (1.0 - lit) * smoothstep(step_at - 0.2, step_at - 0.04, n);
 		color *= 1.0 - deep * 0.75 - band * hatch * 0.35;
 #endif
@@ -74,7 +74,8 @@ void light() {
 		// never cross the glow threshold.
 		body = min(body, vec3(LIT_LIMIT) / max(ALBEDO, vec3(0.001)));
 		DIFFUSE_LIGHT += body;
-		vec3 h = normalize(LIGHT + VIEW);
+		vec3 halfway = LIGHT + VIEW;
+		vec3 h = halfway / max(length(halfway), 0.001);
 		float gloss = pow(clamp(dot(NORMAL, h), 0.0, 1.0), STYLE_GLOSS);
 #ifdef STYLE_PAINTED
 		// Silk: a long soft band that follows the surface up and down.

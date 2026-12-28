@@ -17,6 +17,8 @@ var who: int = -1
 var _material: ShaderMaterial
 var _inner_from: Node3D
 var _outer_from: Node3D
+## True when this swing follows a weapon and not an arc of its own.
+var _on_blade: bool = false
 var _times := PackedFloat32Array()
 var _inner := PackedVector3Array()
 var _outer := PackedVector3Array()
@@ -46,8 +48,9 @@ func _init() -> void:
 func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, live: float,
 		style: int, color: Color, power: float, seed_value: float) -> void:
 	who = owner_index
-	_inner_from = blade[0] if blade.size() == 2 and is_instance_valid(blade[0]) else null
-	_outer_from = blade[1] if blade.size() == 2 and is_instance_valid(blade[1]) else null
+	_on_blade = blade.size() == 2
+	_inner_from = blade[0] if _on_blade and is_instance_valid(blade[0]) else null
+	_outer_from = blade[1] if _on_blade and is_instance_valid(blade[1]) else null
 	_centre = centre
 	_forward = forward
 	_live = clampf(live, 0.03, 1.5)
@@ -59,7 +62,23 @@ func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, li
 	_material.set_shader_parameter("color", color)
 	_material.set_shader_parameter("power", power)
 	_material.set_shader_parameter("seed", seed_value)
+	if _blade_gone():
+		stop()
+		return
 	_sample()
+
+
+## A weapon that was freed or taken out of the scene has nothing left to follow.
+func _blade_gone() -> bool:
+	return _on_blade and not (is_instance_valid(_inner_from) and is_instance_valid(_outer_from)
+			and _inner_from.is_inside_tree() and _outer_from.is_inside_tree())
+
+
+## Turns a trail already on screen down; it never turns one up.
+func calm(power: float) -> void:
+	var now: Variant = _material.get_shader_parameter("power")
+	if active and now != null:
+		_material.set_shader_parameter("power", minf(now, power))
 
 
 func stop() -> void:
@@ -70,7 +89,7 @@ func stop() -> void:
 func _sample() -> void:
 	var near: Vector3
 	var far: Vector3
-	if _inner_from != null and _outer_from != null and _inner_from.is_inside_tree():
+	if _on_blade:
 		near = _inner_from.global_position
 		far = _outer_from.global_position
 	else:
@@ -91,10 +110,24 @@ func _sample() -> void:
 func advance(delta: float) -> void:
 	if not active:
 		return
+	if _blade_gone():
+		stop()
+		return
+	var before_end: bool = _age < _live
 	_age += delta
-	if _age <= _live + 0.0001:
+	# A slow frame may jump past the end: take the last sample there, and show
+	# the ribbon for this frame however late it is.
+	var crossed: bool = before_end and _age > _live + 0.0001
+	if crossed:
+		var now: float = _age
+		_age = _live
+		_sample()
+		_age = now
+	elif _age <= _live + 0.0001:
 		_sample()
 	var after: float = maxf(_age - _live, 0.0)
+	if crossed:
+		after = minf(after, FADE * 0.5)
 	if after >= FADE:
 		stop()
 		return
@@ -102,7 +135,7 @@ func advance(delta: float) -> void:
 		return
 	# Newest first. After the live ticks the old end keeps catching up.
 	var newest: float = _times[0]
-	var oldest: float = maxf(_times[_count - 1], _age - SPAN)
+	var oldest: float = maxf(_times[_count - 1], (newest if crossed else _age) - SPAN)
 	oldest = minf(oldest, newest - 0.001)
 	var at: int = 0
 	for i: int in Meshes.TRAIL_POINTS:

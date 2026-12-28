@@ -51,7 +51,7 @@ void fragment() {
 	} else if (shape == 1) {
 		// Brush strokes flung round in a spiral, fat at the root and curling out.
 		float curl = angle + r * 2.3 - age * 1.6 + (n2.r - 0.5) * 0.2;
-		float arm = pow(0.5 + 0.5 * sin(curl * 5.0 + seed), 2.2);
+		float arm = pow(max(0.5 + 0.5 * sin(curl * 5.0 + seed), 0.0), 2.2);
 		float reach = 0.55 + 0.45 * hash(floor((curl * 5.0 + seed) / PI2 + 0.25) + seed);
 		radius = 0.24 + arm * reach * 0.62 + spikes(curl + 0.5, 13.0, seed + 2.0) * 0.3 + (n.r - 0.5) * 0.1;
 	} else {

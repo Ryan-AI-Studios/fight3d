@@ -31,7 +31,8 @@ void fragment() {
 	float split = 0.0;
 	if (ripple_power > 0.0) {
 		float front = ripple_age * 0.55;
-		float band = exp(-pow((r - front) * 16.0, 2.0)) * (1.0 - ripple_age);
+		float off = (r - front) * 16.0;
+		float band = exp(-off * off) * (1.0 - ripple_age);
 		uv -= offset / max(r, 0.001) / vec2(aspect, 1.0) * band * ripple_power * 0.028;
 		split = band * ripple_power * 0.004;
 	}

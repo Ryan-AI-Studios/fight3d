@@ -73,8 +73,8 @@ void fragment() {
 		// Needles: thick at the leading end, thinning out behind.
 		float behind_head = clamp((length(p) - at) / 0.34, 0.0, 1.0);
 		float half_width = 0.13 * (1.0 - behind_head) * step(0.4, hash(id + 9.0));
-		float line = (1.0 - smoothstep(half_width * 0.5, half_width, abs(fract(a) - 0.5))) * step(at, length(p))
-				* step(behind_head, 0.999) * step(0.28, length(p)) * (1.0 - smoothstep(0.8, 1.0, length(p)));
+		float line = (1.0 - smoothstep(half_width * 0.5, max(half_width, 0.001), abs(fract(a) - 0.5))) * step(at, length(p))
+				* step(0.001, half_width) * step(behind_head, 0.999) * step(0.28, length(p)) * (1.0 - smoothstep(0.8, 1.0, length(p)));
 		out_color = light_add(out_color, mix(color.rgb, vec3(1.0), 0.35) * (1.4 + power), line * gather);
 	}
 	float edge = 1.0 - smoothstep(0.92, 1.0, max(abs(p.x), abs(p.y)));

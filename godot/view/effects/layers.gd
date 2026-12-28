@@ -93,13 +93,13 @@ func spawn(kind: String, at: Vector3, life: float, delay: float, params: Diction
 	for key: String in layer.values:
 		if not params.has(key):
 			layer.material.set_shader_parameter(key, null)
-	layer.values = params
+	layer.values = params.duplicate()
 	for key: String in params:
 		layer.material.set_shader_parameter(key, params[key])
 	layer.material.set_shader_parameter("age", 0.0)
 	layer.material.set_shader_parameter("hole", 0.0)
 	if kind == "sparks":
-		layer.material.set_shader_parameter("life", life)
+		layer.material.set_shader_parameter("life", layer.life)
 
 
 ## Takes the white and the heat out of layers already playing.
@@ -108,10 +108,13 @@ func calm(power: float) -> void:
 		for layer: Layer in _pools[kind]:
 			if not layer.active:
 				continue
+			# Kept, so that a later call starts from what is on screen.
 			if layer.values.has("white"):
+				layer.values["white"] = 0.0
 				layer.material.set_shader_parameter("white", 0.0)
 			if layer.values.has("power"):
-				layer.material.set_shader_parameter("power", minf(layer.values["power"], power))
+				layer.values["power"] = minf(layer.values["power"], power)
+				layer.material.set_shader_parameter("power", layer.values["power"])
 
 
 ## A short colored light that falls on the fighters around a hit.

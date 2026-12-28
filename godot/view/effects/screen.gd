@@ -62,6 +62,12 @@ func calm() -> void:
 	_shake = 0.0
 
 
+## True for a point the camera cannot see because it is behind it. There its
+## place on the screen is meaningless.
+static func behind(view: Transform3D, at: Vector3) -> bool:
+	return view.basis.z.dot(at - view.origin) >= 0.0
+
+
 ## Meters to move the camera by this frame, across and up.
 func shake_offset() -> Vector2:
 	return Vector2(sin(_clock * 83.0), cos(_clock * 67.0)) * _shake
@@ -89,6 +95,8 @@ func advance(delta: float, camera: Camera3D) -> void:
 	_flash_age = minf(_flash_age + delta, FLASH_LIFE)
 	_shake = maxf(_shake - delta * 0.5, 0.0) * exp(-delta * 9.0)
 	var rippling: bool = _ripple_age < RIPPLE_LIFE
+	if camera != null and camera.is_inside_tree() and behind(camera.global_transform, _ripple_at):
+		rippling = false
 	var flashing: bool = _flash_age < FLASH_LIFE
 	_node.visible = rippling or flashing or drain > 0.0
 	if not _node.visible:

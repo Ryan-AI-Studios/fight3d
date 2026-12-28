@@ -105,7 +105,8 @@ func _openings(t: RefCounted) -> void:
 		effects.play(_event(kind))
 		for tick: int in 4:
 			effects.advance(1.0 / 60.0)
-		t.equal(_opened(effects, "flash"), 0.0, kind + " is whole for four ticks")
+			t.ok(_busy(effects, "flash"), "%s has a flash on tick %d" % [kind, tick + 1])
+			t.equal(_opened(effects, "flash"), 0.0, "%s is whole on tick %d" % [kind, tick + 1])
 		for tick: int in 4:
 			effects.advance(1.0 / 60.0)
 		t.equal(_opened(effects, "flash"), 1.0, kind + " is open by tick 8")
@@ -149,6 +150,7 @@ func _beam_shape(t: RefCounted) -> void:
 		var part: RefCounted = (other.beams.get("_beams") as Array)[0]
 		var values := (part.get("body") as MeshInstance3D).material_override as ShaderMaterial
 		t.equal(float(values.get_shader_parameter("punch")) > 0.0, not reduced, "only full flash has the hard first frame")
+		t.ok((part.get("body") as Node3D).visible, "the beam shows either way")
 		other.free()
 
 
@@ -187,22 +189,37 @@ func _calm_at_once(t: RefCounted) -> void:
 	effects.play(_event("aura_start", {"who": 1}))
 	effects.advance(0.56)
 	effects.play(_event("counter"))
+	effects.play(_event("swing", {"duration": 0.2}))
+	var trail := (effects.get("_trails") as Array)[0].get("_material") as ShaderMaterial
+	var aura := (effects.energy.get("_auras") as Array)[1].get("material") as ShaderMaterial
 	var beam: RefCounted = (effects.beams.get("_beams") as Array)[0]
 	var body := (beam.get("body") as MeshInstance3D).material_override as ShaderMaterial
 	t.ok(float(body.get_shader_parameter("punch")) > 0.0, "the beam starts hard")
+	t.equal(body.get_shader_parameter("power"), 1.0, "at full heat")
+	t.equal(trail.get_shader_parameter("power"), 1.0, "the swing trail is bright")
+	t.equal(aura.get_shader_parameter("power"), 1.0, "so is the aura")
+	t.equal(_white(effects), 1.0, "a flash is white")
+	t.ok(effects.screen.get("_flash_age") < effects.screen.FLASH_LIFE, "the full-picture flash is on")
+	t.ok(effects.shake_offset() != Vector2.ZERO, "and the camera shakes")
 	effects.set_reduced_flash(true)
+	t.equal(trail.get_shader_parameter("power"), 0.35, "the trail dims at once")
+	t.equal(aura.get_shader_parameter("power"), 0.35, "and the aura")
 	t.equal(body.get_shader_parameter("punch"), 0.0, "a firing beam loses its hard frame at once")
 	t.equal(body.get_shader_parameter("power"), 0.35, "and its heat")
 	t.ok(not effects.hits.glare and effects.hits.heat == 0.35, "and so does the next contact")
-	var white: float = 0.0
-	for layer: RefCounted in _pool(effects.layers, "flash"):
-		var value: Variant = (layer.get("material") as ShaderMaterial).get_shader_parameter("white")
-		if layer.get("active") and value != null:
-			white = maxf(white, value)
-	t.equal(white, 0.0, "flashes already playing lose their white")
+	t.equal(_white(effects), 0.0, "flashes already playing lose their white")
 	t.ok(effects.screen.get("_flash_age") >= effects.screen.FLASH_LIFE, "the full-picture flash ends")
 	t.equal(effects.shake_offset(), Vector2.ZERO, "and the shake")
 	effects.free()
+
+
+func _white(effects: Effects) -> float:
+	var most: float = 0.0
+	for layer: RefCounted in _pool(effects.layers, "flash"):
+		var value: Variant = (layer.get("material") as ShaderMaterial).get_shader_parameter("white")
+		if layer.get("active") and value != null:
+			most = maxf(most, value)
+	return most
 
 
 func _null_ids(t: RefCounted) -> void:

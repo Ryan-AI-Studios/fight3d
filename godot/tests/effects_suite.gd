@@ -201,9 +201,11 @@ func _fighters(t: RefCounted) -> void:
 		for style: int in 3:
 			fighter.dress(style, Look.SIGNATURES[style])
 		var body: Object = fighter.get("_body")
-		t.ok(body.get("_elbows") is Array and body.get("_shoulders") is Array and body.get("_spine") is Node3D,
-				"the stand-in still has the joints the lab moves")
-		var guard: Vector3 = fighter.get("_wrist").rotation
+		t.ok(body.get("_sword") is Node3D and body.has_method("_apply"),
+				"the stand-in still has what the lab moves")
+		var held := body.get("_sword") as Node3D
+		fighter.pose(-1.0)
+		var guard: Transform3D = held.transform
 		fighter.pose(LabFighter.WINDUP + LabFighter.LIVE * 0.5)
-		t.ok(fighter.get("_wrist").rotation != guard, "a swing moves the weapon")
+		t.ok(not held.transform.is_equal_approx(guard), "a swing moves the weapon")
 		fighter.free()

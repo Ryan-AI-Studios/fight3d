@@ -28,7 +28,7 @@ void fragment() {
 	vec4 n = texture(noise, vec2(u * 0.55 + seed, v * 2.6));
 	vec4 n2 = texture(noise, vec2(u * 1.9 - seed, v * 0.9));
 	// The inner edge eats outward with age, which is what tapers the shape.
-	float cut = mix(0.0, 0.93, pow(u, 0.75));
+	float cut = mix(0.0, 0.93, pow(max(u, 0.0), 0.75));
 	float top = mix(1.0, 0.985, u);
 	vec4 out_color = vec4(0.0);
 	float alive = fade * (1.0 - smoothstep(0.8, 1.0, u));
@@ -51,9 +51,11 @@ void fragment() {
 		float bristle = smoothstep(0.34, 0.52, hair + (1.0 - u) * 0.3 - 0.08);
 		vec3 wash = mix(color.rgb * 0.16, color.rgb * 0.95, smoothstep(0.1, 0.7, height));
 		out_color = paint(out_color, wash, body * bristle * alive * 0.9);
-		float silk = exp(-pow((height - 0.8 - (n2.r - 0.5) * 0.25) * 8.0, 2.0));
+		float off = (height - 0.8 - (n2.r - 0.5) * 0.25) * 8.0;
+		float silk = exp(-off * off);
 		out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.25) * (1.2 + power), silk * body * alive);
-		float core = exp(-pow((v - top + 0.05) * 30.0, 2.0)) * (1.0 - u * 1.15);
+		float from_top = (v - top + 0.05) * 30.0;
+		float core = exp(-from_top * from_top) * (1.0 - u * 1.15);
 		out_color = paint(out_color, vec3(1.0, 1.0, 0.96) * (1.0 + 1.4 * power), clamp(core, 0.0, 1.0) * alive);
 		float fleck = step(0.82, n2.b) * step(0.62, n.r) * body * (1.0 - u * 0.5);
 		out_color = light_add(out_color, mix(color.rgb, vec3(0.9, 1.0, 0.8), 0.5) * (1.0 + power), fleck * alive);

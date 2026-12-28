@@ -29,7 +29,10 @@ void vertex() {
 	vec3 a = (VIEW_MATRIX * vec4(from_point, 1.0)).xyz;
 	vec3 b = (VIEW_MATRIX * vec4(to_point, 1.0)).xyz;
 	vec3 dir = normalize(b - a);
-	vec3 side = normalize(cross(dir, normalize(-(a + b) * 0.5)));
+	// Zero when the camera looks straight down the beam, so not normalize().
+	vec3 to_eye = -(a + b) * 0.5;
+	vec3 across = cross(dir, to_eye / max(length(to_eye), 0.001));
+	vec3 side = across / max(length(across), 0.001);
 	along_v = UV.x * length(to_point - from_point);
 	VERTEX = mix(a, b, UV.x) + side * (UV.y - 0.5) * 2.0 * half_width * SPREAD;
 	NORMAL = vec3(0.0, 0.0, 1.0);

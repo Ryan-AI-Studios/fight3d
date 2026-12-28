@@ -39,7 +39,7 @@ void vertex() {
 	vec2 u = len > 0.0001 ? along / len : dir;
 	float wide = thickness * weight * (0.45 + CUSTOM0.z) * (1.0 - smoothstep(0.55, 1.0, t));
 	// A slowing spark thins away instead of turning into a little square.
-	wide *= mix(clamp(len / (wide * 7.0), 0.3, 1.0), 1.0, motes);
+	wide *= mix(clamp(len / max(wide * 7.0, 0.0001), 0.3, 1.0), 1.0, motes);
 	len = mix(max(len, wide * 2.5), wide * 3.0, motes);
 	vec2 centre = mix((head + tail) * 0.5, head, motes);
 	vec2 offset = centre + u * VERTEX.x * len + vec2(-u.y, u.x) * VERTEX.y * wide * mix(2.0, 3.0, motes);
@@ -49,7 +49,7 @@ void vertex() {
 	}
 	hot_v = (1.0 - smoothstep(0.0, 0.55, t)) * step(0.7, CUSTOM0.z + CUSTOM0.y * 0.4);
 	vec3 centre_view = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
-	centre_view += normalize(-centre_view) * 0.4;
+	centre_view -= centre_view / max(length(centre_view), 0.001) * 0.4;
 	VERTEX = centre_view + vec3(offset, (CUSTOM0.y - 0.5) * 0.3);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
@@ -59,7 +59,7 @@ void fragment() {
 	float diamond = abs(p.x) + abs(p.y);
 	float round_dot = length(p);
 	float d = mix(diamond, round_dot, motes);
-	float body = 1.0 - smoothstep(1.0 - fwidth(d) * 1.5, 1.0, d);
+	float body = 1.0 - smoothstep(1.0 - max(fwidth(d), 0.001) * 1.5, 1.0, d);
 	float core = 1.0 - smoothstep(0.25, 0.6, mix(abs(p.y) * 1.4 + abs(p.x) * 0.3, round_dot * 1.4, motes));
 	vec3 c = mix(color.rgb * (1.2 + power), vec3(1.0) * (1.2 + 1.0 * power), core * hot_v * step(0.01, power));
 	float alpha = body * fade_v * open_mask(VERTEX, VIEW_MATRIX);

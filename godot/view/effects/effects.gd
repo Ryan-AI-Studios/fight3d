@@ -74,6 +74,8 @@ func set_reduced_flash(on: bool) -> void:
 	if on:
 		layers.calm(hits.heat)
 		screen.calm()
+		for trail: Trail in _trails:
+			trail.calm(hits.heat)
 
 
 func attach_blade(who: int, inner: Node3D, outer: Node3D) -> void:

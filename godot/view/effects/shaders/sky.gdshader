@@ -22,7 +22,7 @@ void sky() {
 		float height = 0.13 - f * 0.055 + (ridge - 0.5) * (0.34 - f * 0.07) + (fine - 0.5) * 0.025;
 		float inside = 1.0 - smoothstep(height - 0.002, height + 0.002, up);
 		vec3 rock = mix(vec3(0.11, 0.122, 0.155), vec3(0.045, 0.052, 0.066), f * 0.5);
-		rock = mix(rock, low * 0.95, smoothstep(height - 0.01, height - 0.075, up) * 0.85);
+		rock = mix(rock, low * 0.95, (1.0 - smoothstep(height - 0.075, height - 0.01, up)) * 0.85);
 		color = mix(color, rock, inside);
 	}
 	color = mix(vec3(0.13, 0.128, 0.13), color, smoothstep(-0.12, -0.005, up));
