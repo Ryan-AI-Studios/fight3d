@@ -6,6 +6,11 @@ extends "res://modes/versus.gd"
 const Router := preload("res://input/router.gd")
 const PauseMenu := preload("res://ui/practice_menu.gd")
 const SoundScreen := preload("res://ui/sound_screen.gd")
+const FinalPrompt := preload("res://ui/final_prompt.gd")
+const Rounds := preload("res://sim/rounds.gd")
+
+## Frames drawn slowed as the Final Stroke is offered, one tick to two of them.
+const SLOWED: int = 30
 
 ## Back to the first screen was chosen.
 signal left
@@ -16,6 +21,9 @@ var menu: PauseMenu
 ## Whether leaving would lose a match, so that it is asked for twice.
 var asks_before_leaving: bool = true
 var _asking: bool = false
+var prompt := FinalPrompt.new()
+var _slow_left: int = 0
+var _slow_skipped: bool = false
 
 
 func _ready() -> void:
@@ -23,6 +31,30 @@ func _ready() -> void:
 	if session == null:
 		return
 	hub_node.hub.offers_first_screen = true
+	add_child(prompt)
+	view.final.human = [true, not solo]
+
+
+# The first half second of an offer passes at half speed. Only the pace of the
+# ticks changes, never what one does; on a frame without one nothing is read, so
+# that no press is lost.
+func _physics_process(delta: float) -> void:
+	_slow_skipped = false
+	if _slow_left > 0 and not _is_waiting():
+		_slow_left -= 1
+		_slow_skipped = _slow_left % 2 == 1
+		if _slow_skipped:
+			return
+	var was: String = "" if session == null else session.state.phase
+	super(delta)
+	if session != null and session.state.phase == Rounds.FINISH and was != Rounds.FINISH:
+		_slow_left = SLOWED
+
+
+func _blend() -> float:
+	if _slow_left <= 0:
+		return super()
+	return (super() + (1.0 if _slow_skipped else 0.0)) * 0.5
 
 
 ## For one player: the device that made this press is player 1 at once.
@@ -163,7 +195,9 @@ func restart(fresh: Dictionary) -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	if view != null:
-		hud.set_lines(help_line(), notice_line(), advantage_line())
+		prompt.show_for(session.state, session.rules, hub_node.hub, view.final.human)
+		# The input takes the help line's place.
+		hud.set_lines("" if prompt.visible else help_line(), notice_line(), advantage_line())
 	if menu == null:
 		return
 	# A lost controller's "Paused" is not to be hidden behind a menu.

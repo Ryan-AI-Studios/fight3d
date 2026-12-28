@@ -14,6 +14,7 @@ const ThrowView := preload("res://view/throw_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const EnergyGlow := preload("res://view/energy/energy_glow.gd")
 const SceneView := preload("res://view/energy/scene_view.gd")
+const FinalShow := preload("res://view/final/final_show.gd")
 
 ## Off for the tests, which measure stand-ins: posing models as well takes far longer.
 static var models: bool = true
@@ -35,6 +36,7 @@ var _named: Array[String] = []
 var _camera: Camera3D
 var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 var _throws := ThrowView.new()
+var final := FinalShow.new()
 ## How the last picture was drawn, for what is drawn over it: the state before,
 ## and how far from it to the newest.
 var older_drawn: Dictionary = {}
@@ -59,6 +61,7 @@ func build(rules: Dictionary) -> void:
 		_dress(i, String(rules.fighters[i].name).to_lower(), height)
 	_camera = FightCamera.new()
 	add_child(_camera)
+	add_child(final)
 	debug = DebugView.new()
 	add_child(debug)
 	debug.build(rules, heights)
@@ -151,12 +154,13 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 					"turn": drawn[i].turn}
 		var move: Dictionary = {} if to.attack == "" else _rules.fighters[to.who].moves[to.attack]
 		lit[i] = EnergyGlow.amount(move, float(to.attack_tick) + into)
+		final.daze(shape, newer, _rules, i)
 		if not scene.is_empty():
 			# The scene's own poses, over a body that is doing nothing.
 			to = SceneView.idle(to)
 			move = {}
 			shape = {"over": scene.pose[i]}
-			lit[i] = 1.0 if i == scene.who else 0.0
+			lit[i] = scene.get("glow", 1.0) if i == scene.who else 0.0
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
@@ -176,6 +180,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	_camera.call("frame", drawn[0].at, drawn[1].at, view * Units.TURN / TAU)
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
+	final.draw(self, newer, blend)
 
 
 # The gait between the two states, with its feet brought into the body's space.
@@ -202,6 +207,10 @@ func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -
 	shape.merge({"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
 			"lean": lerpf(from.lean, to.lean, blend)})
 	return shape
+
+
+func camera() -> Camera3D:
+	return _camera
 
 
 ## The drawn left palm in the world.

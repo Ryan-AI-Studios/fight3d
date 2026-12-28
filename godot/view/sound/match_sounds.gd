@@ -8,6 +8,7 @@ const Reactions := preload("res://sim/reactions.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Units := preload("res://view/units.gd")
 const EnergySounds := preload("res://view/sound/energy_sounds.gd")
+const FinalSounds := preload("res://view/sound/final_sounds.gd")
 
 ## Ticks a sound may be late and still be worth playing.
 const STALE: int = 3
@@ -26,7 +27,8 @@ const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_hea
 	"no_energy": 1, "drawn_breath": 2, "wind_release": 2, "wind_flight": 2, "wind_gone": 1,
 	"energy_charge": 4, "energy_lock": 5, "beam_fire": 6, "beam_clash": 7, "wind_deflect": 7,
 	"storm_open": 8, "storm_draw": 8, "storm_cuts": 8, "storm_sheathe": 8, "storm_click": 8,
-	"storm_burst": 8}
+	"storm_burst": 8, "last_line_breath": 8, "last_line_cut": 8, "last_line_tear": 8,
+	"last_line_ink": 8, "last_line_sheathe": 8, "last_line_click": 8}
 ## The sound of each event that needs nothing but its kind. Deflect, the throws
 ## and the rounds are named differently by the rules than by the files.
 const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash",
@@ -50,6 +52,7 @@ var _falling: Array[String] = ["", ""]
 var _heard: Dictionary = {}
 var _tick: int = 0
 var _energy := EnergySounds.new()
+var _final := FinalSounds.new()
 
 
 func _ready() -> void:
@@ -68,7 +71,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	for name: String in _energy.stops(state, rules):
 		player.stop(name)
 		_waiting = _waiting.filter(func(entry: Array) -> bool: return entry[0] != name)
+	for name: String in _final.stops(state, rules):
+		player.stop(name)
 	_waiting.append_array(_energy.cues)
+	_waiting.append_array(_final.cues)
 	_waiting = _waiting.filter(_fresh)
 	for id: int in _heard.keys():
 		if int(_heard[id]) < _tick - REMEMBERED:

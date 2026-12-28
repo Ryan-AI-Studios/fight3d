@@ -3,12 +3,14 @@ extends RefCounted
 
 const Scene := preload("res://view/energy/ultimate_scene.gd")
 const Units := preload("res://view/units.gd")
+const Final := preload("res://view/final/final_scene.gd")
 
 
 ## What ultimate_scene.gd says of the two bodies, with "who" strikes, or {} when
-## no scene plays. view is the match view.
+## no scene plays. view is the match view. The Final Stroke's scene is asked for
+## here too, and comes from final_scene.gd.
 static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
-	var who: int = Scene.striker(state)
+	var who: int = Final.striker(state) if Final.playing(state) else Scene.striker(state)
 	if who < 0:
 		return {}
 	var rules: Dictionary = view.rules()
@@ -23,6 +25,9 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 		var found: Array[Vector3] = model.sheath_mouth()
 		mouth = found[0]
 		along = found[1]
+	var eye: Vector3 = view.camera().position
+	if Final.playing(state):
+		return Final.bodies(Final.time(state, rules, blend), state, rules, heights, mouth, along, eye)
 	var out: Dictionary = Scene.bodies(Scene.time(state, rules, blend), state, rules, heights,
 			mouth, along)
 	out.who = who
@@ -42,6 +47,13 @@ static func aim(camera: Camera3D, scene: Dictionary, state: Dictionary, rules: D
 		blend: float) -> void:
 	if scene.is_empty():
 		camera.fov = camera.FIELD_OF_VIEW
+		return
+	if scene.has("final"):
+		var spots: Dictionary = Final.places(state, rules, camera.position)
+		var view_of: Dictionary = Final.camera(Final.time(state, rules, blend), spots)
+		camera.fov = view_of.fov
+		camera.position = view_of.from
+		camera.look_at(view_of.to)
 		return
 	# The fight camera has just been placed: the scene stays on its side.
 	var side: Vector3 = camera.position - (scene.at[0] as Vector3)

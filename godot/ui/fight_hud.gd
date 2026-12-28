@@ -1,6 +1,7 @@
 # Health bars, the clock, combo counts and the lines of text over a fight.
 extends CanvasLayer
 
+const FinalScene := preload("res://view/final/final_scene.gd")
 const UltimateScene := preload("res://view/energy/ultimate_scene.gd")
 const Styles := preload("res://ui/styles.gd")
 const Calls := preload("res://ui/match_calls.gd")
@@ -134,6 +135,8 @@ func update(state: Dictionary, events: Array = []) -> void:
 	# The lines at the bottom are not read during an Ultimate's scene.
 	for line: Label in [_help, _notice, _advantage]:
 		line.visible = UltimateScene.striker(state) < 0
+	# The Final Stroke's scene is the whole picture: nothing lies over it.
+	visible = not FinalScene.playing(state)
 	_calls.observe(events, state)
 	_call.text = _calls.text
 	_call.add_theme_color_override("font_color", _calls.color)
