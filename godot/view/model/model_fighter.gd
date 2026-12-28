@@ -39,8 +39,8 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		tinted: bool = false) -> void:
 	var materials: Dictionary = Art.materials(art)
 	_outlines = Team.dress(materials, color, number, tinted)
-	_lit.assign([materials.get("Cloth"), materials.get("Weapon")].filter(
-			func(m: Variant) -> bool: return m != null))
+	# The cloth, then the sword; null where a model has no such material.
+	_lit.assign([materials.get("Cloth"), materials.get("Weapon")])
 	_size = height / float(art.height)
 	_turns = art.get("scabbard", {}).get("turns_yxz", {})
 	# What this fighter's art asks for over the game's own settings.
@@ -153,7 +153,8 @@ func outline(on: bool) -> void:
 ## blade false leaves the sword dark, for a throw from the hand.
 func energy(amount: float, blade: bool = true) -> void:
 	for i: int in _lit.size():
-		_lit[i].set_shader_parameter("energy", amount if blade or i == 0 else 0.0)
+		if _lit[i] != null:
+			_lit[i].set_shader_parameter("energy", amount if blade or i == 0 else 0.0)
 	outline(amount > 0.0)
 
 
