@@ -14,6 +14,12 @@ const StoneStaff := preload("res://view/energy/stone_staff.gd")
 ## The dark wrap at the hands, which does not grow with the staff.
 const WRAP := Color(0.05, 0.035, 0.03)
 
+## The clouds that hang across the ridges: shape, mirrored, where from the
+## peak's foot (x across, y up, z toward who looks) and how big.
+const DRIFTING: Array = [[1, false, Vector3(-1.75, 0.5, 1.5), 1.9], [0, true, Vector3(1.75, 1.05, 1.3), 1.35],
+		[2, false, Vector3(0.8, -0.15, 1.7), 1.15]]
+
+var _clouds: Array[MeshInstance3D] = []
 var _sky := InkSky.new()
 var _peak := Peak.new()
 var _column := StoneStaff.new()
@@ -27,6 +33,9 @@ func _init() -> void:
 	add_child(_sky)
 	add_child(_peak)
 	add_child(_column)
+	for entry: Array in DRIFTING:
+		_clouds.append(InkSky.card(entry[0], entry[1]))
+		add_child(_clouds.back())
 	var band := CylinderMesh.new()
 	band.top_radius = 0.026
 	band.bottom_radius = 0.026
@@ -58,6 +67,19 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 	_peak.basis = turned.scaled(Vector3.ONE * maxf(swell, 0.01))
 	_peak.position = (ride.foot as Vector3) \
 			- turned * Vector3(Peak.SEAT.x, 0.0, Peak.SEAT.z) * swell
+	# Across the ridges only while the peak hangs.
+	var hung: float = smoothstep(0.35, 0.9, swell) * (1.0 - smoothstep(float(Scene.DROP) - 6.0,
+			float(Scene.DROP) + 8.0, t))
+	for i: int in _clouds.size():
+		var where: Vector3 = DRIFTING[i][2]
+		var cloud: MeshInstance3D = _clouds[i]
+		cloud.visible = hung > 0.0
+		cloud.basis = turned.scaled(Vector3.ONE * float(DRIFTING[i][3]) * maxf(swell, 0.01))
+		cloud.position = (ride.foot as Vector3) + turned * (where * swell
+				+ Vector3(0.0004 * t * (1.0 if i % 2 == 0 else -1.0), 0.0, 0.0))
+		(cloud.material_override as ShaderMaterial).set_shader_parameter("amount", hung)
+	(_peak.material_override as ShaderMaterial).set_shader_parameter("grounded",
+			smoothstep(float(Scene.LAND) - 14.0, float(Scene.LAND), t))
 	var column: Array = ride.column
 	_column.visible = false
 	if not column.is_empty():

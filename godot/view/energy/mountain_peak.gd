@@ -29,6 +29,11 @@ void vertex() {
 	// By position alone, so that the faces of the shell do not part.
 	vec3 out_of = normalize(vec3(VERTEX.x * 0.6, max(VERTEX.y - 0.7, -0.7), VERTEX.z));
 	VERTEX += out_of * (0.04 + 0.035 * sin(VERTEX.x * 9.0 + VERTEX.y * 7.0 + VERTEX.z * 11.0));
+	// Pushed back along the sight line, so that only the outer line shows and
+	// none crosses the rock.
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	seen.xyz *= 1.09;
+	POSITION = PROJECTION_MATRIX * seen;
 }
 void fragment() { ALBEDO = vec3(0.006, 0.008, 0.01); }
 """
@@ -38,6 +43,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform vec3 paper : source_color = vec3(0.78, 0.77, 0.72);
 uniform float glow = 1.0;
+// 1 once it stands on the floor, where mist lies round its foot.
+uniform float grounded = 0.0;
 varying vec3 at;
 varying vec3 way;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(17.1, 113.5, 241.7))) * 43758.5); }
@@ -61,12 +68,13 @@ void fragment() {
 	// A dark, uneven line round the outline.
 	float rim = 1.0 - abs(dot(NORMAL, VIEW)) + (noise(at * 5.0) - 0.5) * 0.45;
 	tone = mix(tone, 0.012, smoothstep(0.58, 0.74, rim));
-	float torn = smoothstep(0.0, -0.15, at.y);
+	// The ridges grow out of the rock beneath: no edge where the two meet.
+	float torn = smoothstep(0.55, -0.45, at.y + (noise(at * 3.0) - 0.5) * 0.6);
 	tone = mix(tone, (0.03 + 0.09 * smoothstep(0.4, 0.8, noise(at * 4.5))) * (0.6 + 0.5 * noise(at * 11.0)), torn);
 	vec3 color = mix(vec3(tone * 0.97, tone, tone * 1.02), vec3(tone * 1.15, tone, tone * 0.82), torn);
 	// Mist at its foot.
 	float mist = smoothstep(0.75, 0.05, at.y + (noise(at * 2.0) - 0.5) * 0.7) * smoothstep(-0.12, 0.12, at.y);
-	color = mix(color, paper * 0.75, mist * 0.65);
+	color = mix(color, paper * 0.75, mist * mix(0.12, 0.65, grounded));
 	// Jade in a few deep cracks.
 	float vein = abs(noise(at * vec3(2.2, 0.9, 2.2) + 11.0) - 0.5);
 	float crack = (1.0 - smoothstep(0.022, 0.04, vein)) * smoothstep(0.54, 0.62, noise(at * 1.1 + 4.0))
@@ -131,6 +139,8 @@ static func _point(edge: float, turn: float, under: bool, noise: FastNoiseLite) 
 		y = -deep * maxf(rags, 0.3) * 0.8
 	else:
 		y = _height(x, z, edge, noise)
+	# The waist is ragged, lower here and there, and no level brim.
+	y -= absf(noise.get_noise_2d(cos(turn) * 3.1 + 9.0, sin(turn) * 3.1)) * 0.9 * edge * edge * edge
 	var up: float = clampf(y / MountainScene.SEAT, 0.0, 1.0)
 	return Vector3(x * (1.0 - 0.14 * up * up) + BEND * up * up, y, z - CURL * up * up)
 

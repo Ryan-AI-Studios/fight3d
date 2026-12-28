@@ -5,9 +5,9 @@ extends Node3D
 const Flat := preload("res://view/energy/flat.gd")
 
 const INK := Color(0.07, 0.08, 0.09)
-const DUST := Color(0.36, 0.34, 0.31)
+const DUST := Color(0.2, 0.19, 0.18)
 const BLOTS: int = 14
-const PUFFS: int = 44
+const PUFFS: int = 30
 const STONES: int = 16
 
 var _blots: Array[MeshInstance3D] = []
@@ -32,13 +32,12 @@ static func _paint(color: Color) -> StandardMaterial3D:
 func _init() -> void:
 	for i: int in BLOTS:
 		_blots.append(_add(_blot(i), _ink))
-	var puff := SphereMesh.new()
-	puff.radius = 1.0
-	puff.height = 1.3
-	puff.radial_segments = 8
-	puff.rings = 4
+	var torn: Array[ArrayMesh] = [_splash(1), _splash(2), _splash(3), _splash(4), _splash(5)]
+	var flung: StandardMaterial3D = _dust
+	flung.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	flung.billboard_keep_scale = true
 	for i: int in PUFFS:
-		_puffs.append(_add(puff, _dust))
+		_puffs.append(_add(torn[i % torn.size()], flung))
 	var stone := SphereMesh.new()
 	stone.radius = 0.08
 	stone.height = 0.12
@@ -75,6 +74,32 @@ static func _ragged() -> ArrayMesh:
 	for k: int in 64:
 		var n: int = (k + 1) % 64
 		points.append_array([inner[k], outer[k], outer[n], inner[k], outer[n], inner[n]])
+	return _mesh(points)
+
+
+# A torn splash of ink upright in the plane, a meter or so in radius: uneven
+# tongues round a ragged heart, and drops flung off it.
+static func _splash(seed_of: int) -> ArrayMesh:
+	var chance := RandomNumberGenerator.new()
+	chance.seed = seed_of
+	var points := PackedVector3Array()
+	var rim: Array[Vector3] = []
+	for k: int in 26:
+		var angle: float = TAU * (k + chance.randf_range(-0.35, 0.35)) / 26.0
+		var out: float = chance.randf_range(0.3, 0.75)
+		if chance.randf() < 0.22:
+			out = chance.randf_range(1.1, 1.8)
+		rim.append(Vector3(cos(angle), sin(angle) * 0.7, 0.0) * out)
+	for k: int in 26:
+		points.append_array([Vector3.ZERO, rim[k], rim[(k + 1) % 26]])
+	for k: int in 6:
+		var angle: float = chance.randf() * TAU
+		var at: Vector3 = Vector3(cos(angle), sin(angle) * 0.7, 0.0) * chance.randf_range(1.2, 2.2)
+		var small: float = chance.randf_range(0.07, 0.2)
+		var along: Vector3 = at.normalized() * small * 2.2
+		var side: Vector3 = Vector3(-along.y, along.x, 0.0).normalized() * small * 0.6
+		points.append_array([at + along, at + side, at - side])
+		points.append_array([at - along * 0.3, at - side, at + side])
 	return _mesh(points)
 
 
@@ -124,12 +149,12 @@ func show_at(since: float, hold: float, at: Vector3) -> void:
 	_ring.scale = Vector3.ONE * (1.4 + 3.4 * run)
 	_ring.position.y = 0.03
 	_rim.albedo_color = Color(INK, 0.85 * left)
-	_dust.albedo_color = Color(DUST, 0.34 * (1.0 - smoothstep(14.0, 50.0, since)))
+	_dust.albedo_color = Color(DUST, 0.6 * (1.0 - smoothstep(14.0, 50.0, since)))
 	for i: int in PUFFS:
 		var angle: float = i * TAU / PUFFS + (i % 3) * 0.09
 		_puffs[i].visible = since >= 0.0 and since < 50.0
 		var out: float = 1.5 + (2.6 + 0.35 * (i % 5)) * run
-		var size: float = (0.07 + 0.03 * (i % 4)) * (1.0 + 1.3 * run)
+		var size: float = (0.13 + 0.06 * (i % 4)) * (1.0 + 1.1 * run)
 		_puffs[i].position = Vector3(cos(angle) * out, size * 0.5 + 0.012 * (since if since > 0.0 else 0.0),
 				sin(angle) * out)
 		_puffs[i].scale = Vector3(size, size, size)

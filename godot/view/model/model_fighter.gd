@@ -2,7 +2,6 @@
 extends Node3D
 
 const Art := preload("res://view/model/art.gd")
-const JadeShader := preload("res://view/model/jade_shader.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const Weapon := preload("res://view/model/weapon.gd")
@@ -29,6 +28,8 @@ var face: Face
 ## An expression to show in place of what the state calls for, or "".
 var face_wanted: String = ""
 var _lit: Array[ShaderMaterial] = []
+## How bright painted jade is left at an empty bar.
+const EMPTY_JADE: float = 0.04
 ## The staff fighter's skin and staff, whose jade follows his bar.
 var _jade: Array[ShaderMaterial] = []
 var _sheath: MeshInstance3D
@@ -46,8 +47,6 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	_lit.assign([materials.get("Cloth"), materials.get("Weapon")])
 	_jade.assign([materials.get("Fur"), materials.get("Staff")].filter(
 			func(paint: Variant) -> bool: return paint != null))
-	for paint: ShaderMaterial in _jade:
-		paint.shader = JadeShader.patched(paint.shader)
 	_size = height / float(art.height)
 	_turns = art.get("scabbard", {}).get("turns_yxz", {})
 	# What this fighter's art asks for over the game's own settings.
@@ -125,9 +124,11 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	_joints = joints
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
-		# A full bar shows the paint as it is; an empty one a third of it.
-		paint.set_shader_parameter("jade_paint", lerpf(0.33, 1.0, clampf(lit / 0.4, 0.0, 1.0)))
+		# A full bar shows the paint as it is; an empty one all but dark.
+		paint.set_shader_parameter("jade_paint", lerpf(EMPTY_JADE, 1.0, clampf(lit / 0.4, 0.0, 1.0)))
 		paint.set_shader_parameter("energy", lit * 1.5)
+		# A shader without it takes no notice.
+		paint.set_shader_parameter("hidden_cracks", 0.0)
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)
 	if staff != null:

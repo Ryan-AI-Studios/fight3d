@@ -9,12 +9,15 @@ const Contacts := preload("res://view/match_contacts.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const Units := preload("res://view/units.gd")
 const StoneStaff := preload("res://view/energy/stone_staff.gd")
+const Reactions := preload("res://sim/reactions.gd")
 
 ## Ticks a pebble takes from the palm onto the rules' line, the height of its
 ## arc and the distance the arc takes.
 const LEAVES: float = 8.0
 const ARC: float = 0.14
 const ARC_LONG: float = 3.0
+## How far past a fighter it struck the pillar's end comes to rest.
+const PAST: float = 0.6
 const STONE := Color(0.33, 0.35, 0.34)
 const JADE := Color(0.2, 0.85, 0.6)
 
@@ -90,6 +93,12 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, show: Nod
 	# Forward only, from where the rules start it: behind, the staff stays as
 	# it is in his hands.
 	var way: Vector3 = from[1]
+	# Once it has struck, it is drawn back to a little past the other, so that its
+	# blunt end is seen. The lane on the floor keeps the reach.
+	var other: Dictionary = state.fighters[1 - i]
+	var past: float = (Units.point(other.x, 0, other.z) - from[0]).dot(way) + PAST
+	if Reactions.is_reaction(other.action) and past > PAST:
+		long = lerpf(long, minf(long, past), smoothstep(2.0, 5.0, since))
 	_pillar.span(from[0] - way * 0.12, from[0] + way * long, lerpf(0.03, half, thin), 0.4, true)
 
 

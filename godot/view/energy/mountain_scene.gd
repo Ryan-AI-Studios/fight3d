@@ -173,14 +173,19 @@ static func camera(t: float, state: Dictionary, rules: Dictionary, height: float
 	var across: Vector3 = spots.across
 	var head: Vector3 = from + Vector3.UP * height * 0.72 + (spots.way as Vector3) * 0.3
 	var shot: Dictionary = {"from": head + across * 3.0 + Vector3.UP * 0.15, "to": head, "fov": 36.0}
-	var rider: Vector3 = (path(t, spots).seat as Vector3) + Vector3.UP * 0.35
+	var seat: Vector3 = path(t, spots).seat
+	var rider: Vector3 = seat + Vector3.UP * 0.35
 	shot = _mixed(shot, {"from": rider + across * 4.6 + Vector3.UP * 0.1, "to": rider, "fov": 40.0},
 			smoothstep(float(HOP) - 8.0, float(HOP) + 6.0, t))
+	# Up with him as the staff grows, until the other is out of the picture.
+	var above: Vector3 = seat + Vector3.UP * 0.82
+	shot = _mixed(shot, {"from": above + across * 3.4, "to": above, "fov": 36.0},
+			smoothstep(float(GROW) + 2.0, float(GROW) + 20.0, t))
 	var middle: Vector3 = (from + to) * 0.5
 	var far: float = 7.7 + from.distance_to(to)
 	var look: float = lerpf(3.25, 1.6, smoothstep(float(DROP), float(LAND), t))
 	shot = _mixed(shot, {"from": middle + across * far + Vector3.UP * 1.7,
-			"to": middle + Vector3.UP * look, "fov": 44.0}, smoothstep(110.0, 170.0, t))
+			"to": middle + Vector3.UP * look, "fov": 44.0}, smoothstep(112.0, 150.0, t))
 	# High while he is still up on the staff, then down with him.
 	var between: Vector3 = (to + (spots.head as Vector3) * CHEST + (spots.rest as Vector3)) * 0.5 \
 			+ Vector3.UP * lerpf(1.75, 0.85, smoothstep(float(DOWN), float(EASED), t))
