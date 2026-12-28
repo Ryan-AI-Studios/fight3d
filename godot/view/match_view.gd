@@ -6,14 +6,19 @@ const ArenaView := preload("res://view/arena_view.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 const DebugView := preload("res://view/debug_view.gd")
+const Gait := preload("res://view/gait.gd")
 
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
+
+## How high a standing chest is, as a fraction of height.
+const CHEST: float = 0.7
 
 var debug: Node3D
 var _rules: Dictionary
 var _bodies: Array[Node3D] = []
 var _camera: Camera3D
+var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 
 
 func build(rules: Dictionary) -> void:
@@ -37,20 +42,54 @@ func build(rules: Dictionary) -> void:
 	debug.visible = false
 
 
+## Follows the feet. Call with every state, in order, even those not drawn.
+func observe(state: Dictionary) -> void:
+	for i: int in 2:
+		_gaits[i].observe(state.fighters[i], _rules, state.tick)
+
+
 ## blend runs from 0 at the older state to 1 at the newer one.
 func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	var points: Array[Vector3] = []
+	observe(older)
+	observe(newer)
 	for i: int in 2:
 		var from: Dictionary = older.fighters[i]
 		var to: Dictionary = newer.fighters[i]
 		var at: Vector3 = Units.point(from.x, from.y, from.z).lerp(Units.point(to.x, to.y, to.z), blend)
-		var yaw: float = -lerp_angle(Units.radians(from.facing), Units.radians(to.facing), blend)
 		points.append(at)
+	for i: int in 2:
+		var to: Dictionary = newer.fighters[i]
+		var from: Dictionary = older.fighters[i]
+		var at: Vector3 = points[i]
+		var yaw: float = -lerp_angle(Units.radians(from.facing), Units.radians(to.facing), blend)
+		var body := Transform3D(Basis(Vector3.UP, yaw), at)
+		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body)
+		# What an attack in the air is aimed at: the opponent's chest.
+		shape.chest = body.affine_inverse() * (points[1 - i]
+				+ Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER)
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
 		# Nothing moves in a hit's freeze, so nothing is drawn moving either.
 		var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
-		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into)
+		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
+				shape)
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)
+
+
+# The gait between the two states, with its feet brought into the body's space.
+func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -> Dictionary:
+	var to: Dictionary = _gaits[i].record(newer)
+	if not to.has("feet"):
+		return {"entry": to.entry} if to.has("entry") else {}
+	var from: Dictionary = _gaits[i].record(older)
+	if not from.has("feet"):
+		from = to
+	var feet: Array[Vector3] = []
+	for foot: int in 2:
+		var at: Vector3 = (from.feet[foot] as Vector3).lerp(to.feet[foot], blend)
+		feet.append(body.affine_inverse() * at)
+	return {"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
+			"lean": lerpf(from.lean, to.lean, blend)}

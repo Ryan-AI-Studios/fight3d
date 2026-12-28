@@ -73,6 +73,10 @@ func _advantage(t: Check) -> void:
 			watch.observe(s.k.events.slice(before), s.k.state, s.k.rules)
 		t.equal(watch.text, case[1], "the advantage shown after an exchange")
 	_first_free_tick(t)
+	var watch := Advantage.new()
+	var idle: Dictionary = Strike.new().k.state
+	watch.observe([{"kind": "hit", "move": "First Wind"}], idle, Strike.new().k.rules)
+	t.equal(watch._free, [-1, -1] as Array[int], "no one is free on the tick of a hit")
 
 
 # An attack begun on the first free tick still counts from that tick, and a
@@ -139,7 +143,9 @@ func _leaving(t: Check) -> void:
 	t.equal(screen.model.message, "Nothing changed.", "and its prompt")
 	screen.model.attach()
 	screen.model.activate("test")
+	t.ok(screen.model.testing, "test mode is on")
 	screen.model.detach()
+	t.ok(not screen.model.testing, "and leaving ends it")
 	t.equal(screen.model.message, "Nothing changed.", "as for test mode")
 	screen.free()
 

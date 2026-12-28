@@ -13,10 +13,6 @@ static func of(action: String, time: float, rules: Dictionary, height: float) ->
 	pose.lift = 0.0
 	pose.spin = 0.0
 	match action:
-		"step", "run":
-			var swing: float = sin(time * (0.42 if action == "run" else 0.2)) * 0.7
-			pose.legs = [Vector2(swing, -0.3 - maxf(-swing, 0.0)), Vector2(-swing, -0.3 - maxf(swing, 0.0))]
-			pose.lean = 0.18 if action == "run" else 0.1
 		"guard", "blockstun":
 			_block(pose, height)
 			if action == "blockstun":
@@ -25,9 +21,11 @@ static func of(action: String, time: float, rules: Dictionary, height: float) ->
 			_block(pose, height)
 			_crouch(pose, height, float(rules.movement.duck_height) / 10000.0)
 		"takeoff", "land":
-			pose.legs = [Vector2(0.7, -1.3), Vector2(0.6, -1.2)]
-			pose.hip = height * 0.37
-			pose.lean = 0.25
+			# Sinking takes a few ticks and not one.
+			var down: float = clampf(time / 3.0, 0.0, 1.0)
+			pose.legs = [Vector2(0.7, -1.3) * down, Vector2(0.6, -1.2) * down]
+			pose.hip = height * lerpf(0.45, 0.37, down)
+			pose.lean = lerpf(0.08, 0.25, down)
 		"air":
 			var rise: float = sin(PI * clampf(time / float(rules.movement.air_ticks + 1), 0.0, 1.0))
 			pose.legs = [Vector2(1.3 * rise, -1.9 * rise), Vector2(0.6 * rise, -1.4 * rise)]
