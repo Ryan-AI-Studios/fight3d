@@ -2,6 +2,7 @@
 extends RefCounted
 
 const Scene := preload("res://view/energy/ultimate_scene.gd")
+const Looks := preload("res://view/energy/looks.gd")
 const Units := preload("res://view/units.gd")
 const Final := preload("res://view/final/final_scene.gd")
 const FinalLooks := preload("res://view/final/looks.gd")
@@ -29,16 +30,17 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 	if Final.playing(state):
 		return FinalLooks.of(state, rules, who).scene.bodies(Final.time(state, rules, blend), state,
 				rules, heights, mouth, along)
-	var out: Dictionary = Scene.bodies(Scene.time(state, rules, blend), state, rules, heights,
-			mouth, along)
+	var out: Dictionary = Looks.playing(state, rules).scene.bodies(Scene.time(state, rules, blend),
+			state, rules, heights, mouth, along)
 	out.who = who
 	return out
 
 
-## A fighter as the scene's poses take it: standing, whatever it was doing.
-static func idle(fighter: Dictionary) -> Dictionary:
+## A fighter as the scene's poses take it: standing, whatever it was doing, or
+## in the action the pose names.
+static func idle(fighter: Dictionary, pose: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = fighter.duplicate()
-	out.merge({"action": "idle", "action_tick": 1, "attack": "", "attack_tick": 0,
+	out.merge({"action": pose.get("action", "idle"), "action_tick": pose.get("action_tick", 1), "attack": "", "attack_tick": 0,
 			"counter_tick": 0, "parried": 0, "y": 0, "vx": 0, "vz": 0}, true)
 	return out
 
@@ -64,7 +66,7 @@ static func aim(camera: Camera3D, scene: Dictionary, state: Dictionary, rules: D
 	side.y = 0.0
 	var who: int = scene.who
 	var height: float = float(rules.fighters[state.fighters[who].who].height) / Units.METER
-	var shot: Dictionary = Scene.camera(Scene.time(state, rules, blend), state, rules, height, side)
+	var shot: Dictionary = Looks.playing(state, rules).scene.camera(Scene.time(state, rules, blend), state, rules, height, side)
 	camera.fov = shot.fov
 	camera.position = shot.from
 	camera.look_at(shot.to)

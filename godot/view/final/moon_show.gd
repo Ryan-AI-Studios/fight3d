@@ -6,6 +6,8 @@ extends Node3D
 const Scene := preload("res://view/final/moon_scene.gd")
 const Line := preload("res://view/final/final_scene.gd")
 const Textures := preload("res://view/effects/textures.gd")
+const InkSky := preload("res://view/energy/mountain_sky.gd")
+const StoneStaff := preload("res://view/energy/stone_staff.gd")
 const Units := preload("res://view/units.gd")
 
 const SKY_CODE: String = """
@@ -52,38 +54,22 @@ void fragment() {
 }
 """
 
-const CLOUD_CODE: String = """
-shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
-uniform float amount = 1.0;
-uniform float seed = 0.0;
-uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
-void vertex() {
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1],
-			INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-}
-void fragment() {
-	vec2 p = (UV - 0.5) * vec2(2.0, 2.0);
-	float torn = (texture(noise, UV * vec2(1.3, 0.7) + seed).r - 0.5) * 0.9;
-	float body = 1.0 - smoothstep(0.55, 1.0, length(p * vec2(1.0, 2.6)) + torn);
-	float brush = smoothstep(0.3, 0.7, texture(noise, UV * vec2(0.8, 1.6) + seed).r);
-	// Faint: a dark one would blink as the camera runs past it.
-	ALBEDO = mix(vec3(0.2, 0.23, 0.34), vec3(0.11, 0.14, 0.24), brush);
-	ALPHA = body * amount * 0.55;
-}
-"""
-
+## The night's own blue for the rolled clouds' paper: faint against the sky, as a
+## bright one would blink at each cut.
+const CLOUD_PAPER := Color(0.2, 0.24, 0.36)
 ## One still cloud to each picture of the way up: across and up from the tip.
 const PLACES: Array[Vector2] = [Vector2(1.6, -1.6), Vector2(-2.0, 0.4), Vector2(1.9, 1.7)]
 ## Ticks for the night to lift if the scene is skipped.
 const LIFT: float = 45.0
 const SMALL: float = 0.032
+## How brightly the jade in the grown staff's cracks shows.
+const JADE: float = 0.5
 
 var _sky := MeshInstance3D.new()
 var _moon: MeshInstance3D
 var _small: MeshInstance3D
 var _clouds: Array[MeshInstance3D] = []
-var _staff := MeshInstance3D.new()
+var _staff := StoneStaff.new()
 var _night: float = 0.0
 ## The night as the scene was last drawn, to lift from.
 var _left_at: float = 0.0
@@ -102,21 +88,12 @@ func _init() -> void:
 	_small = _card(MOON_CODE, -2, Vector2.ONE)
 	(_small.material_override as ShaderMaterial).set_shader_parameter("speck", 1.0)
 	for i: int in PLACES.size():
-		var cloud: MeshInstance3D = _card(CLOUD_CODE, -1, Vector2(6.0 + i, 3.0))
-		(cloud.material_override as ShaderMaterial).set_shader_parameter("seed", 0.31 * i)
+		var cloud: MeshInstance3D = InkSky.card(i, i == 1)
+		_tune(cloud, "amount", 0.55)
+		(cloud.material_override as ShaderMaterial).set_shader_parameter("paper", CLOUD_PAPER)
+		(cloud.material_override as ShaderMaterial).render_priority = -1
+		add_child(cloud)
 		_clouds.append(cloud)
-	var rod := CylinderMesh.new()
-	rod.top_radius = 1.0
-	rod.bottom_radius = 1.0
-	rod.height = 1.0
-	rod.radial_segments = 14
-	rod.rings = 1
-	_staff.mesh = rod
-	# Stands in for the column of stone of Five Finger Mountain.
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.23, 0.24, 0.25)
-	stone.roughness = 0.9
-	_staff.material_override = stone
 	add_child(_staff)
 	_hide()
 
@@ -211,12 +188,14 @@ func _scene(view: Node3D, state: Dictionary, rules: Dictionary, t: float, white:
 		_tune(_moon, "white", white)
 	if t >= float(Scene.CLOUDS) and t < float(Scene.MOON):
 		var seen: int = Scene.still(t)
-		_clouds[seen].position = Scene.WAY_UP + (spots.way as Vector3) * PLACES[seen].x \
-				+ Vector3.UP * PLACES[seen].y - (spots.side as Vector3)
+		var side: Vector3 = spots.side
+		# The card's face to the camera, three times as wide as it is made.
+		_clouds[seen].transform = Transform3D(Basis.looking_at(-side).scaled(Vector3.ONE * 3.0),
+				Scene.WAY_UP + (spots.way as Vector3) * PLACES[seen].x + Vector3.UP * PLACES[seen].y - side)
 		_clouds[seen].visible = true
 	var span: Array = Scene.staff(t, state, rules, heights)
 	if not span.is_empty():
-		_span(span[0], span[1], span[2])
+		_staff.span(span[0], span[1], span[2], JADE)
 
 
 # At each cut a body may be somewhere else: hair and cloth must not swing there.
@@ -237,16 +216,6 @@ func _cut(view: Node3D, t: float) -> void:
 			model.get("cloth").call("reset")
 
 
-func _span(from: Vector3, to: Vector3, radius: float) -> void:
-	var along: Vector3 = to - from
-	var long: float = maxf(along.length(), 0.01)
-	var up: Vector3 = along / long
-	var side: Vector3 = up.cross(Vector3.BACK if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-	_staff.transform = Transform3D(Basis(side * radius, up * long, side.cross(up) * radius),
-			from + along * 0.5)
-	_staff.visible = true
-
-
 func clear() -> void:
 	_night = 0.0
 	_left_at = 0.0
@@ -264,6 +233,7 @@ func warm(at: Vector3) -> void:
 	for node: Node in get_children():
 		(node as Node3D).visible = true
 		(node as Node3D).position = at
+	_staff.span(at, at + Vector3.UP, 0.05, JADE, true)
 	_small.scale = Vector3.ONE * 0.1
 
 

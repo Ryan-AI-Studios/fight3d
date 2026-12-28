@@ -9,7 +9,8 @@ const Check := preload("res://tests/check.gd")
 
 const NAMES: Array[String] = ["energy_charge", "energy_lock", "beam_fire", "beam_clash",
 		"wind_release", "wind_flight", "wind_gone", "wind_deflect", "drawn_breath", "no_energy",
-		"storm_open", "storm_draw", "storm_cuts", "storm_sheathe", "storm_click", "storm_burst"]
+		"storm_open", "storm_draw", "storm_cuts", "storm_sheathe", "storm_click", "storm_burst",
+		"mountain_open", "mountain_grow", "mountain_drop", "mountain_land", "mountain_yawn"]
 
 var _heard: Array[String] = []
 

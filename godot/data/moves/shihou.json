@@ -23,8 +23,11 @@
     {"name": "Baseball Slide", "input": "run K", "kind": "kick", "start": 16, "live": 8, "rest": 27, "height": "low", "reach_cm": 185, "cover": 36, "damage": 50, "on_block": -17, "on_hit": "knockdown"},
     {"name": "Air Swing", "input": "air H", "kind": "horizontal", "start": 12, "live": 4, "rest": 6, "height": "mid", "reach_cm": 190, "cover": 65, "damage": 40, "on_block": -3, "on_hit": 6},
     {"name": "Air Smash", "input": "air V", "kind": "vertical", "start": 15, "live": 4, "rest": 6, "height": "mid", "reach_cm": 200, "cover": 34, "damage": 65, "on_block": -6, "on_hit": 8},
-    {"name": "Air Kick", "input": "air K", "kind": "kick", "start": 9, "live": 4, "rest": 6, "height": "mid", "reach_cm": 115, "cover": 32, "damage": 30, "on_block": -2, "on_hit": 5}
+    {"name": "Air Kick", "input": "air K", "kind": "kick", "start": 9, "live": 4, "rest": 6, "height": "mid", "reach_cm": 115, "cover": 32, "damage": 30, "on_block": -2, "on_hit": 5},
+    {"name": "Spat Pebble", "input": "E", "kind": "projectile", "start": 22, "live": 1, "rest": 32, "height": "mid", "reach_cm": 50, "cover": 50, "travel_cm": 0, "speed_cm_s": 900, "cleared_cm": 60, "damage": 40, "on_block": -10, "on_hit": 0},
+    {"name": "Jade Pillar", "input": "toward E", "kind": "beam", "start": 34, "live": 10, "rest": 48, "height": "mid", "from_cm": 50, "reach_cm": 1200, "cover": 30, "travel_cm": 0, "cost": 1, "damage": 170, "on_block": -20, "on_hit": "knockdown"},
+    {"name": "Five Finger Mountain", "input": "U", "kind": "vertical", "start": 24, "live": 3, "rest": 30, "height": "mid", "reach_cm": 220, "cover": 30, "travel_cm": 100, "cost": 3, "scene_ticks": 330, "scene_leaves": "lying", "damage": 400, "on_block": -20, "on_hit": "knockdown"}
   ],
   "easy_combo": ["Skyhook", "Lazy Swing", "Other Way"],
-  "not_yet": ["away K"]
+  "not_yet": ["away K", "away E"]
 }

@@ -13,8 +13,8 @@ const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Thrust := preload("res://view/thrust_pose.gd")
 const Look := preload("res://view/effects/look.gd")
-const EnergyShow := preload("res://view/energy/energy_show.gd")
-const UltimateShow := preload("res://view/energy/ultimate_show.gd")
+const EnergyShow := preload("res://view/energy/thrown_shows.gd")
+const UltimateShow := preload("res://view/energy/scene_shows.gd")
 const EnergyWarm := preload("res://view/energy/energy_warm.gd")
 
 ## One long frame moves the effects no further than this.

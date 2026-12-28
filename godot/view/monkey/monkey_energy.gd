@@ -1,0 +1,109 @@
+# How the staff fighter attacks, his Energy moves here and every other in
+# monkey_strike.gd. A pebble leaves his free hand with the staff
+# held low behind; the pillar is the staff itself, run out along the line the
+# rules give the beam; the Ultimate's first strike is an overhead with a hop
+# that only the eye sees. Poses are as monkey_strike.gd has them.
+extends RefCounted
+
+const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
+const Strike := preload("res://view/monkey/monkey_strike.gd")
+const Cast := preload("res://view/cast_pose.gd")
+const Units := preload("res://view/units.gd")
+## His jade, which brightens with his bar and his Energy moves.
+const Jade := preload("res://view/monkey/jade_glow.gd")
+
+## Ticks of the last fast part of a throw.
+const FLING: float = 5.0
+## How far the staff's near end is behind the right hand when it is thrust out,
+## and where that hand is, forward of his middle.
+const PILLAR_HAND: float = -0.1
+const PILLAR_GRIP: float = -0.72
+## The hop of the Ultimate's first strike, in meters.
+const HOP: float = 0.5
+
+
+static func is_own(move: Dictionary) -> bool:
+	return move.has("cast") or int(move.get("ultimate", 0)) != 0
+
+
+## time is the attack tick minus one, plus the fraction toward the next tick.
+static func at(move: Dictionary, time: float, height: float, base: Dictionary,
+		chest: Vector3) -> Dictionary:
+	if not is_own(move):
+		return Strike.at(move, time, height, base, chest)
+	if int(move.get("ultimate", 0)) != 0:
+		return _leaping(move, time, height, base, chest)
+	var pose: Dictionary = _pillar(move, time) if move.cast == "beam" else _spit(move, time, height)
+	return Strike._out(pose, height)
+
+
+static func _leaping(move: Dictionary, time: float, height: float, base: Dictionary,
+		chest: Vector3) -> Dictionary:
+	var out: Dictionary = Strike.at(move, time, height, base, chest)
+	var start: float = float(move.start) - 1.0
+	# Off the floor after the gathering, and down on it as the blow lands.
+	var up: float = HOP * height / MonkeyPose.TALL * sin(PI * clampf((time - 5.0) / (start - 5.0),
+			0.0, 1.0))
+	out.lift = float(out.get("lift", 0.0)) + up
+	if out.has("feet"):
+		out.feet = [(out.feet[0] as Vector3) + Vector3(0.0, up * 1.5, 0.0),
+				(out.feet[1] as Vector3) + Vector3(0.0, up * 1.2, 0.0)]
+	return out
+
+
+# Gathered behind him in the free hand, then flung low and forward.
+static func _spit(move: Dictionary, time: float, height: float) -> Dictionary:
+	var ready: Dictionary = Strike._ready_pose()
+	var held: Dictionary = {"hand": Vector3(-0.22, 0.68, 0.42),
+			"dir": Vector3(-0.72, -0.4, 0.55).normalized(), "grip": -0.1, "grip2": 0.3, "free": 1.0}
+	var drawn: Dictionary = ready.merged(held, true).merged({"claw": Vector3(-0.42, 0.72, -0.34),
+			"hip": 0.5, "lean": 0.12, "yaw": 0.6, "glance": 0.7,
+			"tail": Vector3(0.4, -0.7, 1.4)}, true)
+	# At release the palm is where the rules make the shot, half of him up.
+	var scale: float = height / MonkeyPose.TALL
+	var flung: Dictionary = ready.merged(held, true).merged({
+			"claw": Vector3(float(move.throws) / Units.METER, height * 0.52, -0.08) / scale,
+			"hip": 0.5, "lean": 0.42, "yaw": -0.35, "glance": 0.0,
+			"tail": Vector3(-0.3, 0.6, 1.0)}, true)
+	var done: Dictionary = flung.merged({"claw": Vector3(0.42, 1.12, 0.12), "lean": 0.3}, true)
+	var start: float = float(move.start) - 1.0
+	var swing: float = start - FLING
+	if time < swing:
+		return Strike._blend(ready, drawn, smoothstep(0.0, 1.0, time / (swing * 0.7)), "straight")
+	if time < start:
+		return Strike._blend(drawn, flung, pow((time - swing) / FLING, 1.3), "straight")
+	if time < start + 8.0:
+		return Strike._blend(flung, done, smoothstep(0.0, 1.0, (time - start) / 8.0), "straight")
+	var back: float = smoothstep(start + 12.0, float(move.total) - 1.0, time)
+	return Strike._blend(done, ready, back, "straight")
+
+
+# Drawn back to the hip, thrust out level and held while it is long.
+static func _pillar(move: Dictionary, time: float) -> Dictionary:
+	var ready: Dictionary = Strike._ready_pose()
+	var level: float = MonkeyPose.TALL * Cast.BEAM_HEIGHT
+	var drawn: Dictionary = ready.merged({"hand": Vector3(-0.42, level - 0.14, 0.22),
+			"dir": Vector3(1.0, 0.04, -0.06).normalized(), "grip": -0.5, "grip2": -0.08,
+			"free": 0.0, "hip": 0.44, "drive": -0.1, "lean": 0.05, "yaw": -0.7, "glance": 0.6,
+			"tail": Vector3(0.5, 0.3, 1.2),
+			"feet": [Vector3(0.3, 0.031, -0.24), Vector3(-0.45, 0.031, 0.28)]}, true)
+	var thrust: Dictionary = ready.merged({"hand": Vector3(PILLAR_HAND, level, 0.0),
+			"dir": Vector3.RIGHT, "grip": PILLAR_GRIP, "grip2": -0.3, "free": 0.0, "hip": 0.46,
+			"drive": 0.08, "lean": 0.3, "yaw": -0.45, "glance": 0.0,
+			"tail": Vector3(-0.3, 0.0, 0.7),
+			"feet": [Vector3(0.45, 0.031, -0.24), Vector3(-0.42, 0.031, 0.28)]}, true)
+	var start: float = float(move.start) - 1.0
+	var end: float = start + float(move.live)
+	var swing: float = start - FLING
+	if time < swing:
+		var pose: Dictionary = Strike._blend(ready, drawn,
+				smoothstep(0.0, 1.0, time / (swing * 0.6)), "straight")
+		pose.hip = float(pose.hip) - 0.04 * clampf(time / swing, 0.0, 1.0)
+		return pose
+	if time < start:
+		var coiled: Dictionary = drawn.merged({"hip": 0.4}, true)
+		return Strike._blend(coiled, thrust, pow((time - swing) / FLING, 1.3), "straight")
+	if time < end + 8.0:
+		return thrust
+	var back: float = smoothstep(end + 8.0, float(move.total) - 1.0, time)
+	return Strike._blend(thrust, ready, back, "straight")
