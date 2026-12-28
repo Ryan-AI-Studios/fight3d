@@ -74,7 +74,9 @@ func _cuts(t: float, chest: Vector3, way: Vector3, color: Color, calm: bool) -> 
 	var wave: float = smoothstep(0.0, Burst.RISE[int(calm)], since) if after else 0.0
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var facing: Vector3 = camera.global_basis.z if camera != null else Vector3.BACK
-	var glare: float = 0.3 if calm else 1.0
+	var glare: float = 0.8 if calm else 1.0
+	# Reduced, they stay thin: light over a small part of the screen is no flash.
+	var thick: float = 0.0 if calm else wave
 	_glow.color = Color(color.r * 1.7, color.g * 1.7, color.b * 1.9,
 			lerpf(0.45, 0.85, wave) * left * glare)
 	_core.color = Color(1.0, 1.0, 1.0) * lerpf(1.1, 1.4, wave) * glare
@@ -84,9 +86,9 @@ func _cuts(t: float, chest: Vector3, way: Vector3, color: Color, calm: bool) -> 
 		var along: Vector3 = way * cos(angle) + Vector3.UP * sin(angle)
 		var middle: Vector3 = chest + Vector3.UP * float(LINES[i][1]) + facing * (0.3 + 0.012 * i)
 		var half: float = lerpf(0.85, 1.25, wave) * grown
-		_glow.stroke(middle - along * half, middle + along * half, lerpf(0.035, 0.18, wave), facing)
+		_glow.stroke(middle - along * half, middle + along * half, lerpf(0.035, 0.18, thick), facing)
 		_core.stroke(middle - along * half * 0.92, middle + along * half * 0.92,
-				lerpf(0.012, 0.06, wave), facing)
+				lerpf(0.012, 0.06, thick), facing)
 
 
 # Dull dust thrown up under the one cut, and a light on the fighters that fades.
