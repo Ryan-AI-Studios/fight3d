@@ -53,6 +53,9 @@ async function main() {
   await engine('simulation tests', ['--path', 'godot', '--script', 'res://tests/run.gd'],
     /^Checks: [1-9]\d*, failures: 0$/, 300000);
   await engine('main scene', ['--path', 'godot', '--quit-after', '30'], /^Main scene ready$/, 120000);
+  // It says ready once its effects are warmed up, which takes over 100 frames.
+  await engine('effects scene', ['--path', 'godot', '--quit-after', '400', 'res://view/effects/effects_lab.tscn'],
+    /^Effects lab ready$/, 120000);
 }
 
 let passed = false;

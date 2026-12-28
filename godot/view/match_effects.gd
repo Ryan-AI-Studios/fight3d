@@ -7,6 +7,7 @@ const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const Look := preload("res://view/effects/look.gd")
 
 ## One long frame moves the effects no further than this.
 const LONGEST_STEP: float = 0.05
@@ -16,6 +17,11 @@ const LEAD: int = 3
 const FLOOR_EARLY: int = 5
 ## Blade places kept from before the swing was reported.
 const KEPT: int = 8
+## Seconds a line about a changed setting stays on screen.
+const MESSAGE_TIME: float = 2.0
+const QUALITY_NAMES: Array[String] = ["low", "medium", "high"]
+## The middle of the arena, where the warm-up effects are played.
+const WARM_AT := Vector3(0.0, 1.2, 0.0)
 
 var effects: Effects
 ## True while loading; the match must not run yet.
@@ -35,6 +41,8 @@ var _clock: float = 0.0
 var _tick: int = 0
 var _held: bool = false
 var _waiting: bool = false
+var _message: Label
+var _message_left: float = 0.0
 
 
 func build(view: Node3D) -> void:
@@ -48,6 +56,67 @@ func build(view: Node3D) -> void:
 		_blades.append([_marker(blade, Vector3(-0.45, 0.0, 0.0)), _marker(blade, Vector3(0.5, 0.0, 0.0))])
 		var foot: Node3D = view.body(i).kicking_foot()
 		_feet.append([_marker(foot, Vector3(-0.02, -0.07, 0.0)), _marker(foot, Vector3(0.14, 0.13, 0.0))])
+	_message = _message_label()
+
+
+func _message_label() -> Label:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var label := Label.new()
+	label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	label.offset_top = 920.0
+	label.offset_bottom = 965.0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 32)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 8)
+	layer.add_child(label)
+	return label
+
+
+## Draws every effect once behind a plain cover, so that the first hit does not
+## stutter. Without a screen there is nothing to prepare.
+func warm_up() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	warming = true
+	var layer := CanvasLayer.new()
+	# Over the fight's text and the controls screen.
+	layer.layer = 20
+	var cover := ColorRect.new()
+	cover.color = Color(0.02, 0.02, 0.03)
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(cover)
+	add_child(layer)
+	# The camera is placed by the first drawn frame.
+	await get_tree().process_frame
+	await effects.warm_up(WARM_AT)
+	if not is_inside_tree():
+		return
+	layer.queue_free()
+	warming = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.physical_keycode == KEY_F3:
+		# Down from high, then round again.
+		set_quality(posmod(effects.quality - 1, QUALITY_NAMES.size()))
+		_say("Effect quality: " + QUALITY_NAMES[effects.quality])
+	elif key.physical_keycode == KEY_F4:
+		effects.set_reduced_flash(not effects.reduced_flash)
+		_say("Reduced flash: " + ("on" if effects.reduced_flash else "off"))
+
+
+func _say(text: String) -> void:
+	_message.text = text
+	_message_left = MESSAGE_TIME
+
+
+func message() -> String:
+	return _message.text
 
 
 static func _marker(parent: Node3D, at: Vector3) -> Node3D:
@@ -60,6 +129,7 @@ static func _marker(parent: Node3D, at: Vector3) -> Node3D:
 ## Quality and reduced flash, for F3, F4 and the tests.
 func set_quality(level: int) -> void:
 	effects.set_quality(level)
+	_view.arena.set_quality(level)
 
 
 ## Once for each tick, with its confirmed events and the state after it.
@@ -113,6 +183,11 @@ func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
 ## Once for each drawn frame, after the bodies are posed. waiting is true while
 ## the match stands still for a menu or a lost controller.
 func frame(delta: float, waiting: bool, state: Dictionary, rules: Dictionary) -> void:
+	_message_left = maxf(_message_left - delta, 0.0)
+	if _message_left == 0.0:
+		_message.text = ""
+	if warming:
+		return
 	if waiting:
 		# A flash or a shake must not stay on screen over a menu.
 		if not _waiting:

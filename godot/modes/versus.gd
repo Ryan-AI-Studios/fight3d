@@ -16,7 +16,7 @@ const InputWord := preload("res://sim/input_word.gd")
 
 const CONTROLS: PackedScene = preload("res://ui/controls_screen.tscn")
 const ControlsScreen := preload("res://ui/controls_screen.gd")
-const HELP: String = "Esc or Start: controls     F1: hitboxes and advantage"
+const HELP: String = "Esc or Start: controls   F1: hitboxes and advantage   F3: effect quality   F4: reduced flash"
 
 ## Given a player, returns an input word. Set for scripted runs; otherwise the
 ## players' own devices are read.
@@ -50,6 +50,7 @@ func _ready() -> void:
 	effects = MatchEffects.new()
 	add_child(effects)
 	effects.build(view)
+	effects.warm_up()
 	hud = Hud.new()
 	add_child(hud)
 	hud.build(int(loaded.rules.movement.max_health),
@@ -90,7 +91,7 @@ func _physics_process(_delta: float) -> void:
 # The match waits behind the controls screen, for a lost controller, and for a
 # moment after its player is back.
 func _is_waiting() -> bool:
-	return session == null or controls != null or pause.waiting()
+	return session == null or effects.warming or controls != null or pause.waiting()
 
 
 ## Plays one tick with a word for each player.

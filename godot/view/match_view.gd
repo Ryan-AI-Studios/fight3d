@@ -2,7 +2,7 @@
 extends Node3D
 
 const Units := preload("res://view/units.gd")
-const ArenaView := preload("res://view/arena_view.gd")
+const Arena := preload("res://view/effects/arena_mood.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 const DebugView := preload("res://view/debug_view.gd")
@@ -15,6 +15,7 @@ const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
 const CHEST: float = 0.7
 
 var debug: Node3D
+var arena: Arena
 var _rules: Dictionary
 var _bodies: Array[Node3D] = []
 var _camera: Camera3D
@@ -23,7 +24,7 @@ var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 
 func build(rules: Dictionary) -> void:
 	_rules = rules
-	var arena := ArenaView.new()
+	arena = Arena.new()
 	add_child(arena)
 	arena.build(float(rules.arena.radius) / Units.METER)
 	var heights: Array[float] = []

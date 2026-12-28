@@ -35,6 +35,9 @@ func _reset(apart: float) -> void:
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	root.add_child(_scene)
 	_scene.set_physics_process(false)
+	# The match is covered until the effects are warmed up.
+	while _scene.effects.warming:
+		await process_frame
 	var half: int = roundi(apart * 5000.0)
 	_scene.session.state.fighters[0].x = -half
 	_scene.session.state.fighters[1].x = half
