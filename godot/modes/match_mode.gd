@@ -61,6 +61,7 @@ func restart(fresh: Dictionary) -> void:
 	advantage = Advantage.new()
 	view.observe(session.state)
 	effects.clear()
+	sounds.clear()
 	hud.clear()
 	hud.update(session.state)
 

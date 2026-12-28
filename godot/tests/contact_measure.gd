@@ -84,7 +84,10 @@ func reeling(who: int, name: String) -> float:
 		var close: int = mini(2 * int(rules.movement.body_radius), full)
 		for distance: int in [close, (close + full) / 2, full]:
 			var placed: float = _case(who, move, target, distance, 0).placed
-			most = placed if not is_finite(placed) else maxf(most, placed)
+			# At once: maxf() would let a later number hide one that is none.
+			if not is_finite(placed):
+				return INF
+			most = maxf(most, placed)
 	return most
 
 
