@@ -7,6 +7,7 @@ const Strike := preload("res://tests/strike_kit.gd")
 const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Wrist := preload("res://view/model/wrist.gd")
+const Arena := preload("res://view/effects/arena_mood.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
@@ -103,9 +104,24 @@ func run(t: Check) -> void:
 		stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
 		model.apply(stand.joints(), -100.0)
 	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
+	_fill(t)
 	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()
+
+
+# Whoever stands with their back to the sun is lit more from the camera's side.
+func _fill(t: Check) -> void:
+	var arena := Arena.new()
+	arena.build()
+	var sun_way: Vector3 = -arena.sun.basis.z
+	var along := Vector3(sun_way.x, 0.0, sun_way.z).normalized()
+	arena.face(Transform3D.IDENTITY.looking_at(along))
+	var with_sun: float = arena.fill.light_energy
+	arena.face(Transform3D.IDENTITY.looking_at(-along))
+	t.ok(arena.fill.light_energy > with_sun + 0.5, "the fill is strong where the sun is behind them")
+	t.ok(arena.fill.light_cull_mask == 1 << (Arena.MODEL_LAYER - 1), "and lights finished models only")
+	arena.free()
 
 
 # Hair swings for looks only: it must hang, keep its length and never fly off.

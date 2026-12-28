@@ -15,6 +15,15 @@ const MARKS: int = 16
 
 var environment: Environment
 var sun: DirectionalLight3D
+## A soft light from beside the camera, for finished models only, so that whoever
+## stands with their back to the sun is still seen.
+var fill: DirectionalLight3D
+
+## The render layer of what the fill lights.
+const MODEL_LAYER: int = 2
+## Its strength looking with the sun and against it.
+const FILL_LEAST: float = 0.15
+const FILL_MOST: float = 1.1
 
 
 func build(radius: float = 9.0) -> void:
@@ -58,6 +67,11 @@ func build(radius: float = 9.0) -> void:
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.6
 	add_child(sun)
+	fill = DirectionalLight3D.new()
+	fill.light_color = Color(0.86, 0.9, 1.0)
+	fill.light_cull_mask = 1 << (MODEL_LAYER - 1)
+	fill.shadow_enabled = false
+	add_child(fill)
 	var disc := CylinderMesh.new()
 	disc.top_radius = radius
 	disc.bottom_radius = radius
@@ -96,6 +110,15 @@ func _add(mesh: Mesh, material: Material, at: Vector3) -> void:
 	node.material_override = material
 	node.position = at
 	add_child(node)
+
+
+## Turns the fill to the side the camera sees.
+func face(camera: Transform3D) -> void:
+	var ahead: Vector3 = -camera.basis.z
+	fill.rotation = Vector3(-0.35, atan2(-ahead.x, -ahead.z) - 0.5, 0.0)
+	var with_sun: float = Vector2(ahead.x, ahead.z).normalized().dot(
+			Vector2(-sun.basis.z.x, -sun.basis.z.z).normalized())
+	fill.light_energy = lerpf(FILL_MOST, FILL_LEAST, clampf(with_sun * 0.5 + 0.5, 0.0, 1.0))
 
 
 func set_quality(level: int) -> void:

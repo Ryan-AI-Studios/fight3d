@@ -110,6 +110,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)
+	arena.face(_camera.transform)
 
 
 # The gait between the two states, with its feet brought into the body's space.

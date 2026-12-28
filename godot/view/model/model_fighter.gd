@@ -5,6 +5,7 @@ const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const Weapon := preload("res://view/model/weapon.gd")
+const Arena := preload("res://view/effects/arena_mood.gd")
 const Helpers := preload("res://view/model/helpers.gd")
 const Scabbard := preload("res://view/model/scabbard.gd")
 const Cloth := preload("res://view/model/cloth.gd")
@@ -58,6 +59,7 @@ func build(art: Dictionary, height: float) -> void:
 	sheath.material_override = materials.Weapon
 	sheath.basis = Art.basis(art.scabbard.held)
 	at.add_child(sheath)
+	_light(self)
 
 
 ## Takes the stand-in's last pose. Set this node where the stand-in is first.
@@ -82,6 +84,11 @@ static func _mesh_of(art: Dictionary, file: String) -> Mesh:
 	var mesh: Mesh = ((found[0] if not found.is_empty() else scene) as MeshInstance3D).mesh
 	scene.free()
 	return mesh
+
+
+static func _light(node: Node) -> void:
+	for mesh: Node in node.find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).set_layer_mask_value(Arena.MODEL_LAYER, true)
 
 
 static func _paint(mesh: MeshInstance3D, materials: Dictionary) -> void:
