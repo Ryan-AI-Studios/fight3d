@@ -194,13 +194,33 @@ func _join_and_test(t: Check) -> void:
 	for i: int in 20:
 		_screen.tick()
 	t.ok(not _lit("guard") and not _lit("up"), "lamps go out")
+	for button: int in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_BACK,
+			JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_LEFT_SHOULDER]:
+		_press(button, 2)
+		t.ok(_screen.model.testing, "button %d does not leave test mode" % button)
+	t.ok(not _screen.view.check.lamps[JOY_BUTTON_PADDLE1].visible, "a rare button is not shown")
+	_screen.handle(Events.button(JOY_BUTTON_PADDLE1, true, 3))
+	_screen.tick()
+	_screen.handle(Events.button(JOY_BUTTON_PADDLE1, false, 3))
+	for i: int in 3:
+		_screen.tick()
+	t.ok(_screen.view.check.lamps[JOY_BUTTON_PADDLE1].visible, "until it has been pressed")
 	_press(JOY_BUTTON_START)
 	t.ok(not _screen.model.testing, "Start leaves test mode")
+	var nobody := Hub.new(Events.clean_folder("screen-none"))
+	_screen.view.check.update(nobody, 0)
+	t.ok(not _screen.view.check.bars[0].visible and not _screen.view.check.trigger_texts[1].visible,
+			"without a controller there is nothing to squeeze")
 	_screen.hub.connection_changed(3, false)
 	t.ok(_screen.model.message.contains("disconnected"), "a lost controller is announced")
 	_press(JOY_BUTTON_A, 5)
 	t.equal(_screen.hub.router.devices, [2, 5] as Array[int], "rejoined")
 	t.ok(not _screen.model.testing and _screen.model.capture == null, "the rejoin press chose nothing")
+	_screen.hub.router.devices = [_screen.hub.router.KEYBOARD, 5]
+	_screen.hub.connection_changed(5, false)
+	t.ok(_screen.model.message.contains("share the keyboard")
+			and not _screen.model.message.contains("Enter for"),
+			"beside a keyboard player the joining keys are named, not Enter")
 	_screen.hub.router.leave_all()
 
 

@@ -2,6 +2,7 @@
 extends CanvasLayer
 
 const Styles := preload("res://ui/styles.gd")
+const Calls := preload("res://ui/match_calls.gd")
 
 const WIDTH: float = 700.0
 const EDGE: float = 60.0
@@ -17,6 +18,13 @@ var _help: Label
 var _notice: Label
 var _advantage: Label
 var _max_health: int = 1000
+## Each bar's title without the rounds won, and who the lines speak of.
+var _bases: Array[String] = ["", ""]
+var _speakers: Array = ["Player 1", "Player 2"]
+var _rounds_shown: bool = true
+var _banner: Label
+var _call: Label
+var _calls := Calls.new()
 
 
 func build(max_health: int, names: Array, colors: Array) -> void:
@@ -29,15 +37,20 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 		_bar(holder, Vector2(left, 40.0), Vector2(WIDTH, 34.0), Color(0.16, 0.05, 0.05))
 		_fills.append(_bar(holder, Vector2(left, 40.0), Vector2(WIDTH, 34.0), colors[i]))
 		var title: Label = _text(holder, Vector2(left, 76.0), 28)
-		title.text = "%s  (player %d)" % [names[i], i + 1]
 		_titles.append(title)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 \
 				else HORIZONTAL_ALIGNMENT_RIGHT
 		var combo: Label = _text(holder, Vector2(left, 140.0), 48)
 		combo.horizontal_alignment = title.horizontal_alignment
 		_combos.append(combo)
+	for i: int in 2:
+		set_title(i, "%s  (player %d)" % [names[i], i + 1])
 	_clock = _across(30.0, 48)
-	_notice = _across(120.0, 28)
+	# All text in the middle stays above the fighters' heads or below their feet,
+	# and clear of practice's own.
+	_banner = _across(165.0, 52)
+	_call = _across(104.0, 34)
+	_notice = _across(885.0, 28)
 	# Long notes break onto more lines instead of running off the screen.
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_advantage = _across(970.0, 30)
@@ -78,7 +91,18 @@ func _across(top: float, size: int) -> Label:
 
 
 func set_title(player: int, text: String) -> void:
+	_bases[player] = text
 	_titles[player].text = text
+
+
+## "You" for the one playing, so that the lines read as they should.
+func set_speakers(names: Array) -> void:
+	_speakers = names
+	_calls.speakers = names
+
+
+func show_rounds(shown: bool) -> void:
+	_rounds_shown = shown
 
 
 func show_clock(shown: bool) -> void:
@@ -98,8 +122,15 @@ func set_lines(help: String, notice: String, advantage: String) -> void:
 	_advantage.text = advantage
 
 
-## Once per tick.
-func update(state: Dictionary) -> void:
+## Once per tick, with its confirmed events.
+func update(state: Dictionary, events: Array = []) -> void:
+	_calls.observe(events, state)
+	_call.text = _calls.text
+	_call.add_theme_color_override("font_color", _calls.color)
+	_banner.text = banner(state, _speakers)
+	for i: int in 2:
+		_titles[i].text = _bases[i] \
+				+ ("   rounds: %d" % state.wins[i] if _rounds_shown else "")
 	_clock.text = str(ceili(float(state.clock) / 60.0))
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
@@ -117,6 +148,32 @@ func update(state: Dictionary) -> void:
 			_lingers[i] = maxi(_lingers[i] - 1, 0)
 			if _lingers[i] == 0:
 				_combos[i].text = ""
+
+
+## What the middle of the screen says between rounds of fighting.
+static func banner(state: Dictionary, names: Array = ["Player 1", "Player 2"]) -> String:
+	match String(state.phase):
+		"opening":
+			return "Round %d" % state.round
+		"closing":
+			if int(state.winner) == 2:
+				return "Draw: both take the round"
+			return Calls.say(names, int(state.winner), "takes", "take") + " the round"
+		"over":
+			# The rounds never end a match level; say so rather than pick one.
+			if int(state.wins[0]) == int(state.wins[1]):
+				return "Draw\nJump to play again"
+			var winner: int = 0 if int(state.wins[0]) > int(state.wins[1]) else 1
+			return Calls.say(names, winner, "wins", "win") + " the match\nJump to play again"
+	return ""
+
+
+func call_text() -> String:
+	return _call.text
+
+
+func banner_text() -> String:
+	return _banner.text
 
 
 func combo_text(player: int) -> String:

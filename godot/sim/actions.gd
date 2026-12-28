@@ -1,12 +1,15 @@
 # Chooses what a fighter is doing on this tick.
 extends RefCounted
 
+const Fx := preload("res://sim/fx.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const History := preload("res://sim/history.gd")
 const Intent := preload("res://sim/intent.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Dash := preload("res://sim/dash.gd")
+const Throws := preload("res://sim/throws.gd")
+const Deflect := preload("res://sim/deflect.gd")
 
 const IDLE: String = "idle"
 const STEP: String = "step"
@@ -33,6 +36,10 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 		if int(read.buttons) & InputWord.BUTTONS[i] != 0:
 			buffers[i] = int(rules.movement.button_buffer_ticks) + 1
 			fighter.aimed[i] = History.recent_direction(fighter, rules, tick)
+	if int(read.buttons) & InputWord.THROW != 0:
+		fighter.throw_press = int(rules.movement.button_buffer_ticks) + 1
+	if History.deflect_input(fighter, rules, tick):
+		fighter.deflect_wait = int(rules.movement.button_buffer_ticks) + 1
 	if int(read.buttons) & InputWord.JUMP != 0:
 		fighter.jump_buffer = int(rules.movement.button_buffer_ticks) + 1
 
@@ -46,6 +53,8 @@ static func age_buffers(fighter: Dictionary, rules: Dictionary) -> void:
 			buffers[i] = maxi(int(buffers[i]) - 1, 0)
 		fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
 	fighter.dash_wait = maxi(int(fighter.dash_wait) - 1, 0)
+	for key: String in ["throw_press", "deflect_wait", "throw_safe"]:
+		fighter[key] = maxi(int(fighter[key]) - 1, 0)
 
 
 ## Sets action, action_tick and any attack. Returns the name of a movement
@@ -71,9 +80,16 @@ static func choose(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		Attacks.ACTION:
 			if Attacks.advance(fighter, opponent, rules):
 				return ""
+		Deflect.ACTION:
+			if Deflect.advance(fighter, rules.combat):
+				return ""
+		Throws.REACH, Throws.HOLD, Throws.HELD, Throws.TOSS, Throws.BROKE:
+			if Throws.advance(fighter, rules.combat):
+				return ""
 	if Reactions.is_reaction(action):
 		var next: String = Reactions.advance(fighter, rules)
 		if next == "":
+			Deflect.try_answer(fighter, rules.combat)
 			return ""
 		if next != "free":
 			var began: String = _begin(fighter, next)
@@ -125,13 +141,20 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		Dash.remember(fighter, movement, pressed)
 		fighter.action_tick = tick + 1
 		return ""
-	# An attack wins over a Jump pressed with it.
+	# Throw comes before an attack, and either wins over a Jump pressed with it.
+	if Throws.try_start(fighter, opponent):
+		fighter.jump_buffer = 0
+		return Throws.REACH
 	if Attacks.try_start(fighter, opponent, rules, false):
 		fighter.jump_buffer = 0
 		return ""
 	if int(fighter.jump_buffer) > 0:
 		fighter.jump_buffer = 0
 		return _begin(fighter, TAKEOFF)
+	if int(fighter.deflect_wait) > 0:
+		fighter.deflect_wait = 0
+		fighter.facing = Fx.angle_of(int(opponent.x) - int(fighter.x), int(opponent.z) - int(fighter.z))
+		return _begin(fighter, Deflect.ACTION)
 	if int(fighter.word) & InputWord.GUARD != 0:
 		return _keep(fighter, DUCK if held & Intent.DOWN != 0 else GUARD)
 	if action == DASH:

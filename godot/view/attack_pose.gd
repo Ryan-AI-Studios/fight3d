@@ -8,6 +8,7 @@ extends RefCounted
 const Units := preload("res://view/units.gd")
 const KickPose := preload("res://view/kick_pose.gd")
 const Thrust := preload("res://view/thrust_pose.gd")
+const Mix := preload("res://view/pose_mix.gd")
 
 ## How high each attack height is aimed, as a fraction of standing height.
 const AIM: Dictionary = {"high": 0.84, "mid": 0.58, "low": 0.2}
@@ -58,11 +59,15 @@ static func contact(move: Dictionary, height: float, chest: Vector3) -> Vector3:
 	var level: float = clampf(aim + off, aim - 0.9, aim + 0.9)
 	if move.height == "low" and off >= JUMPED:
 		level = clampf(off - 0.15, 0.05, aim)
-	var aside: float = chest.z
-	if move.kind != "horizontal":
-		var lane: float = float(move.cover) / Units.METER
-		aside = clampf(aside, -lane, lane)
-	return Vector3(clampf(chest.x - SURFACE, 0.2, reach), level, aside)
+	var ahead: float = maxf(chest.x - SURFACE, 0.2)
+	if move.kind == "horizontal":
+		# Inside the arc it sweeps and no farther than it reaches.
+		var cover: float = Units.radians(float(move.cover))
+		var round_to: float = clampf(atan2(chest.z, ahead), -cover, cover)
+		var away: float = minf(Vector2(ahead, chest.z).length(), reach)
+		return Vector3(cos(round_to) * away, level, sin(round_to) * away)
+	var lane: float = float(move.cover) / Units.METER
+	return Vector3(minf(ahead, reach), level, clampf(chest.z, -lane, lane))
 
 
 ## How far above where the rules have it an up attack is drawn, so that the body
@@ -99,7 +104,7 @@ static func _cut(move: Dictionary, time: float, height: float, chest: Vector3) -
 	var swing: float = maxf(start - 3.0, 0.0)
 	if time < swing:
 		# Get there quickly, then hold the wind-up so it can be read.
-		return _blend(guard(height), wound, clampf(time / maxf(swing * 0.55, 1.0), 0.0, 1.0))
+		return Mix.blend(guard(height), wound, clampf(time / maxf(swing * 0.55, 1.0), 0.0, 1.0))
 	var length: float = maxf(float(move.reach) / Units.METER - HANDS_OUT, BLADE)
 	var pose: Dictionary
 	if time < start:
@@ -119,12 +124,12 @@ static func _cut(move: Dictionary, time: float, height: float, chest: Vector3) -
 	var carried: float = clampf(after * 0.5, 1.0, THROUGH)
 	var through: float = clampf((time - end + 1.0) / carried, 0.0, 1.0)
 	if through < 1.0:
-		pose = _blend(_landed(move, height, chest, 1.0), done, 1.0 - (1.0 - through) * (1.0 - through))
+		pose = Mix.blend(_landed(move, height, chest, 1.0), done, 1.0 - (1.0 - through) * (1.0 - through))
 		pose.length = lerpf(length, BLADE, through)
 		return pose
 	var stays: float = after * 0.55 * clampf(after / THROUGH - 1.0, 0.0, 1.0)
 	var from: float = maxf(end + stays, end - 1.0 + carried)
-	return _blend(done, guard(height), clampf((time - from) / maxf(end + after - from, 0.001), 0.0, 1.0))
+	return Mix.blend(done, guard(height), clampf((time - from) / maxf(end + after - from, 0.001), 0.0, 1.0))
 
 
 # How sharply the swing speeds up into the contact. A wide one speeds up less,
@@ -165,7 +170,7 @@ static func _landed(move: Dictionary, height: float, chest: Vector3, creep: floa
 	if move.kind == "horizontal":
 		var cover: float = Units.radians(float(move.cover))
 		round_to = clampf(round_to, -cover, cover) - 0.08 * creep
-		pose.yaw = -0.05 - 0.1 * creep
+		pose.yaw = -0.05 + 0.1 * creep
 		hands = Vector3(cos(round_to) * HANDS_OUT, hands.y, sin(round_to) * HANDS_OUT)
 	else:
 		if move.direction != "air":
@@ -181,7 +186,7 @@ static func _landed(move: Dictionary, height: float, chest: Vector3, creep: floa
 static func _swung(move: Dictionary, height: float, chest: Vector3, wound: Dictionary,
 		part: float) -> Dictionary:
 	var landed: Dictionary = _landed(move, height, chest, 0.0)
-	var pose: Dictionary = _blend(wound, landed, part)
+	var pose: Dictionary = Mix.blend(wound, landed, part)
 	if Thrust.is_thrust(move):
 		return pose
 	var from: Vector3 = (wound.blade as Vector3).normalized()
@@ -216,28 +221,6 @@ static func _tip(pose: Dictionary, height: float, angle: float) -> void:
 	var tip := Basis(Vector3.BACK, angle)
 	pose.hand = pivot + tip * ((pose.hand as Vector3) - pivot)
 	pose.blade = tip * (pose.blade as Vector3)
-
-
-static func _blend(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
-	var result: Dictionary = {}
-	result.hand = (from.hand as Vector3).lerp(to.hand, part)
-	result.blade = _turn(from.blade, to.blade, part)
-	for key: String in ["length", "hip", "lean", "yaw"]:
-		result[key] = lerpf(from[key], to[key], part)
-	result.legs = [(from.legs[0] as Vector2).lerp(to.legs[0], part),
-			(from.legs[1] as Vector2).lerp(to.legs[1], part)]
-	return result
-
-
-# Turns one direction into another at full length. Exactly opposite ones have no
-# single arc between them, so any side will do.
-static func _turn(from: Vector3, to: Vector3, part: float) -> Vector3:
-	var start: Vector3 = from.normalized()
-	var end: Vector3 = to.normalized()
-	var axis: Vector3 = start.cross(end)
-	if axis.length() < 0.001:
-		axis = start.cross(Vector3.UP if absf(start.y) < 0.9 else Vector3.RIGHT)
-	return start.rotated(axis.normalized(), start.angle_to(end) * part)
 
 
 static func _wind_up(move: Dictionary, height: float) -> Dictionary:

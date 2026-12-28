@@ -42,4 +42,11 @@ static func side_reading(screen: int, fighter: Dictionary, opponent: Dictionary,
 
 
 static func to_screen(relative: int, fighter: Dictionary, opponent: Dictionary, view: int) -> int:
-	return mirrored(relative, side_for(relative, fighter, opponent, view))
+	var side: int = side_for(relative, fighter, opponent, view)
+	var screen: int = mirrored(relative, side)
+	# The same screen direction as is held would be read from the old side, so
+	# it is let go for a tick and pressed again.
+	var held: int = int(fighter.word) & SIDEWAYS
+	if held != 0 and side != fighter.side and screen & SIDEWAYS == held:
+		return relative & ~SIDEWAYS
+	return screen

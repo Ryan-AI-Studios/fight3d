@@ -76,14 +76,15 @@ func measure(who: int, name: String) -> Array:
 ## shows one and as a combo finds one: the farthest the flash is from the weapon.
 func reeling(who: int, name: String) -> float:
 	var move: Dictionary = rules.fighters[who].moves[name]
-	var full: int = _farthest(who, move, "standing")
-	if full < 0:
-		return 0.0
-	var close: int = mini(2 * int(rules.movement.body_radius), full)
 	var most: float = 0.0
 	for target: String in ["stagger", "launched"]:
+		var full: int = _farthest(who, move, target)
+		if full < 0:
+			continue
+		var close: int = mini(2 * int(rules.movement.body_radius), full)
 		for distance: int in [close, (close + full) / 2, full]:
-			most = maxf(most, _case(who, move, target, distance, 0).placed)
+			var placed: float = _case(who, move, target, distance, 0).placed
+			most = placed if not is_finite(placed) else maxf(most, placed)
 	return most
 
 
@@ -156,7 +157,9 @@ func speeds(who: int, name: String, x: int, z: int) -> Dictionary:
 func corners(who: int, name: String) -> Array:
 	var move: Dictionary = rules.fighters[who].moves[name]
 	var full: int = _farthest(who, move, "standing")
-	var spots: Array = [[2 * int(rules.movement.body_radius), 0], [full, 0]]
+	var spots: Array = [[2 * int(rules.movement.body_radius), 0]]
+	if full >= 0:
+		spots.append([full, 0])
 	if move.kind == "horizontal":
 		for side: float in [-1.0, 1.0]:
 			var round_to: float = Units.radians(float(move.cover)) * side

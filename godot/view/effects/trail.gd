@@ -19,6 +19,8 @@ var _inner_from: Node3D
 var _outer_from: Node3D
 ## True when this swing follows a weapon and not an arc of its own.
 var _on_blade: bool = false
+## True once the swing was cut short: the ribbon takes no further place.
+var _done: bool = false
 var _times := PackedFloat32Array()
 var _inner := PackedVector3Array()
 var _outer := PackedVector3Array()
@@ -56,6 +58,7 @@ func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, li
 	_live = clampf(live, 0.03, 1.5)
 	_age = 0.0
 	_count = 0
+	_done = false
 	active = true
 	node.visible = false
 	_material.set_shader_parameter("style", style)
@@ -86,6 +89,7 @@ func seed_past(past: Array) -> void:
 ## No more samples: what is there fades away.
 func finish() -> void:
 	_live = minf(_live, _age)
+	_done = true
 
 
 ## In a hit's freeze the ribbon stands still. One just begun takes the pose the
@@ -94,7 +98,9 @@ func hold() -> void:
 	if not active or _age > 0.0 or _blade_gone():
 		return
 	_age = 0.001
-	_sample()
+	# A swing stopped as it began still shows, in the freeze, what it remembers.
+	if not _done:
+		_sample()
 	_draw(0.0, false)
 
 

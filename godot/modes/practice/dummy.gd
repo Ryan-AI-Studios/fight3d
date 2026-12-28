@@ -7,12 +7,14 @@ const InputWord := preload("res://sim/input_word.gd")
 const Actions := preload("res://sim/actions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Throws := preload("res://sim/throws.gd")
+const Relative := preload("res://modes/relative_words.gd")
 const Computer := preload("res://modes/computer/computer.gd")
 
 const KINDS: Array[String] = ["stand", "block", "after_hit", "duck", "jump", "step_up",
-	"step_down", "easy", "normal", "hard"]
+	"step_down", "break", "deflect", "easy", "normal", "hard"]
 const TITLES: Array[String] = ["Stand", "Block everything", "Block after the first hit", "Duck",
-	"Jump", "Sidestep up", "Sidestep down", "Computer: Easy", "Computer: Normal", "Computer: Hard"]
+	"Jump", "Sidestep up", "Sidestep down", "Break throws", "Deflect", "Computer: Easy", "Computer: Normal", "Computer: Hard"]
 ## Ticks without being attacked before a dummy that was hit lowers its guard.
 const ARMED: int = 60
 
@@ -58,7 +60,25 @@ func word(state: Dictionary, rules: Dictionary) -> int:
 			return InputWord.UP if int(state.tick) % 45 < 2 else 0
 		"step_down":
 			return InputWord.DOWN if int(state.tick) % 45 < 2 else 0
+		"break":
+			# A press each time it is held: a button only held breaks nothing.
+			var pressing: bool = int(me.word) & InputWord.THROW != 0
+			return InputWord.THROW if me.action == Throws.HELD and not pressing else 0
+		"deflect":
+			return _deflect(state, rules)
 	return 0
+
+
+# Presses toward with Guard just before a strike lands.
+static func _deflect(state: Dictionary, rules: Dictionary) -> int:
+	var attacker: Dictionary = state.fighters[0]
+	if attacker.attack == "":
+		return 0
+	var left: int = int(Attacks.move_of(attacker, rules).start) - int(attacker.attack_tick)
+	if left < 2 or left > 5:
+		return 0
+	return Relative.to_screen(Relative.TOWARD | InputWord.GUARD, state.fighters[1], attacker,
+			state.view)
 
 
 # Low guard against a low attack, and standing guard against everything else.

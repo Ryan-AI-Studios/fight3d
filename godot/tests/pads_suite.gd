@@ -35,12 +35,13 @@ func _hub(id: String, windows: bool = true) -> Hub:
 	return hub
 
 
-# The input word of player 1 after these axis values arrive through the scene.
-func _word(node: HubNode, values: Array) -> int:
+# The input words of player 1 on the two ticks after these axis values arrive
+# through the scene. A press one tick long would show in only the first.
+func _words(node: HubNode, values: Array) -> Array[int]:
 	for pair: Array in values:
 		node._input(Events.axis(pair[0], pair[1]))
-	node.hub.sample()
-	return node.hub.sample()[0]
+	var first: int = node.hub.sample()[0]
+	return [first, node.hub.sample()[0]]
 
 
 func _scale(t: Check) -> void:
@@ -54,11 +55,19 @@ func _game(t: Check) -> void:
 	for id: String in HALF:
 		var node := HubNode.new()
 		node.hub = _hub(id)
-		t.equal(_word(node, [[LEFT, 0.5], [RIGHT, 0.5]]), 0, "resting triggers press nothing")
-		t.equal(_word(node, [[RIGHT, 1.0]]), Bits.GUARD, "the right trigger alone")
-		t.equal(_word(node, [[RIGHT, 0.5], [LEFT, 1.0]]), Bits.THROW, "the left trigger alone")
-		t.equal(_word(node, [[RIGHT, 1.0]]), Bits.THROW | Bits.GUARD, "both together")
-		t.equal(_word(node, [[LEFT, 0.5], [RIGHT, 0.5]]), 0, "both let go")
+		t.equal(_words(node, [[LEFT, 0.5], [RIGHT, 0.5]]), [0, 0],
+				"resting triggers press nothing")
+		t.equal(_words(node, [[RIGHT, 1.0]]), [Bits.GUARD, Bits.GUARD],
+				"the right trigger alone")
+		t.equal(_words(node, [[RIGHT, 0.5], [LEFT, 1.0]]), [Bits.THROW, Bits.THROW],
+				"the left trigger alone")
+		t.equal(_words(node, [[RIGHT, 1.0]]), [Bits.THROW | Bits.GUARD, Bits.THROW | Bits.GUARD],
+				"both together")
+		t.equal(_words(node, [[LEFT, 0.5], [RIGHT, 0.5]]), [0, 0],
+				"both let go")
+		node.hub.set_focus(false)
+		node._input(Events.axis(RIGHT, 0.9))
+		t.equal(node.hub.pads.raw_trigger(0, RIGHT), 0.5, "out of focus nothing is kept")
 		node.free()
 
 

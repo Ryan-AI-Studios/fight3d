@@ -4,6 +4,7 @@ extends Node3D
 
 const Loader := preload("res://data/loader.gd")
 const Session := preload("res://session/session.gd")
+const Match := preload("res://sim/match.gd")
 const MatchView := preload("res://view/match_view.gd")
 const MatchEffects := preload("res://view/match_effects.gd")
 const Advantage := preload("res://view/advantage.gd")
@@ -42,7 +43,8 @@ func _ready() -> void:
 		push_error(loaded.error)
 		_fail(loaded.error)
 		return
-	session = Session.new(loaded.rules)
+	loaded.rules = _match_rules(loaded.rules)
+	session = Session.new(loaded.rules, _start_state(loaded.rules))
 	_older = session.state.duplicate(true)
 	view = MatchView.new()
 	add_child(view)
@@ -65,6 +67,15 @@ func _ready() -> void:
 	hub_node.hub.joining = true
 	# The verifier requires this line, so a scene that fails to load is noticed.
 	print("Main scene ready")
+
+
+# A mode's own settings, made before anything is built from the rules.
+func _match_rules(rules: Dictionary) -> Dictionary:
+	return rules
+
+
+func _start_state(rules: Dictionary) -> Dictionary:
+	return Match.opening_state(rules)
 
 
 func _exit_tree() -> void:
@@ -103,7 +114,7 @@ func step(words: Array) -> void:
 	var events: Array = session.take_confirmed()
 	advantage.observe(events, session.state, session.rules)
 	effects.observe(events, session.state, session.rules)
-	hud.update(session.state)
+	hud.update(session.state, events)
 
 
 func _words() -> Array:

@@ -13,9 +13,10 @@ const STEP: float = 0.02
 const TURNS: float = 10.0
 const MOVES: float = 0.04
 ## And across a seam, where the parts of the move meet, on a half or whole tick:
-## next to nothing in next to no time.
+## next to nothing from just before it to just after.
 const NEAR: float = 0.0001
 const SEAM: float = 0.2
+const SEAM_MOVES: float = 0.005
 
 
 func run(t: RefCounted) -> void:
@@ -32,8 +33,26 @@ func run(t: RefCounted) -> void:
 		for total: int in totals:
 			var cut: Dictionary = move.duplicate()
 			cut.total = total
+			if total == int(move.total) and move.kind == "horizontal":
+				_held(t, move, height, name)
 			for chest: Vector3 in _chests(move, height):
 				_check(t, cut, height, chest, "%s, %d ticks back, chest %s" % [name, total - live_end, chest])
+
+
+# A horizontal is never aimed outside its arc or past its reach, and its body
+# turns one way through the live ticks.
+func _held(t: RefCounted, move: Dictionary, height: float, name: String) -> void:
+	var cover: float = Units.radians(float(move.cover))
+	var reach: float = float(move.reach) / Units.METER
+	for chest: Vector3 in [Vector3(1.0, 1.2, 5.0), Vector3(1.0, 1.2, -5.0), Vector3(9.0, 1.2, 1.0)]:
+		var at: Vector3 = AttackPose.contact(move, height, chest)
+		t.ok(absf(atan2(at.z, at.x)) <= cover + 0.001 and Vector2(at.x, at.z).length() <= reach + 0.001,
+				"%s: aimed within its arc and reach at %s, not %s" % [name, chest, at])
+	var turns: Array[float] = []
+	for tick: int in int(move.live):
+		turns.append(AttackPose.at(move, float(move.start) - 1.0 + tick, height).yaw)
+	for i: int in range(1, turns.size()):
+		t.ok(turns[i] >= turns[i - 1], "%s: the body does not turn back on live tick %d" % [name, i])
 
 
 # Ahead, to each edge of what the move covers, close and far, and below one who
@@ -74,13 +93,20 @@ func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, wher
 	t.ok(travel < MOVES, "%s: the hands jump %.2f m near tick %.2f" % [where, travel, travel_at])
 	var seam: float = 0.0
 	var seam_at: float = 0.0
+	var parted: float = 0.0
+	var parted_at: float = 0.0
 	for half: int in range(1, int(move.total) * 2):
-		var turned: float = rad_to_deg((AttackPose.at(move, half * 0.5 - NEAR, height, {}, chest).blade
-				as Vector3).angle_to(AttackPose.at(move, half * 0.5, height, {}, chest).blade))
+		var early: Dictionary = AttackPose.at(move, half * 0.5 - NEAR, height, {}, chest)
+		var late: Dictionary = AttackPose.at(move, half * 0.5 + NEAR, height, {}, chest)
+		var turned: float = rad_to_deg((early.blade as Vector3).angle_to(late.blade))
 		if turned > seam:
 			seam = turned
 			seam_at = half * 0.5
+		if (early.hand as Vector3).distance_to(late.hand) > parted:
+			parted = (early.hand as Vector3).distance_to(late.hand)
+			parted_at = half * 0.5
 	t.ok(seam < SEAM, "%s: the blade has a seam of %.1f degrees at tick %.1f" % [where, seam, seam_at])
+	t.ok(parted < SEAM_MOVES, "%s: the hands have a seam of %.3f m at tick %.1f" % [where, parted, parted_at])
 	var guard: Dictionary = AttackPose.guard(height)
 	t.ok((before.blade as Vector3).angle_to(guard.blade) < 0.02 and (before.hand as Vector3).distance_to(guard.hand) < 0.02,
 			where + ": the move ends at the guard")

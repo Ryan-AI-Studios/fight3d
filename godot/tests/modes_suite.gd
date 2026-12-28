@@ -6,6 +6,7 @@ const Check := preload("res://tests/check.gd")
 const Events := preload("res://tests/input_events.gd")
 const Front := preload("res://modes/front.gd")
 const MatchMode := preload("res://modes/match_mode.gd")
+const InputWord := preload("res://sim/input_word.gd")
 const ComputerMatch := preload("res://modes/computer_match.gd")
 const PracticeMatch := preload("res://modes/practice_match.gd")
 const Replay := preload("res://session/replay.gd")
@@ -64,6 +65,12 @@ func _first_screen(t: Check) -> void:
 		game.hub_node.hub.handle(Events.button(JOY_BUTTON_A, true, 1))
 		t.equal(router.devices[1], Router.NONE, "a second controller does not join")
 	front.back()
+	t.equal(front.menu.current(), "computer", "the first screen keeps its place")
+	for button: Node in front.menu._buttons:
+		if button.text == "Free Practice":
+			button.pressed.emit()
+	t.equal(front.menu.current(), "practice", "a click moves the cursor there")
+	front.back()
 	t.ok(front.running == null, "back on the first screen")
 	front.choose("practice")
 	var practice := front.running as PracticeMatch
@@ -89,23 +96,35 @@ func _against_the_computer(t: Check) -> void:
 	game.set_physics_process(false)
 	game.join_first(_key(KEY_ENTER))
 	var start: Dictionary = game.session.start
-	var lost: bool = false
-	for i: int in 3700:
-		game.step(game._words())
-		if game.banner.text != "":
-			lost = true
+	t.equal(start.phase, "opening", "a match opens")
+	var rounds: Array = [1]
+	var resets: int = 0
+	for i: int in 12000:
+		var was: String = game.session.state.phase
+		var words: Array = game._words()
+		# Marked while a round closes: the new round must find it gone.
+		if was == "closing":
+			game.computer._defence._serial = 99
+		game.step(words)
+		var state: Dictionary = game.session.state
+		if state.phase == "opening" and was == "closing":
+			rounds.append(state.round)
+			resets += int(game.computer._defence._serial == 0 and state.fighters[0].health == 1000)
+		if state.phase == "over":
 			break
-	t.ok(lost, "a player who does nothing sees the round end")
-	t.equal(game.banner.text, "The computer wins the round", "lost to the computer")
 	var session: RefCounted = game.session
+	t.equal([session.state.phase, session.state.wins, rounds, resets], ["over", [0, 3], [1, 2, 3], 2],
+			"a player who does nothing loses three rounds to the computer")
+	t.ok("The computer wins the match" in game.hud.banner_text(), "and is told")
 	var replayed: Dictionary = Replay.play(session.rules, start, session.confirmed_inputs)
-	t.equal(StateHash.of(replayed), StateHash.of(session.state), "its words replay the round")
-	var ended: int = session.state.tick
-	for i: int in MatchMode.ROUND_END:
+	t.equal(StateHash.of(replayed), StateHash.of(session.state), "its words replay the match")
+	for i: int in 200:
 		game.step(game._words())
-	t.ok(game.banner.text == "" and game.session.state.fighters[0].health == 1000,
-			"then the next round starts whole")
-	t.ok(int(game.session.state.tick) > ended, "with the tick still counting")
+	t.equal(game.session.state.phase, "over", "the computer starts no rematch")
+	game.input_source = func(player: int) -> int: return InputWord.JUMP if player == 0 else 0
+	game.step(game._words())
+	t.equal([game.session.state.phase, game.session.state.wins], ["opening", [0, 0]],
+			"the player's Jump does")
 	_tree().root.remove_child(game)
 	game.queue_free()
 	_done(front)

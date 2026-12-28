@@ -30,6 +30,11 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 			up = -Fx.div_round(int(fighter.y), maxi(left, 1))
 		Reactions.ROLL:
 			velocity = _roll(fighter, opponent, rules)
+		Reactions.STAGGER:
+			# Deflected in the air, it falls as a launched fighter would.
+			if int(fighter.y) > 0 and int(fighter.parried) != 0:
+				up = maxi(int(fighter.rise), -int(fighter.y))
+				fighter.rise = int(fighter.rise) - int(fighter.gravity)
 	fighter.vx = velocity[0]
 	fighter.vy = up
 	fighter.vz = velocity[1]

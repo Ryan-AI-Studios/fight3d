@@ -40,7 +40,7 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 			if air or not book.has(plain):
 				continue
 			key = plain
-		_consume(buffers, button)
+		consume(buffers, button)
 		begin(fighter, opponent, book[key], not air)
 		return true
 	return false
@@ -49,6 +49,8 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 ## Begins a move on tick 1 facing the opponent. Grounded moves take the action.
 static func begin(fighter: Dictionary, opponent: Dictionary, name: String, grounded: bool) -> void:
 	clear(fighter)
+	# The first attack after a Deflect worked is its direct follow-up.
+	fighter.riposte = 2 if int(fighter.riposte) == 1 else 0
 	fighter.attack = name
 	fighter.attack_tick = 1
 	if grounded:
@@ -91,13 +93,13 @@ static func _queue(fighter: Dictionary, rules: Dictionary, move: Dictionary, tic
 			continue
 		for name: String in move.follow:
 			if int(moves[name].button) == button:
-				_consume(buffers, button)
+				consume(buffers, button)
 				fighter.queued = name
 				return
 
 
 # Takes a press, and with it any pressed at the same time or earlier.
-static func _consume(buffers: Array, used: int) -> void:
+static func consume(buffers: Array, used: int) -> void:
 	var age: int = buffers[used]
 	for i: int in buffers.size():
 		if int(buffers[i]) <= age:

@@ -3,7 +3,6 @@
 extends "res://modes/match_mode.gd"
 
 const Fx := preload("res://sim/fx.gd")
-const Reactions := preload("res://sim/reactions.gd")
 const Relative := preload("res://modes/relative_words.gd")
 const Recorder := preload("res://modes/practice/recorder.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
@@ -11,8 +10,6 @@ const InputLog := preload("res://modes/practice/input_log.gd")
 const PracticeMenu := preload("res://ui/practice_menu.gd")
 const Overlay := preload("res://ui/practice_overlay.gd")
 
-## Ticks a fighter must be able to act before health is whole again.
-const REFILL_AFTER: int = 45
 const RESET_KEY: int = KEY_1
 const RECORD_KEY: int = KEY_2
 const PLAY_KEY: int = KEY_3
@@ -32,12 +29,24 @@ var last_combo: Array[int] = [0, 0]
 var _loop_chosen: bool = true
 ## What the player holds this tick, in screen directions.
 var _held: int = 0
-var _calm: Array[int] = [0, 0]
+## Whether this tick's word went into the recording, the last of a full one too.
+var _recorded: bool = false
 
 
 func _init() -> void:
 	solo = true
-	rounds = false
+
+
+# No rounds, clock or knockouts, and health that comes back: the simulation's
+# own setting, so that a practice replays like any match.
+func _match_rules(rules: Dictionary) -> Dictionary:
+	var practice: Dictionary = rules.duplicate(true)
+	practice.combat.endless = 1
+	return practice
+
+
+func _start_state(rules: Dictionary) -> Dictionary:
+	return Match.new_state(rules)
 
 
 func _ready() -> void:
@@ -48,6 +57,8 @@ func _ready() -> void:
 	add_child(overlay)
 	overlay.build()
 	hud.show_clock(false)
+	hud.show_rounds(false)
+	hud.set_speakers(["You", "The dummy"])
 	hud.set_title(0, "%s  (you)" % session.rules.fighters[0].name)
 	hud.set_title(1, "%s  (dummy)" % session.rules.fighters[1].name)
 
@@ -58,7 +69,8 @@ func _words() -> Array:
 	var state: Dictionary = session.state
 	var me: Dictionary = state.fighters[1]
 	var other: Dictionary = state.fighters[0]
-	if recorder.state == Recorder.RECORDING:
+	_recorded = recorder.state == Recorder.RECORDING
+	if _recorded:
 		# The player's own controller moves the dummy, and their fighter waits.
 		var side: int = Relative.side_reading(_held, me, other, state.view)
 		recorder.add(Relative.mirrored(_held, side))
@@ -73,29 +85,15 @@ func _words() -> Array:
 func step(words: Array) -> void:
 	var state: Dictionary = session.state
 	# While recording, the player's presses are the ones going to the dummy.
-	var who: int = 1 if recorder.state == Recorder.RECORDING else 0
+	var who: int = 1 if _recorded else 0
 	var side: int = Relative.side_reading(words[who], state.fighters[who], state.fighters[1 - who],
 			state.view)
 	input_log.add(Relative.mirrored(words[who], side))
 	super(words)
-	_keep_going()
-
-
-# Changes made between ticks, which only practice does: the clock stands still,
-# and health comes back a moment after a combo is over.
-func _keep_going() -> void:
-	var state: Dictionary = session.state
-	state.clock = int(session.rules.movement.round_ticks)
-	var whole: int = session.rules.movement.max_health
-	var victim: Dictionary = state.fighters[1]
+	_recorded = false
+	var victim: Dictionary = session.state.fighters[1]
 	if int(victim.combo_hits) > 0:
 		last_combo = [victim.combo_hits, victim.combo_damage]
-	for i: int in 2:
-		var fighter: Dictionary = state.fighters[i]
-		_calm[i] = 0 if Reactions.is_reaction(fighter.action) else _calm[i] + 1
-		if _calm[i] >= REFILL_AFTER and int(fighter.health) < whole:
-			fighter.health = whole
-			hud.update(state)
 
 
 ## Both back to the middle, or against the wall the held direction points to.
@@ -125,7 +123,6 @@ func state_reset() -> void:
 	dummy.reset(session.rules)
 	input_log.clear()
 	last_combo = [0, 0]
-	_calm = [0, 0]
 
 
 func toggle_record() -> void:

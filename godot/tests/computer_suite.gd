@@ -43,7 +43,7 @@ static func _match(seed_value: int, names: Array[String] = ["itsuki", "itsuki"])
 	var log: Array = []
 	var state: Dictionary = kit.play(kit.computer("hard", seed_value, 0),
 			kit.computer("normal", seed_value + 1, 1), log)
-	return {"rules": kit.rules, "log": log, "hash": StateHash.of(state), "kit": kit}
+	return {"rules": kit.rules, "log": log, "hash": StateHash.of(state), "kit": kit, "state": state}
 
 
 func _seeded(t: Check) -> void:
@@ -55,9 +55,9 @@ func _seeded(t: Check) -> void:
 	var replayed: Dictionary = Replay.play(first.rules, Match.new_state(first.rules), first.log)
 	t.equal(StateHash.of(replayed), first.hash, "the words alone replay it")
 	var empty: Dictionary = _match(11, ["shihou", "shihou"])
-	t.ok(empty.log.size() == int(empty.rules.movement.round_ticks) \
-			or empty.log.size() > 1000, "a fighter with no moves plays a round without attacking")
-	t.ok(empty.kit.used[0].is_empty(), "and none begins")
+	t.ok(int(empty.state.clock) == 0 and empty.log.size() >= int(empty.rules.movement.round_ticks),
+			"a fighter with no moves plays a round out")
+	t.ok(empty.kit.used[0].is_empty() and empty.kit.used[1].is_empty(), "and no move begins")
 	var one: Dictionary = _match(11, ["itsuki", "shihou"])
 	t.ok(one.kit.landed[0] > 0, "one with moves hits one without")
 
