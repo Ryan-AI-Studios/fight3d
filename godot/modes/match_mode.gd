@@ -67,7 +67,7 @@ func open_controls() -> void:
 	menu = PauseMenu.new()
 	_add_menu()
 	_asking = false
-	menu.show_items(_menu_items())
+	menu.show_items(_menu_items(), _menu_note())
 
 
 func _add_menu() -> void:
@@ -75,6 +75,11 @@ func _add_menu() -> void:
 	menu.build()
 	menu.chosen.connect(_on_chosen)
 	menu.dismissed.connect(_on_dismissed)
+
+
+## What the menu says under its rows.
+func _menu_note() -> String:
+	return "B, Start or Escape goes back to the fight."
 
 
 # B, Start or Escape in the menu.
@@ -89,7 +94,7 @@ func _menu_items() -> Array:
 
 func _ask_to_leave() -> void:
 	_asking = true
-	menu.show_items([["resume", "No, play on"], ["first", "Yes, leave the match"]])
+	menu.show_items([["resume", "No, play on"], ["first", "Yes, leave the match"]], _menu_note())
 	menu.list.point_at("resume")
 
 
