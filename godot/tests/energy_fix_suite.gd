@@ -95,9 +95,9 @@ func _dummy_counts_the_shot_s_size(t: Check) -> void:
 
 func _end_inside_the_wall(t: Check) -> void:
 	var s := Strikes.new()
-	# Smaller than the game's arena, where one of the ways there were always fitted.
+	# The game's arena always has room on one of the ways; a tiny one does not.
 	var rules: Dictionary = s.k.rules.duplicate(true)
-	rules.arena.radius = 50000
+	rules.arena.radius = 20000
 	var limit: float = float(rules.arena.radius) / 10000.0 - Scene.INSIDE
 	var out: int = int(rules.arena.radius) - int(rules.movement.body_radius)
 	var worst: float = 0.0
