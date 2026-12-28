@@ -3,7 +3,7 @@
 # the fight.
 #
 # Event: {kind, id?, position, direction, strength 0..1, style, color, who?,
-# duration?, length?, speed?}. Unknown kinds are ignored.
+# duration?, length?, speed?, width?, target?}. Unknown kinds are ignored.
 extends Node3D
 
 const Look := preload("res://view/effects/look.gd")
@@ -12,6 +12,7 @@ const Layers := preload("res://view/effects/layers.gd")
 const Hits := preload("res://view/effects/hits.gd")
 const Trail := preload("res://view/effects/trail.gd")
 const Energy := preload("res://view/effects/energy.gd")
+const Beams := preload("res://view/effects/beams.gd")
 const ScreenPass := preload("res://view/effects/screen.gd")
 const WarmUp := preload("res://view/effects/warm_up.gd")
 
@@ -27,6 +28,7 @@ var quality: int = Look.Quality.HIGH
 var reduced_flash: bool = false
 var layers: Layers
 var energy: Energy
+var beams: Beams
 var screen: ScreenPass
 var hits: Hits
 var _trails: Array[Trail] = []
@@ -40,16 +42,18 @@ var _clock: float = 0.0
 func _init() -> void:
 	layers = Layers.new()
 	energy = Energy.new()
+	beams = Beams.new()
 	screen = ScreenPass.new()
 	hits = Hits.new(layers)
 	add_child(screen)
 	add_child(layers)
 	add_child(energy)
+	add_child(beams)
 	for i: int in TRAILS:
 		var trail := Trail.new()
 		_trails.append(trail)
 		add_child(trail.node)
-	energy.on_fire = _beam_fired
+	beams.on_fire = _beam_fired
 	set_quality(Look.Quality.HIGH)
 
 
@@ -108,9 +112,9 @@ func play(event: Dictionary) -> bool:
 		"projectile":
 			energy.projectile(s, hits.heat)
 		"beam":
-			energy.beam(s, hits.heat, true)
+			beams.start(s, hits.heat, true)
 		"charge":
-			energy.beam(s, hits.heat, false)
+			beams.start(s, hits.heat, false)
 		"aura_start":
 			energy.aura(s, hits.heat)
 		"aura_end":
@@ -147,11 +151,8 @@ func _swing(s: Spec) -> void:
 func _beam_fired(s: Spec) -> void:
 	hits.lean = _screen_angle(_camera(), s.direction)
 	_set_heat()
-	layers.spawn("ring", s.at, 0.3, 0.0, {"color": s.color, "size": Vector2.ONE * 2.2,
-			"thickness": 0.07, "style": s.style, "flat_ground": false, "seed": 0.4, "power": hits.heat,
-			"turn": 0.0})
-	layers.flare(s.at, s.color, 2.6, 0.5)
-	screen.shake(0.045)
+	hits.muzzle(s)
+	screen.shake(0.075)
 
 
 func _ultimate(s: Spec) -> void:
@@ -216,6 +217,7 @@ func advance(delta: float) -> void:
 	if camera != null:
 		energy.aim_projectiles(camera)
 	energy.advance(delta)
+	beams.advance(delta)
 	for trail: Trail in _trails:
 		trail.advance(delta)
 	screen.advance(delta, camera)
@@ -224,6 +226,10 @@ func advance(delta: float) -> void:
 func clear() -> void:
 	layers.clear()
 	energy.clear()
+	beams.clear()
 	screen.clear()
 	for trail: Trail in _trails:
 		trail.stop()
+	# A new round counts ticks from the start again.
+	_seen.clear()
+	_order.clear()

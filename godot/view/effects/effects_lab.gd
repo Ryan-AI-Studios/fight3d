@@ -138,7 +138,7 @@ func _show_text() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if not key.pressed or key.echo:
+	if not warmed or not key.pressed or key.echo:
 		return
 	if KEYS.has(key.physical_keycode):
 		actions.run(KEYS[key.physical_keycode])

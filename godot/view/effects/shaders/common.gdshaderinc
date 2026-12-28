@@ -30,3 +30,25 @@ vec4 paint(vec4 under, vec3 color, float alpha) {
 vec4 light_add(vec4 under, vec3 color, float amount) {
 	return vec4(under.rgb + color * amount, under.a);
 }
+
+// A big contact opens over the one who was hit, so their outline reads again.
+// hole_low and hole_high are the ends of their upper body in the world.
+uniform float hole = 0.0;
+uniform vec3 hole_low;
+uniform vec3 hole_high;
+uniform float hole_radius = 0.36;
+
+// 1 where the layer shows, falling to 0 over the body as the hole opens.
+float open_mask(vec3 view_pos, mat4 view) {
+	if (hole <= 0.0) {
+		return 1.0;
+	}
+	vec3 a = (view * vec4(hole_low, 1.0)).xyz;
+	vec3 b = (view * vec4(hole_high, 1.0)).xyz;
+	// Both ends are slid along the line of sight to this fragment's depth.
+	vec2 pa = a.xy * (view_pos.z / a.z);
+	vec2 ab = b.xy * (view_pos.z / b.z) - pa;
+	float t = clamp(dot(view_pos.xy - pa, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
+	float d = length(view_pos.xy - pa - ab * t) / max(view_pos.z / a.z, 0.001);
+	return 1.0 - hole * (1.0 - smoothstep(hole_radius * 0.55, hole_radius * 1.45, d));
+}

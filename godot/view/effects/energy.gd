@@ -1,5 +1,4 @@
-# The things that last: projectiles, the beam with its charge-up, a lone
-# charge-up and the auras. A small fixed set of each.
+# The other things that last: projectiles and auras. A small fixed set of each.
 extends Node3D
 
 const Meshes := preload("res://view/effects/meshes.gd")
@@ -7,16 +6,11 @@ const Textures := preload("res://view/effects/textures.gd")
 const Spec := preload("res://view/effects/spec.gd")
 
 const ORB := preload("res://view/effects/shaders/orb.gdshader")
-const BEAM := preload("res://view/effects/shaders/beam.gdshader")
 const AURA := preload("res://view/effects/shaders/aura.gdshader")
 const PROJECTILES: int = 4
 const FIGHTERS: int = 2
-const BEAM_CHARGE: float = 0.55
 
-## Called with the beam's start and its spec on the tick it fires.
-var on_fire: Callable
 var _orbs: Array[Dictionary] = []
-var _beams: Array[Dictionary] = []
 var _auras: Array[Dictionary] = []
 var _clock: float = 0.0
 
@@ -25,10 +19,6 @@ func _init() -> void:
 	for i: int in PROJECTILES:
 		_orbs.append(_slot(ORB, Meshes.quad(), 1))
 	for i: int in FIGHTERS:
-		var beam: Dictionary = _slot(BEAM, Meshes.strip(), 1)
-		beam.muzzle = _slot(ORB, Meshes.quad(), 2)
-		beam.head = _slot(ORB, Meshes.quad(), 2)
-		_beams.append(beam)
 		_auras.append(_slot(AURA, Meshes.quad(), -2))
 
 
@@ -92,26 +82,6 @@ func aim_projectiles(camera: Camera3D) -> void:
 			_param(slot, &"turn", atan2(toward.y, toward.x))
 
 
-## charge alone when fire is false; otherwise the charge leads into the beam.
-func beam(s: Spec, power: float, fire: bool) -> void:
-	var slot: Dictionary = _beams[posmod(s.who, FIGHTERS)]
-	slot.active = true
-	slot.age = 0.0
-	slot.fire = fire
-	slot.spec = s
-	slot.charge = BEAM_CHARGE if fire else (s.duration if s.duration > 0.0 else 0.8)
-	slot.life = slot.charge + ((s.duration if s.duration > 0.0 else 0.6) if fire else 0.12)
-	slot.fired = false
-	_set_values(slot, _look(s, power))
-	for part: Dictionary in [slot.muzzle, slot.head]:
-		var values: Dictionary = _look(s, power)
-		values.merge({"stream": 0.0, "gather": 0.0, "seed": 1.7, "turn": 0.0})
-		_set_values(part, values)
-	(slot.muzzle.node as Node3D).position = s.at
-	_show(slot, false)
-	_show(slot.head, false)
-
-
 func aura(s: Spec, power: float) -> void:
 	var slot: Dictionary = _auras[posmod(s.who, FIGHTERS)]
 	slot.active = true
@@ -150,12 +120,6 @@ func advance(delta: float) -> void:
 			var out: float = clampf((float(slot.life) - float(slot.age)) / 0.3, 0.0, 1.0)
 			_param(slot, &"clock", _clock)
 			_param(slot, &"strength", into * out)
-	for slot: Dictionary in _beams:
-		if _tick(slot, delta):
-			_advance_beam(slot)
-		else:
-			_show(slot.muzzle, false)
-			_show(slot.head, false)
 
 
 func _tick(slot: Dictionary, delta: float) -> bool:
@@ -169,55 +133,8 @@ func _tick(slot: Dictionary, delta: float) -> bool:
 	return true
 
 
-func _advance_beam(slot: Dictionary) -> void:
-	var s: Spec = slot.spec
-	var age: float = slot.age
-	var charge: float = slot.charge
-	_show(slot.muzzle, true)
-	if age < charge or not slot.fire:
-		# Charging: streaks fall into a ball that swells and then tightens.
-		var t: float = clampf(age / charge, 0.0, 1.0)
-		var size: float = 0.35 + 1.25 * t - 0.45 * smoothstep(0.82, 1.0, t)
-		_param(slot.muzzle, &"clock", _clock)
-		_param(slot.muzzle, &"size", Vector2.ONE * size * 1.5)
-		_param(slot.muzzle, &"gather", 1.0 - t * 0.4)
-		_param(slot.muzzle, &"strength", clampf(t * 4.0, 0.0, 1.0))
-		return
-	if not slot.fired:
-		slot.fired = true
-		if on_fire.is_valid():
-			on_fire.call(s)
-	var since: float = age - charge
-	var left: float = float(slot.life) - age
-	var reach: float = s.length * (1.0 - pow(1.0 - clampf(since / 0.07, 0.0, 1.0), 2.0))
-	# A fat first instant, then a steady shaft that thins away at the end.
-	var width: float = (0.3 + 0.24 * exp(-since * 16.0)) * clampf(left / 0.16, 0.0, 1.0)
-	width *= lerpf(0.75, 1.2, s.strength)
-	var end: Vector3 = s.at + s.direction * reach
-	_param(slot, &"from_point", s.at)
-	_param(slot, &"to_point", end)
-	_param(slot, &"width", width)
-	_param(slot, &"clock", _clock)
-	_show(slot, true)
-	_param(slot.muzzle, &"clock", _clock)
-	_param(slot.muzzle, &"size", Vector2.ONE * width * 3.0)
-	_param(slot.muzzle, &"gather", 0.0)
-	_param(slot.muzzle, &"strength", 1.0)
-	(slot.head.node as Node3D).position = end
-	_param(slot.head, &"clock", _clock + 3.1)
-	_param(slot.head, &"size", Vector2.ONE * width * 2.4)
-	_param(slot.head, &"strength", clampf(left / 0.16, 0.0, 1.0))
-	_show(slot.head, true)
-
-
 func clear() -> void:
-	var everything: Array[Dictionary] = []
-	everything.append_array(_orbs)
-	everything.append_array(_auras)
-	for slot: Dictionary in _beams:
-		everything.append(slot)
-		_show(slot.muzzle, false)
-		_show(slot.head, false)
-	for slot: Dictionary in everything:
-		slot.active = false
-		_show(slot, false)
+	for pool: Array[Dictionary] in [_orbs, _auras]:
+		for slot: Dictionary in pool:
+			slot.active = false
+			_show(slot, false)

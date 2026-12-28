@@ -58,7 +58,8 @@ void fragment() {
 		radius = 0.24 + spikes(angle, 17.0, seed) * 0.6 + spikes(angle + 0.2, 6.0, seed + 5.0) * 0.55
 				+ (n.g - 0.5) * 0.28;
 	}
-	radius *= mix(0.45, 1.0, open) * mix(1.0, 0.82, smoothstep(0.55, 1.0, age));
+	radius *= mix(0.45, 1.0, open) * (shape == 1 ? 1.0 + 0.3 * smoothstep(0.25, 1.0, age)
+			: mix(1.0, 0.82, smoothstep(0.55, 1.0, age)));
 	float d = r - radius;
 	float soft = max(fwidth(r), 0.002) * 1.2;
 	float body = 1.0 - smoothstep(-soft, soft, d);
@@ -89,6 +90,7 @@ void fragment() {
 		out_color = paint(out_color, color.rgb * (0.9 + heat), fill * fade * smoothstep(0.3, 0.5, n2.g + 0.2));
 	}
 	out_color = paint(out_color, mix(color.rgb * 1.3, vec3(1.0) * (0.95 + 1.1 * heat), white), core * fade);
+	out_color *= open_mask(VERTEX, VIEW_MATRIX);
 	ALBEDO = out_color.rgb;
 	ALPHA = clamp(out_color.a, 0.0, 1.0);
 }

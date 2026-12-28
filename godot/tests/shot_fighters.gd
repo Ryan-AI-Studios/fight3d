@@ -77,7 +77,9 @@ func _skinned(material: Material) -> Node3D:
 
 ## With no effect playing, turning glow off must not change the picture: fighters,
 ## floor and sky stay under the glow threshold in every style.
-func _glow_check(lab: Lab, folder: String) -> void:
+## Returns how many of the four comparisons came out wrong.
+func _glow_check(lab: Lab, folder: String) -> int:
+	var wrong: int = 0
 	# The fourth pass plays a hit, to prove the comparison can see a glow.
 	for round_index: int in 4:
 		var style: int = round_index % 3
@@ -107,8 +109,13 @@ func _glow_check(lab: Lab, folder: String) -> void:
 			most = maxi(most, difference)
 		var what: String = "control with a hit" if round_index == 3 else "idle " + Look.STYLE_NAMES[style]
 		print("glow check, %s: %d channel values differ by more than 2, largest %d" % [what, changed, most])
+		# Idle must not differ; the control must, or the check sees nothing.
+		if (changed > 0) != (round_index == 3):
+			print("FAIL glow check, " + what)
+			wrong += 1
 		if round_index < 3:
 			pictures[0].save_png(folder.path_join("idle-%s.png" % Look.STYLE_NAMES[style]))
+	return wrong
 
 
 func _run(folder: String) -> void:
@@ -151,6 +158,6 @@ func _run(folder: String) -> void:
 		root.get_texture().get_image().save_png(folder.path_join("fighters-%s.png" % Look.STYLE_NAMES[style]))
 	panel.queue_free()
 	tube.queue_free()
-	await _glow_check(lab, folder)
-	print("Shots done")
-	quit(0)
+	var wrong: int = await _glow_check(lab, folder)
+	print("Shots done, glow check failures: %d" % wrong)
+	quit(1 if wrong > 0 else 0)

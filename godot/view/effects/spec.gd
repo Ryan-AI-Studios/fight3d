@@ -14,6 +14,10 @@ var who: int = 0
 var duration: float = -1.0
 var length: float = 8.0
 var speed: float = 9.0
+## Where the one being hit stands, when the event says so.
+var target: Vector3 = Vector3.INF
+## A beam's true hit width in meters.
+var width: float = 0.3
 
 
 static func read(event: Dictionary) -> RefCounted:
@@ -32,6 +36,8 @@ static func read(event: Dictionary) -> RefCounted:
 	spec.duration = _number(event.get("duration"), -1.0)
 	spec.length = maxf(_number(event.get("length"), 8.0), 0.1)
 	spec.speed = _number(event.get("speed"), 9.0)
+	spec.target = _vector(event.get("target"), Vector3.INF)
+	spec.width = clampf(_number(event.get("width"), 0.3), 0.05, 2.0)
 	return spec
 
 

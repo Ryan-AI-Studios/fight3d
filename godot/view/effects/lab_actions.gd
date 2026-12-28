@@ -9,6 +9,7 @@ const LabFighter := preload("res://view/effects/lab_fighter.gd")
 const EVERYTHING: Array[String] = ["swing", "light", "heavy", "block", "counter", "deflect", "launch",
 		"knockdown", "land", "charge", "projectile", "beam", "aura", "ultimate"]
 const ULTIMATE_SECONDS: float = 1.6
+const WORST_AURA: float = 1.3
 
 var styles: Array[int] = [0, 1]
 var _effects: Effects
@@ -19,6 +20,8 @@ var _ultimate_left: float = 0.0
 var _pile_up: float = 0.0
 var _heavy_in: float = 0.0
 var _aura_on: Array[bool] = [false, false]
+## Seconds left of an aura that ends by itself.
+var _aura_left := PackedFloat32Array([0.0, 0.0])
 
 
 func _init(effects: Effects, fighters: Array[LabFighter]) -> void:
@@ -73,8 +76,12 @@ func run(action: String) -> void:
 		"beam":
 			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 0.7, 0, {"length": 1.75, "duration": 0.6})
 			_fighters[0].set_energy(1.0)
+		"long_beam":
+			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 0.7, 0, {"length": 12.0, "duration": 10.0 / 60.0})
+			_fighters[0].set_energy(1.0)
 		"aura":
 			_aura_on[0] = not _aura_on[0]
+			_aura_left[0] = 0.0
 			event("aura_start" if _aura_on[0] else "aura_end", _fighters[0].position, along, 1.0)
 			_fighters[0].set_energy(0.8 if _aura_on[0] else 0.25)
 		"ultimate":
@@ -82,17 +89,24 @@ func run(action: String) -> void:
 			event("ultimate_start", chest, along, 1.0)
 			_fighters[0].set_energy(1.0)
 		"worst":
-			# Both auras and the charge first; the swings and the heavy hit are
-			# timed to land while the beam is at its widest.
+			# Both auras and the beam first. The beam charges before it fires, and
+			# the swings and the heavy hit are timed to land while it is widest.
 			for who: int in 2:
-				_aura_on[who] = true
-				event("aura_start", _fighters[who].position, along, 1.0, who, {"duration": 1.3})
+				_aura_on[who] = false
+				_aura_left[who] = WORST_AURA
+				event("aura_start", _fighters[who].position, along, 1.0, who, {"duration": WORST_AURA})
 				_fighters[who].set_energy(0.8)
-			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 1.0, 0, {"length": 1.75, "duration": 0.7})
+			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 1.0, 0, {"length": 12.0, "duration": 0.7})
 			_pile_up = 0.33
+			_heavy_in = 0.0
 
 
 func advance(delta: float) -> void:
+	for who: int in 2:
+		if _aura_left[who] > 0.0:
+			_aura_left[who] -= delta
+			if _aura_left[who] <= 0.0:
+				_fighters[who].set_energy(0.25)
 	if _pile_up > 0.0:
 		_pile_up -= delta
 		if _pile_up <= 0.0:
@@ -126,6 +140,7 @@ func reset() -> void:
 	_pile_up = 0.0
 	_heavy_in = 0.0
 	_aura_on = [false, false]
+	_aura_left.fill(0.0)
 	for fighter: LabFighter in _fighters:
 		fighter.set_energy(0.25)
 		fighter.pose(-1.0)

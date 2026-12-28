@@ -40,6 +40,7 @@ void fragment() {
 	out_color = paint(out_color, color.rgb * (1.0 + 1.2 * power), body);
 	out_color = paint(out_color, mix(color.rgb, vec3(1.0), clamp(power * 2.0, 0.0, 1.0)) * (1.0 + 0.9 * power), core);
 	out_color = light_add(out_color, color.rgb * power, exp(-d * 2.4) * inside * 0.14 * (1.0 - age));
+	out_color *= open_mask(VERTEX, VIEW_MATRIX);
 	ALBEDO = out_color.rgb;
 	ALPHA = clamp(out_color.a, 0.0, 1.0);
 }

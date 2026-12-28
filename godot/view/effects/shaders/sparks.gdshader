@@ -62,7 +62,7 @@ void fragment() {
 	float body = 1.0 - smoothstep(1.0 - fwidth(d) * 1.5, 1.0, d);
 	float core = 1.0 - smoothstep(0.25, 0.6, mix(abs(p.y) * 1.4 + abs(p.x) * 0.3, round_dot * 1.4, motes));
 	vec3 c = mix(color.rgb * (1.2 + power), vec3(1.0) * (1.2 + 1.0 * power), core * hot_v * step(0.01, power));
-	float alpha = body * fade_v;
+	float alpha = body * fade_v * open_mask(VERTEX, VIEW_MATRIX);
 	ALBEDO = c * alpha;
 	ALPHA = alpha * 0.85;
 }

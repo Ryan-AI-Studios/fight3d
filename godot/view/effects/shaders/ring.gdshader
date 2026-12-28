@@ -101,6 +101,7 @@ void fragment() {
 		out_color = paint(out_color, vec3(1.0) * (1.0 + power), line * fade * (1.0 - age) * step(0.01, power));
 		out_color = light_add(out_color, color.rgb * power, exp(-d * 16.0) * fade * breaks * 0.18);
 	}
+	out_color *= open_mask(VERTEX, VIEW_MATRIX);
 	ALBEDO = out_color.rgb;
 	ALPHA = clamp(out_color.a, 0.0, 1.0);
 }

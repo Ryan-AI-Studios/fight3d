@@ -16,6 +16,8 @@ var glare: bool = true
 var right: Vector3 = Vector3.RIGHT
 ## Screen angle of the event's direction, set before each play.
 var lean: float = 0.0
+## Shader values that open a big contact over its target; empty otherwise.
+var _opening: Dictionary = {}
 var _seed: float = 0.0
 
 
@@ -30,7 +32,7 @@ func _next_seed() -> float:
 
 func _flash(s: Spec, size: float, life: float, color: Color, delay: float = 0.0, turn: float = 0.0) -> void:
 	layers.spawn("flash", s.at, life, delay, {"color": color, "size": Vector2.ONE * size,
-			"shape": s.style, "seed": _next_seed(), "power": heat, "turn": turn, "white": 1.0 if glare else 0.0})
+			"shape": s.style, "seed": _next_seed(), "power": heat, "turn": turn, "white": 1.0 if glare else 0.0}.merged(_opening))
 
 
 func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, spread: float,
@@ -39,6 +41,7 @@ func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, sprea
 			"fraction": spark_share * amount, "power": heat, "weight": 1.0, "gravity": 1.0,
 			"motes": 0.0, "thickness": [0.032, 0.034, 0.038][s.style]}
 	values.merge(extra, true)
+	values.merge(_opening)
 	layers.spawn("sparks", s.at, life, 0.02, values)
 
 
@@ -46,13 +49,13 @@ func _ring(s: Spec, color: Color, size: float, life: float, delay: float, thickn
 		style: int, flat: bool = false, at: Vector3 = Vector3.INF) -> void:
 	layers.spawn("ring", s.at if at == Vector3.INF else at, life, delay, {"color": color,
 			"size": Vector2.ONE * size, "thickness": thickness, "style": style, "flat_ground": flat,
-			"seed": _next_seed(), "power": heat, "turn": 0.0, "lift": 0.3})
+			"seed": _next_seed(), "power": heat, "turn": 0.0, "lift": 0.3}.merged({} if flat else _opening))
 
 
 func _cut(s: Spec, color: Color, length: float, width: float, turn: float, life: float,
 		delay: float = 0.0, bend: float = 0.0, brightness: float = 1.0) -> void:
 	layers.spawn("slash", s.at, life, delay, {"color": color, "size": Vector2(length, width),
-			"turn": turn, "bend": bend, "power": heat * brightness, "ink": [1.0, 0.0, 1.0][s.style]})
+			"turn": turn, "bend": bend, "power": heat * brightness, "ink": [1.0, 0.0, 1.0][s.style]}.merged(_opening))
 
 
 ## Flecks that suit the style: petals and ink drops, or torn chips.
@@ -66,8 +69,22 @@ func _flecks(s: Spec, color: Color, reach: float, amount: float) -> void:
 				{"motes": 0.0, "gravity": 1.6, "thickness": 0.055, "power": 0.0})
 
 
+## The upper body to open over: just past the contact, along the blow, unless
+## the event says where the target stands.
+func _open_over(s: Spec, big: bool) -> void:
+	_opening = {}
+	if not big:
+		return
+	var along := Vector3(s.direction.x, 0.0, s.direction.z)
+	var body: Vector3 = s.at + along.normalized() * 0.32
+	if s.target != Vector3.INF:
+		body = Vector3(s.target.x, s.at.y, s.target.z)
+	_opening = {"hole_low": body + Vector3(0.0, -0.42, 0.0), "hole_high": body + Vector3(0.0, 0.3, 0.0)}
+
+
 func hit(s: Spec) -> void:
 	var heavy: bool = s.strength >= 0.6
+	_open_over(s, heavy)
 	var scale: float = lerpf(0.75, 1.25, s.strength)
 	_flash(s, (2.1 if heavy else 1.35) * scale, 0.3 if heavy else 0.2, s.color, 0.0, lean)
 	_sparks(s, s.color, 0.42 if heavy else 0.28, 1.5 * scale if heavy else 0.85,
@@ -83,6 +100,7 @@ func hit(s: Spec) -> void:
 
 ## A blow that was stopped: it goes back the way it came, flat and dull.
 func block(s: Spec) -> void:
+	_open_over(s, false)
 	var back: float = lean + PI
 	var dull: Color = s.color.lerp(Color(0.55, 0.6, 0.7), 0.6)
 	_cut(s, dull, 1.25, 0.2, back + PI * 0.5, 0.24, 0.0, 0.55, 0.25)
@@ -93,6 +111,7 @@ func block(s: Spec) -> void:
 
 ## Counter Hit: a second, crossing cut arrives just after the first impact.
 func counter(s: Spec) -> void:
+	_open_over(s, true)
 	_flash(s, 2.3, 0.34, s.color, 0.0, lean)
 	_cut(s, s.color, 3.4, 0.24, lean + 0.75, 0.34, 0.05)
 	_cut(s, s.color, 3.4, 0.24, lean - 0.75, 0.34, 0.1)
@@ -105,6 +124,7 @@ func counter(s: Spec) -> void:
 
 ## Gold, round and exact: unlike any hit, so a Deflect reads at a glance.
 func deflect(s: Spec) -> void:
+	_open_over(s, false)
 	var gold: Color = Look.DEFLECT_GOLD
 	_ring(s, gold, 2.4, 0.4, 0.0, 0.055, 0)
 	_ring(s, gold, 1.5, 0.3, 0.06, 0.04, 0)
@@ -116,14 +136,34 @@ func deflect(s: Spec) -> void:
 	layers.flare(s.at, gold, 1.4, 0.25)
 
 
+## A beam leaving: a burst at the source that dwarfs the charge, thrown forward
+## and back, and cut across so the first frame is hard.
+func muzzle(s: Spec) -> void:
+	# It opens over the one firing a few ticks in, as a heavy hit does.
+	var along := Vector3(s.direction.x, 0.0, s.direction.z).normalized()
+	var body: Vector3 = s.at - along * 0.55
+	_opening = {"hole_low": body + Vector3(0.0, -0.42, 0.0), "hole_high": body + Vector3(0.0, 0.3, 0.0)}
+	_flash(s, 3.1, 0.24, s.color, 0.0, lean)
+	_cut(s, s.color, 3.4, 0.3, lean + PI * 0.5, 0.22)
+	_cut(s, s.color, 2.2, 0.16, lean + PI * 0.5 + 0.6, 0.18, 0.02)
+	_cut(s, s.color, 2.2, 0.16, lean + PI * 0.5 - 0.6, 0.18, 0.02)
+	_ring(s, s.color, 2.4, 0.26, 0.0, 0.1, s.style)
+	_ring(s, s.color, 3.6, 0.36, 0.05, 0.05, s.style)
+	_sparks(s, s.color, 0.45, 1.9, lean, 0.28, 1.0)
+	_sparks(s, s.color, 0.35, 1.2, lean + PI, 0.4, 0.6)
+	_flecks(s, s.color, 1.3, 1.0)
+	layers.flare(s.at, s.color, 3.4, 0.5)
+
+
 ## The hit that sends someone up: everything drives skyward off a floor ring.
 func launch(s: Spec) -> void:
+	_open_over(s, true)
 	_flash(s, 2.0, 0.3, s.color, 0.0, lean)
 	for i: int in 4:
 		var side: float = (i - 1.5) * 0.24
 		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + right * side,
 				0.3, 0.02 * i, {"color": s.color, "size": Vector2(2.3 - absf(side), 0.11),
-				"turn": PI * 0.5 - side * 0.35, "bend": 0.0, "power": heat, "ink": [1.0, 0.0, 1.0][s.style]})
+				"turn": PI * 0.5 - side * 0.35, "bend": 0.0, "power": heat, "ink": [1.0, 0.0, 1.0][s.style]}.merged(_opening))
 	_sparks(s, s.color, 0.55, 1.8, PI * 0.5, 0.2, 0.9)
 	_flecks(s, s.color, 1.2, 0.8)
 	var floor_at := Vector3(s.at.x, 0.0, s.at.z)
@@ -143,6 +183,7 @@ func _dust(at: Vector3, size: float, life: float) -> void:
 
 
 func knockdown(s: Spec) -> void:
+	_open_over(s, false)
 	var at := Vector3(s.at.x, 0.0, s.at.z)
 	_dust(at, 3.4, 0.8)
 	layers.spawn("ring", at, 0.4, 0.0, {"color": Color(0.46, 0.43, 0.4), "size": Vector2.ONE * 3.6,
@@ -154,4 +195,5 @@ func knockdown(s: Spec) -> void:
 
 
 func land(s: Spec) -> void:
+	_open_over(s, false)
 	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45)

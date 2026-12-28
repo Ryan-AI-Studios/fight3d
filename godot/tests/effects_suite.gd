@@ -83,15 +83,22 @@ func _flashes(t: RefCounted) -> void:
 	for start: float in granted:
 		var within: int = 0
 		for time: float in granted:
-			within += 1 if time >= start and time < start + 0.999 else 0
+			within += 1 if time >= start and time <= start + 1.0 else 0
 		t.ok(within < 3, "under three full flashes in any second")
 	var effects := Effects.new()
-	var seen: int = 0
-	for tick: int in 120:
+	var flashed: PackedInt32Array = []
+	for tick: int in 300:
 		effects.play(_event("counter" if tick % 2 == 0 else "ultimate_start"))
+		var fresh: bool = effects.screen.get("_flash_age") == 0.0
 		effects.advance(1.0 / 60.0)
-		seen += 1 if effects.screen.get("_flash_age") <= 1.0 / 60.0 + 0.001 else 0
-	t.ok(seen > 0 and seen <= 4, "a burst of events flashes at most twice a second, got %d" % seen)
+		if fresh:
+			flashed.append(tick)
+	t.ok(flashed.size() >= 8, "a burst of events still flashes, got %d" % flashed.size())
+	for start: int in flashed:
+		var within: int = 0
+		for tick: int in flashed:
+			within += 1 if tick >= start and tick <= start + 60 else 0
+		t.ok(within < 3, "no second of a burst holds three flashes, from tick %d" % start)
 	effects.free()
 
 
@@ -127,13 +134,18 @@ func _trails(t: RefCounted) -> void:
 	effects.advance(0.05)
 	effects.advance(0.05)
 	t.ok(trail.get("active") and (trail.get("node") as Node3D).visible, "trail shows while the swing is live")
+	t.equal(_busy(effects), 1, "one swing makes exactly one trail")
 	effects.advance(0.2)
 	t.ok(not trail.get("active"), "trail ends soon after the live ticks")
-	var busy: int = 0
-	for other: RefCounted in effects.get("_trails") as Array:
-		busy += 1 if other.get("active") else 0
-	t.equal(busy, 0, "one swing made one trail")
+	t.equal(_busy(effects), 0, "no trail is left")
 	effects.free()
+
+
+func _busy(effects: Effects) -> int:
+	var busy: int = 0
+	for trail: RefCounted in effects.get("_trails") as Array:
+		busy += 1 if trail.get("active") else 0
+	return busy
 
 
 func _count(node: Node) -> int:
@@ -166,14 +178,17 @@ func _ripples(t: RefCounted) -> void:
 	for kind: String in ["hit", "block", "deflect", "knockdown", "land", "counter", "beam"]:
 		var effects := Effects.new()
 		effects.play(_event(kind, {"strength": 0.3, "duration": 0.1}))
-		for i: int in 20:
-			effects.advance(0.05)
 		t.equal(effects.screen.get("_ripple_power"), 0.0, "no ripple from a light " + kind)
+		# A beam fires after its charge, which is when its ripple would come.
+		for i: int in 14:
+			effects.advance(0.05)
+		t.equal(effects.screen.get("_ripple_power"), 0.0, "still no ripple from a light " + kind)
 		effects.free()
-	var heavy := Effects.new()
-	heavy.play(_event("hit"))
-	t.ok(heavy.screen.get("_ripple_power") > 0.0, "a heavy hit ripples")
-	heavy.free()
+	for kind: String in ["hit", "counter", "launch"]:
+		var effects := Effects.new()
+		effects.play(_event(kind))
+		t.ok(effects.screen.get("_ripple_power") > 0.0, "a heavy %s ripples" % kind)
+		effects.free()
 
 
 ## The lab leans on the stand-in body, so this fails if that body changes shape.

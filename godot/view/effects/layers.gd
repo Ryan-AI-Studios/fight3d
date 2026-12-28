@@ -15,6 +15,9 @@ const SHADERS: Dictionary = {
 	"back_slash": [preload("res://view/effects/shaders/slash.gdshader"), 2, -3],
 }
 const LIGHT_COUNT: int = 3
+## Seconds after a contact at which its middle starts to open, and is open.
+const OPEN_FROM: float = 4.1 / 60.0
+const OPEN_BY: float = 6.5 / 60.0
 
 
 class Layer:
@@ -25,13 +28,14 @@ class Layer:
 	var delay: float = 0.0
 	var peak: float = 0.0
 	var active: bool = false
+	## The values the last spawn set, so the next one can undo the rest.
+	var values: Dictionary = {}
 
 
 static var _copies: Dictionary = {}
 
 var lights_allowed: bool = true
 var _pools: Dictionary = {}
-var _next: Dictionary = {}
 var _lights: Array[Layer] = []
 
 
@@ -50,7 +54,6 @@ func _init() -> void:
 			add_child(layer.node)
 			pool.append(layer)
 		_pools[kind] = pool
-		_next[kind] = 0
 	for i: int in LIGHT_COUNT:
 		var layer := Layer.new()
 		var light := OmniLight3D.new()
@@ -71,16 +74,30 @@ static func _behind(shader: Shader) -> Shader:
 	return _copies[shader]
 
 
-## Takes the next layer of a pool, replacing the oldest when all are busy.
-## params become shader values; life and delay are seconds.
+## An idle layer of the pool, or the one that has been playing longest.
+func _pick(pool: Array) -> Layer:
+	var oldest: Layer = pool[0]
+	for layer: Layer in pool:
+		if not layer.active:
+			return layer
+		if layer.age > oldest.age:
+			oldest = layer
+	return oldest
+
+
+## params become shader values; life and delay are seconds. A value the layer
+## was given before and is not given now goes back to the shader's default.
 func spawn(kind: String, at: Vector3, life: float, delay: float, params: Dictionary) -> void:
-	var pool: Array = _pools[kind]
-	var layer: Layer = pool[_next[kind]]
-	_next[kind] = (int(_next[kind]) + 1) % pool.size()
+	var layer: Layer = _pick(_pools[kind])
 	_start(layer, at, life, delay)
+	for key: String in layer.values:
+		if not params.has(key):
+			layer.material.set_shader_parameter(key, null)
+	layer.values = params
 	for key: String in params:
 		layer.material.set_shader_parameter(key, params[key])
 	layer.material.set_shader_parameter("age", 0.0)
+	layer.material.set_shader_parameter("hole", 0.0)
 	if kind == "sparks":
 		layer.material.set_shader_parameter("life", life)
 
@@ -89,17 +106,11 @@ func spawn(kind: String, at: Vector3, life: float, delay: float, params: Diction
 func flare(at: Vector3, color: Color, energy: float, life: float) -> void:
 	if not lights_allowed:
 		return
-	var oldest: Layer = _lights[0]
-	for layer: Layer in _lights:
-		if not layer.active:
-			oldest = layer
-			break
-		if layer.age > oldest.age:
-			oldest = layer
-	_start(oldest, at, life, 0.0)
-	oldest.peak = energy
-	(oldest.node as OmniLight3D).light_color = color
-	(oldest.node as OmniLight3D).light_energy = energy
+	var light: Layer = _pick(_lights)
+	_start(light, at, life, 0.0)
+	light.peak = energy
+	(light.node as OmniLight3D).light_color = color
+	(light.node as OmniLight3D).light_energy = energy
 
 
 func _start(layer: Layer, at: Vector3, life: float, delay: float) -> void:
@@ -116,6 +127,9 @@ func advance(delta: float) -> void:
 		for layer: Layer in _pools[kind]:
 			if _step(layer, delta):
 				layer.material.set_shader_parameter("age", clampf((layer.age - layer.delay) / layer.life, 0.0, 1.0))
+				# Big contacts open over the one who was hit, a few ticks in.
+				if layer.values.has("hole_low"):
+					layer.material.set_shader_parameter("hole", smoothstep(OPEN_FROM, OPEN_BY, layer.age))
 	for layer: Layer in _lights:
 		if _step(layer, delta):
 			var left: float = 1.0 - clampf(layer.age / layer.life, 0.0, 1.0)

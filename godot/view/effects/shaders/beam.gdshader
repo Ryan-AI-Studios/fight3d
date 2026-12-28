@@ -1,17 +1,26 @@
-// The beam: a strip turned to face the camera along its own line.
+// The beam: a strip turned to face the camera along its own line. Across it,
+// distances are counted in half hit-widths: inside 1 is the hot core, which is
+// what actually hits; out to about 2.5 is a softer sheath that only looks on.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, skip_vertex_transform;
 
 #include "common.gdshaderinc"
 
+// Half-widths from the middle to the strip's edge, room for the ragged sheath.
+const float SPREAD = 3.6;
+
 uniform vec4 color : source_color = vec4(0.1, 0.3, 1.0, 1.0);
 uniform vec3 from_point;
 uniform vec3 to_point = vec3(1.0, 0.0, 0.0);
-uniform float width = 0.6;
+uniform float half_width = 0.15;
 uniform float clock = 0.0;
 uniform float strength = 1.0;
 uniform float power = 1.0;
 uniform int style = 0;
+// 1 on the first instant, falling to 0: a fatter beam, white right across.
+uniform float punch = 0.0;
+// 1 while the beam is live, falling to 0 as it thins away afterwards.
+uniform float body_left = 1.0;
 
 varying float along_v;
 
@@ -21,47 +30,70 @@ void vertex() {
 	vec3 dir = normalize(b - a);
 	vec3 side = normalize(cross(dir, normalize(-(a + b) * 0.5)));
 	along_v = UV.x * length(to_point - from_point);
-	VERTEX = mix(a, b, UV.x) + side * (UV.y - 0.5) * width * 2.0;
+	VERTEX = mix(a, b, UV.x) + side * (UV.y - 0.5) * 2.0 * half_width * SPREAD;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 
 void fragment() {
-	float y = (UV.y - 0.5) * 2.0;
+	float y = (UV.y - 0.5) * 2.0 * SPREAD;
+	float d = abs(y);
 	float x = along_v;
 	float len = length(to_point - from_point);
-	// A narrow throat at the source and a rounded, pointed head.
-	float shape = mix(0.35, 1.0, smoothstep(0.0, 0.7, x)) * sqrt(clamp((len - x) / 0.55, 0.0, 1.0));
-	vec4 n = texture(noise, vec2(x * 0.22 - clock * 2.6, y * 0.35 + 0.1));
-	vec4 n2 = texture(noise, vec2(x * 0.6 - clock * 4.1, y * 0.9 + 0.6));
-	float edge = shape * (0.56 + (n.r - 0.5) * 0.45);
-	float soft = max(fwidth(y), 0.01);
-	float d = abs(y);
-	float body = 1.0 - smoothstep(edge - soft, edge + soft, d);
+	// A narrow throat at the source and a rounded head.
+	float shape = mix(0.55, 1.0, smoothstep(0.0, 0.8, x)) * sqrt(clamp((len - x) / 0.5, 0.0, 1.0));
+	float fat = 1.0 + 0.55 * punch;
+	vec4 n = texture(noise, vec2(x * 0.16 - clock * 2.4, y * 0.09 + 0.1));
+	vec4 n2 = texture(noise, vec2(x * 0.5 - clock * 4.0, y * 0.22 + 0.6));
+	float soft = max(fwidth(y), 0.02);
+	float core_edge = shape * fat * (1.0 + (n2.r - 0.5) * 0.16) * mix(0.25, 1.0, body_left);
+	float outer = shape * fat * (2.35 + (n.r - 0.5) * 1.1) * mix(0.55, 1.0, body_left);
 	vec4 out_color = vec4(0.0);
+
+	// The sheath: thin enough to see through, fading toward its edge.
+	float thin = mix(0.72, 0.3, smoothstep(core_edge, max(outer, core_edge + 0.01), d));
 	if (style == 0) {
-		float ink = 1.0 - smoothstep(edge + 0.07 - soft, edge + 0.07 + soft, d);
-		out_color = paint(out_color, vec3(0.004, 0.006, 0.025), ink * step(0.001, shape) * 0.9);
-		out_color = paint(out_color, color.rgb * (0.85 + 0.6 * power), body);
-		float streak = step(0.68, texture(noise, vec2(x * 0.16 - clock * 3.3, y * 1.3)).g) * step(d, edge * 0.82);
-		out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.3) * (1.0 + 0.5 * power), streak);
+		float sheath = 1.0 - smoothstep(outer - 0.18, outer + 0.18, d);
+		float step_in = 1.0 - smoothstep(outer * 0.68 - soft, outer * 0.68 + soft, d);
+		out_color = paint(out_color, color.rgb * 0.8, sheath * mix(0.34, 0.62, step_in));
 	} else if (style == 1) {
-		out_color = paint(out_color, color.rgb * mix(0.9, 0.2, smoothstep(0.3, 1.0, d / max(edge, 0.001))), body * 0.92);
-		// Two silk strands winding round the shaft.
+		float sheath = 1.0 - smoothstep(outer - 0.6, outer + 0.2, d);
+		out_color = paint(out_color, color.rgb * 0.75, sheath * thin * (0.55 + n2.g * 0.8));
+		// Two silk strands winding round the core.
 		for (int k = 0; k < 2; k++) {
-			float wave = sin(x * 3.4 - clock * 22.0 + float(k) * 3.14159) * edge * 1.15;
-			float strand = 1.0 - smoothstep(0.03, 0.09, abs(y - wave));
-			out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.3) * (1.3 + power), strand * step(0.01, shape));
+			float wave = sin(x * 2.6 - clock * 20.0 + float(k) * 3.14159) * outer * 0.8;
+			float strand = 1.0 - smoothstep(0.1, 0.34, abs(y - wave));
+			out_color = paint(out_color, mix(color.rgb, vec3(0.9, 1.0, 0.8), 0.25) * (0.9 + 0.4 * power),
+					strand * step(0.01, shape) * 0.85);
 		}
 	} else {
-		float tooth = abs(fract(x * 1.8 - clock * 7.0) - 0.5) * 2.0;
-		float outer = edge + tooth * 0.26 * shape;
-		out_color = paint(out_color, vec3(0.004, 0.002, 0.008), 1.0 - smoothstep(outer - soft, outer + soft, d));
-		out_color = paint(out_color, color.rgb * (0.9 + power), body * step(0.34, n2.g + 0.1));
+		float tooth = abs(fract(x * 0.9 - clock * 5.0 + step(0.0, y) * 0.5) - 0.5) * 2.0;
+		float torn = outer * (0.72 + tooth * tooth * 0.5);
+		float sheath = 1.0 - smoothstep(torn - soft, torn + soft, d);
+		float rim = 1.0 - smoothstep(torn + 0.2 - soft, torn + 0.2 + soft, d);
+		out_color = paint(out_color, vec3(0.004, 0.002, 0.01), (rim - sheath) * 0.7 * step(0.01, shape));
+		out_color = paint(out_color, color.rgb * 0.7, sheath * thin * step(0.28, n2.g + 0.08));
 	}
-	float core = 1.0 - smoothstep(shape * 0.24 - soft, shape * 0.24 + soft, d - (n2.r - 0.5) * 0.09);
-	out_color = paint(out_color, vec3(1.0) * (1.15 + 0.55 * power), core * step(0.01, shape));
-	out_color = light_add(out_color, color.rgb * power, exp(-max(d - edge, 0.0) * 5.0) * 0.22 * (1.0 - body)
-			* shape * (1.0 - smoothstep(0.75, 1.0, d)));
+
+	// Streaks racing down the whole length, inside the sheath.
+	float run = texture(noise, vec2(x * 0.07 - clock * 3.6, y * 0.55)).g;
+	float run2 = texture(noise, vec2(x * 0.11 - clock * 5.5 + 0.4, y * 0.37 + 0.3)).g;
+	float streak = max(smoothstep(0.66, 0.74, run), smoothstep(0.68, 0.78, run2))
+			* (1.0 - smoothstep(outer - 0.4, outer, d)) * step(0.01, shape);
+	out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.3) * (0.95 + 0.35 * power), streak * 0.85);
+
+	// The core: the signature color burning, white down its middle.
+	if (style != 1) {
+		float line = 1.0 - smoothstep(core_edge + 0.16 - soft, core_edge + 0.16 + soft, d);
+		out_color = paint(out_color, vec3(0.004, 0.006, 0.025), line * step(0.01, shape) * 0.75);
+	}
+	float core = 1.0 - smoothstep(core_edge - soft, core_edge + soft, d);
+	out_color = paint(out_color, color.rgb * (1.0 + 0.45 * power), core * step(0.01, shape));
+	float white_edge = core_edge * mix(0.6, 1.0, punch);
+	float white = 1.0 - smoothstep(white_edge - soft, white_edge + soft, d);
+	out_color = paint(out_color, mix(color.rgb * 1.6, vec3(1.0) * (1.12 + (0.2 + 0.5 * punch) * power), min(power * 2.0, 1.0)),
+			white * step(0.01, shape));
+	out_color = light_add(out_color, color.rgb * power, exp(-max(d - core_edge, 0.0) * 1.3) * 0.07
+			* shape * (1.0 - smoothstep(SPREAD - 0.8, SPREAD, d)));
 	ALBEDO = out_color.rgb * strength;
 	ALPHA = clamp(out_color.a * strength, 0.0, 1.0);
 }

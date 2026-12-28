@@ -13,6 +13,8 @@ var height: float = 1.75
 var staff: bool = false
 ## A level cut from the far side across to the near side, not an overhead one.
 var sweep: bool = false
+## How lit the marked areas are.
+var energy: float = 0.0
 var style: int = 0
 var blade_inner: Node3D
 var blade_outer: Node3D
@@ -119,6 +121,7 @@ func dress(new_style: int, signature: Color) -> void:
 
 
 func set_energy(amount: float) -> void:
+	energy = amount
 	for material: ShaderMaterial in _materials:
 		material.set_shader_parameter("energy", amount)
 

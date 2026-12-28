@@ -38,8 +38,8 @@ static func make(style: int, base: Texture2D, map: Texture2D, signature: Color) 
 
 
 ## A one-color texture, kept so the same color is only made once.
-static func solid(color: Color, linear: bool = false) -> ImageTexture:
-	var key: String = "%s %s" % [color.to_html(), linear]
+static func solid(color: Color) -> ImageTexture:
+	var key: String = color.to_html()
 	if not _solids.has(key):
 		var image: Image = Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
 		image.fill(color)
@@ -49,4 +49,4 @@ static func solid(color: Color, linear: bool = false) -> ImageTexture:
 
 ## Packed map (red 0.5 is no shadow bias) and the given shine and energy marking.
 static func packed(shine: float, glow: float) -> ImageTexture:
-	return solid(Color(0.5, shine, glow), true)
+	return solid(Color(0.5, shine, glow))
