@@ -26,6 +26,15 @@ func press(name: String) -> int:
 	return int(HOLDS.get(move.direction, 0)) | BUTTONS[move.button]
 
 
+## Which way along z a fighter goes from a fresh start with a direction held.
+func sideways(word: int) -> int:
+	k.reset()
+	apart(12000)
+	var from: int = k.fighter(1).z
+	k.hold(0, word, 8)
+	return signi(int(k.fighter(1).z) - from)
+
+
 ## Player 2 is this far in front of player 1, on the line they face along.
 func apart(distance: int) -> void:
 	var half: int = distance >> 1

@@ -168,6 +168,9 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			var attacker: int = 1 - int(event.who)
 			effects.end_swing(attacker)
 			_swinging[attacker] = ""
+			# Nor may one of its swings still waiting start afterwards.
+			_landing = _landing.filter(func(blow: Array) -> bool:
+				return blow[0].kind != "swing" or blow[0].who != attacker)
 
 
 func _show(event: Dictionary) -> void:
@@ -209,8 +212,9 @@ func _swing(event: Dictionary) -> void:
 func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
 	if _falling[i] == null and _slam[i] == null:
 		return
-	if fighter.action != Reactions.FALL \
-			or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
+	var down: bool = fighter.action != Reactions.FALL
+	var tick: int = fighter.action_tick
+	if down or tick >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
 		if _falling[i] != null:
 			# Where the body comes down, not where the blow met it.
 			var dust: Dictionary = _falling[i]
@@ -218,6 +222,9 @@ func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
 			dust.target = dust.position
 			effects.play(dust)
 			_falling[i] = null
+	# A thrown body is drawn in flight for the whole fall, so its slam waits for
+	# the end of it.
+	if down or tick >= int(rules.combat.fall_ticks) - 1:
 		if _slam[i] != null:
 			# Heavy, and on the floor where the body is.
 			var slam: Dictionary = _slam[i]

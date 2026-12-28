@@ -16,8 +16,9 @@ static func message_label(owner: Node) -> Label:
 	owner.add_child(layer)
 	var label := Label.new()
 	label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	label.offset_top = 920.0
-	label.offset_bottom = 965.0
+	# Above the fight's notice, which may run to two lines below it.
+	label.offset_top = 835.0
+	label.offset_bottom = 880.0
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 32)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)

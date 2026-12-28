@@ -71,12 +71,13 @@ func _more(t: Check) -> void:
 	k.hold(0, T)
 	k.hold(0, 0, 12)
 	k.hold(D1)
+	# The counter's tick before the grab's tick: on that one it is one further.
 	var counter: int = 0
 	for i: int in 8:
 		if _events("grab", 1).is_empty():
-			counter = k.fighter(0).counter_tick
+			counter = int(k.fighter(0).counter_tick) + 1
 			k.hold(0)
-	t.ok(counter >= 1 and counter <= int(k.rules.combat.deflect_answer_ticks),
+	t.ok(counter > 1 and counter <= int(k.rules.combat.deflect_answer_ticks),
 			"the counter-Deflect is up at the grab, on its tick %d" % counter)
 	t.equal(_events("grab", 1).size(), 1, "a throw catches the counter-Deflect")
 	# Guard already held: toward pressed beside it is still a Deflect.
