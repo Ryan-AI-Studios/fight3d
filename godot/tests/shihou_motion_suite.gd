@@ -125,11 +125,18 @@ func _walk(name: String, far: float, step: float) -> Array:
 	# Then the guard, as the move leaves him. An air move ends by landing.
 	if not air:
 		var fighter: Dictionary = _state.fighters[0]
-		fighter.action = "idle"
+		# One made from the top of the staff leaves him sitting on it.
+		var sat: bool = int(move.keeps_perch) != 0
+		var rest: int = int(_rules.fighters[0].perch.enter_ticks) if sat else 0
+		fighter.action = "perch" if sat else "idle"
+		fighter.action_tick = rest
 		fighter.attack = ""
 		fighter.y = 0
 		_body.position = Vector3.ZERO
-		_body.call("pose", fighter, _rules, 0.0, 0.0, _stance(Vector3(far, 1.2, 0.0)))
+		# Up there the match hands it no walking feet.
+		var given: Dictionary = {"chest": Vector3(far, 1.2, 0.0)} if sat \
+				else _stance(Vector3(far, 1.2, 0.0))
+		_body.call("pose", fighter, _rules, float(rest), 0.0, given)
 		samples.append(_parts())
 	return _most(samples, step)
 

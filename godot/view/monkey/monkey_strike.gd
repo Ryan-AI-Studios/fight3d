@@ -30,6 +30,10 @@ const CLAW: float = 0.74
 const SHIN: float = 0.2
 ## What strikes: "staff", "claw", "foot", "feet" or "body".
 static func by(move: Dictionary) -> String:
+	# Swung from the top of the staff, it is the legs that hit, whatever the
+	# rules call the move.
+	if move.direction == "perch" and int(move.keeps_perch) != 0:
+		return "feet"
 	return Moves.of(move).get("by", "staff")
 
 
@@ -142,7 +146,7 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	# A grown staff meets the blow that much further out.
 	var grown: float = 0.7 if int(move.get("grown", 0)) != 0 else 0.0
 	var along: float = clampf(span, NEAR, FAR + grown)
-	var step: float = clampf(span - along, 0.0, STEP)
+	var step: float = clampf(span - along, 0.0, STEP + float(row.get("lunge", 0.0)))
 	var flat := Vector3(mark.x - hand.x, 0.0, mark.z - hand.z)
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.RIGHT
 	hand += flat * step

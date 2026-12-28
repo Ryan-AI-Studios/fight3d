@@ -5,11 +5,14 @@ extends RefCounted
 
 const Strike := preload("res://view/monkey/monkey_strike.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
 
 ## How high the feet rest: the top of the upright staff, in meters.
 const TOP: float = 1.8
 ## Along the staff from its middle to the palm that holds its top.
 const PALM: float = 0.87
+## The action tick he sits at when a move from the top is over.
+const SEATED: float = 14.0
 
 
 ## Squatting on the staff's end, pleased with himself. time runs on in ticks.
@@ -84,25 +87,39 @@ static func attack(move: Dictionary, time: float, height: float, base: Dictionar
 	var total: float = maxf(float(move.total), last + 1.0)
 	var after: float = clampf((time - last) / maxf(total - last, 1.0), 0.0, 1.0)
 	if int(move.keeps_perch) != 0:
-		return _circling(time, start, last, after, height)
+		return _circling(move, time, start, last, after, height, chest)
 	if move.kind == "kick":
 		return _dive(move, time, start, after, height, chest)
 	return _felled(move, time, start, last, height, base, chest)
 
 
-# Hung by one hand from the staff's end, both legs swung the whole way round.
-static func _circling(time: float, start: float, last: float, after: float,
-		height: float) -> Dictionary:
-	var out_by: float = smoothstep(start - 8.0, start, time) * (1.0 - smoothstep(0.0, 0.6, after))
-	var turned: float = TAU * smoothstep(start - 5.0, last + 4.0, time)
-	var round_to: float = turned - PI * 0.65
+# Hung by one hand from the staff's end, both legs swung the whole way round,
+# passing through the opponent while the move can hit.
+static func _circling(move: Dictionary, time: float, start: float, last: float, after: float,
+		height: float, chest: Vector3) -> Dictionary:
+	var scale: float = height / 1.55
+	var reach: float = float(move.reach) / 10000.0
+	var mark: Vector3 = AttackPose.contact(move, height, chest)
+	var toward: float = atan2(mark.z, maxf(mark.x, 0.05))
+	var far: float = clampf(Vector2(mark.x, mark.z).length(), 0.45, reach) / scale
+	# Behind, then across the front while it is live, then on round to behind.
+	var turned: float = lerpf(-PI * 0.9, -0.12, smoothstep(start - 8.0, start, time))
+	turned += 0.24 * clampf((time - start) / maxf(last - start, 1.0), 0.0, 1.0)
+	turned += (PI * 1.1 - 0.12) * smoothstep(last, last + 11.0, time)
+	var round_to: float = toward + turned
 	var way := Vector3(cos(round_to), 0.0, sin(round_to))
-	var sat: Dictionary = seat(time)
+	var out_by: float = smoothstep(start - 9.0, start - 1.0, time) \
+			* (1.0 - smoothstep(0.1, 0.8, after))
+	# It ends as the seat he goes back to begins.
+	var sat: Dictionary = seat(lerpf(time, SEATED, smoothstep(0.0, 1.0, after)))
+	var high: float = mark.y / scale - TOP
+	var drive: float = clampf(far - 0.7, 0.1, 0.95)
 	var hung: Dictionary = sat.duplicate()
-	hung.merge({"hip": 0.12, "lean": 0.35, "drive": way.x * 0.55, "sway": way.z * 0.55,
-			"yaw": -wrapf(round_to, -PI, PI), "tilt": 0.0, "glance": 0.0,
+	hung.merge({"hip": clampf(high + 0.45, 0.1, 0.6), "lean": 0.35, "drive": way.x * drive,
+			"sway": way.z * drive, "yaw": -wrapf(round_to, -PI, PI), "tilt": 0.0, "glance": 0.0,
 			"claw": Vector3(-way.x * 0.3, 0.75, -way.z * 0.3), "tail": Vector3(-0.3, 0.8, 1.2),
-			"feet": [way * 1.25 + Vector3(0.0, -0.3, 0.0), way * 1.05 + Vector3(0.0, -0.42, 0.0)]}, true)
+			"feet": [way * far + Vector3(0.0, high, 0.0),
+					way * maxf(far - 0.2, 0.2) + Vector3(0.0, high - 0.12, 0.0)]}, true)
 	var pose: Dictionary = Strike._blend(sat, hung, out_by, "straight")
 	pose.yaw = lerp_angle(float(sat.yaw), float(hung.yaw), out_by)
 	pose.up = TOP
@@ -119,8 +136,8 @@ static func _dive(move: Dictionary, time: float, start: float, after: float, hei
 		mark.x = minf(chest.x - 0.2, reach)
 		mark.z = clampf(chest.z, -0.25, 0.25)
 	mark /= scale
-	var fall: float = clampf((time - 2.0) / maxf(start - 2.0, 1.0), 0.0, 1.0)
-	var up: float = lerpf(TOP, 0.45, fall * fall) if time < start \
+	var fall: float = clampf(time / maxf(start, 1.0), 0.0, 1.0)
+	var up: float = lerpf(TOP, 0.45, pow(fall, 1.15)) if time < start \
 			else 0.45 * (1.0 - smoothstep(0.0, 0.45, after))
 	var sat: Dictionary = seat(time)
 	var flying: Dictionary = Strike._ready_pose()
@@ -130,7 +147,7 @@ static func _dive(move: Dictionary, time: float, start: float, after: float, hei
 			"grip": -0.1, "grip2": 0.25, "free": 1.0, "claw": Vector3(-0.3, 1.25, -0.45),
 			"tail": Vector3(-0.4, 0.0, 0.7),
 			"feet": [soles + Vector3(0.0, 0.0, -0.09), soles + Vector3(0.0, 0.0, 0.09)]}, true)
-	var pose: Dictionary = Strike._blend(sat, flying, smoothstep(0.0, 1.0, fall * 1.6), "straight")
+	var pose: Dictionary = Strike._blend(sat, flying, smoothstep(0.0, 1.0, fall * 1.2), "straight")
 	if after > 0.0:
 		var landed: Dictionary = Strike._ready_pose()
 		pose = Strike._blend(flying, landed, smoothstep(0.0, 1.0, after / 0.8), "straight")
