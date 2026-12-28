@@ -21,6 +21,10 @@ const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal
 		"LittleIntermediate", "LittleDistal"]
 
 var rig: Rig
+## These fingers of the rear hand close this much further, to sit on the hilt.
+const SEATED: Array[String] = ["MiddleProximal", "MiddleIntermediate", "RingProximal",
+		"RingIntermediate"]
+const REAR_CURL: float = 1.12
 ## Bone name to the rotation that closes it round a hilt.
 var curl: Dictionary
 
@@ -140,4 +144,5 @@ func close(side: String, closed: float) -> void:
 		var bone: int = rig.id(side + finger)
 		if bone >= 0 and curl.has(side + finger):
 			rig.skeleton.set_bone_pose_rotation(bone,
-					Quaternion.IDENTITY.slerp(curl[side + finger], closed))
+					Quaternion.IDENTITY.slerp(curl[side + finger],
+							closed * (REAR_CURL if side == "Left" and SEATED.has(finger) else 1.0)))

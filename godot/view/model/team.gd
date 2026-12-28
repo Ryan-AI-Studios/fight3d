@@ -1,61 +1,62 @@
-# Tells two copies of one model apart: the player's color on its cords and lining,
-# a colored light on the edges of its clothes, and a glowing outline.
+# Tells the two players' models apart: the player's color on cords and lining, a
+# lighter cloth for the second of two alike, and a faint line round the outside.
+# The settings are the model shader's own; one a shader lacks does nothing.
 extends RefCounted
 
 const OUTLINE := preload("res://view/model/outline.gdshader")
-## The lines of the cloth shader that the color is written in after.
-const AFTER_COLOR: String = "float glow = n.z;"
-const AFTER_LIGHT: String = "EMISSION += energy_color * energy"
-## How strong the light on the edges is.
-const EDGE: float = 0.55
+const MASK := preload("res://view/model/outline_mask.gdshader")
+## The outline's strength in play, and while the fighter uses Energy.
+const FAINT: float = 0.35
+const FULL: float = 1.0
+## Light of the player's color at glancing angles: on clothes, and on the sword.
+const EDGE: Dictionary = {"Cloth": 0.3, "Weapon": 0.04}
+## The least brightness of a blade, so both players' swords shine alike.
+const BLADE: float = 0.9
+## How far the second of two alike fighters' cloth turns ash grey.
+const TINT: float = 0.85
 
-## The inside of the cloth is lit as cloth in shade, not left black: each of the
-## shader's own figures for it, and what takes its place.
-const INSIDE: Array = [["c * .55", "c * .9"], ["mix(1.0, .38, inside)", "mix(1.0, .6, inside)"],
-		["ao = clamp(ao, .16, 1.0);", "ao = clamp(ao, mix(.16, .5, back), 1.0);"]]
-
-static var _painted: Dictionary = {}
-
-
-## code with the player's color written into it, or as it was if it is not the
-## cloth shader this knows.
-static func painted(code: String) -> String:
-	if not code.contains(AFTER_COLOR) or not code.contains(AFTER_LIGHT):
-		return code
-	# The energy mask marks cords, lining and blade; vertex green 0 is the blade.
-	var recolor: String = " c = mix(c, team.rgb * clamp(dot(c, vec3(1.2, 1.6, 0.9)) * 2.0, 0.1, 1.2)," \
-			+ " smoothstep(0.3, 0.6, glow) * step(0.5, COLOR.g));"
-	var edge: String = "EMISSION += team.rgb * team_edge * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0)," \
-			+ " 3.0);\n\t"
-	for figure: Array in INSIDE:
-		code = code.replace(figure[0], figure[1])
-	code = code.replace(AFTER_COLOR, AFTER_COLOR + recolor)
-	code = code.replace(AFTER_LIGHT, edge + AFTER_LIGHT)
-	return code.replace("uniform float energy = 0.0;", "uniform float energy = 0.0;\n" \
-			+ "uniform vec4 team : source_color;\nuniform float team_edge = 0.0;")
+static var _made: Dictionary = {}
 
 
-## materials are one fighter's own, by name.
-static func dress(materials: Dictionary, color: Color) -> void:
-	for name: String in ["Cloth", "Weapon"]:
-		if not materials.has(name):
-			continue
+## materials are one fighter's own, by name. number is its player, from 0, and
+## tinted gives it the lighter cloth. Returns its outlines, to set their strength.
+static func dress(materials: Dictionary, color: Color, number: int,
+		tinted: bool) -> Array[ShaderMaterial]:
+	var lines: Array[ShaderMaterial] = []
+	for name: String in materials:
 		var material: ShaderMaterial = materials[name]
-		var shader: Shader = material.shader
-		if not _painted.has(shader):
-			var made := Shader.new()
-			made.code = painted(shader.code)
-			_painted[shader] = made
-			if made.code == shader.code:
-				push_warning("The cloth shader changed: player colors are on the outline only")
-		material.shader = _painted[shader]
-		material.set_shader_parameter("team", color)
-		material.set_shader_parameter("team_edge", EDGE if name == "Cloth" else 0.0)
-		material.set_shader_parameter("lining", color.darkened(0.55))
-		material.set_shader_parameter("energy_color", color)
-		var line := ShaderMaterial.new()
-		line.shader = OUTLINE
-		line.set_shader_parameter("line", color)
-		line.set_shader_parameter("base_tex", material.get_shader_parameter("base_tex"))
-		line.set_shader_parameter("blade_px", material.get_shader_parameter("blade_px"))
-		material.next_pass = line
+		if EDGE.has(name):
+			material.set_shader_parameter("team_color", color)
+			material.set_shader_parameter("team", 1.0)
+			material.set_shader_parameter("team_edge", EDGE[name])
+			material.set_shader_parameter("lining", color.darkened(0.55))
+			material.set_shader_parameter("energy_color", color)
+			material.set_shader_parameter("inside_light", 1.0)
+			material.set_shader_parameter("blade_light", BLADE if name == "Weapon" else 0.0)
+			material.set_shader_parameter("cloth_tint_amount", TINT if tinted and name == "Cloth" else 0.0)
+		var mask: ShaderMaterial = _pass(MASK, number, material)
+		mask.render_priority = 1
+		material.next_pass = mask
+		# Hair is made of cards, which a swollen copy would outline one by one.
+		if name != "Hair":
+			var line: ShaderMaterial = _pass(OUTLINE, number, material)
+			line.render_priority = 2
+			line.set_shader_parameter("line", color)
+			line.set_shader_parameter("strength", FAINT)
+			mask.next_pass = line
+			lines.append(line)
+	return lines
+
+
+static func _pass(source: Shader, number: int, of: ShaderMaterial) -> ShaderMaterial:
+	var key: String = "%s%d" % [source.resource_path, number]
+	if not _made.has(key):
+		var shader := Shader.new()
+		shader.code = source.code.replace("REF;", "%d;" % (number + 1))
+		_made[key] = shader
+	var material := ShaderMaterial.new()
+	material.shader = _made[key]
+	material.set_shader_parameter("base_tex", of.get_shader_parameter("base_tex"))
+	var blade: Variant = of.get_shader_parameter("blade_px")
+	material.set_shader_parameter("blade_px", blade if blade != null else 0.0)
+	return material

@@ -1,16 +1,18 @@
-// A glowing line in the player's color round a finished model and its sword: an
-// inverted hull, its width in screen pixels. Vertex color alpha sets the width
-// and, on a sword, green marks the blade. The base picture's alpha cuts torn
-// cloth, so the line follows the torn edge.
+// A thin soft line in the player's color round the outside of a finished fighter:
+// an inverted hull drawn only where the fighter's own mask did not draw, so no
+// pleat, wrap or armor edge inside the figure gets a line. REF is the fighter's
+// stencil number, written in when loaded.
 shader_type spatial;
-render_mode unshaded, cull_front, shadows_disabled;
+render_mode unshaded, cull_front, shadows_disabled, depth_draw_never, blend_mix, fog_disabled;
+stencil_mode read, compare_not_equal, REF;
 
 uniform vec4 line : source_color = vec4(0.1, 0.24, 0.8, 1.0);
-uniform float glow = 1.3;
+// 0 to 1: faint in play, full while the fighter uses Energy.
+uniform float strength = 0.35;
 // Width in pixels on a 1080p screen.
-uniform float width = 1.1;
+uniform float width = 1.8;
 // The least drawn width of the blade in pixels, on the sword only: as its own
-// shader widens it, or the line would sink into it.
+// shader widens it.
 uniform float blade_px = 0.0;
 uniform sampler2D base_tex : source_color, filter_linear_mipmap;
 varying float keep;
@@ -29,5 +31,6 @@ void fragment() {
 	if (keep < 0.02 || texture(base_tex, UV).a < 0.4) {
 		discard;
 	}
-	ALBEDO = line.rgb * glow;
+	ALBEDO = line.rgb * (1.0 + 0.4 * strength);
+	ALPHA = strength;
 }

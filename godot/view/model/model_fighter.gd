@@ -10,19 +10,24 @@ const Arena := preload("res://view/effects/arena_mood.gd")
 const Helpers := preload("res://view/model/helpers.gd")
 const Scabbard := preload("res://view/model/scabbard.gd")
 const Cloth := preload("res://view/model/cloth.gd")
+const Face := preload("res://view/model/face.gd")
 
 var rig: Rig
 var retarget: Retarget
 var weapon: Weapon
 var skeleton: Skeleton3D
 var cloth: Cloth
+var face: Face
 var _size: float = 1.0
+var _outlines: Array[ShaderMaterial] = []
 var _turns: Dictionary = {}
 
 
-func build(art: Dictionary, height: float, color: Color) -> void:
+## number is the player, from 0; tinted gives the second of two alike a lighter cloth.
+func build(art: Dictionary, height: float, color: Color, number: int = 0,
+		tinted: bool = false) -> void:
 	var materials: Dictionary = Art.materials(art)
-	Team.dress(materials, color)
+	_outlines = Team.dress(materials, color, number, tinted)
 	_size = height / float(art.height)
 	_turns = art.scabbard.get("turns_yxz", {})
 	var holder := Node3D.new()
@@ -43,6 +48,8 @@ func build(art: Dictionary, height: float, color: Color) -> void:
 				_move(mesh, found, skeleton)
 			scene.free()
 	cloth = Cloth.new(skeleton)
+	face = Face.new(skeleton.find_children("*", "MeshInstance3D", true, false),
+			materials.get("Skin"), 97.0 * number)
 	rig = Rig.new(skeleton, _size)
 	var fingers: Dictionary = {}
 	for bone: String in art.fingers:
@@ -73,6 +80,13 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)
 	weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
+	face.show(Face.expression_of(fighter.action, move, attack_time), time)
+
+
+## How strong the outline is: Team.FAINT in play, Team.FULL while using Energy.
+func outline(strength: float) -> void:
+	for line: ShaderMaterial in _outlines:
+		line.set_shader_parameter("strength", strength)
 
 
 # After the frame's pose is set.

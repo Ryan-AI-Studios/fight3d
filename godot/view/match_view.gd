@@ -22,6 +22,7 @@ var _rules: Dictionary
 var _bodies: Array[Node3D] = []
 ## Per fighter: the finished model posed after the stand-in, or null.
 var _models: Array[ModelFighter] = [null, null]
+var _named: Array[String] = []
 var _camera: Camera3D
 var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 
@@ -51,6 +52,7 @@ func build(rules: Dictionary) -> void:
 # Shows the finished model in the stand-in's place, when its art is there. The
 # hidden stand-in still makes every pose.
 func _dress(i: int, name: String, height: float) -> void:
+	_named.append(name)
 	var art: Dictionary = Art.manifest(name)
 	if art.is_empty():
 		return
@@ -58,7 +60,8 @@ func _dress(i: int, name: String, height: float) -> void:
 		(shape as GeometryInstance3D).visible = false
 	_models[i] = ModelFighter.new()
 	add_child(_models[i])
-	_models[i].build(art, height, COLORS[i])
+	# The second of two alike wears a lighter cloth.
+	_models[i].build(art, height, COLORS[i], i, i == 1 and _bodies.size() > 1 and _named[0] == name)
 
 
 func model(i: int) -> ModelFighter:
