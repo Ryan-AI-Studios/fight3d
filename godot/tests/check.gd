@@ -36,7 +36,14 @@ static func same(a: Variant, b: Variant) -> bool:
 		if a.size() != b.size():
 			return false
 		for key: Variant in a:
-			if not b.has(key) or not same(a[key], b[key]):
+			# A dictionary finds a String under a StringName, so match keys as
+			# strictly as values.
+			var found: bool = false
+			for other: Variant in b.keys():
+				if same(key, other):
+					found = same(a[key], b[other])
+					break
+			if not found:
 				return false
 		return true
 	return a == b

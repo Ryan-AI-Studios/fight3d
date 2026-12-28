@@ -1,0 +1,29 @@
+{
+  "moves": [
+    {"name": "First Wind", "input": "H", "kind": "horizontal", "start": 14, "live": 3, "rest": 17, "height": "high", "reach_cm": 175, "cover": 65, "damage": 50, "on_block": -4, "on_hit": 6, "follow": ["Second Wind"]},
+    {"name": "Second Wind", "input": "H H", "kind": "horizontal", "start": 13, "live": 3, "rest": 19, "height": "high", "reach_cm": 180, "cover": 65, "damage": 50, "on_block": -6, "on_hit": 4, "follow": ["Falling Leaf"]},
+    {"name": "Falling Leaf", "input": "H H V", "kind": "vertical", "start": 20, "live": 3, "rest": 26, "height": "mid", "reach_cm": 190, "cover": 35, "damage": 85, "on_block": -13, "on_hit": "knockdown"},
+    {"name": "Straight Cut", "input": "V", "kind": "vertical", "start": 17, "live": 3, "rest": 22, "height": "mid", "reach_cm": 190, "cover": 32, "damage": 75, "on_block": -8, "on_hit": 5, "follow": ["Returning Cut"]},
+    {"name": "Returning Cut", "input": "V V", "kind": "vertical", "start": 18, "live": 3, "rest": 24, "height": "mid", "reach_cm": 190, "cover": 32, "damage": 80, "on_block": -10, "on_hit": 7},
+    {"name": "Heel", "input": "K", "kind": "kick", "start": 12, "live": 3, "rest": 16, "height": "high", "reach_cm": 125, "cover": 30, "damage": 35, "on_block": -3, "on_hit": 7},
+    {"name": "Crosswind", "input": "toward H", "kind": "horizontal", "start": 19, "live": 4, "rest": 21, "height": "mid", "reach_cm": 185, "cover": 70, "damage": 70, "on_block": -7, "on_hit": 5},
+    {"name": "Long Thrust", "input": "toward V", "kind": "vertical", "start": 18, "live": 3, "rest": 25, "height": "mid", "reach_cm": 245, "cover": 24, "damage": 70, "on_block": -11, "on_hit": 2},
+    {"name": "Gate Kick", "input": "toward K", "kind": "kick", "start": 16, "live": 3, "rest": 20, "height": "mid", "reach_cm": 135, "cover": 32, "damage": 50, "on_block": -6, "on_hit": "push_back"},
+    {"name": "Turning Tide", "input": "away H", "kind": "horizontal", "start": 24, "live": 4, "rest": 24, "height": "mid", "reach_cm": 200, "cover": 95, "damage": 90, "on_block": -9, "on_hit": "knockdown"},
+    {"name": "Rising Moon", "input": "away V", "kind": "vertical", "start": 21, "live": 3, "rest": 30, "height": "mid", "reach_cm": 165, "cover": 34, "damage": 75, "on_block": -17, "on_hit": "launch"},
+    {"name": "Back Heel", "input": "away K", "kind": "kick", "start": 18, "live": 3, "rest": 20, "height": "high", "reach_cm": 145, "cover": 40, "damage": 65, "on_block": -5, "on_hit": 9},
+    {"name": "Reed Cutter", "input": "down H", "kind": "horizontal", "start": 21, "live": 4, "rest": 24, "height": "low", "reach_cm": 180, "cover": 60, "damage": 50, "on_block": -14, "on_hit": 1},
+    {"name": "Root Splitter", "input": "down V", "kind": "vertical", "start": 25, "live": 3, "rest": 27, "height": "low", "reach_cm": 185, "cover": 30, "damage": 75, "on_block": -18, "on_hit": "knockdown"},
+    {"name": "Ankle Tap", "input": "down K", "kind": "kick", "start": 15, "live": 3, "rest": 18, "height": "low", "reach_cm": 120, "cover": 30, "damage": 30, "on_block": -9, "on_hit": 1},
+    {"name": "Leaping Arc", "input": "up H", "kind": "horizontal", "start": 24, "live": 4, "rest": 18, "height": "mid", "reach_cm": 170, "cover": 60, "damage": 65, "on_block": -5, "on_hit": 6},
+    {"name": "Heaven Splitter", "input": "up V", "kind": "vertical", "start": 28, "live": 4, "rest": 22, "height": "mid", "reach_cm": 185, "cover": 34, "damage": 100, "on_block": -7, "on_hit": "knockdown"},
+    {"name": "Flying Knee", "input": "up K", "kind": "kick", "start": 20, "live": 5, "rest": 18, "height": "mid", "reach_cm": 125, "cover": 32, "damage": 55, "on_block": -4, "on_hit": 8},
+    {"name": "Passing Cut", "input": "run H", "kind": "horizontal", "start": 18, "live": 4, "rest": 24, "height": "mid", "reach_cm": 210, "cover": 60, "damage": 80, "on_block": -8, "on_hit": "runs_past"},
+    {"name": "Storm Lunge", "input": "run V", "kind": "vertical", "start": 20, "live": 4, "rest": 28, "height": "mid", "reach_cm": 270, "cover": 28, "damage": 95, "on_block": -12, "on_hit": "knockdown"},
+    {"name": "Slide", "input": "run K", "kind": "kick", "start": 17, "live": 8, "rest": 26, "height": "low", "reach_cm": 190, "cover": 34, "damage": 50, "on_block": -16, "on_hit": "knockdown"},
+    {"name": "Air Cut", "input": "air H", "kind": "horizontal", "start": 10, "live": 4, "rest": 6, "height": "mid", "reach_cm": 160, "cover": 60, "damage": 40, "on_block": -3, "on_hit": 6},
+    {"name": "Air Drop", "input": "air V", "kind": "vertical", "start": 14, "live": 4, "rest": 6, "height": "mid", "reach_cm": 175, "cover": 34, "damage": 65, "on_block": -6, "on_hit": 8},
+    {"name": "Air Kick", "input": "air K", "kind": "kick", "start": 9, "live": 4, "rest": 6, "height": "mid", "reach_cm": 120, "cover": 32, "damage": 35, "on_block": -2, "on_hit": 5}
+  ],
+  "easy_combo": ["Rising Moon", "First Wind", "Second Wind", "Falling Leaf"]
+}
