@@ -27,7 +27,7 @@ static func begin(state: Dictionary, contact: Dictionary, tick: int, events: Arr
 			contact.move.name)
 
 
-## One tick of the scene. In Free Practice a fresh Jump ends it at once.
+## One tick of the scene. Where matches are endless, Jump pressed anew skips it.
 static func step(state: Dictionary, rules: Dictionary, inputs: Array, tick: int,
 		events: Array) -> void:
 	state.scene_left = int(state.scene_left) - 1

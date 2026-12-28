@@ -33,7 +33,7 @@ func _bars() -> Array:
 
 func _gains(t: Check) -> void:
 	t.equal([Match.new_state(k.rules).fighters[0].energy, k.rules.combat.energy_segment * 3],
-			[100, 300], "a match starts with one segment of three")
+			[100, 300], "one of three segments at the start")
 	s.start(15000, 100, 100)
 	k.hold(InputWord.VERTICAL)
 	k.hold(0, 0, 40)
@@ -110,7 +110,7 @@ func _drawn_breath(t: Check) -> void:
 	var dealt: int = 1000 - int(k.fighter(1).health)
 	print("Energy combo: %d hits, %d damage" % [hits.size(), dealt])
 	t.equal(hits.map(func(e: Dictionary) -> String: return e.move),
-			["Drawn Breath", "First Wind", "Second Wind", "Falling Leaf"], "Drawn Breath, H H V")
+			["Drawn Breath", "First Wind", "Second Wind", "Falling Leaf"], "the launch leads into the string")
 
 
 func _chip(t: Check) -> void:
@@ -144,12 +144,12 @@ func _limit(t: Check) -> void:
 			k.hold(InputWord.VERTICAL)
 		k.hold(0, 0, 30)
 		t.equal([target.combo_damage, target.combo_energy],
-				[[333, 0], [320 + 95, 1]][spent], "the limit is 333, and 500 once Energy was spent")
+				[[333, 0], [320 + 95, 1]][spent], "the higher limit applies to a combo that used the bar")
 	s.start(15000, 100)
 	k.fighter(1).combo_energy = 1
 	k.hold(0)
 	t.equal(k.fighter(1).combo_energy, 0, "a free fighter's next combo starts without it")
-	t.equal(combat.combo_damage_limit_energy, 500, "500")
+	t.equal(combat.combo_damage_limit_energy, 500, "the higher limit")
 
 
 func _carry(t: Check) -> void:

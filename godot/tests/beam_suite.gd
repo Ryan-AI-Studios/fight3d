@@ -1,5 +1,5 @@
-# Horizon: a line fixed before it fires, blockable, never deflected, and two of
-# them cancel.
+# Horizon: how it aims and reaches, what a guard or a Deflect does to it, and
+# what happens between two.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -41,7 +41,7 @@ func _reach(t: Check) -> void:
 		s.start(case[0])
 		s.press("Horizon")
 		k.hold(0, 0, 60)
-		t.equal(s.events("hit").size(), case[1], "11 m from 50 cm in front, at %d" % case[0])
+		t.equal(s.events("hit").size(), case[1], "its far end, at %d" % case[0])
 
 
 func _guards(t: Check) -> void:
@@ -62,7 +62,7 @@ func _guards(t: Check) -> void:
 	t.equal([s.events("hit").size(), s.events("deflected").size()], [1, 0], "and the beam goes through")
 
 
-# It keeps aiming until 12 ticks before it fires, and not after.
+# The aim follows for a while and then holds.
 func _line(t: Check) -> void:
 	s.start(40000)
 	s.press("Horizon")
@@ -77,7 +77,7 @@ func _line(t: Check) -> void:
 			turned += 1
 			last_turn = k.fighter(0).attack_tick
 	t.ok(turned > 10, "it follows while it charges")
-	t.equal(last_turn, 38 - 12, "and locks 12 ticks before it fires")
+	t.equal(last_turn, 38 - 12, "and holds its line from tick 26")
 
 
 # Whether player 2, sidestepping from the given tick of the beam on, is hit.
@@ -103,7 +103,7 @@ func _sidestep(t: Check) -> void:
 			var last: int = safe.back() if not safe.is_empty() else 0
 			print("Beam: last safe sidestep tick %d of 38 at %d apart" % [last, distance])
 			t.ok(last < 38 and _hit_stepping(distance, side, 38),
-					"one begun as it fires is too late")
+					"a step on the firing tick does not escape")
 
 
 func _clash(t: Check) -> void:
@@ -112,7 +112,7 @@ func _clash(t: Check) -> void:
 	k.hold(0, 0, 70)
 	t.equal([s.events("beam").size(), s.events("beam_clash").size(), s.events("hit").size(),
 			k.fighter(0).health, k.fighter(1).health], [2, 1, 0, 1000, 1000],
-			"two on one lane cancel for both")
+			"opposing beams both go out")
 
 
 func _shots(t: Check) -> void:

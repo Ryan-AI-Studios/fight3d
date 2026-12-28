@@ -6,7 +6,7 @@ const Contact := preload("res://sim/contact.gd")
 const Events := preload("res://sim/events.gd")
 
 
-## Two live at once that each reach the other cancel for both.
+## Beams that are live together and aimed at each other both go out.
 static func clash(state: Dictionary, rules: Dictionary, tick: int, events: Array) -> void:
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]

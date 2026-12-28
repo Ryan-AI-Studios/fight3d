@@ -35,7 +35,7 @@ static func advance(state: Dictionary, rules: Dictionary, tick: int, events: Arr
 	remove(state, gone, tick, events)
 
 
-## Two that meet cancel each other, and a live beam destroys what it reaches.
+## Opposing shots that touch both vanish, as does one a live beam reaches.
 static func collide(state: Dictionary, rules: Dictionary, tick: int, events: Array) -> void:
 	var shots: Array = state.projectiles
 	var gone: Array[int] = []

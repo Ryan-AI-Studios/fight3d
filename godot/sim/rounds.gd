@@ -45,7 +45,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 				if int(state.scene_left) == 0:
 					_refill(state, rules)
 				return
-			# A round never closes in the middle of an Ultimate's scene.
+			# The held scene plays out before anything is decided.
 			if int(state.scene_left) > 0:
 				return
 			var winner: int = _decided(state)

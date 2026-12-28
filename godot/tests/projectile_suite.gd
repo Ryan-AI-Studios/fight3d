@@ -41,7 +41,7 @@ func _flight(t: Check) -> void:
 		var from: int = shot.x
 		t.equal([s.events("projectile").size(), s.events("swing").size(), shot.who,
 				absi(from - int(k.fighter(player).x))], [1, 0, player, 5000],
-				"on tick 26 it appears 50 cm in front, and no cut is swung")
+				"it appears ahead on tick 26, and no cut is swung")
 		k.hold(0)
 		t.equal(absi(int(k.state.projectiles[0].x) - from), 1500, "9 meters a second")
 		t.equal(s.until("hit"), 19, "it arrives where it has flown to")
@@ -112,7 +112,7 @@ func _deflected(t: Check) -> void:
 		t.equal([k.fighter(other).energy, k.fighter(player).action, k.fighter(player).parried],
 				[115, "attack" if int(k.fighter(player).attack_tick) > 0 else "idle", 0],
 				"15 Energy, and whoever threw it is not staggered")
-		t.equal(k.fighter(other).action, "idle", "and the one who did it is free at once")
+		t.equal(k.fighter(other).action, "idle", "and the deflector can act")
 
 
 func _meeting(t: Check) -> void:
@@ -122,4 +122,4 @@ func _meeting(t: Check) -> void:
 		k.hold(0, 0, 90)
 		t.equal([s.events("projectile").size(), s.events("projectile_gone").size(),
 				s.events("hit").size(), k.state.projectiles.size()], [2, 2, 0, 0],
-				"two that meet cancel, from %d apart" % distance)
+				"opposing shots vanish, from %d apart" % distance)

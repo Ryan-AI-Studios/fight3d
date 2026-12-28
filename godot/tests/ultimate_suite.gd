@@ -1,4 +1,4 @@
-# Eye of the Storm: a first strike like any other, and on a hit a held scene
+# The Ultimate: an ordinary first strike, and on a hit a held scene
 # with the clock stopped, then its damage.
 extends RefCounted
 
@@ -100,7 +100,7 @@ func _ends_a_round(t: Check) -> void:
 		s.press("Eye of the Storm", player)
 		k.hold(0, 0, 314)
 		t.equal([k.state.phase, k.state.clock, k.state.scene_left], ["fight", 0, 1],
-				"no round closes in the middle of a scene")
+				"the round waits for the scene")
 		k.hold(0, 0, 2)
 		t.equal([k.state.phase, k.state.winner, k.fighter(1 - player).health], ["closing", player, 0],
 				"the scene ends the round")
@@ -112,13 +112,13 @@ func _skipped(t: Check) -> void:
 		_strike()
 		k.hold(0, 0, 3)
 		k.hold(Kit.J)
-		t.equal(k.state.scene_left == 0, endless == 1, "Jump skips it in Free Practice only")
+		t.equal(k.state.scene_left == 0, endless == 1, "Jump skips it only where matches are endless")
 		if endless == 1:
 			t.equal(k.fighter(1).health, 600, "with the same damage")
 	k.rules.combat.endless = 0
 
 
-# The same from a copy taken in the middle, and with one player's inputs late.
+# Copies taken partway replay alike, and so does a match with late inputs.
 func _replayed(t: Check) -> void:
 	for name: String in ["Horizon", "Eye of the Storm"]:
 		s.start(20000 if name != "Horizon" else 40000)

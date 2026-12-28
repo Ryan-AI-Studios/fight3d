@@ -55,8 +55,8 @@ static func try_ultimate(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 	return _pay(fighter, opponent, rules, book["U"], true)
 
 
-# Energy is spent as the move begins. Without enough the press does nothing but
-# say so, and never turns into another attack.
+# The bar pays at the start of the move. A move it cannot afford only reports
+# that, and no other move takes its place.
 static func _pay(fighter: Dictionary, opponent: Dictionary, rules: Dictionary, name: String,
 		grounded: bool) -> bool:
 	var move: Dictionary = rules.fighters[fighter.who].moves[name]
