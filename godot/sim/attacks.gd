@@ -83,9 +83,13 @@ static func try_perched(fighter: Dictionary, opponent: Dictionary, rules: Dictio
 	return false
 
 
-## A press for a move that is timed, made while time stands still, is too early.
-static func eat_early(fighter: Dictionary, rules: Dictionary) -> void:
-	if fighter.attack != "" and move_of(fighter, rules).rhythm != "":
+## A press for a move that is timed counts while time stands still only in the
+## last ticks of it, once the blow has reached. left is how many follow this one.
+static func eat_early(fighter: Dictionary, rules: Dictionary, left: int) -> void:
+	if fighter.attack == "":
+		return
+	var move: Dictionary = move_of(fighter, rules)
+	if move.rhythm != "" and (int(fighter.rhythm) == 0 or left >= int(move.rhythm_early)):
 		fighter.buffers[VERTICAL_BUTTON] = 0
 
 
@@ -173,8 +177,9 @@ static func _grow(fighter: Dictionary, rules: Dictionary, move: Dictionary,
 	return move.long
 
 
-# A second blow that must be pressed in the first ticks after the first one
-# landed. A press at any other time is taken and does nothing.
+# A second blow that must be pressed as the first one lands: in the last ticks
+# of the freeze or the first after it. A press at any other time is taken and
+# does nothing.
 static func _timed(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		move: Dictionary) -> bool:
 	if move.rhythm == "":

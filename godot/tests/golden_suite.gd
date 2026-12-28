@@ -14,7 +14,7 @@ const EXPECTED: int = 3229698324
 const TICKS: int = 6000
 ## What a fighter carries for the stances, which nobody here has: left out of the
 ## hash, which therefore says that this match is as it was before they came.
-const STANCE_KEYS: Array[String] = ["perch", "long", "rhythm", "opened", "roll_x", "roll_z",
+const STANCE_KEYS: Array[String] = ["perch", "long", "rhythm", "opened", "off_perch", "roll_x", "roll_z",
 	"roll_from", "roll_far", "roll_side"]
 ## Opening as [player 1, player 2, ticks]: into each other, back to the edge, round
 ## it in opposite senses, then guard, duck and jumps. Then walk in and attack:

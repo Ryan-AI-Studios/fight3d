@@ -21,14 +21,18 @@ func run(t: Check) -> void:
 	_rewinds(t)
 
 
-# Pokes, waits for it to reach, then presses V on the given unfrozen tick after:
-# 0 is while time stands still, -1 before it has reached. Returns the last move.
-func _second(t: Check, place: int, at: int, guard: bool) -> String:
+# Pokes, then presses V once: at > 0 is that unfrozen tick after contact, at < 0
+# that tick of the freeze counted back from its end, and 0 before contact.
+# Returns the last move.
+func _second(t: Check, place: int, at: int, guard: bool, freeze: int = -1) -> String:
 	var s := Stance.new("itsuki", place)
 	s.apart(20000)
+	if freeze >= 0:
+		for key: String in ["freeze_light", "freeze_block", "freeze_heavy"]:
+			s.k.rules.combat[key] = freeze
 	var dummy: int = InputWord.GUARD if guard else 0
 	s.hold(s.toward() | Stance.V, dummy)
-	if at == -1:
+	if at == 0:
 		s.hold(0, dummy, 8)
 		s.hold(Stance.V, dummy)
 	var waited: int = 0
@@ -36,14 +40,13 @@ func _second(t: Check, place: int, at: int, guard: bool) -> String:
 		s.hold(0, dummy)
 		waited += 1
 	t.equal([s.me().hit, s.foe().health < 1000], [1, not guard], "the poke reaches")
-	if at == 0:
+	if at < 0:
+		s.hold(0, dummy, int(s.k.state.freeze) + at)
 		s.hold(Stance.V, dummy)
-		s.hold(0, dummy, int(s.k.state.freeze))
-	else:
-		s.hold(0, dummy, int(s.k.state.freeze))
-		if at > 0:
-			s.hold(0, dummy, at - 1)
-			s.hold(Stance.V, dummy)
+	s.hold(0, dummy, int(s.k.state.freeze))
+	if at > 0:
+		s.hold(0, dummy, at - 1)
+		s.hold(Stance.V, dummy)
 	var last: String = s.me().attack
 	for i: int in 30:
 		s.hold(0, dummy)
@@ -56,9 +59,12 @@ func _rhythm(t: Check) -> void:
 	for place: int in 2:
 		for guard: bool in [false, true]:
 			for case: Array in [[1, "Stone Rhythm"], [3, "Stone Rhythm"], [4, "Stone Poke"],
-					[0, "Stone Poke"], [-1, "Stone Poke"]]:
+					[-1, "Stone Rhythm"], [-3, "Stone Rhythm"], [-4, "Stone Poke"], [0, "Stone Poke"]]:
 				t.equal(_second(t, place, case[0], guard), case[1],
-						"V on tick %d after contact, guard %s" % [case[0], guard])
+						"V at %d around contact, guard %s" % [case[0], guard])
+			# A freeze shorter than the window counts whole.
+			t.equal(_second(t, place, -2, guard, 2), "Stone Rhythm",
+					"first tick of a two tick freeze, guard %s" % guard)
 	var move: Dictionary = Stance.new().moves()["Stone Rhythm"]
 	t.equal(move.block_stun - (move.live - 1 + move.rest), 2, "+2 on block")
 	var s := Stance.new()

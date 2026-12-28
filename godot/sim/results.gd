@@ -130,6 +130,9 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		# Off the ground without having been launched: a knockdown.
 		_fall(attacker, target, combat)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
+		if before[1 - index][2]:
+			target.off_perch = 1
+			Events.emit(events, tick, "knocked_off", index, at, damage, move.name)
 	elif move.on_hit == "launch":
 		_react(target, Reactions.LAUNCHED)
 		target.rise = combat.launch_speed

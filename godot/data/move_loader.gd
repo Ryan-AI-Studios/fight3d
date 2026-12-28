@@ -16,7 +16,8 @@ const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind":
 const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost": TYPE_INT,
 	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT,
 	"scene_leaves": TYPE_STRING, "grows": TYPE_INT, "keeps_perch": TYPE_INT, "cancel": TYPE_STRING,
-	"rhythm": TYPE_STRING, "rhythm_ticks": TYPE_INT}
+	"rhythm": TYPE_STRING, "rhythm_ticks": TYPE_INT,
+	"rhythm_early": TYPE_INT}
 
 const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
 const HEIGHTS: Array[String] = ["high", "mid", "low"]
@@ -155,8 +156,9 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		return {"error": at + ": a horizontal covers at most 180 degrees to each side"}
 	if data.has("cancel") and String(data.cancel) != "perch":
 		return {"error": at + ": cancel is \"perch\""}
-	if data.has("rhythm") != data.has("rhythm_ticks") or int(data.get("rhythm_ticks", 1)) < 1:
-		return {"error": at + ": rhythm names a move and needs rhythm_ticks of at least 1"}
+	if data.has("rhythm") != data.has("rhythm_ticks") or int(data.get("rhythm_ticks", 1)) < 1 \
+			or data.has("rhythm") != data.has("rhythm_early") or int(data.get("rhythm_early", 0)) < 0:
+		return {"error": at + ": rhythm names a move and needs rhythm_ticks of at least 1 and rhythm_early"}
 	for name: Variant in data.get("follow", []):
 		if typeof(name) != TYPE_STRING:
 			return {"error": at + ": follow must hold move names"}
@@ -202,6 +204,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		"low_profile": int(low_profile), "grows": int(data.get("grows", 1)), "grown": 0,
 		"keeps_perch": int(data.get("keeps_perch", 0)), "cancel": data.get("cancel", ""),
 		"rhythm": data.get("rhythm", ""), "rhythm_ticks": int(data.get("rhythm_ticks", 0)),
+		"rhythm_early": int(data.get("rhythm_early", 0)),
 	}}
 
 
