@@ -66,10 +66,27 @@ func run(t: Check) -> void:
 		t.ok(low > 0.0, action + ": the tail stays off the floor")
 		for i: int in range(1, 5):
 			t.ok(rig.at("SashEnd%d" % i).y > -0.01, "%s: sash end %d is not under the floor" % [action, i])
+	_tail_edges(t)
 	_high_arm(t, model, rig)
 	holder.free()
 	stand.free()
 	await tree.process_frame
+
+
+# A bone that starts on or just outside a leg or the staff keeps its length and
+# does not go in, and one brought off the floor keeps its length too.
+func _tail_edges(t: Check) -> void:
+	var start := Vector3(-1.0, 0.0, 0.0)
+	var end := Vector3(1.0, 0.0, 0.0)
+	# Pushed back onto its own start, and pushed to where the way there leads in.
+	for case: Array in [[Vector3(0.0, 0.1, 0.0), Vector3(0.0, 0.05, 0.0), 0.05],
+			[Vector3(0.0, 0.105, 0.0), Vector3(0.0, 0.03, 0.03), 0.02]]:
+		var from: Vector3 = case[0]
+		var got: Vector3 = Tail._around(from, case[1], case[2], start, end, 0.1)
+		t.ok(absf(got.distance_to(from) - float(case[2])) < 0.001, "a tail bone by a leg keeps its length")
+		t.ok(Vector2(got.y, got.z).length() > 0.099, "a tail bone by a leg stays outside it")
+	var low: Vector3 = Tail._above(Vector3.ZERO, Vector3(0.0, -0.1, 0.0), 0.1, 0.02, Vector3.UP)
+	t.ok(absf(low.length() - 0.1) < 0.001 and low.y > 0.019, "a tail bone hung straight down keeps its length")
 
 
 # An arm held high takes its shoulder up with it, and the palm stays put.

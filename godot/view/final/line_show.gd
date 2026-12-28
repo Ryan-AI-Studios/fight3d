@@ -14,6 +14,8 @@ const TAPE := Vector2(16.0, 9.0)
 ## The picture over the fight, set by final_show.gd.
 var picture: ShaderMaterial
 var _backdrop := MeshInstance3D.new()
+## Under the torn paper the floor is bare.
+var bare: bool = false
 var _was_playing: bool = false
 var _closing: bool = false
 var _backed: bool = false
@@ -37,6 +39,7 @@ func _init() -> void:
 func draw(view: Node3D, state: Dictionary, blend: float, mine: bool, since: float,
 		white: float, values: Dictionary) -> void:
 	_backdrop.visible = false
+	bare = false
 	if not mine:
 		clear()
 		return
@@ -78,6 +81,7 @@ func _scene(view: Node3D, state: Dictionary, t: float, values: Dictionary) -> vo
 		model.get("cloth").call("reset")
 	_backdrop.basis = Basis.looking_at(-side, Vector3.UP)
 	_backdrop.visible = true
+	bare = true
 
 
 func _keep_picture() -> void:
@@ -96,6 +100,7 @@ func rest() -> void:
 
 
 func clear() -> void:
+	bare = false
 	_was_playing = false
 	_closing = false
 	_backed = false

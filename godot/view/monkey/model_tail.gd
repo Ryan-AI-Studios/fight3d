@@ -81,13 +81,13 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		var thick: float = lerpf(THICK, THIN, float(k) / BONES)
 		at = _reach(from, at, _bones[k - 1])
 		if k > ROOT_CLEAR:
-			at = _reach(from, _clear(at, staff.origin - along, staff.origin + along, STAFF + thick),
-					_bones[k - 1])
+			at = _around(from, at, _bones[k - 1], staff.origin - along, staff.origin + along,
+					STAFF + thick)
 			for side: String in ["Left", "Right"]:
-				at = _reach(from, _clear(at, rig.at(side + "UpperLeg"), rig.at(side + "LowerLeg"),
-						0.065 + thick), _bones[k - 1])
-				at = _reach(from, _clear(at, rig.at(side + "LowerLeg"), rig.at(side + "Foot"),
-						0.045 + thick), _bones[k - 1])
+				at = _around(from, at, _bones[k - 1], rig.at(side + "UpperLeg"),
+						rig.at(side + "LowerLeg"), 0.065 + thick)
+				at = _around(from, at, _bones[k - 1], rig.at(side + "LowerLeg"),
+						rig.at(side + "Foot"), 0.045 + thick)
 		# The floor last, and it wins.
 		drawn.append(_above(from, at, _bones[k - 1], floor_at + thick, -hips.x))
 	_past = []
@@ -102,6 +102,27 @@ static func _reach(from: Vector3, at: Vector3, bone: float) -> Vector3:
 	return from + (at - from).normalized() * bone
 
 
+# at, one bone from from, kept this far from a line. from may itself lie on that
+# distance, where pushing at out and reaching again can end at from or lead in.
+static func _around(from: Vector3, at: Vector3, bone: float, start: Vector3, end: Vector3,
+		least: float) -> Vector3:
+	var pushed: Vector3 = _clear(at, start, end, least)
+	if pushed == at:
+		return at
+	var reached: Vector3 = _reach(from, pushed, bone)
+	if pushed.distance_to(from) > 0.0001 and reached.distance_to(
+			Geometry3D.get_closest_point_to_segment(reached, start, end)) >= least - 0.001:
+		return reached
+	var out: Vector3 = from - Geometry3D.get_closest_point_to_segment(from, start, end)
+	if out.length() < 0.0001:
+		out = pushed - Geometry3D.get_closest_point_to_segment(pushed, start, end)
+	out = out.normalized()
+	# A step with nothing inward in it cannot end nearer the line than from is.
+	var step: Vector3 = pushed - from
+	step -= out * minf(step.dot(out), 0.0)
+	return from + (step.normalized() if step.length() > 0.0001 else out) * bone
+
+
 # at brought up to a height, swinging on its bone rather than shortening it.
 # behind is the way a bone that hung straight down goes.
 static func _above(from: Vector3, at: Vector3, bone: float, height: float,
@@ -112,6 +133,8 @@ static func _above(from: Vector3, at: Vector3, bone: float, height: float,
 	var flat := Vector2(at.x - from.x, at.z - from.z)
 	if flat.length_squared() < 1e-8:
 		flat = Vector2(behind.x, behind.z)
+	if flat.length_squared() < 1e-8:
+		flat = Vector2.DOWN
 	flat = flat.normalized() * sqrt(bone * bone - rise * rise)
 	return from + Vector3(flat.x, rise, flat.y)
 

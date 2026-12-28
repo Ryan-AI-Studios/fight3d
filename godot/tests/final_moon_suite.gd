@@ -55,6 +55,11 @@ func _pairs(t: Check, g: Game) -> void:
 			g.frames(320)
 			t.equal(_there(g, 1 - winner), not moon, label + ": the beaten one afterwards")
 			t.ok(_there(g, winner), label + ": the winner stays")
+			var spots: PackedVector4Array = g.game.view.arena.back._spots
+			var dark: float = 0.0
+			for part: int in 4:
+				dark += spots[(1 - winner) * 4 + part].w
+			t.equal(dark > 0.0, not moon, label + ": a spot on the floor only under one still there")
 			t.equal(_moon(g).small_moon().visible, moon, label + ": the moon stays in the sky")
 			t.ok(_moon(g).night() == 0.0, label + ": by day")
 			await g.leave()

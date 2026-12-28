@@ -20,6 +20,10 @@ const DIM_OUT: float = 20.0
 const DIM: float = 0.45
 ## How much of the paper's white reduced flash keeps.
 const CALM_WHITE: float = 0.55
+## A scene calms the court from its first tick, or walking over it counts as
+## flashes: over how many ticks, and how far, all the way with reduced flash.
+const CALM_IN: float = 20.0
+const CALM: float = 0.75
 const WARM_FRAMES: int = 6
 
 ## Per player: a person plays it, and so is shown the ring.
@@ -39,6 +43,7 @@ var _offered_at: int = -1
 var _dimmed: float = 0.0
 var _dusted: bool = false
 var _warming: bool = false
+var _floor_calm: float = 0.0
 
 
 func _init() -> void:
@@ -69,6 +74,7 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 	if after.became == "":
 		_forget()
 	_values = {"dim": 0.0, "cut": 0.0, "open": 0.0, "spread": 0.0, "cover": 0.0, "frozen": 0.0}
+	_floor_calm = 0.0
 	ring.visible = false
 	if after.became == After.OFFERED:
 		_offered_at = tick if _offered_at < 0 else _offered_at
@@ -80,6 +86,9 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 			_offer(view, state, _dimmed, clampf(1.0 - since / DIM_OUT, 0.0, 1.0))
 		if since >= Daze.LANDS and not _dusted:
 			_dust(state)
+	if after.became == After.STRUCK and Scene.playing(state):
+		var far: float = 1.0 if effects != null and effects.reduced_flash else CALM
+		_floor_calm = smoothstep(0.0, CALM_IN, Scene.time(state, rules, blend)) * far
 	var white: float = CALM_WHITE if effects != null and effects.reduced_flash else 1.0
 	_material.set_shader_parameter("white", white)
 	var since: float = -1.0 if after.ended < 0 else tick - after.ended + blend
@@ -87,10 +96,18 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 		var mine: bool = after.became == After.STRUCK \
 				and name == str(rules.fighters[state.fighters[after.winner].who].name)
 		_shows[name].draw(view, state, blend, mine, since, white, _values)
+		# Under its own picture a scene may have the floor bare in either mode.
+		if _shows[name].get("bare") == true:
+			_floor_calm = 1.0
 	_picture.visible = _values.dim > 0.0 or _values.cut > 0.0 or _values.open > 0.0 \
 			or _values.cover > 0.0 or _values.frozen > 0.0
 	for name: String in _values:
 		_material.set_shader_parameter(name, _values[name])
+
+
+## How far the court is brought back to bare stone, 0 to 1.
+func floor_calm() -> float:
+	return _floor_calm
 
 
 ## A value the picture was last drawn with.
