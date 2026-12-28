@@ -3,20 +3,26 @@
 # counts ticks outside the simulation, which does not know about the wait.
 extends CanvasLayer
 
+const Codes := preload("res://input/codes.gd")
+const Hub := preload("res://input/hub.gd")
+const Labels := preload("res://input/labels.gd")
 const Router := preload("res://input/router.gd")
 const Styles := preload("res://ui/styles.gd")
 
 const READY_TICKS: int = 30
+const SHOWN_KEYS: int = 4
 
 var title: Label
 var detail: Label
 var _shade: ColorRect
+var _hub: Hub
 var _router: Router
 var _ticks_left: int = 0
 
 
-func watch(router: Router) -> void:
-	_router = router
+func watch(hub: Hub) -> void:
+	_hub = hub
+	_router = hub.router
 	_router.returned.connect(_on_returned)
 	visible = false
 	_shade = ColorRect.new()
@@ -63,6 +69,11 @@ func refresh(covered: bool) -> void:
 	detail.text = _help() if lost else ""
 
 
+# The first few keys that would bring a lost player onto a shared keyboard.
+func share_keys() -> Array[Key]:
+	return _router.share_keys(_hub.profiles).slice(0, SHOWN_KEYS)
+
+
 func _help() -> String:
 	var both: bool = not _router.lost.has(false)
 	var slot: int = _router.lost.find(true)
@@ -70,7 +81,10 @@ func _help() -> String:
 			else "Player %d's controller is disconnected." % (slot + 1)
 	var keys: String = "Or press Enter to play on with the keyboard."
 	if _router.devices.has(Router.KEYBOARD):
-		keys = "Or share the keyboard: press %s." % ("W, A, S or D" if slot == 0 else "an arrow key")
+		var names: PackedStringArray = []
+		for code: Key in share_keys():
+			names.append(Labels.text(Codes.key(code), "xbox"))
+		keys = "Or share the keyboard: press one of %s." % ", ".join(names)
 	return "%s\n\nTurn the controller back on and press any button on it.\n%s\n\nEsc or Start: controls" \
 			% [who, keys]
 

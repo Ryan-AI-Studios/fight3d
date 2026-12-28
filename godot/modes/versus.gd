@@ -55,7 +55,7 @@ func _ready() -> void:
 	hub_node.hub.router.joined.connect(_on_joined)
 	pause = PauseOverlay.new()
 	add_child(pause)
-	pause.watch(hub_node.hub.router)
+	pause.watch(hub_node.hub)
 	hub_node.hub.joining = true
 	# The verifier requires this line, so a scene that fails to load is noticed.
 	print("Main scene ready")

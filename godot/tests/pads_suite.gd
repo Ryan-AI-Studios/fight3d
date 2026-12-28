@@ -7,7 +7,6 @@ const Check := preload("res://tests/check.gd")
 const Events := preload("res://tests/input_events.gd")
 const Hub := preload("res://input/hub.gd")
 const HubNode := preload("res://input/hub_node.gd")
-const Labels := preload("res://input/labels.gd")
 const Screen := preload("res://ui/controls_screen.gd")
 
 const LEFT: int = JOY_AXIS_TRIGGER_LEFT
@@ -115,10 +114,8 @@ func _check_panel(t: Check) -> void:
 			["Left x -100  y 0", "Right x 0  y 50"], "both sticks")
 	# In test mode nothing but Start acts, so every button can be tried.
 	screen.model.activate("test")
-	var numbers: Array = Labels.OTHER_BUTTONS.keys()
-	numbers.append_array(Labels.STYLES["xbox"].keys().filter(
-			func(key: Variant) -> bool: return key is int))
-	t.equal(check.lamps.size(), numbers.size(), "a lamp for every named button")
+	var numbers: Array = range(JOY_BUTTON_SDL_MAX)
+	t.equal(check.lamps.size(), numbers.size(), "a lamp for every button the engine knows")
 	for number: int in numbers:
 		screen.handle(Events.button(number, true))
 		screen.tick()

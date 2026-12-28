@@ -55,18 +55,13 @@ func build() -> void:
 		stick_texts[i].custom_minimum_size.x = 180
 	var grid := GridContainer.new()
 	grid.name = "Buttons"
-	grid.columns = 3
+	grid.columns = 4
 	add_child(grid)
-	# Every button that has a name.
-	var numbers: Array = Labels.STYLES["xbox"].keys().filter(
-			func(key: Variant) -> bool: return key is int)
-	numbers.append_array(Labels.OTHER_BUTTONS.keys())
-	numbers.sort()
-	for number: int in numbers:
+	for number: int in JOY_BUTTON_SDL_MAX:
 		var lamp := _text(grid, "", SMALL)
 		lamp.autowrap_mode = TextServer.AUTOWRAP_OFF
 		lamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lamp.custom_minimum_size.x = 122
+		lamp.custom_minimum_size.x = 92
 		lamps[number] = lamp
 
 

@@ -88,13 +88,26 @@ func _keyboard_return(event: InputEventKey, profiles: Array) -> int:
 # The second keyboard player is told apart by pressing a key from their half
 # that the first player was not using alone.
 func _second_keyboard(event: InputEventKey, profiles: Array) -> int:
-	var first: int = devices.find(KEYBOARD)
-	var other: int = 1 - first
-	var id: String = Codes.key(Codes.physical(event))
-	if devices[other] == NONE and _uses(profiles[other].layouts["kb_shared"], id) \
-			and not _uses(profiles[first].layouts["kb_solo"], id):
+	var other: int = 1 - devices.find(KEYBOARD)
+	if devices[other] == NONE and share_keys(profiles).has(Codes.physical(event)):
 		return other
 	return -1
+
+
+# The keys that let the other player join the one already typing.
+func share_keys(profiles: Array) -> Array[Key]:
+	var result: Array[Key] = []
+	var first: int = devices.find(KEYBOARD)
+	if first == -1:
+		return result
+	for bindings: Array in profiles[1 - first].layouts["kb_shared"].values():
+		for binding: Array in bindings:
+			for id: String in binding:
+				var code := id.get_slice(":", 1).to_int() as Key
+				if not Codes.RESERVED_KEYS.has(code) and not result.has(code) \
+						and not _uses(profiles[first].layouts["kb_solo"], id):
+					result.append(code)
+	return result
 
 
 func disconnect_device(device: int) -> void:
