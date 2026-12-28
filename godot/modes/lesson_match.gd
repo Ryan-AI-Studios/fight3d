@@ -121,6 +121,7 @@ func _observed(events: Array, words: Array) -> void:
 		PLAY:
 			_judge(events, words[0])
 			_put_back()
+			_stay_down()
 		WATCH:
 			_shown += 1
 			if _shown >= _show.size():
@@ -172,6 +173,14 @@ func _put_back() -> void:
 	if step_data().get("lying", false) or absf(apart - float(step_data().gap)) > ADRIFT:
 		set_up()
 	_rest = 0
+
+
+# Lying lasts under a second, too short to read what to do: the player stays
+# down until they press something.
+func _stay_down() -> void:
+	var me: Dictionary = session.state.fighters[0]
+	if step_data().get("lying", false) and me.action == Reactions.LIE and _last_real == 0:
+		me.action_tick = 1
 
 
 func _next() -> void:

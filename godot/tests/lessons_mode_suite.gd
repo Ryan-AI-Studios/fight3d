@@ -34,6 +34,7 @@ func run(t: Check) -> void:
 	_hint_and_watch(t, game)
 	_finishing(t, game)
 	_rebinding(t, game)
+	_waiting_on_the_ground(t, game)
 	front.back()
 	front.choose("offense")
 	t.equal((front.running as LessonMatch).lesson_id, "offense", "a Lesson opens again")
@@ -106,6 +107,19 @@ func _rebinding(t: Check, game: LessonMatch) -> void:
 				else ["btn:7"], false, false)
 	game._process(0.0)
 	t.ok(game.panel.task.text != before, "the new button is shown: " + game.panel.task.text)
+
+
+func _waiting_on_the_ground(t: Check, game: LessonMatch) -> void:
+	for at: int in game.lesson.steps.size():
+		var step: Dictionary = game.lesson.steps[at]
+		if not step.get("lying", false):
+			continue
+		game.go_to(at)
+		_steps(game, 400)
+		t.equal(game.session.state.fighters[0].action, "lie", step.id + " waits for the player")
+		_steps(game, 2, InputWord.UP if step.id == "roll" else InputWord.GUARD)
+		_steps(game, 30, 0 if step.id == "roll" else InputWord.GUARD)
+		t.equal(game.tracker.done, 1, step.id + " can then be done")
 
 
 func _finishing(t: Check, game: LessonMatch) -> void:

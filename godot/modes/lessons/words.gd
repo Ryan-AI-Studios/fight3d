@@ -27,7 +27,8 @@ static func button(action: String, hub: Hub, layout: String, style: String) -> S
 	if bindings.is_empty():
 		return "[not set]"
 	var names: PackedStringArray = []
-	for binding: Array in bindings.slice(0, NAMED):
+	# A direction has a stick and a pad on a controller: four names say too much.
+	for binding: Array in bindings.slice(0, 1 if action in ["up", "down"] else NAMED):
 		names.append("[%s]" % Labels.binding(binding, style))
 	return " or ".join(names)
 

@@ -189,6 +189,7 @@ func _buttons(t: Check) -> void:
 				t.ok(Words.button(action, hub, layout, "xbox").begins_with(
 						"[%s]" % Labels.binding(first, "xbox")), "%s %s %s" % [preset, layout, action])
 	hub.profiles[0].use_preset("standard")
+	t.ok(not Words.button("up", hub, "pad", "xbox").contains(" or "), "a direction has one name")
 	t.equal(Words.fill("{horizontal}", hub, "pad", "playstation"), "[Square]", "the pad's own names")
 	hub.profiles[0].assign("pad", "horizontal", ["btn:0", "btn:1"], true, false)
 	t.equal(Words.fill("{horizontal}", hub, "pad", "xbox"), "[A + B]", "a changed, two-button binding")
