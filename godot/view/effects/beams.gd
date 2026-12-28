@@ -34,6 +34,8 @@ class Beam:
 
 ## Called with the beam's spec on the tick it fires.
 var on_fire: Callable
+## Reduced flash: no fat white first instant and no jump of light on the floor.
+var calm: bool = false
 var _beams: Array[Beam] = []
 var _clock: float = 0.0
 
@@ -122,7 +124,7 @@ func _firing(beam: Beam) -> void:
 			on_fire.call(s)
 	var since: float = beam.age - beam.charge
 	var thinning: float = clampf((since - beam.live) / TAIL, 0.0, 1.0)
-	var punch: float = 1.0 - clampf(since / PUNCH, 0.0, 1.0)
+	var punch: float = 0.0 if calm else 1.0 - clampf(since / PUNCH, 0.0, 1.0)
 	# Nearly the whole length on the first frame, all of it three frames later.
 	var reach: float = s.length * (0.55 + 0.45 * clampf(since / 0.045, 0.0, 1.0))
 	var tip: Vector3 = s.at + s.direction * reach

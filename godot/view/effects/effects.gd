@@ -132,6 +132,7 @@ func play(event: Dictionary) -> bool:
 func _set_heat() -> void:
 	hits.glare = not reduced_flash
 	hits.heat = 0.35 if reduced_flash else 1.0
+	beams.calm = reduced_flash
 
 
 func _heavy(s: Spec, ripple: float, shake: float) -> void:

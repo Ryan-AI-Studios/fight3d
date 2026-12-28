@@ -17,7 +17,8 @@ uniform float clock = 0.0;
 uniform float strength = 1.0;
 uniform float power = 1.0;
 uniform int style = 0;
-// 1 on the first instant, falling to 0: a fatter beam, white right across.
+// 1 on the first instant, falling to 0: a fatter sheath and a core white
+// right across. The core itself keeps the true hit width.
 uniform float punch = 0.0;
 // 1 while the beam is live, falling to 0 as it thins away afterwards.
 uniform float body_left = 1.0;
@@ -45,7 +46,7 @@ void fragment() {
 	vec4 n = texture(noise, vec2(x * 0.16 - clock * 2.4, y * 0.09 + 0.1));
 	vec4 n2 = texture(noise, vec2(x * 0.5 - clock * 4.0, y * 0.22 + 0.6));
 	float soft = max(fwidth(y), 0.02);
-	float core_edge = shape * fat * (1.0 + (n2.r - 0.5) * 0.16) * mix(0.25, 1.0, body_left);
+	float core_edge = shape * (1.0 + (n2.r - 0.5) * 0.16) * mix(0.25, 1.0, body_left);
 	float outer = shape * fat * (2.35 + (n.r - 0.5) * 1.1) * mix(0.55, 1.0, body_left);
 	vec4 out_color = vec4(0.0);
 

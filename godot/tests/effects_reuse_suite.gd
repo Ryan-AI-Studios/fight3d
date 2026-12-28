@@ -128,6 +128,15 @@ func _beam_shape(t: RefCounted) -> void:
 	effects.advance(0.2)
 	t.ok(not (beam.get("body") as Node3D).visible, "and is gone")
 	effects.free()
+	for reduced: bool in [false, true]:
+		var other := Effects.new()
+		other.set_reduced_flash(reduced)
+		other.play(_event("beam"))
+		other.advance(0.56)
+		var part: RefCounted = (other.beams.get("_beams") as Array)[0]
+		var values := (part.get("body") as MeshInstance3D).material_override as ShaderMaterial
+		t.equal(float(values.get_shader_parameter("punch")) > 0.0, not reduced, "only full flash has the hard first frame")
+		other.free()
 
 
 func _lab(t: RefCounted) -> void:

@@ -50,5 +50,7 @@ float open_mask(vec3 view_pos, mat4 view) {
 	vec2 ab = b.xy * (view_pos.z / b.z) - pa;
 	float t = clamp(dot(view_pos.xy - pa, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
 	float d = length(view_pos.xy - pa - ab * t) / max(view_pos.z / a.z, 0.001);
-	return 1.0 - hole * (1.0 - smoothstep(hole_radius * 0.55, hole_radius * 1.45, d));
+	// Torn by noise, so the edge reads as drawn and not as a circle cut out.
+	d += (texture(noise, view_pos.xy * 1.4).r - 0.5) * 0.5;
+	return 1.0 - hole * (1.0 - smoothstep(hole_radius * 0.75, hole_radius * 1.25, d));
 }

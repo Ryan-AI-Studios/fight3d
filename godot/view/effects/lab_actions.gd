@@ -75,10 +75,8 @@ func run(action: String) -> void:
 			event("projectile", Vector3(-0.3, 1.2, 0.2), Vector3.RIGHT, 0.6, 0, {"speed": 3.2, "duration": 0.9})
 		"beam":
 			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 0.7, 0, {"length": 1.75, "duration": 0.6})
-			_fighters[0].set_energy(1.0)
 		"long_beam":
 			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 0.7, 0, {"length": 12.0, "duration": 10.0 / 60.0})
-			_fighters[0].set_energy(1.0)
 		"aura":
 			_aura_on[0] = not _aura_on[0]
 			_aura_left[0] = 0.0
