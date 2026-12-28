@@ -85,8 +85,14 @@ static func _end(state: Dictionary, rules: Dictionary, tick: int, events: Array)
 		var damage: int = Combo.deal(target, combat, move.damage, by[i] == COUNTER)
 		Energy.landed(attacker, target, combat)
 		Reactions.clear(target)
-		target.action = Reactions.FALL
-		target.action_tick = 1
+		if int(move.lies) != 0:
+			# Already down. The ticks of the fall pass below 1, before which
+			# nothing can be chosen, so that the times are those of a fall.
+			target.action = Reactions.LIE
+			target.action_tick = 1 - int(combat.fall_ticks)
+		else:
+			target.action = Reactions.FALL
+			target.action_tick = 1
 		var at: Array = Events.place(target)
 		Events.emit(events, tick, "hit", i, at, damage, move.name)
 		Events.emit(events, tick, "knockdown", i, at, damage, move.name)

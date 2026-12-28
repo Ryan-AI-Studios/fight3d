@@ -159,7 +159,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		_land_dust(i, fighter, rules)
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
-		if event.kind == "knockdown":
+		if event.kind == "knockdown" and state.fighters[1 - who].action == "lie":
+			# Laid down by a scene: nothing falls now.
+			continue
+		elif event.kind == "knockdown":
 			_falling[1 - who] = event
 		elif event.get("lands", false):
 			_slam[1 - who] = event

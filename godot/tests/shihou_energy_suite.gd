@@ -183,7 +183,7 @@ func _scene(t: Check) -> void:
 		t.equal([k.state.clock, k.fighter(0).x, k.fighter(1).x, _health()],
 				[clock, held[0], held[1], 1000], "held, with the clock stopped")
 		_hold(0)
-		t.equal([k.state.scene_left, 1000 - _health(), k.fighter(1 - who).action], [0, 400, "fall"],
+		t.equal([k.state.scene_left, 1000 - _health(), k.fighter(1 - who).action], [0, 400, "lie"],
 				"it takes 400 as one hit")
 		var named: Array = _events("hit").map(func(e: Dictionary) -> String: return e.move)
 		t.equal(named, [MOUNTAIN], "reported once")

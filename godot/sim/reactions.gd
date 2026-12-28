@@ -63,6 +63,10 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 		FALL:
 			return _until(fighter, int(combat.fall_ticks), LIE)
 		LIE:
+			# Laid down by a scene, it waits as long as a fall takes.
+			if tick < 1:
+				fighter.action_tick = tick + 1
+				return ""
 			if int(fighter.health) <= 0 and int(combat.endless) == 0:
 				return ""
 			var held: int = int(fighter.held) & (Intent.UP | Intent.DOWN)

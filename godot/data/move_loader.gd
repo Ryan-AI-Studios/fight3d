@@ -13,7 +13,8 @@ const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind":
 ## as cover, and a projectile its speed and how high the feet must be to pass over
 ## it; a beam begins from_cm in front.
 const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost": TYPE_INT,
-	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT}
+	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT,
+	"scene_leaves": TYPE_STRING}
 
 const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
 const HEIGHTS: Array[String] = ["high", "mid", "low"]
@@ -138,6 +139,8 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		return {"error": at + ": a projectile needs a speed and a height that clears it"}
 	if words[words.size() - 1] == "U" and int(data.get("scene_ticks", 0)) < 1:
 		return {"error": at + ": an Ultimate needs the length of its scene"}
+	if data.has("scene_leaves") and (String(data.scene_leaves) != "lying" or not data.has("scene_ticks")):
+		return {"error": at + ": scene_leaves is \"lying\", for a move with a scene"}
 	if data.kind == "horizontal" and int(data.cover) > 180:
 		return {"error": at + ": a horizontal covers at most 180 degrees to each side"}
 	for name: Variant in data.get("follow", []):
@@ -177,6 +180,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		"speed": Fx.div_round(int(data.get("speed_cm_s", 0)) * 100, 60),
 		"cleared": int(data.get("cleared_cm", 0)) * 100,
 		"from": int(data.get("from_cm", 0)) * 100, "scene": int(data.get("scene_ticks", 0)),
+		"lies": int(data.has("scene_leaves")),
 		"kind": data.kind, "height": data.height, "start": data.start, "live": data.live,
 		"rest": data.rest, "total": int(data.start) + extra, "reach": int(data.reach_cm) * 100,
 		"cover": cover, "damage": data.damage, "travel": travel, "on_hit": hit_word,

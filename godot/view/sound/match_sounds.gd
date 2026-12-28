@@ -94,7 +94,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			# Heard when the body lands, not when the blow meets it. A throw's
 			# slam, told just before, is already waiting.
 			var fallen: int = 1 - int(event.who)
-			if _falling[fallen] == "":
+			# One a scene laid down does not fall now.
+			if _falling[fallen] == "" and state.fighters[fallen].action != "lie":
 				_falling[fallen] = "knockdown"
 			continue
 		var name: String = name_of(event, state, rules)
