@@ -56,12 +56,13 @@ func run(t: Check) -> void:
 			var near: Vector3 = Geometry3D.get_closest_point_to_segment(rig.at(bone),
 					placed.origin - along * half, placed.origin + along * half)
 			t.ok(rig.at(bone).distance_to(near) < 0.03, "%s: %s is on the staff" % [action, bone])
+		# The bones themselves, not only the points asked of them.
 		var low: float = 1.0
-		for i: int in range(1, tail.points.size()):
-			low = minf(low, tail.points[i].y)
-			if i > 1:
-				t.ok(absf(tail.points[i].distance_to(tail.points[i - 1]) - 0.07) < 0.08,
-						"%s: the tail keeps together at %d" % [action, i])
+		for i: int in range(1, 16):
+			var at: Vector3 = rig.at("Tail%d" % (i + 1))
+			low = minf(low, at.y)
+			t.ok(at.distance_to(tail.points[i]) < 0.005,
+					"%s: tail bone %d is where its point is" % [action, i + 1])
 		t.ok(low > 0.0, action + ": the tail stays off the floor")
 		for i: int in range(1, 5):
 			t.ok(rig.at("SashEnd%d" % i).y > -0.01, "%s: sash end %d is not under the floor" % [action, i])

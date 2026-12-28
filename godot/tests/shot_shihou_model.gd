@@ -54,6 +54,8 @@ func _run() -> void:
 			_pair.assign(value.split(",", false))
 		elif arg == "--model-only":
 			_only = true
+	if _ticks != Vector2i.ZERO:
+		_moments = _ticks.y - _ticks.x + 1
 	root.size = Vector2i(1920, 1080)
 	var kit := Kit.new(_pair)
 	if cases == PackedStringArray(["moves"]):
@@ -106,6 +108,7 @@ func _case(rules: Dictionary, name: String, page: Image, row: int) -> void:
 			frames.append(["at", _ticks.x + n])
 		total = maxi(total, _ticks.y)
 	frames = frames.slice(0, _moments)
+	frames.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
 	var apart: int = int(move.reach) + 2000 if not move.is_empty() else 27000
 	var older: Dictionary = kit.state.duplicate(true)
 	var taken: int = 0
@@ -145,7 +148,9 @@ func _state(kit: Kit, name: String, move: Dictionary, tick: int, apart: int) -> 
 		return state
 	fighter.action = name
 	if name in ["walk", "run", "dash"]:
+		# Both go, so that neither passes through the other.
 		fighter.x = tick * (450 if name == "walk" else 1100)
+		state.fighters[1].x += fighter.x
 	if name == "air":
 		fighter.y = int(sin(PI * tick / 31.0) * 6000.0)
 	return state
@@ -192,13 +197,15 @@ func _picture(page: Image, cell: Vector2i, older: Dictionary, state: Dictionary,
 		await RenderingServer.frame_post_draw
 		var shot: Image = root.get_texture().get_image()
 		shot.convert(Image.FORMAT_RGB8)
-		var scale: float = shot.get_width() / float(root.get_visible_rect().size.x)
-		var at: Vector2i = Vector2i(camera.unproject_position(middle) * scale) - CELL / 2
+		# On a scaled screen the picture is bigger than the window says.
+		var seen := Vector2i(root.get_visible_rect().size)
+		shot.resize(seen.x, seen.y)
+		var at: Vector2i = Vector2i(camera.unproject_position(middle)) - CELL / 2
 		at = at.clamp(Vector2i.ZERO, shot.get_size() - CELL)
 		var corner := Vector2i(CELL.x * (cell.x * sides + side), CELL.y * cell.y)
 		page.blit_rect(shot, Rect2i(at, CELL), corner)
 		# The label sits at the window's corner, so it is copied on top of the cell.
-		page.blit_rect(shot, Rect2i(Vector2i.ZERO, Vector2i(CELL.x, int(28 * scale))), corner)
+		page.blit_rect(shot, Rect2i(Vector2i.ZERO, Vector2i(CELL.x, 28)), corner)
 		_show(false)
 
 
