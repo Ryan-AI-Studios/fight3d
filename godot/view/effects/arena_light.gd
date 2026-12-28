@@ -1,10 +1,8 @@
-# The arena's third light and the fighters' contact with the floor. A thin cool
-# light from behind draws hair, fur, shoulders and weapons off the background,
-# and a soft dark spot lies under whatever of a body is near the floor.
+# The arena's light from behind, which draws hair, fur, shoulders and weapons off
+# the background, and the soft dark spot under whatever of a body is near the floor.
 extends DirectionalLight3D
 
-## How far the light stands to one side of straight behind, and above, in radians.
-const ASIDE: float = 1.0
+## How far above level the light stands, in radians.
 const ABOVE: float = 0.55
 ## Per fighter: both ankles, the hips and the head, each with its spot's radius.
 const SPOTS: Array[float] = [0.3, 0.3, 0.5, 0.34]
@@ -14,14 +12,25 @@ const GONE: float = 0.7
 
 var _floor: ShaderMaterial
 var _spots := PackedVector4Array()
+## Every light from behind, this one first, and how far each stands to one side.
+var _lights: Array[DirectionalLight3D] = []
+var _asides: Array = []
 
 
-func build(floor_material: ShaderMaterial, model_layer: int) -> void:
-	light_color = Color(0.78, 0.87, 1.0)
-	light_energy = 2.2
-	# Models only: on the floor it would be a second sun.
-	light_cull_mask = 1 << (model_layer - 1)
-	shadow_enabled = false
+func build(floor_material: ShaderMaterial, model_layer: int, look: Dictionary) -> void:
+	_asides = look.back_asides
+	for i: int in _asides.size():
+		var light: DirectionalLight3D = self if i == 0 else DirectionalLight3D.new()
+		light.light_color = look.back_color
+		light.light_energy = look.back_energy
+		# Models only: on the floor it would be a second sun.
+		light.light_cull_mask = 1 << (model_layer - 1)
+		light.shadow_enabled = false
+		light.visible = float(look.back_energy) > 0.0
+		if i > 0:
+			light.top_level = true
+			add_child(light)
+		_lights.append(light)
 	_floor = floor_material
 	_spots.resize(2 * SPOTS.size())
 	_floor.set_shader_parameter("spots", _spots)
@@ -31,7 +40,8 @@ func build(floor_material: ShaderMaterial, model_layer: int) -> void:
 func face(camera: Transform3D) -> void:
 	var ahead: Vector3 = -camera.basis.z
 	# A light shines down its own -z: toward the camera, from beyond the fighters.
-	rotation = Vector3(-ABOVE, atan2(ahead.x, ahead.z) + ASIDE, 0.0)
+	for i: int in _lights.size():
+		_lights[i].rotation = Vector3(-ABOVE, atan2(ahead.x, ahead.z) + float(_asides[i]), 0.0)
 
 
 ## Lays fighter i's spots under his posed body; joints are his stand-in's.

@@ -7,6 +7,10 @@ uniform float radius = 9.0;
 // Under the fighters: across the floor, radius and darkness. Eight, so that each
 // has both feet, hips and head.
 uniform vec4 spots[8];
+uniform float spot_dark = 0.6;
+// What the stone is multiplied by in the middle of the court and toward the wall.
+uniform vec3 center = vec3(1.0);
+uniform vec3 edge = vec3(1.0);
 
 varying vec3 world;
 
@@ -26,14 +30,12 @@ void fragment() {
 	color = mix(color, vec3(0.2, 0.18, 0.155), ring * worn * 0.7);
 	color *= 1.0 - smoothstep(0.82, 1.0, r) * 0.45;
 	// A soft pool of light in the middle of the court, and calm stone round it.
-	color *= mix(1.15, 0.6, smoothstep(0.0, 0.7, r));
-	// Cooler than the fighters under the warm sun.
-	color *= vec3(0.93, 0.97, 1.06);
+	color *= mix(center, edge, smoothstep(0.1, 0.75, r));
 	float shade = 0.0;
 	for (int i = 0; i < 8; i++) {
 		float apart = length(world.xz - spots[i].xy) / max(spots[i].z, 0.001);
 		shade = max(shade, (1.0 - smoothstep(0.15, 1.0, apart)) * spots[i].w);
 	}
-	ALBEDO = color * (1.0 - 0.6 * shade);
+	ALBEDO = color * (1.0 - spot_dark * shade);
 	ROUGHNESS = 1.0;
 }

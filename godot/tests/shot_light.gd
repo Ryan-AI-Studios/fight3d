@@ -1,17 +1,28 @@
 # The arena's light, pictured at the same moments every time, so that before and
 # after can be laid side by side. Needs a window:
 # godot --path godot --script res://tests/shot_light.gd -- --out=folder
-#     [--no-art] [--no-glow] [--only=match]
+#     [--look=mist] [--mask] [--no-sun] [--no-art] [--no-glow] [--only=match]
+# --mask paints the fighters flat, to measure them against what is round them.
 extends SceneTree
 
 const Kit := preload("res://tests/sim_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Units := preload("res://view/units.gd")
+const Looks := preload("res://view/effects/arena_looks.gd")
+const InputWord := preload("res://sim/input_word.gd")
+
+## Ticks after the press at which the sword arc and the beam are pictured.
+const ARC_TICKS: Array[int] = [13, 15, 17, 19]
+const BEAM_TICKS: Array[int] = [36, 40, 44]
+## Which surfaces the mask paints: a fighter's fur or robe, and the rest of him.
+const MASKED: Array = [["Cloth", Color(1, 0, 1), Color(1, 0, 0)], ["Fur", Color(0, 1, 0), Color(0, 1, 1)]]
 
 var _out: String = "."
 var _models: bool = true
 var _glow: bool = true
 var _only: String = ""
+var _mask: bool = false
+var _sun: bool = true
 
 
 func _initialize() -> void:
@@ -24,6 +35,12 @@ func _run() -> void:
 			_out = arg.get_slice("=", 1)
 		elif arg.begins_with("--only="):
 			_only = arg.get_slice("=", 1)
+		elif arg.begins_with("--look="):
+			Looks.picked = arg.get_slice("=", 1)
+		elif arg == "--mask":
+			_mask = true
+		elif arg == "--no-sun":
+			_sun = false
 		elif arg == "--no-art":
 			_models = false
 		elif arg == "--no-glow":
@@ -40,6 +57,8 @@ func _run() -> void:
 	for who: int in 2:
 		for turn: int in 2:
 			await _shot("near-%s-%d" % [pair[who], turn], pair, 3.2, turn * 0.5, "idle", who)
+	await _effect("arc", InputWord.HORIZONTAL, ARC_TICKS)
+	await _effect("beam", InputWord.RIGHT | InputWord.ENERGY, BEAM_TICKS)
 	quit()
 
 
@@ -82,6 +101,12 @@ func _shot(name: String, pair: Array[String], apart: float, view: float = 0.0,
 		camera.fov = 40.0
 		camera.look_at_from_position(at + from, at)
 		scene.arena.face(camera.transform)
+	if not _sun:
+		scene.arena.sun.visible = false
+	if _mask:
+		scene.arena.environment.glow_enabled = false
+		for i: int in 2:
+			_paint(scene.model(i))
 	for i: int in 5:
 		await process_frame
 	await RenderingServer.frame_post_draw
@@ -89,3 +114,61 @@ func _shot(name: String, pair: Array[String], apart: float, view: float = 0.0,
 	print("saved ", name)
 	scene.queue_free()
 	await process_frame
+
+
+# A real match played tick by tick at a fixed step, so that every look pictures
+# the same moment of an effect.
+func _effect(name: String, word: int, ticks: Array[int]) -> void:
+	if _mask or (_only != "" and not name.begins_with(_only)):
+		return
+	var game: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	game.session.state.phase = "fight"
+	game.session.rules.combat.endless = 1
+	game.set_physics_process(false)
+	while game.effects.warming:
+		await process_frame
+	game.set_process(false)
+	for child: Node in game.get_children():
+		if child is CanvasLayer:
+			(child as CanvasLayer).visible = false
+	game.session.state.fighters[0].x = int(Units.METER * -1.6)
+	game.session.state.fighters[1].x = int(Units.METER * 1.6)
+	game.session.state.fighters[0].energy = 300
+	var older: Dictionary = game.session.state.duplicate(true)
+	# Stood a while first, so that hair and cloth have settled.
+	for tick: int in range(-30, int(ticks.back()) + 1):
+		game.step([word if tick == 1 else 0, 0])
+		var state: Dictionary = game.session.state
+		game.view.draw_between(older, state, 1.0)
+		for i: int in 2:
+			if game.view.model(i) != null:
+				game.view.model(i).set_process(false)
+				game.view.model(i).settle(1.0 / 60.0)
+		game.effects.frame(1.0 / 60.0, false, state, game.session.rules)
+		older = state.duplicate(true)
+		if ticks.has(tick):
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("%s/%s-%02d.png" % [_out, name, tick])
+			print("saved ", name, " ", tick)
+	game.queue_free()
+	await process_frame
+
+
+func _paint(model: Node) -> void:
+	if model == null:
+		return
+	var marks: Array = MASKED[0] if model.staff == null else MASKED[1]
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for surface: int in mesh.mesh.get_surface_count():
+			var own: Material = mesh.mesh.surface_get_material(surface)
+			var flat := StandardMaterial3D.new()
+			flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			flat.disable_fog = true
+			flat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			flat.albedo_color = marks[1] if own != null and own.resource_name == marks[0] else marks[2]
+			# The stand-in head, which is not his, is left out of every number.
+			if own != null and own.resource_name == "TempHead":
+				flat.albedo_color = Color(0, 0, 1)
+			mesh.material_override = null
+			mesh.set_surface_override_material(surface, flat)

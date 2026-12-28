@@ -3,6 +3,10 @@
 shader_type sky;
 
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
+uniform float light = 1.0;
+// A pale mist lying low all round, behind the fighters.
+uniform vec3 mist_color = vec3(0.0);
+uniform float mist = 0.0;
 
 void sky() {
 	vec3 d = EYEDIR;
@@ -26,6 +30,8 @@ void sky() {
 		color = mix(color, rock, inside);
 	}
 	color = mix(vec3(0.13, 0.128, 0.13), color, smoothstep(-0.12, -0.005, up));
-	// Darker than the fighters, so that they stand off it.
-	COLOR = color * 0.72;
+	// Thickest just over the wall, thinning upward into the ink of the ridges. It
+	// stands still: nothing behind the fighters moves.
+	float lying = mist * (1.0 - smoothstep(-0.04, 0.1, up)) * smoothstep(-0.3, -0.06, up);
+	COLOR = mix(color * light, mist_color * (0.94 + 0.12 * wash), lying);
 }
