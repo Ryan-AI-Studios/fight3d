@@ -139,6 +139,8 @@ func settle(delta: float) -> void:
 func reset() -> void:
 	retarget.reset()
 	cloth.reset()
+	# The tail waits for the new round's first pose.
+	_joints = {}
 	if tail != null:
 		tail.reset()
 

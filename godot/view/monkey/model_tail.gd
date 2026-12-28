@@ -77,15 +77,19 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 			# Little at first and most at the tip, or the tail would kink where it starts.
 			at += (into * _past[k] - at).limit_length(FURTHEST) * keep \
 					* (k - LAG_FROM + 1.0) / (BONES - LAG_FROM + 1.0)
-		at = drawn[k - 1] + (at - drawn[k - 1]).normalized() * _bones[k - 1]
+		var from: Vector3 = drawn[k - 1]
 		var thick: float = lerpf(THICK, THIN, float(k) / BONES)
+		at = _reach(from, at, _bones[k - 1])
 		if k > ROOT_CLEAR:
-			at = _clear(at, staff.origin - along, staff.origin + along, STAFF + thick)
+			at = _reach(from, _clear(at, staff.origin - along, staff.origin + along, STAFF + thick),
+					_bones[k - 1])
 			for side: String in ["Left", "Right"]:
-				at = _clear(at, rig.at(side + "UpperLeg"), rig.at(side + "LowerLeg"), 0.065 + thick)
-				at = _clear(at, rig.at(side + "LowerLeg"), rig.at(side + "Foot"), 0.045 + thick)
-		at.y = maxf(at.y, floor_at + thick)
-		drawn.append(at)
+				at = _reach(from, _clear(at, rig.at(side + "UpperLeg"), rig.at(side + "LowerLeg"),
+						0.065 + thick), _bones[k - 1])
+				at = _reach(from, _clear(at, rig.at(side + "LowerLeg"), rig.at(side + "Foot"),
+						0.045 + thick), _bones[k - 1])
+		# The floor last, and it wins.
+		drawn.append(_above(from, at, _bones[k - 1], floor_at + thick, -hips.x))
 	_past = []
 	for at: Vector3 in drawn:
 		_past.append(world * at)
@@ -93,12 +97,34 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 	_turn(drawn)
 
 
+# The point one bone from from, toward at.
+static func _reach(from: Vector3, at: Vector3, bone: float) -> Vector3:
+	return from + (at - from).normalized() * bone
+
+
+# at brought up to a height, swinging on its bone rather than shortening it.
+# behind is the way a bone that hung straight down goes.
+static func _above(from: Vector3, at: Vector3, bone: float, height: float,
+		behind: Vector3) -> Vector3:
+	if at.y >= height:
+		return at
+	var rise: float = clampf(height - from.y, -bone, bone)
+	var flat := Vector2(at.x - from.x, at.z - from.z)
+	if flat.length_squared() < 1e-8:
+		flat = Vector2(behind.x, behind.z)
+	flat = flat.normalized() * sqrt(bone * bone - rise * rise)
+	return from + Vector3(flat.x, rise, flat.y)
+
+
 # at pushed out to this far from a line from one point to another.
 static func _clear(at: Vector3, from: Vector3, to: Vector3, least: float) -> Vector3:
 	var near: Vector3 = Geometry3D.get_closest_point_to_segment(at, from, to)
 	var apart: Vector3 = at - near
-	if apart.length() >= least or apart.length() < 0.0001:
+	if apart.length() >= least:
 		return at
+	# Right on the line: out to one side of it.
+	if apart.length() < 0.0001:
+		apart = (to - from).cross(Vector3.UP if absf((to - from).normalized().y) < 0.9 else Vector3.RIGHT)
 	return near + apart.normalized() * least
 
 
