@@ -230,6 +230,21 @@ func _dive(t: Check) -> void:
 		near.hold(0)
 		closest = mini(closest, absi(int(near.foe().x) - int(near.me().x)))
 	t.ok(closest >= 6999, "he does not end inside the opponent: %d" % closest)
+	# Nor with the other's back to the wall, from far and from near.
+	for gap: int in [9000, 16000, 22000]:
+		var walled := Stance.new()
+		walled.apart(gap)
+		var shift: int = int(walled.k.rules.arena.radius) - int(walled.k.rules.movement.body_radius) \
+				- int(walled.foe().x)
+		walled.me().x += shift
+		walled.foe().x += shift
+		walled.climb()
+		walled.hold(Stance.K)
+		closest = 100000
+		for i: int in 60:
+			walled.hold(0)
+			closest = mini(closest, absi(int(walled.foe().x) - int(walled.me().x)))
+		t.ok(closest >= 6999, "nor at the wall, from %d: %d" % [gap, closest])
 
 
 func _rewinds(t: Check) -> void:

@@ -15,7 +15,7 @@ const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
 const CLIMB: Array = [[AWAY_K, 1]]
-## page: the picture it goes on. words: what player one holds, as [word, ticks].
+## page: the picture it goes on; runs that share one are rows of it, in order. words: what player one holds, as [word, ticks].
 ## other: the same for player two. at: the steps to picture. gap: meters apart.
 ## wall: Shihou's back is to it. front: seen from where the opponent stands.
 const RUNS: Array = [
@@ -24,6 +24,10 @@ const RUNS: Array = [
 	{"page": "perch_wall", "words": CLIMB, "wall": true, "at": [3, 7, 10, 14, 40, 70, 100, 130]},
 	{"page": "perch_under", "words": CLIMB, "gap": 1.9, "other": [[0, 20], [H, 1]],
 			"at": [20, 30, 34, 37, 40, 44, 52, 60]},
+	{"page": "perch_reached", "words": CLIMB, "gap": 1.8, "other": [[0, 20], [InputWord.DOWN | H, 1]],
+			"at": [30, 38, 41, 43, 46, 52, 64, 80]},
+	{"page": "perch_reached", "words": CLIMB, "gap": 1.8, "other": [[0, 20], [V, 1]],
+			"at": [30, 34, 37, 39, 42, 48, 60, 76]},
 	{"page": "perch_circling", "words": [[AWAY_K, 1], [0, 29], [H, 1]], "gap": 1.8,
 			"at": [32, 39, 43, 46, 49, 52, 58, 68]},
 	{"page": "perch_felled", "words": [[AWAY_K, 1], [0, 29], [V, 1]], "gap": 2.6,
@@ -32,10 +36,11 @@ const RUNS: Array = [
 			"at": [32, 37, 41, 44, 47, 52, 58, 68]},
 	{"page": "perch_hop", "words": [[AWAY_K, 1], [0, 29], [InputWord.GUARD, 1]],
 			"at": [30, 32, 34, 36, 38, 40, 42, 46]},
-	{"page": "swing_normal", "words": [[H, 1]], "gap": 3.0, "at": [6, 10, 13, 15, 16, 19, 26, 36]},
-	{"page": "swing_long", "words": [[H, 14]], "gap": 3.0, "at": [6, 10, 13, 15, 16, 19, 24, 34]},
-	{"page": "drop_normal", "words": [[V, 1]], "gap": 3.0, "at": [6, 10, 14, 17, 19, 22, 30, 42]},
-	{"page": "drop_long", "words": [[V, 14]], "gap": 3.0, "at": [10, 14, 18, 23, 27, 30, 38, 52]},
+	# Each pair is one page at the same ticks: the plain blow above, the long below.
+	{"page": "swing", "words": [[H, 1]], "gap": 3.0, "at": [6, 10, 13, 16, 19, 22, 26, 34]},
+	{"page": "swing", "words": [[H, 14]], "gap": 3.0, "at": [6, 10, 13, 16, 19, 22, 26, 34]},
+	{"page": "drop", "words": [[V, 1]], "gap": 3.0, "at": [6, 10, 14, 18, 23, 27, 34, 46]},
+	{"page": "drop", "words": [[V, 14]], "gap": 3.0, "at": [6, 10, 14, 18, 23, 27, 34, 46]},
 	{"page": "false_step", "words": [[InputWord.DOWN, 1], [InputWord.RIGHT | K, 1]], "gap": 1.8,
 			"at": [2, 6, 9, 12, 15, 18, 22, 27]},
 ]
@@ -63,14 +68,19 @@ func _run() -> void:
 	layer.layer = 50
 	layer.add_child(label)
 	root.add_child(layer)
+	var pages: Dictionary = {}
 	for run: Dictionary in RUNS:
 		if args.size() > 1 and not args.slice(1).has(run.page):
 			continue
-		await _strip(run, label, args[0])
+		if not pages.has(run.page):
+			pages[run.page] = [] as Array[Image]
+		(pages[run.page] as Array[Image]).append_array(await _strip(run, label))
+	for name: String in pages:
+		_save(pages[name], "%s/%s.png" % [args[0], name])
 	quit()
 
 
-func _strip(run: Dictionary, label: Label, folder: String) -> void:
+func _strip(run: Dictionary, label: Label) -> Array[Image]:
 	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	scene.fighters.assign(["shihou", "itsuki"])
 	root.add_child(scene)
@@ -123,13 +133,17 @@ func _strip(run: Dictionary, label: Label, folder: String) -> void:
 		shots.append(shot)
 	scene.queue_free()
 	await process_frame
+	return shots
+
+
+func _save(shots: Array[Image], path: String) -> void:
 	var page := Image.create_empty(CELL.x * 4, CELL.y * ceili(shots.size() / 4.0), false,
 			Image.FORMAT_RGBA8)
 	for n: int in shots.size():
 		page.blit_rect(shots[n], Rect2i(Vector2i.ZERO, CELL),
 				Vector2i((n % 4) * CELL.x, (n / 4) * CELL.y))
-	page.save_png("%s/%s.png" % [folder, run.page])
-	print("saved %s/%s.png" % [folder, run.page])
+	page.save_png(path)
+	print("saved ", path)
 
 
 # [[word, ticks]] as one word a tick.
