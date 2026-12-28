@@ -1,9 +1,9 @@
 # Sheets of Shihou's finished model beside his stand-in, from the match camera,
 # every panel labelled. Needs the private art and a window:
 # godot --path godot --script res://tests/shot_shihou_model.gd -- --out=folder
-#     --name=sheet --cases=moves|states|<names> [--close=front|side|hands]
+#     --name=sheet --cases=moves|states|<names> [--close=front|side|hands|back|sash]
 #     [--model-only] [--moments=3] [--ticks=5-18]
-# A case is a move's name or an action; --moves limits the moves.
+# A case is a move's name or an action.
 extends SceneTree
 
 const Kit := preload("res://tests/sim_kit.gd")
@@ -174,6 +174,10 @@ func _picture(page: Image, cell: Vector2i, older: Dictionary, state: Dictionary,
 			var from := Vector3(2.4, 0.5, 1.2)
 			if _close == "side":
 				from = Vector3(0.0, 0.4, 5.0)
+			elif _close == "sash":
+				# His right side, from a little before him: the long end hangs there.
+				middle = hips + Vector3.DOWN * 0.1
+				from = Vector3(0.7, 0.45, 2.4)
 			elif _close == "back":
 				from = Vector3(-2.2, 0.7, 1.8)
 			elif _close == "hands":
