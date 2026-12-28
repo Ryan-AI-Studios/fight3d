@@ -28,8 +28,7 @@ const FLOOR: float = 0.03
 const UPRIGHT: float = 0.5
 ## What a trouser leg keeps of its stiffness then.
 const LIMP: float = 0.05
-## The long end of a sash lies lower than other cloth, and on the floor it slides
-## out in front of him, never back under him.
+## A sash's long end lies lower, and on the floor slides out ahead, never under him.
 const END_FLOOR: float = 0.014
 const SLIDE: float = 0.006
 ## A trouser's third bone turns with the shin up to this far.
@@ -52,8 +51,8 @@ const LIMBS: Dictionary = {
 	"thighL": ["LeftUpperLeg", "LeftLowerLeg", 0.07], "thighR": ["RightUpperLeg", "RightLowerLeg", 0.07],
 	"shinL": ["LeftLowerLeg", "LeftFoot", 0.05], "shinR": ["RightLowerLeg", "RightFoot", 0.05],
 	"footL": ["LeftFoot", "LeftToes", 0.05], "footR": ["RightFoot", "RightToes", 0.05],
-	"tail": ["Tail1", "Tail4", 0.045],
 	"belly": ["Hips", "Chest", 0.11], "chest": ["Chest", "Neck", 0.12], "head": ["Neck", "Head", 0.1],
+	"tail": ["Tail1", "Tail4", 0.045],
 }
 
 
@@ -73,7 +72,6 @@ class Chain:
 	var side: int = 0
 	var knee: int = -1
 	var floor: float = FLOOR
-	## How far a point on the floor is pushed forward each step.
 	var slide: float = 0.0
 	## [limb name, per point how near it may come]
 	var limbs: Array = []
