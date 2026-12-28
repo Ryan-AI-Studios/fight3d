@@ -10,6 +10,7 @@ const Spec := preload("res://view/effects/spec.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Strike := preload("res://tests/strike_kit.gd")
 const Effects := preload("res://view/effects/effects.gd")
+const Textures := preload("res://view/effects/textures.gd")
 
 const H: int = InputWord.HORIZONTAL
 
@@ -18,6 +19,7 @@ func run(t: RefCounted) -> void:
 	_strength(t)
 	_one_contact(t)
 	_numbers(t)
+	_noise(t)
 	_first_frame(t)
 	await _in_a_match(t)
 
@@ -73,6 +75,19 @@ func _numbers(t: RefCounted) -> void:
 			"and so do places")
 
 
+# The streaks must join up where the picture repeats, or trails show a line.
+func _noise(t: RefCounted) -> void:
+	var image: Image = Textures.noise().get_image()
+	var side: int = Textures.SIZE
+	var inside: float = 0.0
+	var across: float = 0.0
+	for y: int in side:
+		across += absf(image.get_pixel(side - 1, y).g - image.get_pixel(0, y).g)
+		for x: int in side - 1:
+			inside += absf(image.get_pixel(x, y).g - image.get_pixel(x + 1, y).g) / (side - 1)
+	t.ok(across < inside * 2.0, "streak noise repeats without a seam: %.2f against %.2f" % [across, inside])
+
+
 func _scene() -> Versus:
 	var scene: Versus = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
@@ -113,6 +128,13 @@ func _in_a_match(t: RefCounted) -> void:
 		ticks += 1
 	contact = scene.effects.last_kinds.duplicate()
 	t.ok(contact.has("hit"), "the scripted cut lands")
+	# The same tick's events once more, as a replay would send them.
+	var repeat: Array = [{"id": 77, "tick": 1, "kind": "hit", "who": 0, "x": 0, "y": 8000, "z": 0,
+			"strength": 50, "move": "First Wind"}]
+	scene.effects.observe(repeat, scene.session.state, scene.session.rules)
+	var first: int = effects.layers.active_count()
+	scene.effects.observe(repeat, scene.session.state, scene.session.rules)
+	t.equal(effects.layers.active_count(), first, "events seen twice play once")
 	var playing: int = effects.layers.active_count()
 	t.ok(playing > 0, "and shows")
 	var trail: RefCounted = (effects.get("_trails") as Array)[0]

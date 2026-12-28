@@ -25,8 +25,20 @@ func _grab() -> Image:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image: Image = root.get_texture().get_image()
-	image.resize(SMALL.x, SMALL.y, Image.INTERPOLATE_BILINEAR)
 	return image
+
+
+## The share of the picture whose luminance differs between the two.
+static func share(with: Image, without: Image) -> float:
+	var small: Array[Image] = [with.duplicate(), without.duplicate()]
+	for image: Image in small:
+		image.resize(SMALL.x, SMALL.y, Image.INTERPOLATE_BILINEAR)
+	var changed: int = 0
+	for y: int in SMALL.y:
+		for x: int in SMALL.x:
+			if absf(_luminance(small[0].get_pixel(x, y)) - _luminance(small[1].get_pixel(x, y))) >= CHANGE:
+				changed += 1
+	return float(changed) / (SMALL.x * SMALL.y)
 
 
 func _run(args: PackedStringArray) -> void:
@@ -56,12 +68,7 @@ func _run(args: PackedStringArray) -> void:
 		var without: Image = await _grab()
 		scene.effects.effects.visible = true
 		scene.effects.effects.screen.visible = true
-		var changed: int = 0
-		for y: int in SMALL.y:
-			for x: int in SMALL.x:
-				if absf(_luminance(with.get_pixel(x, y)) - _luminance(without.get_pixel(x, y))) >= CHANGE:
-					changed += 1
-		shares.append(float(changed) / (SMALL.x * SMALL.y))
+		shares.append(share(with, without))
 	_report(shares, counts)
 	quit(0)
 

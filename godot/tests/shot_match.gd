@@ -17,6 +17,7 @@ const D: int = InputWord.DOWN
 
 ## Ticks after the moment: 0.03, 0.1, 0.2, 0.35, 0.6 and 1.0 seconds.
 const AFTER: Array[int] = [2, 6, 12, 21, 36, 60]
+const FlashMatch := preload("res://tests/flash_match.gd")
 ## Name: meters apart, player 1's and 2's first words, the event that starts the
 ## clock and, for player 2, what is held afterwards.
 const SCENES: Dictionary = {
@@ -25,11 +26,14 @@ const SCENES: Dictionary = {
 	"heavy": [1.8, L | H, 0, "hit", 0],
 	"block": [1.7, H, G, "block", G],
 	"counter": [1.7, H, D | V, "counter", 0],
+	"heavy-counter": [1.8, L | H, D | V, "counter", 0],
 	"launch": [1.6, L | V, 0, "launch", 0],
 	"knockdown": [1.7, D | V, 0, "knockdown", 0],
 	"sweep": [1.8, D | H, 0, "swing", 0],
 	"kick": [1.5, K, 0, "swing", 0],
 	"landing": [3.0, InputWord.JUMP, 0, "land", 0],
+	# Opposite walls, where the camera is farthest.
+	"far": [17.2, H, 0, "swing", 0],
 }
 
 var _scene: Node
@@ -124,7 +128,20 @@ func _save(name: String) -> Image:
 		printerr("Could not save " + name)
 		_failures += 1
 		return Image.create(16, 9, false, Image.FORMAT_RGB8)
+	print("%s: effects change %.1f%% of the picture" % [name, await _share(image) * 100.0])
 	return image
+
+
+# Measured as the flash count does it, against the same frame without effects.
+func _share(with: Image) -> float:
+	_scene.effects.effects.visible = false
+	_scene.effects.effects.screen.visible = false
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var without: Image = root.get_texture().get_image()
+	_scene.effects.effects.visible = true
+	_scene.effects.effects.screen.visible = true
+	return FlashMatch.share(with, without)
 
 
 func _sheet(name: String, pictures: Array[Image]) -> void:

@@ -183,7 +183,8 @@ func _dust(at: Vector3, size: float, life: float) -> void:
 			"style": 3, "flat_ground": true, "seed": _next_seed(), "power": 0.0, "thickness": 0.1})
 	# A standing bank reads from the side-on camera, where the floor ring is thin.
 	var tall: float = size * 0.34
-	layers.spawn("ring", at + Vector3(0.0, tall * 0.5, 0.0), life, 0.0, {"color": Color(0.6, 0.54, 0.48),
+	# Set back along the line of sight, which also sinks it: the camera looks down.
+	layers.spawn("ring", at + Vector3(0.0, tall * 0.5 + BEHIND * 0.25, 0.0), life, 0.0, {"color": Color(0.6, 0.54, 0.48),
 			"size": Vector2(size * 1.05, tall), "style": 4, "flat_ground": false, "seed": _next_seed(),
 			"power": 0.0, "turn": 0.0, "thickness": 0.1, "lift": -BEHIND})
 
