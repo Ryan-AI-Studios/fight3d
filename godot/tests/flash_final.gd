@@ -51,6 +51,8 @@ func _run(args: PackedStringArray) -> void:
 
 
 func _case(label: String, winner: int, skip: int) -> void:
+	# The winner is Itsuki, who has the Stroke; the staff fighter is the one beaten.
+	_front.fighters.chosen.assign(["itsuki", "shihou"] if winner == 0 else ["shihou", "itsuki"])
 	_front.start("two")
 	_game = _front.running
 	_game.set_physics_process(false)

@@ -90,7 +90,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 		at[1 - who] = -side * (BEHIND + 2.0)
 	pose[who] = _striking(t, heights[who], mouth, along)
 	pose[1 - who] = BodyPose.of("stagger", 8.0, rules, heights[1 - who])
-	pose[1 - who].merge({"lean": 0.25, "hip": heights[1 - who] * 0.42}, true)
+	pose[1 - who].merge({"lean": 0.25, "hip": heights[1 - who] * 0.42, "slack": true}, true)
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "who": who, "glow": 0.0,
 			"final": true, "sheathed": smoothstep(float(SHEATHE), float(CLICK), t)}
 
