@@ -90,7 +90,7 @@ func _flashes(t: RefCounted) -> void:
 	var flashed: PackedInt32Array = []
 	for tick: int in 300:
 		effects.play(_event("counter" if tick % 2 == 0 else "ultimate_start"))
-		var fresh: bool = effects.screen.get("_flash_age") == 0.0
+		var fresh: bool = effects.screen.get("_new_flash")
 		effects.advance(1.0 / 60.0)
 		if fresh:
 			flashed.append(tick)

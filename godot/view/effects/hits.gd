@@ -6,6 +6,9 @@ const Look := preload("res://view/effects/look.gd")
 const Spec := preload("res://view/effects/spec.gd")
 const Layers := preload("res://view/effects/layers.gd")
 
+## Meters the standing dust is set back, so that a body in it stays in front.
+const BEHIND: float = 0.5
+
 var layers: Layers
 var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
@@ -112,13 +115,15 @@ func block(s: Spec) -> void:
 ## Counter Hit: a second, crossing cut arrives just after the first impact.
 func counter(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 2.3, 0.34, s.color, 0.0, lean)
-	_cut(s, s.color, 3.4, 0.24, lean + 0.75, 0.34, 0.05)
-	_cut(s, s.color, 3.4, 0.24, lean - 0.75, 0.34, 0.1)
-	_flash(s, 1.3, 0.2, s.color, 0.1, lean + 0.7)
-	_sparks(s, s.color, 0.5, 1.7, lean, 1.0, 1.0)
-	_flecks(s, s.color, 1.4, 1.0)
-	_ring(s, s.color, 3.0, 0.36, 0.1, 0.06, s.style)
+	# A countered tap is still a tap: the whole burst grows with the blow.
+	var scale: float = lerpf(0.55, 1.1, s.strength)
+	_flash(s, 2.3 * scale, 0.34, s.color, 0.0, lean)
+	_cut(s, s.color, 3.4 * scale, 0.24 * scale, lean + 0.75, 0.34, 0.05)
+	_cut(s, s.color, 3.4 * scale, 0.24 * scale, lean - 0.75, 0.34, 0.1)
+	_flash(s, 1.3 * scale, 0.2, s.color, 0.1, lean + 0.7)
+	_sparks(s, s.color, 0.5, 1.7 * scale, lean, 1.0, scale)
+	_flecks(s, s.color, 1.4 * scale, scale)
+	_ring(s, s.color, 3.0 * scale, 0.36, 0.1, 0.06, s.style)
 	layers.flare(s.at, s.color, 2.6, 0.24)
 
 
@@ -158,7 +163,8 @@ func muzzle(s: Spec) -> void:
 ## The hit that sends someone up: everything drives skyward off a floor ring.
 func launch(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 2.0, 0.3, s.color, 0.0, lean)
+	if s.flash:
+		_flash(s, 2.0, 0.3, s.color, 0.0, lean)
 	for i: int in 4:
 		var side: float = (i - 1.5) * 0.24
 		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + right * side,
@@ -177,9 +183,10 @@ func _dust(at: Vector3, size: float, life: float) -> void:
 			"style": 3, "flat_ground": true, "seed": _next_seed(), "power": 0.0, "thickness": 0.1})
 	# A standing bank reads from the side-on camera, where the floor ring is thin.
 	var tall: float = size * 0.34
-	layers.spawn("ring", at + Vector3(0.0, tall * 0.5, 0.0), life, 0.0, {"color": Color(0.6, 0.54, 0.48),
+	# Set back along the line of sight, which also sinks it: the camera looks down.
+	layers.spawn("ring", at + Vector3(0.0, tall * 0.5 + BEHIND * 0.25, 0.0), life, 0.0, {"color": Color(0.6, 0.54, 0.48),
 			"size": Vector2(size * 1.05, tall), "style": 4, "flat_ground": false, "seed": _next_seed(),
-			"power": 0.0, "turn": 0.0, "thickness": 0.1})
+			"power": 0.0, "turn": 0.0, "thickness": 0.1, "lift": -BEHIND})
 
 
 func knockdown(s: Spec) -> void:

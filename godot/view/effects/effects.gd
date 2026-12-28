@@ -82,6 +82,21 @@ func attach_blade(who: int, inner: Node3D, outer: Node3D) -> void:
 	_blades[who] = [inner, outer]
 
 
+## See Trail.seed_past. Call right after the swing is played.
+func seed_swing(who: int, past: Array) -> void:
+	for trail: Trail in _trails:
+		# The one just started: it has not been advanced yet.
+		if trail.active and trail.who == who and trail.fresh():
+			trail.seed_past(past)
+
+
+## The swing was cut short: its trail takes no more places.
+func end_swing(who: int) -> void:
+	for trail: Trail in _trails:
+		if trail.active and trail.who == who:
+			trail.finish()
+
+
 ## True when the event did something. A repeated id is a replayed tick, so it
 ## stays quiet.
 func play(event: Dictionary) -> bool:
@@ -103,8 +118,9 @@ func play(event: Dictionary) -> bool:
 			hits.block(s)
 		"counter":
 			hits.counter(s)
-			_heavy(s, 1.0 if s.strength >= 0.6 else 0.0, 0.055)
-			screen.flash(Color(0.01, 0.01, 0.03), 0.55)
+			_heavy(s, 1.0 if s.strength >= 0.6 else 0.0, 0.055 if s.strength >= 0.6 else 0.02)
+			if s.strength >= 0.6:
+				screen.flash(Color(0.01, 0.01, 0.03), 0.55)
 		"deflect":
 			hits.deflect(s)
 			screen.shake(0.025)
@@ -225,7 +241,8 @@ func _process(delta: float) -> void:
 		advance(delta)
 
 
-func advance(delta: float) -> void:
+## held keeps the trails still, as in a hit's freeze; everything else goes on.
+func advance(delta: float, held: bool = false) -> void:
 	_clock += delta
 	var camera: Camera3D = _camera()
 	layers.advance(delta)
@@ -234,7 +251,10 @@ func advance(delta: float) -> void:
 	energy.advance(delta)
 	beams.advance(delta)
 	for trail: Trail in _trails:
-		trail.advance(delta)
+		if held:
+			trail.hold()
+		else:
+			trail.advance(delta)
 	screen.advance(delta, camera)
 
 

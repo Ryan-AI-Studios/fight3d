@@ -20,7 +20,8 @@ void vertex() {
 	float scale = clamp(reference_distance / max(clip.w, 0.001), nearest, farthest);
 	float wobble = sin(VERTEX.y * 31.0 + VERTEX.x * 17.0) * sin(VERTEX.z * 23.0 - VERTEX.y * 11.0);
 	// Heavier underneath, as a brush would draw it.
-	float weight = 1.0 + variation * (wobble * 0.7 - out_dir.y * 0.6);
+	// Never below nothing, or the hull would turn inside out.
+	float weight = max(0.0, 1.0 + variation * (wobble * 0.7 - out_dir.y * 0.6));
 	float pixels = width * scale * weight * COLOR.a * VIEWPORT_SIZE.y / 1080.0;
 	clip.xy += out_dir * pixels * 2.0 / VIEWPORT_SIZE * clip.w;
 	POSITION = clip;

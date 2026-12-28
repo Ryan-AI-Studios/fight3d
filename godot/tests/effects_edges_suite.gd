@@ -111,8 +111,12 @@ func _behind(t: RefCounted) -> void:
 func _fire_last(t: RefCounted) -> void:
 	var effects := Effects.new()
 	effects.play({"kind": "beam", "position": Vector3.UP})
-	effects.beams.on_fire = func(_spec: RefCounted) -> void: effects.beams.clear()
+	var fired: Array[bool] = [false]
+	effects.beams.on_fire = func(_spec: RefCounted) -> void:
+		fired[0] = true
+		effects.beams.clear()
 	effects.advance(0.56)
+	t.ok(fired[0], "the beam fired, so there was something to clear")
 	var beam: RefCounted = (effects.beams.get("_beams") as Array)[0]
 	for part: String in ["body", "ground", "muzzle", "head"]:
 		t.ok(not (beam.get(part) as Node3D).visible, "a beam cleared as it fires stays cleared: " + part)

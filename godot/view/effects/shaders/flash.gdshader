@@ -17,9 +17,14 @@ uniform float power = 1.0;
 uniform float white = 1.0;
 uniform int shape = 0;
 
+// The longest spikes reach past `size`; the square is that much bigger, so
+// none is cut straight at its edge. The shape itself stays as big.
+float margin() {
+	return shape == 0 ? 1.12 : 1.66;
+}
+
 void vertex() {
-	MODELVIEW_MATRIX = billboard(VIEW_MATRIX, INV_VIEW_MATRIX, MODEL_MATRIX, size, turn, lift);
-	VERTEX.xy *= 1.0;
+	MODELVIEW_MATRIX = billboard(VIEW_MATRIX, INV_VIEW_MATRIX, MODEL_MATRIX, size * margin(), turn, lift);
 }
 
 // Uneven spikes round the circle; a few are far longer than the rest.
@@ -34,7 +39,7 @@ float spikes(float angle, float count, float salt) {
 }
 
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
+	vec2 p = (UV * 2.0 - 1.0) * margin();
 	float r = length(p);
 	float angle = atan(p.y, p.x);
 	float open = 1.0 - pow(1.0 - clamp(age * 3.2, 0.0, 1.0), 3.0);
@@ -72,7 +77,8 @@ void fragment() {
 	float opened = mix(1.0, inner, step(0.12, age));
 	body *= opened;
 	float core_r = min(radius * 0.62, 0.27 + (radius - 0.27) * 0.22) * mix(1.0, 0.0, smoothstep(0.05, 0.55, age));
-	float core = 1.0 - smoothstep(-soft, soft, r - core_r);
+	// Gone with its radius, or half of it would stay as a dot in the middle.
+	float core = (1.0 - smoothstep(-soft, soft, r - core_r)) * smoothstep(0.0, soft, core_r);
 	vec4 out_color = vec4(0.0);
 	float heat = power * mix(1.0, 0.45, smoothstep(0.0, 0.5, age));
 	if (shape == 0) {
