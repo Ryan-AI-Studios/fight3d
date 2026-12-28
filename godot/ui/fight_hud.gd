@@ -9,6 +9,7 @@ const EDGE: float = 60.0
 const LINGER: int = 90
 
 var _fills: Array[ColorRect] = []
+var _titles: Array[Label] = []
 var _combos: Array[Label] = []
 var _lingers: Array[int] = [0, 0]
 var _clock: Label
@@ -29,6 +30,7 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 		_fills.append(_bar(holder, Vector2(left, 40.0), Vector2(WIDTH, 34.0), colors[i]))
 		var title: Label = _text(holder, Vector2(left, 76.0), 28)
 		title.text = "%s  (player %d)" % [names[i], i + 1]
+		_titles.append(title)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 \
 				else HORIZONTAL_ALIGNMENT_RIGHT
 		var combo: Label = _text(holder, Vector2(left, 140.0), 48)
@@ -73,6 +75,21 @@ func _across(top: float, size: int) -> Label:
 	label.add_theme_constant_override("outline_size", 8)
 	add_child(label)
 	return label
+
+
+func set_title(player: int, text: String) -> void:
+	_titles[player].text = text
+
+
+func show_clock(shown: bool) -> void:
+	_clock.visible = shown
+
+
+## Takes the combo counts away, for a new start.
+func clear() -> void:
+	_lingers = [0, 0]
+	for combo: Label in _combos:
+		combo.text = ""
 
 
 func set_lines(help: String, notice: String, advantage: String) -> void:
