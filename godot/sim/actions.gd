@@ -38,6 +38,13 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 			fighter.aimed[i] = History.recent_direction(fighter, rules, tick)
 	if int(read.buttons) & InputWord.THROW != 0:
 		fighter.throw_press = int(rules.movement.button_buffer_ticks) + 1
+	if int(fighter.offered) != 0 and History.final_input(fighter, rules, tick,
+			int(buffers[Attacks.ENERGY_BUTTON]) > 0):
+		fighter.asked = 1
+		buffers[Attacks.ENERGY_BUTTON] = 0
+	# Noted after it is asked about: Down has to come before the rest.
+	if int(fighter.held) & Intent.DOWN != 0:
+		fighter.down_at = tick
 	if History.deflect_input(fighter, rules, tick):
 		fighter.deflect_wait = int(rules.movement.button_buffer_ticks) + 1
 	if int(read.buttons) & InputWord.JUMP != 0:
@@ -136,6 +143,20 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	var tick: int = fighter.action_tick
 	var held: int = fighter.held
 	var pressed: int = int(read.pressed) & Intent.DIRECTIONS
+	if int(fighter.offered) != 0:
+		# Able to move since the killing blow: the time of the offer runs from here.
+		fighter.offered = 2
+		# A request made comes before whatever else is being pressed. One made out of
+		# reach comes to nothing.
+		if int(fighter.asked) != 0:
+			if _within(fighter, opponent, rules.combat.final_reach):
+				return _keep(fighter, IDLE)
+			fighter.asked = 0
+	# Offered the Final Stroke and close enough, Down on its own moves nobody: it
+	# begins the input, and a sidestep would carry the winner out of reach.
+	if int(fighter.offered) != 0 and _within(fighter, opponent, rules.combat.final_reach):
+		held &= ~Intent.DOWN
+		pressed &= ~Intent.DOWN
 	# A dash is a commitment: for its first ticks nothing else comes out of it.
 	# A button pressed meanwhile comes out as soon as that is over.
 	if _committed(fighter, movement) and tick + 1 < int(movement.dash_commit_ticks):
@@ -197,6 +218,12 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		return _keep(fighter, IDLE)
 	fighter.move = held
 	return _keep(fighter, RUN)
+
+
+static func _within(fighter: Dictionary, opponent: Dictionary, reach: int) -> bool:
+	var dx: int = int(opponent.x) - int(fighter.x)
+	var dz: int = int(opponent.z) - int(fighter.z)
+	return Fx.isqrt(dx * dx + dz * dz) <= reach
 
 
 static func _committed(fighter: Dictionary, movement: Dictionary) -> bool:

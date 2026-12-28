@@ -7,18 +7,21 @@ const Events := preload("res://sim/events.gd")
 const Energy := preload("res://sim/energy.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Throws := preload("res://sim/throws.gd")
+const FinalStroke := preload("res://sim/final_stroke.gd")
 
 const OPENING: String = "opening"
 const FIGHT: String = "fight"
 const CLOSING: String = "closing"
 const OVER: String = "over"
+## The match is taken and the winner is offered the Final Stroke.
+const FINISH: String = "finish"
 ## Who took a round, when not one player or the other.
 const NOBODY: int = -1
 const BOTH: int = 2
 
 
 static func is_fighting(state: Dictionary) -> bool:
-	return state.phase == FIGHT
+	return state.phase == FIGHT or state.phase == FINISH
 
 
 ## Call at the end of every tick, frozen ones too. inputs are the raw words, and
@@ -47,10 +50,27 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 				return
 			# The held scene plays out before anything is decided.
 			if int(state.scene_left) > 0:
+				# The winning blow traded with an Ultimate: its scene has the
+				# moment, and no stroke is offered after it.
+				for fighter: Dictionary in state.fighters:
+					fighter.felled = 0
 				return
 			var winner: int = _decided(state)
-			if winner != NOBODY:
+			if winner == NOBODY:
+				return
+			if FinalStroke.due(state, rules, winner):
+				state.phase = FINISH
+				state.winner = winner
+				FinalStroke.begin(state, rules, winner, tick, events)
+			else:
 				_close(state, combat, winner, tick, events)
+			for fighter: Dictionary in state.fighters:
+				fighter.felled = 0
+		FINISH:
+			if FinalStroke.step(state, rules, tick, events):
+				var taken: int = state.final_by
+				FinalStroke.end(state)
+				_close(state, combat, taken, tick, events)
 		CLOSING:
 			state.phase_ticks = int(state.phase_ticks) - 1
 			if int(state.phase_ticks) <= 0:
@@ -123,6 +143,8 @@ static func _reset(state: Dictionary, rules: Dictionary, fresh: Callable, carry:
 	state.projectiles = []
 	state.scene_left = 0
 	state.scene_by = [0, 0]
+	state.final_by = -1
+	state.final_left = 0
 	state.winner = NOBODY
 	state.phase = OPENING
 	state.phase_ticks = rules.combat.round_open_ticks

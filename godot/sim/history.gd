@@ -36,6 +36,17 @@ static func down_toward(fighter: Dictionary, rules: Dictionary, tick: int) -> bo
 	return down >= 0
 
 
+## Down, then toward and Energy: the Final Stroke's input. Toward only has to be
+## held, so a winner walking in need not let go of it, and the time since Down is
+## counted from when it was last held. The press of Energy is remembered in the
+## buffers, so it is told whether that is still so.
+static func final_input(fighter: Dictionary, rules: Dictionary, tick: int,
+		energy: bool) -> bool:
+	if not energy or int(fighter.held) & Intent.TOWARD == 0:
+		return false
+	return tick - int(fighter.down_at) <= int(rules.combat.final_down_ticks)
+
+
 ## True on the tick the Deflect input is completed.
 static func deflect_input(fighter: Dictionary, rules: Dictionary, tick: int) -> bool:
 	var toward_now: bool = _last(fighter, Intent.TOWARD, tick, 0) >= 0

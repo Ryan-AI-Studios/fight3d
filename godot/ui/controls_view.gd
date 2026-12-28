@@ -16,6 +16,7 @@ const FIXED: Dictionary = {"join": "Join devices", "test": "Test mode", "done": 
 
 var model: Model
 var buttons: Dictionary = {} # id -> Button
+var titles: Dictionary = {} # id -> text, where a mode says a button otherwise
 var bindings: Dictionary = {} # action -> Label
 var title: Label
 var message: Label
@@ -191,7 +192,7 @@ func _paint(id: String, focused: bool, preset: String) -> void:
 		"reset":
 			button.text = "Reset to " + preset.trim_suffix(" (changed)")
 		_:
-			button.text = FIXED.get(id, button.text)
+			button.text = titles.get(id, FIXED.get(id, button.text))
 	var style := Styles.box(Styles.CHOSEN if chosen else Styles.PLAIN, focused)
 	for state: String in ["normal", "hover", "pressed"]:
 		button.add_theme_stylebox_override(state, style)

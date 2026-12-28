@@ -28,6 +28,7 @@ const PUSH_ADVANTAGE: int = 4
 
 
 ## Returns {"moves": {name: move}, "by_input": {input: name}, "easy_combo": [...],
+## "final_ticks": how long the fighter's Final Stroke is held, 0 for none,
 ## "error": ""}. combat is the loaded combat.json. A file may also list not_yet:
 ## inputs whose move is not in the game, so that they do nothing rather than give
 ## the plain attack. It is returned only if the file has it.
@@ -42,7 +43,12 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 	if parsed.error != "":
 		return _refuse(parsed.error)
 	var data: Variant = parsed.value
-	if typeof(data) != TYPE_DICTIONARY or data.size() != (3 if data.has("not_yet") else 2) \
+	var scene: Variant = data.get("final_scene_ticks", 0) if data is Dictionary else 0
+	if data is Dictionary and data.has("final_scene_ticks") \
+			and (typeof(scene) != TYPE_INT or int(scene) < 1):
+		return _refuse(label + ": final_scene_ticks must be at least 1")
+	if typeof(data) != TYPE_DICTIONARY \
+			or data.size() != 2 + int(data.has("final_scene_ticks")) + int(data.has("not_yet")) \
 			or typeof(data.get("moves")) != TYPE_ARRAY or typeof(data.get("easy_combo")) != TYPE_ARRAY:
 		return _refuse(label + ": expected exactly the lists moves and easy_combo")
 	var moves: Dictionary = {}
@@ -68,7 +74,7 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 	if error != "":
 		return _refuse(error)
 	var result: Dictionary = {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo,
-			"error": ""}
+			"final_ticks": int(scene), "error": ""}
 	if data.has("not_yet"):
 		if typeof(data.not_yet) != TYPE_ARRAY or not _unused(data.not_yet, inputs):
 			return _refuse(label + ": not_yet must list, once each, inputs that no move uses")
@@ -203,4 +209,4 @@ static func _check_follows(moves: Dictionary, label: String, combat: Dictionary)
 
 
 static func _refuse(error: String) -> Dictionary:
-	return {"moves": {}, "by_input": {}, "easy_combo": [], "error": error}
+	return {"moves": {}, "by_input": {}, "easy_combo": [], "final_ticks": 0, "error": error}
