@@ -21,7 +21,7 @@ var menu: PauseMenu
 ## Whether leaving would lose a match, so that it is asked for twice.
 var asks_before_leaving: bool = true
 var _asking: bool = false
-var prompt := FinalPrompt.new()
+var prompt: FinalPrompt
 var _slow_left: int = 0
 var _slow_skipped: bool = false
 
@@ -31,6 +31,7 @@ func _ready() -> void:
 	if session == null:
 		return
 	hub_node.hub.offers_first_screen = true
+	prompt = FinalPrompt.new()
 	add_child(prompt)
 	view.final.human = [true, not solo]
 
@@ -47,7 +48,11 @@ func _physics_process(delta: float) -> void:
 			return
 	var was: String = "" if session == null else session.state.phase
 	super(delta)
-	if session != null and session.state.phase == Rounds.FINISH and was != Rounds.FINISH:
+	# The slow half second is the offer's: neither its scene nor what follows.
+	if session == null or session.state.phase != Rounds.FINISH or int(session.state.scene_left) > 0:
+		_slow_left = 0
+		_slow_skipped = false
+	elif was != Rounds.FINISH:
 		_slow_left = SLOWED
 
 
@@ -196,7 +201,7 @@ func restart(fresh: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
-	if view != null:
+	if prompt != null:
 		prompt.show_for(session.state, session.rules, hub_node.hub, view.final.human)
 		# The input takes the help line's place.
 		hud.set_lines("" if prompt.visible else help_line(), notice_line(), advantage_line())

@@ -9,6 +9,8 @@ const FAR: float = 0.3
 const EDGE: float = 0.2
 
 var _paint := ShaderMaterial.new()
+## The reach the mesh was made for: the mesh's own size is rounded.
+var _reach: float = -1.0
 
 
 func _init() -> void:
@@ -20,7 +22,8 @@ func _init() -> void:
 
 ## fade is 0 to 1 over the whole ring.
 func lay(at: Vector3, reach: float, near: bool, fade: float) -> void:
-	if mesh == null or (mesh as PlaneMesh).size.x != (reach + EDGE) * 2.0:
+	if _reach != reach:
+		_reach = reach
 		var plane := PlaneMesh.new()
 		plane.size = Vector2.ONE * (reach + EDGE) * 2.0
 		mesh = plane

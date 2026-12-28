@@ -15,6 +15,7 @@ var _front: Front
 var _game: MatchMode
 var _words: Array[int] = [0, 0]
 var _mode: String = ""
+var _failed: bool = false
 var _meters: Array = []
 var _times: PackedFloat32Array = []
 var _gpu: PackedFloat32Array = []
@@ -47,7 +48,7 @@ func _run(args: PackedStringArray) -> void:
 	for case: Array in [["stroke, player 1", 0, -1], ["stroke, player 2", 1, -1],
 			["skipped at 1.5 s", 0, 90], ["skipped on his back", 0, 250], ["let pass", 0, -2]]:
 		await _case(str(case[0]), int(case[1]), int(case[2]))
-	quit(0)
+	quit(1 if _failed else 0)
 
 
 func _case(label: String, winner: int, skip: int) -> void:
@@ -97,14 +98,19 @@ func _case(label: String, winner: int, skip: int) -> void:
 			for i: int in int(step[1]):
 				await _tick(true)
 		_words[winner] = 0
-	var struck: bool = false
+	var length: int = 0
+	var before: int = 0
+	var skipped: bool = false
 	for i: int in 420:
 		var left: int = _game.session.state.scene_left
-		struck = struck or left > 0
-		_words[winner] = InputWord.JUMP if skip > 0 and left > 0 and 300 - left >= skip else 0
+		length = maxi(length, left)
+		skipped = skipped or before > 1 and left == 0
+		before = left
+		_words[winner] = InputWord.JUMP if skip > 0 and left > 0 and length - left >= skip else 0
 		await _tick(true)
 	_words[winner] = 0
-	if struck == (skip == -2):
+	if (length > 0) == (skip == -2) or skipped != (skip > 0):
+		_failed = true
 		printerr(label + ": the case did not happen")
 	_report(label, _built() - built)
 	_front.back()

@@ -38,6 +38,8 @@ var _material := ShaderMaterial.new()
 var _backdrop := MeshInstance3D.new()
 var _values: Dictionary = {}
 var _offered_at: int = -1
+## How far the dimming had come when the offer was last drawn.
+var _dimmed: float = 0.0
 var _was_playing: bool = false
 var _closing_from: int = -1
 var _dusted: bool = false
@@ -76,21 +78,18 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 	var tick: int = state.tick
 	var playing: bool = Scene.playing(state)
 	if after.became == "":
-		_offered_at = -1
-		_closing_from = -1
-		_was_playing = false
-		_dusted = false
-		_backed = false
+		_forget()
 	_values = {"dim": 0.0, "cut": 0.0, "open": 0.0, "spread": 0.0, "cover": 0.0, "frozen": 0.0}
 	_backdrop.visible = false
 	ring.visible = false
 	if after.became == After.OFFERED:
 		_offered_at = tick if _offered_at < 0 else _offered_at
-		_offer(view, state, clampf((tick - _offered_at + blend) / DIM_IN, 0.0, 1.0), 1.0)
+		_dimmed = clampf((tick - _offered_at + blend) / DIM_IN, 0.0, 1.0)
+		_offer(view, state, _dimmed, 1.0)
 	elif after.became == After.FELL:
 		var since: float = tick - after.ended + blend
 		if since < DIM_OUT:
-			_offer(view, state, 1.0, 1.0 - since / DIM_OUT)
+			_offer(view, state, _dimmed, clampf(1.0 - since / DIM_OUT, 0.0, 1.0))
 		if since >= Daze.LANDS and not _dusted:
 			_dust(state)
 	if playing:
@@ -130,7 +129,7 @@ func _dimming(dimmed: float, fade: float) -> float:
 func _offer(view: Node3D, state: Dictionary, dimmed: float, fade: float) -> void:
 	_values.dim = _dimming(dimmed, fade)
 	var camera: Camera3D = view.camera()
-	var size: Vector2 = get_viewport().get_visible_rect().size
+	var size: Vector2 = get_viewport().get_visible_rect().size.max(Vector2.ONE)
 	for i: int in 2:
 		var chest: Vector3 = view.body(i).position + Vector3.UP * 0.9
 		_material.set_shader_parameter(["one", "two"][i], camera.unproject_position(chest) / size)
@@ -201,18 +200,28 @@ func warm_up(at: Vector3) -> void:
 			_material.set_shader_parameter(name, step[name])
 		await get_tree().process_frame
 		if not is_inside_tree():
-			return
+			break
 	_warming = false
-	_picture.visible = false
-	_backdrop.visible = false
-	ring.visible = false
+	_hide()
 
 
 func clear() -> void:
 	after.clear()
+	_forget()
+	_warming = false
+	_hide()
+
+
+func _forget() -> void:
 	_offered_at = -1
+	_dimmed = 0.0
 	_closing_from = -1
 	_was_playing = false
+	_dusted = false
+	_backed = false
+
+
+func _hide() -> void:
 	_picture.visible = false
 	_backdrop.visible = false
 	ring.visible = false
