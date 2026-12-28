@@ -115,13 +115,16 @@ func _blade(t: Check) -> void:
 		var short: float = INF
 		var long: float = -INF
 		var turn: float = 0.0
-		for quarter: int in int(move.total) * 4 - 3:
+		var measured: int = 0
+		for quarter: int in int(move.total) * 4 + 1:
 			var now: Vector3 = AttackPose.at(move, quarter * 0.25, 1.75).blade
-			var next: Vector3 = AttackPose.at(move, quarter * 0.25 + 1.0, 1.75).blade
+			var next: Vector3 = AttackPose.at(move,
+					minf(quarter * 0.25 + 1.0, float(move.total)), 1.75).blade
+			measured += 1
 			short = minf(short, now.length())
 			long = maxf(long, now.length())
 			turn = maxf(turn, rad_to_deg(now.angle_to(next)))
-		t.ok(short > 0.95 and long < 1.05 and turn < TURN,
+		t.ok(measured > 0 and short > 0.95 and long < 1.05 and turn < TURN,
 				"%s: blade %.2f to %.2f long, %.0f degrees a tick" % [move.name, short, long, turn])
 	var lowest: float = INF
 	# The wind-up only: the swing leaves it four ticks before the move's start.

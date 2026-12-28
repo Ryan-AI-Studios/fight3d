@@ -36,6 +36,8 @@ func _ready() -> void:
 	if hub == null:
 		setup(Hub.new())
 	Input.set_ignore_joypad_on_unfocused_application(true)
+	# The model may only just have been made, and the screen may start hidden.
+	_listen()
 	_update_style()
 
 

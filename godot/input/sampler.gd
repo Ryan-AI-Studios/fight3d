@@ -42,6 +42,11 @@ func drop(device: int) -> void:
 	_devices.erase(device)
 
 
+# A device's buttons and keys as they stand, without reading the tick.
+func peek(device: int) -> Dictionary:
+	return (_devices[device] as DeviceState).peek() if _devices.has(device) else {}
+
+
 # Call exactly once per tick. Returns device -> {input id: press tick}.
 func read_tick() -> Dictionary:
 	var frame: Dictionary = {}

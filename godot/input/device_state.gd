@@ -51,6 +51,13 @@ func _set_down(id: String, pressed: bool, tick: int) -> void:
 		_latched[id] = tick
 
 
+# What is down or pressed and not yet read, leaving it unread. Sticks are left out.
+func peek() -> Dictionary:
+	var active: Dictionary = _latched.duplicate()
+	active.merge(_down, true)
+	return active
+
+
 # Reads one tick: every input active during it, mapped to the tick its press began.
 func read(tick: int) -> Dictionary:
 	var active: Dictionary = _latched.duplicate()
