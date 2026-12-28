@@ -26,7 +26,7 @@ const SMALL_FAR: float = 40.0
 ## How brightly the jade in the grown staff's cracks shows.
 const JADE: float = 0.12
 ## Frames of hair and cloth run at a cut.
-const SETTLE: int = 45
+const SETTLE: int = 12
 
 var _sky := MeshInstance3D.new()
 var _moon: MeshInstance3D
@@ -145,7 +145,7 @@ func _hang(camera: Camera3D, amount: float, white: float) -> void:
 
 
 func _scene(view: Node3D, state: Dictionary, rules: Dictionary, t: float, white: float) -> void:
-	_cut(view, t)
+	_cut(view, t, Scene.Line.striker(state))
 	var spots: Dictionary = Scene.places(state, rules)
 	var heights: Array[float] = []
 	for i: int in 2:
@@ -176,8 +176,9 @@ func _cloud(still: int, spots: Dictionary) -> void:
 
 
 # At each cut to another place a body is somewhere else: hair and cloth start
-# again there, and are run on until they hang.
-func _cut(view: Node3D, t: float) -> void:
+# again there, and are run on until they hang. Only for the one in the new
+# picture, to keep the frame short: the beaten one by night, then the winner.
+func _cut(view: Node3D, t: float, winner: int) -> void:
 	var shot: int = 0
 	if t >= float(Scene.GROUND):
 		shot = 3
@@ -188,12 +189,11 @@ func _cut(view: Node3D, t: float) -> void:
 	if shot == _shot:
 		return
 	_shot = shot
-	for i: int in 2:
-		var model: Node3D = view.model(i)
-		if model != null:
-			model.get("cloth").call("reset")
-			for step: int in SETTLE:
-				model.call("settle", 1.0 / 60.0)
+	var model: Node3D = view.model(winner if shot == 3 else 1 - winner)
+	if model != null:
+		model.get("cloth").call("reset")
+		for step: int in SETTLE:
+			model.call("settle", 1.0 / 60.0)
 
 
 func clear() -> void:
