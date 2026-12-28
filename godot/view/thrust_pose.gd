@@ -19,21 +19,22 @@ static func is_thrust(move: Dictionary) -> bool:
 ## standing one by the hip.
 static func wind_up(pose: Dictionary, move: Dictionary, height: float, at: Vector3) -> Dictionary:
 	pose.hand = Vector3(-0.1, height * 0.73, 0.26) if move.direction == "run" \
-			else Vector3(-0.14, float(pose.hip) + 0.12, 0.24)
+			else Vector3(-0.08, float(pose.hip) + 0.12, 0.14)
 	pose.blade = _toward(pose.hand, at)
-	pose.yaw = -0.6
+	pose.yaw = -0.25
 	return pose
 
 
 ## creep runs from 0 to 1 as the point goes on through; out is how far in front
 ## of the body the hands are on the first live tick.
-static func landed(pose: Dictionary, height: float, at: Vector3, out: float,
+static func landed(pose: Dictionary, move: Dictionary, height: float, at: Vector3, out: float,
 		creep: float) -> Dictionary:
 	var hands := Vector3(out, clampf(at.y, float(pose.hip), height * 0.95), 0.04)
 	pose.blade = _toward(hands, at)
 	pose.hand = hands + Vector3(ON * creep, 0.0, 0.0)
 	pose.lean = float(pose.lean) + LEAN
-	pose.yaw = 0.1
+	# A standing thrust keeps both hands on, so its chest stays square.
+	pose.yaw = 0.2 if move.direction == "run" else -0.3
 	return pose
 
 

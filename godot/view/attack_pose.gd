@@ -146,7 +146,7 @@ static func _landed(move: Dictionary, height: float, chest: Vector3, creep: floa
 	var pose: Dictionary = _stance(move, height)
 	var at: Vector3 = contact(move, height, chest)
 	if Thrust.is_thrust(move):
-		return Thrust.landed(pose, height, at, HANDS_OUT, creep)
+		return Thrust.landed(pose, move, height, at, HANDS_OUT, creep)
 	# A cut coming down has its hands above the spot, so the blade slopes onto
 	# it and does not read as a thrust.
 	var over: float = 0.2 if move.height == "low" else 0.0
