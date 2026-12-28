@@ -27,8 +27,25 @@ func run(t: Check) -> void:
 	await _struck(t, g)
 	await _skipped(t, g)
 	await _let_pass(t, g)
+	MatchView.models = true
+	await _sheathed(t, g)
 	g.end()
 	MatchView.models = models
+
+
+# With the finished models, where their art is present.
+func _sheathed(t: Check, g: Game) -> void:
+	g.begin()
+	g.frames()
+	var model: Node3D = g.game.view._models[0]
+	if model != null:
+		model.sheathe(1.0)
+		var home: Transform3D = model._scabbard()
+		var end := Vector3(0, 0, model.weapon.mesh.get_aabb().position.z)
+		var tip: float = (home.affine_inverse() * model.weapon.transform * end).z
+		var closed: float = model._sheath.mesh.get_aabb().position.z
+		t.ok(tip >= closed, "no blade out of the scabbard: %.3f in %.3f" % [tip, closed])
+	await g.leave()
 
 
 func _half_speed(t: Check, g: Game) -> void:
