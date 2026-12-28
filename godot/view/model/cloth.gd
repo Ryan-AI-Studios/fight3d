@@ -33,27 +33,9 @@ const END_FLOOR: float = 0.014
 const SLIDE: float = 0.006
 ## A trouser's third bone turns with the shin up to this far.
 const KNEE_FOLLOW: float = 1.396
-## Kind, bones, stiffness, radius, length past the last bone, what it stays out of,
-## and the share of the fighter's travel it is carried along with. Trousers cover
-## legs that have no model of their own, so they hardly trail.
-const KINDS: Array = [
-	["HakamaFront", 3, 0.2, 0.056, 0.2, "leg", 0.97], ["HakamaBack", 3, 0.16, 0.04, 0.2, "leg", 0.93],
-	["HakamaSide", 3, 0.16, 0.04, 0.2, "leg", 0.93], ["HakamaInner", 3, 0.2, 0.018, 0.2, "leg", 0.97],
-	["CoatBack", 4, 0.045, 0.035, 0.14, "coat", 0.75], ["CoatOuter", 4, 0.045, 0.035, 0.18, "coat", 0.75],
-	["CoatSide", 3, 0.045, 0.035, 0.28, "coat", 0.75], ["CoatDrape", 3, 0.045, 0.035, 0.09, "body", 0.75],
-	["Ponytail", 5, 0.02, 0.012, 0.13, "head", 0.7], ["FrontLock", 3, 0.12, 0.0, 0.04, "", 0.9],
-	["Cord", 2, 0.02, 0.012, 0.09, "hips", 0.8],
-	["SashFront", 3, 0.05, 0.01, 0.1, "skirt", 0.8], ["SashSide", 3, 0.05, 0.01, 0.1, "skirt", 0.8],
-	["SashBack", 3, 0.05, 0.01, 0.1, "skirt", 0.8], ["SashEnd", 4, 0.05, 0.02, 0.13, "skirt", 0.8],
-]
-## Name, the bones it runs between (or a bone and a way from it), how thick.
-const LIMBS: Dictionary = {
-	"thighL": ["LeftUpperLeg", "LeftLowerLeg", 0.07], "thighR": ["RightUpperLeg", "RightLowerLeg", 0.07],
-	"shinL": ["LeftLowerLeg", "LeftFoot", 0.05], "shinR": ["RightLowerLeg", "RightFoot", 0.05],
-	"footL": ["LeftFoot", "LeftToes", 0.05], "footR": ["RightFoot", "RightToes", 0.05],
-	"belly": ["Hips", "Chest", 0.11], "chest": ["Chest", "Neck", 0.12], "head": ["Neck", "Head", 0.1],
-	"tail": ["Tail1", "Tail4", 0.045],
-}
+const Kinds := preload("res://view/model/cloth_kinds.gd")
+const KINDS: Array = Kinds.KINDS
+const LIMBS: Dictionary = Kinds.LIMBS
 
 
 class Chain:
@@ -73,6 +55,9 @@ class Chain:
 	var knee: int = -1
 	var floor: float = FLOOR
 	var slide: float = 0.0
+	## For a lock of hair with limits of its own: how far each bone may turn.
+	var held: Array = []
+	var left: bool = false
 	## [limb name, per point how near it may come]
 	var limbs: Array = []
 
@@ -107,6 +92,7 @@ func _add(side: String, kind: Array) -> void:
 		chain.seg.append(_rest(chain.bones[k + 1]) - _rest(chain.bones[k]))
 	chain.seg.append(chain.seg.back().normalized() * float(kind[4]))
 	chain.stiffness = kind[2]
+	chain.left = side == "Left"
 	chain.carried = kind[6]
 	chain.hangs = String(kind[0]).begins_with("Coat") or kind[0] == "Ponytail"
 	chain.side = 1 if kind[0] == "HakamaFront" else (-1 if kind[0] == "HakamaBack" else 0)
@@ -149,6 +135,15 @@ func _add(side: String, kind: Array) -> void:
 
 func _rest(bone: int) -> Vector3:
 	return skeleton.get_bone_global_rest(bone).origin
+
+
+## The limits a head's art gives its locks, by chain name, as hair_limits.gd says.
+func limit(hair: Dictionary) -> void:
+	for name: String in hair:
+		for chain: Chain in chains:
+			if skeleton.get_bone_name(chain.bones[0]) == name + "1":
+				chain.held = hair[name].bones
+				chain.stiffness = hair[name].get("stiffness", chain.stiffness)
 
 
 ## Forgets all movement: the cloth starts again as modelled.
@@ -222,6 +217,7 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 	var scale: float = to_world.basis.get_scale().x
 	var folded: Basis = basis * _fold(chain) if chain.knee >= 0 else basis
 	chain.points[0] = to_world * skeleton.get_bone_global_pose(chain.bones[0]).origin
+	var frame: Basis = basis
 	for k: int in chain.seg.size():
 		var from: Vector3 = chain.points[k]
 		var now: Vector3 = chain.points[k + 1]
@@ -252,6 +248,9 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 			var ahead: Vector3 = to_world.basis * skeleton.get_bone_global_pose(chain.parent).basis.z
 			next += Vector3(ahead.x, 0.0, ahead.z).normalized() * chain.slide * _up
 		next.y = maxf(next.y, floor_y + chain.floor)
+		if k < chain.held.size():
+			next = from + Turns.held(frame, chain.seg[k], next - from, chain.held[k], chain.left) * length
+			frame = Turns.swing((frame * chain.seg[k]).normalized(), (next - from).normalized()) * frame
 		chain.points[k + 1] = next
 
 
@@ -264,10 +263,10 @@ func _keep(chain: Chain, to_world: Transform3D, k: int, from: Vector3, next: Vec
 		var last: bool = k == chain.seg.size() - 1
 		var highest: float = knee.y - HEM_UNDER if last else knee.y + BILLOW
 		if next.y > highest:
-			return _at_height(from, next, length, highest)
+			return Turns.at_height(from, next, length, highest)
 		return next
 	if next.y < floor_y + HEM_CLEAR:
-		next = _at_height(from, next, length, floor_y + HEM_CLEAR)
+		next = Turns.at_height(from, next, length, floor_y + HEM_CLEAR)
 	if k > 0 and next.y < knee.y:
 		# Behind is against the way the hips face.
 		var back: Vector3 = -(to_world.basis * skeleton.get_bone_global_pose(
@@ -278,20 +277,14 @@ func _keep(chain: Chain, to_world: Transform3D, k: int, from: Vector3, next: Vec
 	return next
 
 
-# next moved to a height, as far as a cloth of this length from from can reach.
-static func _at_height(from: Vector3, next: Vector3, length: float, height: float) -> Vector3:
-	var drop: float = clampf((height - from.y) / length, -1.0, 1.0)
-	var flat := Vector2(next.x - from.x, next.z - from.z)
-	flat = flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
-	flat *= sqrt(1.0 - drop * drop)
-	return from + Vector3(flat.x, drop, flat.y) * length
-
-
 func _turn(chain: Chain, to_world: Transform3D) -> void:
 	var basis: Basis = _basis(chain, to_world)
 	for k: int in chain.bones.size():
 		var from: Vector3 = (basis * chain.seg[k]).normalized()
 		var to: Vector3 = (chain.points[k + 1] - chain.points[k]).normalized()
+		# Held again here: between two steps the head may have turned on.
+		if k < chain.held.size():
+			to = Turns.held(basis, chain.seg[k], to, chain.held[k], chain.left)
 		var turned: Basis = basis
 		if from.is_normalized() and to.is_normalized():
 			turned = Turns.swing(from, to) * basis

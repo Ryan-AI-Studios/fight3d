@@ -8,7 +8,7 @@ const MASK := preload("res://view/model/outline_mask.gdshader")
 ## Light of the player's color at glancing angles: on clothes, and on the sword.
 const EDGE: Dictionary = {"Cloth": 0.1, "Weapon": 0.03}
 ## The same light on parts that take nothing else from the player.
-const RIM: Dictionary = {"Fur": 0.1, "Staff": 0.03}
+const RIM: Dictionary = {"Fur": 0.1, "HeadFur": 0.1, "Staff": 0.03}
 ## Gloss on woven cloth: under 1, so that dark cloth stays dark in the arena.
 const SHEEN: float = 0.45
 ## What dark woven cloth is multiplied by: slate, not brown, under the warm sun.
@@ -46,8 +46,9 @@ static func dress(materials: Dictionary, color: Color, number: int, tinted: bool
 			material.set_shader_parameter("team_edge", RIM[name])
 		var mask: ShaderMaterial = _pass(MASK, number, material)
 		mask.render_priority = 1
-		# Hair is made of cards, which a swollen copy would outline one by one.
-		if name != "Hair":
+		# Hair is made of cards, which a swollen copy would outline one by one, and
+		# the eyes' normals carry the height of the lid, not a way to swell.
+		if name != "Hair" and name != "Eyes":
 			var line: ShaderMaterial = _pass(OUTLINE, number, material)
 			line.render_priority = 2
 			line.set_shader_parameter("line", color)

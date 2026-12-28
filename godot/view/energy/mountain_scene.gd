@@ -118,6 +118,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	var turned: Array[float] = [yaw + PI, yaw + PI]
 	var pose: Array[Dictionary] = [{}, {}]
 	var face: Array[String] = ["pain", "pain"]
+	face[1 - who] = "shock" if t < float(HOP) else "pain"
 	var ride: Dictionary = path(t, spots)
 	var place: Vector3 = spots.from
 	if t >= float(EASED):

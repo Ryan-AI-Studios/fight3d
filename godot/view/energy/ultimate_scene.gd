@@ -88,6 +88,8 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	var turned: Array[float] = [yaw + PI, yaw + PI]
 	var pose: Array[Dictionary] = [{}, {}]
 	var face: Array[String] = ["pain", "pain"]
+	# The blow that opens the scene is the shock; after it, pain.
+	face[1 - who] = "shock" if t < float(SIDE) else "pain"
 	at[who] = spots[0].lerp(spots[2], dash)
 	# He arrives with his back to the one he passed.
 	turned[who] = yaw if t < float(ARRIVED) else atan2(-on.z, on.x)
