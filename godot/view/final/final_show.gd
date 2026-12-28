@@ -121,9 +121,14 @@ func shown(name: String) -> float:
 	return float(_values.get(name, 0.0))
 
 
+# How dark the offer makes all round the two, apart from the arena's own light.
+func _dimming(dimmed: float, fade: float) -> float:
+	return DIM * dimmed * fade
+
+
 # The dimming and the ring, both at fade of their strength.
 func _offer(view: Node3D, state: Dictionary, dimmed: float, fade: float) -> void:
-	_values.dim = DIM * dimmed * fade
+	_values.dim = _dimming(dimmed, fade)
 	var camera: Camera3D = view.camera()
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	for i: int in 2:

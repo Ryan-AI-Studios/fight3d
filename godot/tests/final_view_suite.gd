@@ -27,10 +27,25 @@ func run(t: Check) -> void:
 	await _struck(t, g)
 	await _skipped(t, g)
 	await _let_pass(t, g)
+	await _slack(t, g)
 	MatchView.models = true
 	await _sheathed(t, g)
 	g.end()
 	MatchView.models = models
+
+
+# The staff fighter's own stagger holds his free hand high.
+func _slack(t: Check, g: Game) -> void:
+	var chosen: Array = g.front.fighters.chosen.duplicate()
+	g.front.fighters.chosen.assign(["itsuki", "shihou"])
+	g.begin()
+	g.offer()
+	g.frames(60)
+	var hand: float = g.game.view.body(1)._off_hand.y
+	var height: float = float(g.game.session.rules.fighters[1].height) / 10000.0
+	t.ok(hand < height * 0.5, "dazed, his free hand hangs: %.2f of %.2f" % [hand, height])
+	await g.leave()
+	g.front.fighters.chosen.assign(chosen)
 
 
 # With the finished models, where their art is present.

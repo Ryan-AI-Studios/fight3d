@@ -61,17 +61,22 @@ float fibre(vec2 at, float seed) {
 	return wide * (0.45 + 1.1 * noise(vec2(at.x * 420.0, at.y * 130.0 + seed)));
 }
 
+// The offer's dimming: all but what lies round the two and between them.
+vec3 dimmed(vec3 color, vec2 uv, float aspect) {
+	vec2 wide = vec2(aspect, 1.0);
+	vec2 along = (two - one) * wide;
+	vec2 from = (uv - one) * wide;
+	float part = clamp(dot(from, along) / max(dot(along, along), 0.0001), 0.0, 1.0);
+	float far = length(from - along * part);
+	return color * (1.0 - dim * smoothstep(0.16, 0.5, far));
+}
+
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
 	vec3 color = frozen > 0.0 ? texture(still, uv).rgb : texture(screen, uv).rgb;
 	if (dim > 0.0) {
-		vec2 wide = vec2(aspect, 1.0);
-		vec2 along = (two - one) * wide;
-		vec2 from = (uv - one) * wide;
-		float part = clamp(dot(from, along) / max(dot(along, along), 0.0001), 0.0, 1.0);
-		float far = length(from - along * part);
-		color *= 1.0 - dim * smoothstep(0.16, 0.5, far);
+		color = dimmed(color, uv, aspect);
 	}
 	float wet = 0.0;
 	if (open > 0.0) {
