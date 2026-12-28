@@ -33,6 +33,8 @@ var screen: ScreenPass
 var hits: Hits
 var _trails: Array[Trail] = []
 var _next_trail: int = 0
+# The trail each fighter last started.
+var _newest: Dictionary = {}
 var _blades: Dictionary = {}
 var _seen: Dictionary = {}
 var _order: Array[String] = []
@@ -84,10 +86,10 @@ func attach_blade(who: int, inner: Node3D, outer: Node3D) -> void:
 
 ## See Trail.seed_past. Call right after the swing is played.
 func seed_swing(who: int, past: Array) -> void:
-	for trail: Trail in _trails:
-		# The one just started: it has not been advanced yet.
-		if trail.active and trail.who == who and trail.fresh():
-			trail.seed_past(past)
+	var trail: Trail = _newest.get(who)
+	# Only while it has not been advanced, and not reused for the other fighter.
+	if trail != null and trail.who == who and trail.fresh():
+		trail.seed_past(past)
 
 
 ## The swing was cut short: its trail takes no more places.
@@ -174,6 +176,7 @@ func _heavy(s: Spec, ripple: float, shake: float) -> void:
 func _swing(s: Spec) -> void:
 	var trail: Trail = _trails[_next_trail]
 	_next_trail = (_next_trail + 1) % TRAILS
+	_newest[s.who] = trail
 	trail.start(s.who, _blades.get(s.who, []), s.at, s.direction,
 			s.duration if s.duration > 0.0 else 0.12, s.style, s.color, hits.heat,
 			fposmod(_next_trail * 0.37, 1.0))

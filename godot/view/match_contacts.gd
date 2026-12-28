@@ -12,7 +12,7 @@ const STYLES: Dictionary = {"Itsuki": Look.Style.ANIME, "Shihou": Look.Style.DON
 ## Damage of the lightest move, which strength starts from.
 const LIGHTEST: float = 30.0
 ## Meters from the middle of the one hit to where the blow meets them.
-const SURFACE: float = 0.22
+const SURFACE: float = AttackPose.SURFACE
 
 
 ## How strong a blow looks, 0 to 1. Only damage the rules call heavy reaches
@@ -83,7 +83,8 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	forward = forward.normalized() if forward.length() > 0.001 else Vector3.RIGHT
 	var result: Dictionary = _base(event, state, rules)
 	result.move = event.move
-	result.strength = strength(event.strength, rules)
+	# By the move and not by what a combo leaves of it, as the hit's freeze is.
+	result.strength = strength(move.damage, rules)
 	result.direction = travel(move, forward)
 	result.target = stands
 	if event.kind == "swing":

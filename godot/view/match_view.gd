@@ -9,12 +9,16 @@ const DebugView := preload("res://view/debug_view.gd")
 const Gait := preload("res://view/gait.gd")
 const Art := preload("res://view/model/art.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
+
+## Off for the tests, which measure stand-ins: posing models as well takes far longer.
+static var models: bool = true
 
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
 
 ## How high a standing chest is, as a fraction of height.
-const CHEST: float = 0.7
+const CHEST: float = AttackPose.CHEST
 
 var debug: Node3D
 var arena: Arena
@@ -53,7 +57,7 @@ func build(rules: Dictionary) -> void:
 # hidden stand-in still makes every pose.
 func _dress(i: int, name: String, height: float) -> void:
 	_named.append(name)
-	var art: Dictionary = Art.manifest(name)
+	var art: Dictionary = Art.manifest(name) if models else {}
 	if art.is_empty():
 		return
 	for shape: Node in _bodies[i].find_children("*", "GeometryInstance3D", true, false):

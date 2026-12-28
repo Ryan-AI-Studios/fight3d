@@ -3,6 +3,7 @@
 extends SceneTree
 
 const Check := preload("res://tests/check.gd")
+const MatchView := preload("res://view/match_view.gd")
 const FOLDER: String = "res://tests/"
 
 
@@ -13,6 +14,7 @@ func _initialize() -> void:
 func _run() -> void:
 	# Suites may add nodes to the tree and wait for frames.
 	await process_frame
+	MatchView.models = false
 	var t := Check.new()
 	var names: PackedStringArray = DirAccess.get_files_at(FOLDER)
 	names.sort()

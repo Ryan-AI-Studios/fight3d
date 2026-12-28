@@ -26,27 +26,40 @@ static func flying_knee(ready: Dictionary, chest: Vector3, start: float, end: fl
 	# The legs reach for the floor before the body comes down on them.
 	var reaching: Dictionary = _made(struck, {"hip": 0.79, "drive": 0.06, "toe": 0.3,
 			"feet": [Vector3(0.0, 0.031, -0.11), Vector3(0.12, 0.08, 0.11)]})
-	_to_chest(struck, chest)
+	# The step to an opponent farther off begins with the leap and is taken back
+	# only once the body is down, so that no one tick carries much of either.
+	_to_chest(struck, long, reaching, chest)
 	var landed: Dictionary = _made(ready, {"hip": 0.62, "lean": 0.3,
 			"feet": [Vector3(0.14, 0.031, -0.12), Vector3(-0.2, 0.031, 0.12)],
 			"hand": Vector3(0.2, 0.9, 0.28), "blade": Vector3(0.4, 0.7, 0.4)})
 	return [[0.0, ready], [4.0, crouch], [8.0, push], [11.5, long], [14.0, long], [start, struck],
-			[end, struck], [end + 3.5, reaching], [end + 8.0, landed], [end + rest, ready]]
+			[end, struck], [end + minf(4.5, rest * 0.25), reaching],
+			[end + minf(14.0, rest * 0.78), landed], [end + rest, ready]]
 
 
 # Shifts the pelvis and the bent leg as one so that the knee meets the other
 # trunk: up or down for a taller or shorter pair, and forward when they are far.
 # Unshifted, the knee is at KNEE.
-static func _to_chest(struck: Dictionary, chest: Vector3) -> void:
+static func _to_chest(struck: Dictionary, long: Dictionary, reaching: Dictionary,
+		chest: Vector3) -> void:
 	if chest == Vector3.INF:
 		return
-	var on: float = clampf((2.2 - chest.x) / 0.4, 0.0, 1.0)
+	var on: float = clampf((2.4 - chest.x) / 0.6, 0.0, 1.0)
 	var ahead: float = clampf(chest.x - 0.17 - KNEE.x, 0.0, 0.55) * on
 	var up: float = clampf(chest.y - KNEE.y, -0.18, 0.12) * on
 	struck.hip = float(struck.hip) + up
 	struck.drive = float(struck.drive) + ahead
 	struck.feet = [(struck.feet[0] as Vector3) + Vector3(ahead * 0.7, 0.0, 0.0),
 			(struck.feet[1] as Vector3) + Vector3(ahead, up, 0.0)]
+	_step(long, ahead * 0.55, up * 0.4)
+	_step(reaching, ahead, up * 0.6)
+
+
+static func _step(pose: Dictionary, by: float, up: float) -> void:
+	pose.hip = float(pose.hip) + up
+	pose.drive = float(pose.drive) + by
+	pose.feet = [(pose.feet[0] as Vector3) + Vector3(by, 0.0, 0.0),
+			(pose.feet[1] as Vector3) + Vector3(by, 0.0, 0.0)]
 
 
 ## Both knees tucked high, which is the warning; then side-on, the kicking leg

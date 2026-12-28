@@ -5,6 +5,8 @@ extends Node3D
 
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
+const ContactPoint := preload("res://view/contact_point.gd")
+const Units := preload("res://view/units.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Look := preload("res://view/effects/look.gd")
@@ -39,6 +41,9 @@ var _past: Array = [[], []]
 var _swinging: Array[String] = ["", ""]
 ## Per fighter: the dust of a knockdown that waits for the body to land.
 var _falling: Array = [null, null]
+# The last tick's blows, waiting for its bodies to be drawn, and the events that
+# came after them in it.
+var _landing: Array = []
 var _clock: float = 0.0
 var _tick: int = 0
 var _held: bool = false
@@ -101,9 +106,9 @@ func warm_up() -> void:
 	add_child(layer)
 	# The camera is placed by the first drawn frame.
 	await get_tree().process_frame
-	await effects.warm_up(WARM_AT)
-	if not is_inside_tree():
-		return
+	# Taken out of the scene meanwhile, there is nothing left to prepare.
+	if is_inside_tree():
+		await effects.warm_up(WARM_AT)
 	layer.queue_free()
 	warming = false
 
@@ -148,6 +153,9 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	# A match that starts over counts from an earlier tick.
 	if int(state.tick) < _tick:
 		clear()
+	# No frame drew that tick: the bodies will not be its own.
+	if int(state.tick) != _tick:
+		_land_blows(false)
 	_tick = state.tick
 	_held = int(state.freeze) > 0
 	last_kinds = events.map(func(event: Dictionary) -> String: return event.kind)
@@ -159,12 +167,39 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		_land_dust(i, fighter, rules)
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
-		if event.kind == "swing":
-			_swing(event)
-		elif event.kind == "knockdown":
+		if event.kind == "knockdown":
 			_falling[1 - who] = event
+		elif event.kind != "swing" and event.has("move"):
+			# Placed on the blade or foot, which is drawn there with the next frame.
+			var fighter: Dictionary = state.fighters[who]
+			var move: Dictionary = Attacks.move_of(fighter, rules) \
+					if fighter.attack == event.move else {}
+			_landing.append([event, move])
+		elif not _landing.is_empty():
+			_landing.append([event, {}])
 		else:
-			effects.play(event)
+			_show(event)
+
+
+func _show(event: Dictionary) -> void:
+	if event.kind == "swing":
+		_swing(event)
+	else:
+		effects.play(event)
+
+
+# Plays what waits, the blows on the bodies if those are still their tick's.
+func _land_blows(on_bodies: bool = true) -> void:
+	for blow: Array in _landing:
+		var event: Dictionary = blow[0]
+		# One struck down in the same tick no longer has its blade out.
+		if on_bodies and not (blow[1] as Dictionary).is_empty():
+			var who: int = event.who
+			event.position = ContactPoint.place(event.position,
+					ContactPoint.weapon(_view.body(who), blow[1]),
+					ContactPoint.skeleton(_view.body(1 - who)))
+		_show(event)
+	_landing.clear()
 
 
 func _swing(event: Dictionary) -> void:
@@ -187,7 +222,11 @@ func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
 		return
 	if fighter.action != Reactions.FALL \
 			or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
-		effects.play(_falling[i])
+		# Where the body comes down, not where the blow met it.
+		var dust: Dictionary = _falling[i]
+		dust.position = Units.point(fighter.x, 0, fighter.z)
+		dust.target = dust.position
+		effects.play(dust)
 		_falling[i] = null
 
 
@@ -206,6 +245,7 @@ func frame(delta: float, waiting: bool, state: Dictionary, rules: Dictionary) ->
 		_waiting = true
 		return
 	_waiting = false
+	_land_blows()
 	var step: float = minf(delta, LONGEST_STEP)
 	if not _held:
 		_clock += step
@@ -246,5 +286,6 @@ func clear() -> void:
 		_past[i].clear()
 		_swinging[i] = ""
 		_falling[i] = null
+	_landing.clear()
 	_held = false
 	_tick = 0
