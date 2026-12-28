@@ -43,7 +43,7 @@ func _run(args: PackedStringArray) -> void:
 	var first: PackedStringArray = []
 	for action: String in LabActions.EVERYTHING:
 		_lab.clear()
-		var times: PackedFloat32Array = await _measure(0.8, action, 10.0)
+		var times: PackedFloat32Array = (await _measure(0.8, action, 10.0)).times
 		first.append("%s %.1f" % [action, _sorted(times)[-1]])
 	print("worst frame on first use, ms: " + ", ".join(first))
 	for level: int in 3:
@@ -52,10 +52,9 @@ func _run(args: PackedStringArray) -> void:
 			_lab.clear()
 			await _measure(0.5, "", 10.0)
 			# The worst moment repeats so that most samples have effects on screen.
-			var times: PackedFloat32Array = await _measure(seconds, "" if case_name == "idle" else "worst", 1.4)
-			var gpu: float = times[-1]
-			times.remove_at(times.size() - 1)
-			var sorted: PackedFloat32Array = _sorted(times)
+			var run: Dictionary = await _measure(seconds, "" if case_name == "idle" else "worst", 1.4)
+			var gpu: float = run.gpu
+			var sorted: PackedFloat32Array = _sorted(run.times)
 			var total: float = 0.0
 			for time: float in sorted:
 				total += time
@@ -72,9 +71,9 @@ func _sorted(times: PackedFloat32Array) -> PackedFloat32Array:
 	return copy
 
 
-## Frame times in ms while the scene runs in real time. The last entry is the
-## average GPU render time.
-func _measure(seconds: float, action: String, repeat: float) -> PackedFloat32Array:
+## Runs the scene in real time and returns "times", every frame in ms, and
+## "gpu", the average GPU render time.
+func _measure(seconds: float, action: String, repeat: float) -> Dictionary:
 	var times := PackedFloat32Array()
 	var gpu: float = 0.0
 	var spent: float = 0.0
@@ -82,7 +81,9 @@ func _measure(seconds: float, action: String, repeat: float) -> PackedFloat32Arr
 	var before: int = Time.get_ticks_usec()
 	while spent < seconds:
 		if action != "" and spent >= next:
-			next += repeat
+			# After a stall the missed runs are dropped, not fired at once.
+			while next <= spent:
+				next += repeat
 			_lab.actions.run(action)
 		await process_frame
 		var now: int = Time.get_ticks_usec()
@@ -92,7 +93,4 @@ func _measure(seconds: float, action: String, repeat: float) -> PackedFloat32Arr
 		_lab.step(minf(delta, 0.05))
 		times.append(delta * 1000.0)
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
-	gpu /= maxi(times.size(), 1)
-	if repeat < 5.0 or action == "":
-		times.append(gpu)
-	return times
+	return {"times": times, "gpu": gpu / maxi(times.size(), 1)}

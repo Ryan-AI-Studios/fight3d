@@ -117,7 +117,7 @@ func play(event: Dictionary) -> bool:
 		"land":
 			hits.land(s)
 		"projectile":
-			energy.projectile(s, hits.heat)
+			energy.projectile(s, hits.heat, hits.lean)
 		"beam":
 			beams.start(s, hits.heat, true)
 		"charge":

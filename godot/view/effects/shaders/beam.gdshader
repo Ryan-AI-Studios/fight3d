@@ -7,7 +7,8 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 #include "common.gdshaderinc"
 
 // Half-widths from the middle to the strip's edge, room for the ragged sheath.
-const float SPREAD = 3.6;
+// Wide enough for the widest sheath and rim, those of the first instant.
+const float SPREAD = 5.8;
 
 uniform vec4 color : source_color = vec4(0.1, 0.3, 1.0, 1.0);
 uniform vec3 from_point;
@@ -28,7 +29,8 @@ varying float along_v;
 void vertex() {
 	vec3 a = (VIEW_MATRIX * vec4(from_point, 1.0)).xyz;
 	vec3 b = (VIEW_MATRIX * vec4(to_point, 1.0)).xyz;
-	vec3 dir = normalize(b - a);
+	vec3 span = b - a;
+	vec3 dir = span / max(length(span), 0.001);
 	// Zero when the camera looks straight down the beam, so not normalize().
 	vec3 to_eye = -(a + b) * 0.5;
 	vec3 across = cross(dir, to_eye / max(length(to_eye), 0.001));
@@ -97,7 +99,7 @@ void fragment() {
 	out_color = paint(out_color, mix(color.rgb * 1.6, vec3(1.0) * (1.12 + (0.2 + 0.5 * punch) * power), min(power * 2.0, 1.0)),
 			white * step(0.01, shape));
 	out_color = light_add(out_color, color.rgb * power, exp(-max(d - core_edge, 0.0) * 1.3) * 0.07
-			* shape * (1.0 - smoothstep(SPREAD - 0.8, SPREAD, d)));
+			* shape * (1.0 - smoothstep(2.8, 3.6, d)));
 	ALBEDO = out_color.rgb * strength;
 	ALPHA = clamp(out_color.a * strength, 0.0, 1.0);
 }

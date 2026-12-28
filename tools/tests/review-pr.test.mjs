@@ -138,3 +138,16 @@ test('shaders are sent, and ID files are covered by rule and named in the output
   assert.match(readFileSync(run.result.file, 'utf8'), /Covered by rule.*a\.gdshader\.uid/);
   assert.match(review(t, { diffs }, ['1', '--dry-run']).text, /sent or is covered by rule/);
 });
+
+test('a deleted or changed ID file is sent', t => {
+  const diffs = { 'godot/gone.gd.uid': '--- a/godot/gone.gd.uid\n+++ /dev/null\n-uid://abc\n',
+    'godot/moved.gd.uid': '--- a/godot/moved.gd.uid\n+++ b/godot/moved.gd.uid\n-uid://old\n+uid://new\n',
+    'godot/new.gd.uid': '--- /dev/null\n+++ b/godot/new.gd.uid\n+uid://abc\n' };
+  const run = review(t, { diffs });
+  assert.deepEqual(run.result.parts.flatMap(part => part.paths), ['godot/gone.gd.uid', 'godot/moved.gd.uid']);
+});
+
+test('command files are sent', () => {
+  for (const path of ['Play.cmd', 'Play-DirectInput.cmd', 'tools/run.cmd']) assert.equal(reviewable(path), true);
+  assert.equal(reviewable('elsewhere/run.cmd'), false);
+});

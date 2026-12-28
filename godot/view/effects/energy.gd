@@ -49,7 +49,8 @@ func _look(s: Spec, power: float) -> Dictionary:
 	return {"color": s.color, "style": s.style, "power": power, "strength": 1.0}
 
 
-func projectile(s: Spec, power: float) -> void:
+## turn is the screen angle it leaves at.
+func projectile(s: Spec, power: float, turn: float = 0.0) -> void:
 	var slot: Dictionary = _free(_orbs)
 	slot.active = true
 	slot.age = 0.0
@@ -58,7 +59,7 @@ func projectile(s: Spec, power: float) -> void:
 	var size: float = lerpf(1.1, 1.7, s.strength)
 	var values: Dictionary = _look(s, power)
 	values.merge({"size": Vector2.ONE * size, "stream": 1.0, "gather": 0.0, "seed": float(s.who) + 0.3,
-			"turn": 0.0})
+			"turn": turn})
 	_set_values(slot, values)
 	(slot.node as Node3D).position = s.at
 	_show(slot, true)
@@ -78,8 +79,17 @@ func _free(pool: Array[Dictionary]) -> Dictionary:
 func aim_projectiles(camera: Camera3D) -> void:
 	for slot: Dictionary in _orbs:
 		if slot.active:
-			var toward: Vector3 = camera.global_basis.inverse() * (slot.velocity as Vector3)
-			_param(slot, &"turn", atan2(toward.y, toward.x))
+			var turn: float = screen_turn(camera.global_basis, slot.velocity)
+			if not is_nan(turn):
+				_param(slot, &"turn", turn)
+
+
+## The screen angle of a velocity, or NAN when it runs too nearly along the
+## camera's line to have one, so the last angle should stay.
+static func screen_turn(view: Basis, velocity: Vector3) -> float:
+	var toward: Vector3 = view.inverse() * velocity
+	var flat: float = Vector2(toward.x, toward.y).length()
+	return atan2(toward.y, toward.x) if flat > 0.001 and flat > 0.05 * toward.length() else NAN
 
 
 func aura(s: Spec, power: float) -> void:

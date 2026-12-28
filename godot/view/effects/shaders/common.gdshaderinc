@@ -54,7 +54,9 @@ float open_mask(vec3 view_pos, mat4 view) {
 	vec2 pa = a.xy * (view_pos.z / a.z);
 	vec2 ab = b.xy * (view_pos.z / b.z) - pa;
 	float t = clamp(dot(view_pos.xy - pa, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0);
-	float d = length(view_pos.xy - pa - ab * t) / max(view_pos.z / a.z, 0.001);
+	// One over depth runs evenly along a line on screen, so this is the depth at t.
+	float inverse_depth = mix(1.0 / a.z, 1.0 / b.z, t);
+	float d = length(view_pos.xy - pa - ab * t) / max(view_pos.z * inverse_depth, 0.001);
 	// Torn by noise, so the edge reads as drawn and not as a circle cut out.
 	d += (texture(noise, view_pos.xy * 1.4).r - 0.5) * 0.5;
 	return 1.0 - hole * (1.0 - smoothstep(hole_radius * 0.75, hole_radius * 1.25, d));

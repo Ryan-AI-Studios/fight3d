@@ -52,7 +52,11 @@ void fragment() {
 		// Brush strokes flung round in a spiral, fat at the root and curling out.
 		float curl = angle + r * 2.3 - age * 1.6 + (n2.r - 0.5) * 0.2;
 		float arm = pow(max(0.5 + 0.5 * sin(curl * 5.0 + seed), 0.0), 2.2);
-		float reach = 0.55 + 0.45 * hash(floor((curl * 5.0 + seed) / PI2 + 0.25) + seed);
+		// Five arms round the circle: the index wraps where atan() jumps. The
+		// window keeps the numbers of the arms away from that jump.
+		float lowest = floor(seed / PI2 + 0.25) - 2.0;
+		float arm_id = mod(floor((curl * 5.0 + seed) / PI2 + 0.25) - lowest, 5.0) + lowest;
+		float reach = 0.55 + 0.45 * hash(arm_id + seed);
 		radius = 0.24 + arm * reach * 0.62 + spikes(curl + 0.5, 13.0, seed + 2.0) * 0.3 + (n.r - 0.5) * 0.1;
 	} else {
 		radius = 0.24 + spikes(angle, 17.0, seed) * 0.6 + spikes(angle + 0.2, 6.0, seed + 5.0) * 0.55
@@ -64,28 +68,31 @@ void fragment() {
 	float soft = max(fwidth(r), 0.002) * 1.2;
 	float body = 1.0 - smoothstep(-soft, soft, d);
 	float inner = smoothstep(hollow - 0.05, hollow + 0.05, r + (n2.g - 0.5) * 0.45);
-	body *= mix(1.0, inner, step(0.12, age));
+	float whole = body;
+	float opened = mix(1.0, inner, step(0.12, age));
+	body *= opened;
 	float core_r = min(radius * 0.62, 0.27 + (radius - 0.27) * 0.22) * mix(1.0, 0.0, smoothstep(0.05, 0.55, age));
 	float core = 1.0 - smoothstep(-soft, soft, r - core_r);
 	vec4 out_color = vec4(0.0);
 	float heat = power * mix(1.0, 0.45, smoothstep(0.0, 0.5, age));
 	if (shape == 0) {
 		float ink = 1.0 - smoothstep(-soft, soft, d - 0.035 - 0.02 * (1.0 - r));
-		out_color = paint(out_color, vec3(0.005, 0.006, 0.02), clamp(ink - body, 0.0, 1.0) * fade * (1.0 - smoothstep(0.3, 0.6, age)));
+		out_color = paint(out_color, vec3(0.005, 0.006, 0.02), // Ink round the outside only, so the emptied middle stays clear.
+				clamp(ink - whole, 0.0, 1.0) * opened * fade * (1.0 - smoothstep(0.3, 0.6, age)));
 		out_color = paint(out_color, color.rgb * (1.0 + 1.1 * heat), body * fade);
 		float band = 1.0 - smoothstep(-soft, soft, r - core_r * 1.45);
 		out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.55 * white) * 1.6 * heat, band * body * fade);
 	} else if (shape == 1) {
 		float dry = smoothstep(0.25, 0.5, n.g + (0.55 - age) * 0.55);
 		float ink = 1.0 - smoothstep(-soft, soft, d - 0.05 * n2.g);
-		out_color = paint(out_color, color.rgb * 0.07, clamp(ink - body * 0.0, 0.0, 1.0) * fade * dry * 0.92);
+		out_color = paint(out_color, color.rgb * 0.07, ink * fade * dry * 0.92);
 		float wash = 1.0 - smoothstep(-soft, soft, d + 0.05 + (n.r - 0.5) * 0.08);
 		out_color = paint(out_color, color.rgb * (0.55 + 0.6 * heat), wash * fade * dry);
 		float silk = 1.0 - smoothstep(-soft, soft, d + 0.17);
 		out_color = paint(out_color, mix(color.rgb, vec3(0.95, 1.0, 0.82), 0.45) * (1.0 + 0.7 * heat), silk * fade * dry);
 	} else {
 		float ink = 1.0 - smoothstep(-soft, soft, d - 0.075 * (0.4 + n.b));
-		out_color = paint(out_color, vec3(0.004, 0.002, 0.008), ink * fade * mix(1.0, inner, step(0.12, age)));
+		out_color = paint(out_color, vec3(0.004, 0.002, 0.008), ink * fade * opened);
 		float fill = 1.0 - smoothstep(-soft, soft, d + 0.035);
 		out_color = paint(out_color, color.rgb * (0.9 + heat), fill * fade * smoothstep(0.3, 0.5, n2.g + 0.2));
 	}

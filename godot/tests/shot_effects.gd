@@ -74,7 +74,7 @@ func _run(args: PackedStringArray) -> void:
 				await RenderingServer.frame_post_draw
 				var image: Image = root.get_texture().get_image()
 				var path: String = folder.path_join("%s-%s-%02d.png" % [action, style_name, frame])
-				if image.save_png(path) != OK:
+				if image == null or image.save_png(path) != OK:
 					printerr("Could not save " + path)
 					unsaved += 1
 	print("Shots done, pictures not saved: %d" % unsaved)

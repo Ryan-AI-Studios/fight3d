@@ -75,15 +75,16 @@ func _replays(t: RefCounted) -> void:
 
 func _flashes(t: RefCounted) -> void:
 	var budget := FlashBudget.new()
-	var granted: PackedFloat64Array = []
+	# Kept as ticks: a second added to a time in seconds can round past it.
+	var granted: PackedInt32Array = []
 	for tick: int in 600:
 		if budget.take(tick / 60.0):
-			granted.append(tick / 60.0)
+			granted.append(tick)
 	t.ok(granted.size() >= 10, "flashes are still allowed")
-	for start: float in granted:
+	for start: int in granted:
 		var within: int = 0
-		for time: float in granted:
-			within += 1 if time >= start and time <= start + 1.0 else 0
+		for tick: int in granted:
+			within += 1 if tick >= start and tick <= start + 60 else 0
 		t.ok(within < 3, "under three full flashes in any second")
 	var effects := Effects.new()
 	var flashed: PackedInt32Array = []

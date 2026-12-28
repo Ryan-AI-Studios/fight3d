@@ -13,7 +13,7 @@ render_mode ambient_light_disabled, specular_disabled;
 const float LIT_LIMIT = 1.05;
 
 uniform sampler2D base_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D packed_tex : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform sampler2D packed_tex : hint_default_transparent, filter_linear_mipmap, repeat_enable;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform vec4 signature : source_color = vec4(0.1, 0.3, 1.0, 1.0);
 uniform float energy : hint_range(0.0, 1.0) = 0.0;
@@ -32,7 +32,8 @@ void fragment() {
 	vec4 base = texture(base_tex, UV);
 	vec4 packed = texture(packed_tex, UV);
 	ALBEDO = base.rgb;
-	shadow_bias = (packed.r - 0.5) * 2.0;
+	// With no map at all the alpha is 0, and the bias stays neutral.
+	shadow_bias = (mix(0.5, packed.r, packed.a) - 0.5) * 2.0;
 	shine = packed.g;
 	float lit = packed.b * energy;
 	// The signature color, with white only where energy is nearly full.

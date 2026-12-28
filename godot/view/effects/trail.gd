@@ -71,7 +71,16 @@ func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, li
 ## A weapon that was freed or taken out of the scene has nothing left to follow.
 func _blade_gone() -> bool:
 	return _on_blade and not (is_instance_valid(_inner_from) and is_instance_valid(_outer_from)
-			and _inner_from.is_inside_tree() and _outer_from.is_inside_tree())
+			and _placed(_inner_from) and _placed(_outer_from))
+
+
+## Whether a marker is in the scene. Tests, which have no scene, answer for it.
+func _placed(marker: Node3D) -> bool:
+	return marker.is_inside_tree()
+
+
+func _place(marker: Node3D) -> Vector3:
+	return marker.global_position
 
 
 ## Turns a trail already on screen down; it never turns one up.
@@ -90,8 +99,8 @@ func _sample() -> void:
 	var near: Vector3
 	var far: Vector3
 	if _on_blade:
-		near = _inner_from.global_position
-		far = _outer_from.global_position
+		near = _place(_inner_from)
+		far = _place(_outer_from)
 	else:
 		var turn: float = lerpf(2.1, -0.7, clampf(_age / _live, 0.0, 1.0))
 		var out: Vector3 = _forward * cos(turn) + Vector3.UP * sin(turn)

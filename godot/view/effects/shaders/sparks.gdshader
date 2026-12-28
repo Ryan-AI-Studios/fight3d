@@ -15,7 +15,10 @@ uniform float spread = 1.0;
 uniform float weight = 1.0;
 uniform float gravity = 1.0;
 uniform float thickness = 0.016;
+// Which sizes this hit throws: below 1 leaves the biggest out.
 uniform float fraction = 1.0;
+// How many of them the quality setting draws, picked without regard to size.
+uniform float share = 1.0;
 uniform float power = 1.0;
 // 1 draws round motes and flecks instead of streaks.
 uniform float motes = 0.0;
@@ -43,7 +46,8 @@ void vertex() {
 	len = mix(max(len, wide * 2.5), wide * 3.0, motes);
 	vec2 centre = mix((head + tail) * 0.5, head, motes);
 	vec2 offset = centre + u * VERTEX.x * len + vec2(-u.y, u.x) * VERTEX.y * wide * mix(2.0, 3.0, motes);
-	fade_v = (CUSTOM0.z < fraction && age < 1.0) ? 1.0 - smoothstep(0.6, 1.0, t) : 0.0;
+	float pick = hash(CUSTOM0.x * 91.7 + CUSTOM0.w * 43.1);
+	fade_v = (CUSTOM0.z < fraction && pick < share && age < 1.0) ? 1.0 - smoothstep(0.6, 1.0, t) : 0.0;
 	if (fade_v <= 0.0) {
 		offset = vec2(0.0);
 	}

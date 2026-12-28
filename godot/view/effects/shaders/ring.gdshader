@@ -30,7 +30,7 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
 	float angle = atan(p.y, p.x);
-	float grow = 1.0 - pow(1.0 - age, 3.0);
+	float grow = 1.0 - pow(1.0 - clamp(age, 0.0, 1.0), 3.0);
 	float fade = 1.0 - smoothstep(0.35, 1.0, age);
 	vec4 n = texture(noise, vec2(angle / PI2 * 3.0 + seed, r * 0.4 + seed));
 	float radius = mix(0.12, 0.88, grow);
@@ -47,16 +47,17 @@ void fragment() {
 	} else if (style == 4) {
 		// Billows heaped along the floor, rolling outward and breaking up.
 		vec2 q = vec2(p.x, 1.0 - UV.y);
-		vec4 puff = texture(noise, vec2(q.x * 0.9 - sign(q.x) * age * 0.18 + seed, q.y * 0.45 - age * 0.3));
+		vec4 puff = texture(noise, vec2(q.x * 0.9 - clamp(q.x * 4.0, -1.0, 1.0) * age * 0.18 + seed, q.y * 0.45 - age * 0.3));
 		float away = abs(q.x);
 		float crest = (0.25 + 0.75 * abs(sin(q.x * 7.0 + seed * 4.0))) * (0.35 + 0.65 * grow)
 				* (1.0 - smoothstep(grow * 0.55, grow * 0.55 + 0.45, away));
 		float top = crest * 0.8 + (puff.r - 0.5) * 0.45;
-		float body = 1.0 - smoothstep(top - 0.02, top + 0.02, q.y);
-		body *= smoothstep(age * 0.75 - 0.12, age * 0.75 + 0.02, puff.r) * step(0.001, crest);
+		// Where the bank has not broken up; the rim follows the same holes.
+		float kept = smoothstep(age * 0.75 - 0.12, age * 0.75 + 0.02, puff.r) * step(0.001, crest);
+		float body = (1.0 - smoothstep(top - 0.02, top + 0.02, q.y)) * kept;
 		vec3 dust = mix(color.rgb * 0.45, color.rgb * 1.15, smoothstep(top - 0.3, top, q.y));
 		out_color = paint(out_color, color.rgb * 0.12, (1.0 - smoothstep(top + 0.02, top + 0.06, q.y)) * (1.0 - body)
-				* body * fade);
+				* kept * fade * smoothstep(0.0, 0.08, q.y));
 		out_color = paint(out_color, dust, body * fade * 0.9 * smoothstep(0.0, 0.08, q.y));
 	} else {
 		float wobble = style == 1 ? (texture(noise, vec2(angle / PI2 + seed, seed)).r - 0.5) * 0.07 : 0.0;
@@ -80,6 +81,10 @@ void fragment() {
 			// Not a circle but a crown of inked speed lines flying outward.
 			float a = angle / PI2 * 44.0 + seed;
 			float id = floor(a);
+			// The one spike cut by the jump of atan() keeps one number.
+			if (id < floor(seed) - 21.0) {
+				id += 44.0;
+			}
 			float from = radius * (0.72 + hash(id) * 0.3);
 			float to = from + 0.1 + hash(id + 9.0) * 0.3 * (1.0 - age);
 			float along = clamp((r - from) / max(to - from, 0.001), 0.0, 1.0);
@@ -89,7 +94,9 @@ void fragment() {
 			soft_a = min(soft_a, 0.2);
 			float in_line = step(from, r) * step(r, to) * step(0.35, hash(id + 2.0));
 			body = (1.0 - smoothstep(half_width - soft_a, half_width + soft_a, across)) * in_line;
-			float ink = (1.0 - smoothstep(half_width * 2.0 - soft_a, half_width * 2.0 + soft_a, across)) * in_line;
+			// The outline stops short of the next spike's share of the circle.
+			float ink_width = min(half_width * 2.0, 0.5 - soft_a);
+			float ink = (1.0 - smoothstep(ink_width - soft_a, ink_width + soft_a, across)) * in_line;
 			out_color = paint(out_color, vec3(0.004, 0.002, 0.008), ink * fade);
 			out_color = paint(out_color, color.rgb * (1.0 + power), body * fade);
 			out_color = paint(out_color, vec3(1.0) * (1.0 + power), body * fade * step(across, half_width * 0.4) * (1.0 - age));

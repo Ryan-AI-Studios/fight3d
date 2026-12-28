@@ -12,7 +12,7 @@ var _unsaved: int = 0
 
 
 func _save(image: Image, path: String) -> void:
-	if image.save_png(path) != OK:
+	if image == null or image.save_png(path) != OK:
 		printerr("Could not save " + path)
 		_unsaved += 1
 
@@ -108,6 +108,10 @@ func _glow_check(lab: Lab, folder: String) -> int:
 			await RenderingServer.frame_post_draw
 			pictures.append(root.get_texture().get_image())
 		lab.arena.environment.glow_enabled = true
+		if pictures.has(null):
+			print("FAIL glow check, no picture to compare")
+			wrong += 1
+			continue
 		var a: PackedByteArray = pictures[0].get_data()
 		var b: PackedByteArray = pictures[1].get_data()
 		var changed: int = 0

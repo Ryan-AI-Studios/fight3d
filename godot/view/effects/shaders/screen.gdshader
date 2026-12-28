@@ -29,7 +29,7 @@ void fragment() {
 	vec2 offset = (uv - centre) * vec2(aspect, 1.0);
 	float r = length(offset);
 	float split = 0.0;
-	if (ripple_power > 0.0) {
+	if (ripple_power > 0.0 && ripple_age < 1.0) {
 		float front = ripple_age * 0.55;
 		float off = (r - front) * 16.0;
 		float band = exp(-off * off) * (1.0 - ripple_age);

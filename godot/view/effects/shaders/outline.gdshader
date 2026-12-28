@@ -22,14 +22,13 @@ void vertex() {
 	// Heavier underneath, as a brush would draw it.
 	float weight = 1.0 + variation * (wobble * 0.7 - out_dir.y * 0.6);
 	float pixels = width * scale * weight * COLOR.a * VIEWPORT_SIZE.y / 1080.0;
-	// The sun's shadow map must not see the hull, or every body shadows itself
-	// in blotches. Its projection is the orthographic one; the fight camera's is not.
-	if (PROJECTION_MATRIX[3][3] == 1.0) {
-		pixels = 0.0;
-		clip.z = -clip.w * 2.0;
-	}
 	clip.xy += out_dir * pixels * 2.0 / VIEWPORT_SIZE * clip.w;
 	POSITION = clip;
+	// No shadow map may see the hull, or a body shadows itself and casts a fat
+	// shadow. Every corner on one point leaves no triangle to draw.
+	if (IN_SHADOW_PASS) {
+		POSITION = vec4(0.0, 0.0, 0.0, 1.0);
+	}
 }
 
 void fragment() {

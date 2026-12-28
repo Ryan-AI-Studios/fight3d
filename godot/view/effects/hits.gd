@@ -38,7 +38,7 @@ func _flash(s: Spec, size: float, life: float, color: Color, delay: float = 0.0,
 func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, spread: float,
 		amount: float, extra: Dictionary = {}) -> void:
 	var values: Dictionary = {"color": color, "reach": reach, "aim": aim, "spread": spread,
-			"fraction": spark_share * amount, "power": heat, "weight": 1.0, "gravity": 1.0,
+			"fraction": amount, "share": spark_share, "power": heat, "weight": 1.0, "gravity": 1.0,
 			"motes": 0.0, "thickness": [0.032, 0.034, 0.038][s.style]}
 	values.merge(extra, true)
 	values.merge(_opening)
@@ -190,7 +190,7 @@ func knockdown(s: Spec) -> void:
 			"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
 			"turn": 0.0, "lift": 0.0})
 	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
-			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": spark_share * 0.7, "power": 0.0,
+			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
 			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028})
 
 

@@ -34,13 +34,15 @@ void fragment() {
 	float alive = fade * (1.0 - smoothstep(0.8, 1.0, u));
 	if (style == 0) {
 		// Flat cel bands with sharp speed lines torn out of the body.
-		float body = smoothstep(cut - soft, cut + soft, v) * (1.0 - smoothstep(top - soft, top + soft, v));
-		float height = clamp((v - cut) / max(top - cut, 0.001), 0.0, 1.0);
+		// The cel body stops short of the strip's edge, to leave room for its line.
+		float edge = top - 0.035;
+		float body = smoothstep(cut - soft, cut + soft, v) * (1.0 - smoothstep(edge - soft, edge + soft, v));
+		float height = clamp((v - cut) / max(edge - cut, 0.001), 0.0, 1.0);
 		float gaps = step(0.42, n.g + (height - 0.45) * 1.1 - u * 0.35);
 		out_color = paint(out_color, color.rgb * 0.55, body * gaps * alive * 0.82);
 		out_color = paint(out_color, color.rgb * (1.1 + power), body * step(0.6, height) * alive);
 		out_color = paint(out_color, vec3(1.0) * (0.8 + 1.2 * power), body * step(0.88 + u * 0.1, height) * alive);
-		float line = smoothstep(top - 0.01, top, v) * (1.0 - smoothstep(top + 0.02, top + 0.035, v));
+		float line = smoothstep(edge - 0.01, edge, v) * (1.0 - smoothstep(edge + 0.02, edge + 0.035, v));
 		out_color = paint(out_color, vec3(0.004, 0.006, 0.02), line * alive * (1.0 - u));
 	} else if (style == 1) {
 		// Wet ink drawn by a loaded brush that runs dry along its length.

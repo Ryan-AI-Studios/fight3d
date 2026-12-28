@@ -130,10 +130,8 @@ func _charging(beam: Beam) -> void:
 
 func _firing(beam: Beam) -> void:
 	var s: Spec = beam.spec
-	if not beam.fired:
-		beam.fired = true
-		if on_fire.is_valid():
-			on_fire.call(s)
+	var first: bool = not beam.fired
+	beam.fired = true
 	var since: float = beam.age - beam.charge
 	var thinning: float = clampf((since - beam.live) / TAIL, 0.0, 1.0)
 	var punch: float = 0.0 if calm else 1.0 - clampf(since / PUNCH, 0.0, 1.0)
@@ -159,6 +157,9 @@ func _firing(beam: Beam) -> void:
 	_param(beam.muzzle, &"size", Vector2.ONE * half * (15.0 + 9.0 * punch) * (1.0 - thinning * 0.6))
 	beam.head.position = tip
 	_param(beam.head, &"size", Vector2.ONE * half * 11.0 * (1.0 - thinning * 0.5))
+	# Last, so that a listener may clear or restart this very beam.
+	if first and on_fire.is_valid():
+		on_fire.call(s)
 
 
 func clear() -> void:

@@ -46,13 +46,19 @@ export function reviewable(path) {
     throw Error('Refusing to review a potentially sensitive file: ' + path);
   }
   return /^(?:godot|tools|\.github\/workflows)\/[\w ./-]+\.(?:gd|gdshader|gdshaderinc|uid|mjs|json|md|tscn|godot|yml)$/.test(path) ||
-    /^(?:README\.md|\.gitignore|\.gitattributes)$/.test(path);
+    /^(?:README\.md|\.gitignore|\.gitattributes|[\w -]+\.cmd)$/.test(path) ||
+    /^(?:godot|tools|\.github\/workflows)\/[\w ./-]+\.cmd$/.test(path);
 }
 
-// A Godot ID file that adds nothing but its ID needs no reader. Anything else in
-// one is sent like other text.
-export const onlyAnId = (path, diff) => path.endsWith('.uid') && diff.split('\n')
-  .filter(line => /^\+(?!\+\+ )/.test(line)).every(line => /^\+uid:\/\/[a-z0-9]+\r?$/.test(line));
+// A new Godot ID file that holds only its ID needs no reader. A deleted or
+// changed one can break references, so it is sent like other text.
+export const onlyAnId = (path, diff) => {
+  if (!path.endsWith('.uid')) return false;
+  const lines = diff.split('\n');
+  const added = lines.filter(line => /^\+(?!\+\+ )/.test(line));
+  return added.length > 0 && !lines.some(line => /^-(?!-- )/.test(line)) &&
+    added.every(line => /^\+uid:\/\/[a-z0-9]+\r?$/.test(line));
+};
 
 export function checkDiff(diff) {
   if (SECRET.test(diff)) throw Error('Refusing to send: the diff looks like it holds a token or private key.');

@@ -52,6 +52,7 @@ func _defaults_return(t: RefCounted) -> void:
 	var pool: Array = _pool(layers, "ring")
 	for i: int in pool.size():
 		layers.spawn("ring", Vector3.ZERO, 0.1, 0.0, {"lift": -0.6, "size": Vector2.ONE})
+	t.equal(pool[0].material.get_shader_parameter("lift"), -0.6, "the lift was set")
 	layers.advance(0.2)
 	layers.spawn("ring", Vector3.ZERO, 0.1, 0.0, {"size": Vector2.ONE})
 	t.equal(pool[0].material.get_shader_parameter("lift"), null, "an ultimate's lift does not stay on a ring")

@@ -6,6 +6,16 @@ const Effects := preload("res://view/effects/effects.gd")
 const Layers := preload("res://view/effects/layers.gd")
 const Trail := preload("res://view/effects/trail.gd")
 const ScreenPass := preload("res://view/effects/screen.gd")
+const Energy := preload("res://view/effects/energy.gd")
+
+
+## The suites have no scene, so this trail takes a marker's word for being in one.
+class PlacedTrail extends Trail:
+	func _placed(marker: Node3D) -> bool:
+		return marker.get_meta("placed", true)
+
+	func _place(marker: Node3D) -> Vector3:
+		return marker.position
 
 
 func run(t: RefCounted) -> void:
@@ -14,6 +24,8 @@ func run(t: RefCounted) -> void:
 	_layers(t)
 	_no_scene(t)
 	_behind(t)
+	_fire_last(t)
+	_projectile_turn(t)
 
 
 func _swing(effects: Effects, live: float) -> RefCounted:
@@ -23,19 +35,22 @@ func _swing(effects: Effects, live: float) -> RefCounted:
 
 func _blade_gone(t: RefCounted) -> void:
 	for free_it: bool in [true, false]:
-		var effects := Effects.new()
+		var trail := PlacedTrail.new()
 		var inner := Node3D.new()
 		var outer := Node3D.new()
-		effects.attach_blade(0, inner, outer)
+		trail.start(0, [inner, outer], Vector3.UP, Vector3.RIGHT, 0.2, 0, Color.BLUE, 1.0, 0.0)
+		trail.advance(0.02)
+		t.ok(trail.active, "the trail is running on its blade")
 		if free_it:
 			inner.free()
-		var trail: RefCounted = _swing(effects, 0.2)
-		effects.advance(0.02)
-		t.ok(not trail.get("active"), "a %s blade ends the trail" % ("freed" if free_it else "removed"))
+		else:
+			inner.set_meta("placed", false)
+		trail.advance(0.02)
+		t.ok(not trail.active, "a %s blade ends the trail" % ("freed" if free_it else "removed"))
 		if not free_it:
 			inner.free()
 		outer.free()
-		effects.free()
+		trail.node.free()
 
 
 func _slow_frame(t: RefCounted) -> void:
@@ -61,7 +76,7 @@ func _layers(t: RefCounted) -> void:
 	var layer: RefCounted = (layers.get("_pools") as Dictionary)["flash"][0]
 	var material := layer.get("material") as ShaderMaterial
 	t.equal(material.get_shader_parameter("power"), 0.2, "calming never turns a layer up")
-	t.equal(given["power"], 1.0, "and leaves the caller's values alone")
+	t.equal(given, {"power": 1.0, "white": 1.0}, "and leaves the caller's values alone")
 	layers.spawn("sparks", Vector3.ZERO, 0.0, 0.0, {})
 	var sparks: RefCounted = (layers.get("_pools") as Dictionary)["sparks"][0]
 	t.ok(float((sparks.get("material") as ShaderMaterial).get_shader_parameter("life")) > 0.0,
@@ -81,3 +96,26 @@ func _behind(t: RefCounted) -> void:
 	var view := Transform3D(Basis(), Vector3(0.0, 0.0, 5.0))
 	t.ok(not ScreenPass.behind(view, Vector3.ZERO), "a point ahead of the camera")
 	t.ok(ScreenPass.behind(view, Vector3(0.0, 0.0, 9.0)), "a point behind it")
+
+
+## A listener told of the shot may clear or restart that beam.
+func _fire_last(t: RefCounted) -> void:
+	var effects := Effects.new()
+	effects.play({"kind": "beam", "position": Vector3.UP})
+	effects.beams.on_fire = func(_spec: RefCounted) -> void: effects.beams.clear()
+	effects.advance(0.56)
+	var beam: RefCounted = (effects.beams.get("_beams") as Array)[0]
+	for part: String in ["body", "ground", "muzzle", "head"]:
+		t.ok(not (beam.get(part) as Node3D).visible, "a beam cleared as it fires stays cleared: " + part)
+	effects.free()
+
+
+func _projectile_turn(t: RefCounted) -> void:
+	var effects := Effects.new()
+	effects.play({"kind": "projectile", "position": Vector3.UP, "direction": Vector3.LEFT})
+	var orb := (effects.energy.get("_orbs") as Array)[0].get("material") as ShaderMaterial
+	t.ok(absf(absf(orb.get_shader_parameter("turn")) - PI) < 0.001, "a projectile leaves pointing its way")
+	t.ok(is_nan(Energy.screen_turn(Basis(), Vector3(0.0, 0.0, 9.0))), "no angle along the camera's line")
+	t.ok(is_nan(Energy.screen_turn(Basis(), Vector3.ZERO)), "nor standing still")
+	t.ok(absf(Energy.screen_turn(Basis(), Vector3.UP) - PI * 0.5) < 0.001, "up is a quarter turn")
+	effects.free()
