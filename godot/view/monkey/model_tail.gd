@@ -1,0 +1,117 @@
+# The finished tail: the stand-in's shape over sixteen bones, the last eight a
+# little late, and never through the floor, his legs or the staff. For looks only.
+extends RefCounted
+
+const Rig := preload("res://view/model/rig.gd")
+const Tail := preload("res://view/monkey/tail.gd")
+const Turns := preload("res://view/model/cloth_turns.gd")
+
+const BONES: int = 16
+## How far the cloth and fur run past the last bone.
+const TIP: float = 0.05
+## Pieces the stand-in's shape is worked out in, to be measured off bone by bone.
+const FINE: int = 48
+## From this point on the tail trails behind its pose.
+const LAG_FROM: int = 9
+## Seconds in which the trailing falls to about a third, and the furthest it trails.
+const LAG: float = 0.07
+const FURTHEST: float = 0.12
+## The radius at the root and at the tip.
+const THICK: float = 0.045
+const THIN: float = 0.02
+## Points this near the root lie between the hips and push away from nothing.
+const ROOT_CLEAR: int = 3
+const STAFF: float = 0.0225
+## A frame counts for no more than this.
+const LONGEST: float = 0.05
+
+var rig: Rig
+## The points as last drawn, in the fighter's space, for tests.
+var points: Array[Vector3] = []
+
+var _length: float = 0.0
+## Each bone's length: they are not all alike.
+var _bones: Array[float] = []
+## Per trailing point, where it was in the world.
+var _past: Array[Vector3] = []
+
+
+func _init(found: Rig) -> void:
+	rig = found
+	for i: int in range(1, BONES):
+		_bones.append(rig.rest("Tail%d" % i).distance_to(rig.rest("Tail%d" % (i + 1))))
+	_bones.append(TIP)
+	for bone: float in _bones:
+		_length += bone
+
+
+func reset() -> void:
+	_past = []
+
+
+## joints is the stand-in's, floor_at the floor's height in its space, and delta
+## the seconds since the last call.
+func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
+	var hips: Basis = (joints.hips as Transform3D).basis.orthonormalized()
+	var shape: Array[Vector3] = Tail.points(rig.at("Tail1"), hips, joints.tail, _length, FINE,
+			floor_at, THICK)
+	# A point of that shape for the end of every bone.
+	var wanted: Array[Vector3] = [shape[0]]
+	var along_it: float = 0.0
+	for bone: float in _bones:
+		along_it += bone
+		var part: float = minf(along_it / _length * FINE, FINE - 0.001)
+		wanted.append(shape[int(part)].lerp(shape[int(part) + 1], fposmod(part, 1.0)))
+	var world: Transform3D = (rig.skeleton.get_parent().get_parent() as Node3D).global_transform \
+			if rig.skeleton.is_inside_tree() else Transform3D.IDENTITY
+	var into: Transform3D = world.affine_inverse()
+	var fresh: bool = _past.size() != wanted.size() \
+			or _past[0].distance_to(world * wanted[0]) > 0.5
+	var keep: float = 0.0 if fresh else exp(-minf(delta, LONGEST) / LAG)
+	var drawn: Array[Vector3] = [wanted[0]]
+	var staff: Transform3D = joints.staff
+	var along: Vector3 = staff.basis.x.normalized() * (float(joints.tip) + (joints.grips as Vector2).x)
+	for k: int in range(1, wanted.size()):
+		var at: Vector3 = wanted[k]
+		if k >= LAG_FROM and not fresh:
+			# Little at first and most at the tip, or the tail would kink where it starts.
+			at += (into * _past[k] - at).limit_length(FURTHEST) * keep \
+					* (k - LAG_FROM + 1.0) / (BONES - LAG_FROM + 1.0)
+		at = drawn[k - 1] + (at - drawn[k - 1]).normalized() * _bones[k - 1]
+		var thick: float = lerpf(THICK, THIN, float(k) / BONES)
+		if k > ROOT_CLEAR:
+			at = _clear(at, staff.origin - along, staff.origin + along, STAFF + thick)
+			for side: String in ["Left", "Right"]:
+				at = _clear(at, rig.at(side + "UpperLeg"), rig.at(side + "LowerLeg"), 0.065 + thick)
+				at = _clear(at, rig.at(side + "LowerLeg"), rig.at(side + "Foot"), 0.045 + thick)
+		at.y = maxf(at.y, floor_at + thick)
+		drawn.append(at)
+	_past = []
+	for at: Vector3 in drawn:
+		_past.append(world * at)
+	points = drawn
+	_turn(drawn)
+
+
+# at pushed out to this far from a line from one point to another.
+static func _clear(at: Vector3, from: Vector3, to: Vector3, least: float) -> Vector3:
+	var near: Vector3 = Geometry3D.get_closest_point_to_segment(at, from, to)
+	var apart: Vector3 = at - near
+	if apart.length() >= least or apart.length() < 0.0001:
+		return at
+	return near + apart.normalized() * least
+
+
+func _turn(drawn: Array[Vector3]) -> void:
+	var turned: Basis = rig.turned("Hips")
+	var rest := Vector3.ZERO
+	for i: int in BONES:
+		var bone: String = "Tail%d" % (i + 1)
+		if i < BONES - 1:
+			rest = (rig.rest("Tail%d" % (i + 2)) - rig.rest(bone)).normalized()
+		var from: Vector3 = (turned * rest).normalized()
+		# From where the bone really is, so that no lifted root or uneven step
+		# adds up along the tail.
+		var to: Vector3 = (drawn[i + 1] - rig.at(bone)).normalized()
+		turned = Turns.swing(from, to) * turned
+		rig.turn(bone, turned)

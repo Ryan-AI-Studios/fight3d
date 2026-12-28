@@ -21,7 +21,8 @@ static func marker(parent: Node3D, at: Vector3) -> Node3D:
 ## markers along the blade, and two across the point for a thrust's streak.
 ## Children of the sword, so they follow it and its drawn length.
 static func weapon_markers(model: Node3D, blade: Node3D) -> Array:
-	if model != null:
+	# A staff is where its stand-in has it, so the unseen one's marks will do.
+	if model != null and model.weapon != null:
 		var sword: Node3D = model.weapon
 		return [[marker(sword, Vector3(0.0, 0.0, -0.16)), marker(sword, Vector3(0.0, 0.0, -1.1))],
 				[marker(sword, Vector3(0.0, -0.035, -1.08)), marker(sword, Vector3(0.0, 0.035, -1.08))]]

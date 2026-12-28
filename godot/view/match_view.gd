@@ -16,7 +16,7 @@ const AttackPose := preload("res://view/attack_pose.gd")
 ## Off for the tests, which measure stand-ins: posing models as well takes far longer.
 static var models: bool = true
 
-const MODELLED: Array[String] = ["itsuki"]
+const MODELLED: Array[String] = ["itsuki", "shihou"]
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
 
@@ -70,7 +70,7 @@ func _dress(i: int, name: String, height: float) -> void:
 	_models[i] = ModelFighter.new()
 	add_child(_models[i])
 	# The second of two alike wears a lighter cloth.
-	_models[i].build(art, height, COLORS[i], i, i == 1 and _bodies.size() > 1 and _named[0] == name)
+	_models[i].build(art, height, Bodies.shade(String(_rules.fighters[i].name), i), i, i == 1 and _bodies.size() > 1 and _named[0] == name)
 
 
 func model(i: int) -> ModelFighter:

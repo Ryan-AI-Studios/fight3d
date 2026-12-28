@@ -21,6 +21,8 @@ const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal
 		"LittleIntermediate", "LittleDistal"]
 
 var rig: Rig
+## How much further the rear hand's middle fingers close: more than 1 for a hilt.
+var rear_curl: float = REAR_CURL
 ## These fingers of the rear hand close this much further, to sit on the hilt.
 const SEATED: Array[String] = ["MiddleProximal", "MiddleIntermediate", "RingProximal",
 		"RingIntermediate"]
@@ -103,7 +105,9 @@ func _round_hilt(hand: Basis, way: Vector3, palm: Vector3) -> Basis:
 
 ## Puts a palm at a point. hand is the socket's orientation, or the identity for a
 # hand that just hangs from its arm. Returns where the palm got to.
-func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0) -> Vector3:
+## toward, when given, is the way the elbow goes in place of the usual one.
+func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0,
+		toward: Vector3 = Vector3.ZERO) -> Vector3:
 	var side: String = "Left" if i == 0 else "Right"
 	var socket: String = "Weapon" + ("L" if i == 0 else "R")
 	var offset: Vector3 = rig.rest(socket) - rig.rest(side + "Hand")
@@ -112,7 +116,7 @@ func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0)
 	rig.turn(side + "Shoulder", trunk)
 	_shrug(side, wrist, trunk)
 	rig.turn(side + "UpperArm", trunk)
-	var pole: Vector3 = trunk * (POLE_LEFT if i == 0 else POLE_RIGHT)
+	var pole: Vector3 = trunk * (POLE_LEFT if i == 0 else POLE_RIGHT) if toward == Vector3.ZERO else toward
 	if swing != 0.0:
 		var line: Vector3 = (wrist - rig.at(side + "UpperArm")).normalized()
 		pole = (pole - line * pole.dot(line)).normalized().rotated(line, swing)
@@ -145,4 +149,4 @@ func close(side: String, closed: float) -> void:
 		if bone >= 0 and curl.has(side + finger):
 			rig.skeleton.set_bone_pose_rotation(bone,
 					Quaternion.IDENTITY.slerp(curl[side + finger],
-							closed * (REAR_CURL if side == "Left" and SEATED.has(finger) else 1.0)))
+							closed * (rear_curl if side == "Left" and SEATED.has(finger) else 1.0)))

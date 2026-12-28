@@ -17,7 +17,7 @@ static func manifest(name: String, root: String = ROOT) -> Dictionary:
 	var found: Dictionary = read
 	found.folder = root + name + "/"
 	if not (found.get("parts") is Array and found.get("weapon") is Dictionary
-			and found.get("scabbard") is Dictionary and found.get("materials") is Dictionary):
+			and found.get("materials") is Dictionary):
 		push_warning("%s is not complete" % path)
 		return {}
 	if not _shaped(found):
@@ -32,7 +32,7 @@ static func manifest(name: String, root: String = ROOT) -> Dictionary:
 
 # Whether what _files reads is of the kind it expects.
 static func _shaped(found: Dictionary) -> bool:
-	for part: Variant in found.parts + [found.weapon, found.scabbard]:
+	for part: Variant in found.parts + _carried(found):
 		if not (part is Dictionary and _named(part.get("file"))):
 			return false
 	for spec: Variant in (found.materials as Dictionary).values():
@@ -49,10 +49,15 @@ static func _named(file: Variant) -> bool:
 	return file is String and file != ""
 
 
+# The weapon, and the scabbard of a fighter who has one.
+static func _carried(found: Dictionary) -> Array:
+	return [found.weapon] + ([found.scabbard] if found.has("scabbard") else [])
+
+
 # Every file a fighter's art needs.
 static func _files(found: Dictionary) -> Array[String]:
 	var files: Array[String] = []
-	for part: Dictionary in found.parts + [found.weapon, found.scabbard]:
+	for part: Dictionary in found.parts + _carried(found):
 		files.append(String(part.get("file", "")))
 	for spec: Dictionary in (found.materials as Dictionary).values():
 		files.append(String(spec.get("shader", "")))
@@ -69,10 +74,19 @@ static func materials(found: Dictionary) -> Dictionary:
 		material.shader = load(found.folder + spec.shader)
 		for slot: String in spec.textures:
 			material.set_shader_parameter(slot, load(found.folder + spec.textures[slot]))
-		for slot: String in spec.numbers:
-			material.set_shader_parameter(slot, spec.numbers[slot])
+		tune(material, spec.get("numbers", {}))
 		made[name] = material
 	return made
+
+
+## A shader's settings by name. A list of three is a colour, as the modeller's
+## own pictures set it.
+static func tune(material: ShaderMaterial, numbers: Dictionary) -> void:
+	for slot: String in numbers:
+		var value: Variant = numbers[slot]
+		if value is Array:
+			value = Color(value[0], value[1], value[2])
+		material.set_shader_parameter(slot, value)
 
 
 ## Three columns of numbers.
