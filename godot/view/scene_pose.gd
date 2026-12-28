@@ -27,11 +27,11 @@ static func mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 
 
 # Part of the way from one direction to another, always a direction. Between two
-# nearly opposite ones the straight way passes by nothing, so it is turned.
+# opposite ones the straight way passes through nothing, so it is turned.
 static func _turned(from: Vector3, to: Vector3, part: float) -> Vector3:
 	var a: Vector3 = from.normalized()
 	var b: Vector3 = to.normalized()
-	if a.dot(b) > -0.86:
+	if a.dot(b) > -0.999:
 		return a.lerp(b, part).normalized()
 	var axis: Vector3 = a.cross(b)
 	if axis.length_squared() < 0.000001:

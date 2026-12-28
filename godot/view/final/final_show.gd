@@ -54,8 +54,9 @@ func _init() -> void:
 	for name: String in Looks.TABLE:
 		var show: Node3D = (Looks.TABLE[name].show as GDScript).new()
 		_shows[name] = show
+		# Taken up by a show that draws on it, and by no other.
+		show.set("picture", _material)
 		add_child(show)
-	(_shows["Itsuki"] as Node3D).set("picture", _material)
 	add_child(ring)
 
 

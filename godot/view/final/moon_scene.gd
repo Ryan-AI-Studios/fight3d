@@ -163,7 +163,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 		if t >= float(CLOUDS):
 			at[other] = _on_the_way(t) + Vector3.DOWN * heights[other] * HUNG
 	if t >= float(MOON):
-		# Set down as a cat on a cushion.
+		# Set down gently on the edge.
 		at[other] = _seat(t, spots) + Vector3.DOWN * heights[other] * 0.14
 		turned[other] = atan2(side.z, -side.x) + 0.5
 		pose[other].merge({"lean": 0.35, "hip": heights[other] * 0.16,
