@@ -62,9 +62,15 @@ func _run(args: PackedStringArray) -> void:
 	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	DisplayServer.window_set_position(Vector2i(-4000, -4000))
 	await process_frame
-	var names: Array = Array(args[1].split(",")) if args.size() > 1 else SCENES.keys()
+	var rest: Array = Array(args.slice(1)).filter(func(a: String) -> bool: return a != "overdraw")
+	var names: Array = Array(String(rest[0]).split(",")) if rest.size() > 0 else SCENES.keys()
+	var quality: String = rest[1] if rest.size() > 1 else "2"
+	if not names.all(SCENES.has) or quality not in ["0", "1", "2"]:
+		printerr("Usage: ... -- <folder> [scene names] [quality 0, 1 or 2] [overdraw]")
+		quit(1)
+		return
 	for name: String in names:
-		await _play(name, SCENES[name], int(args[2]) if args.size() > 2 else 2)
+		await _play(name, SCENES[name], int(quality))
 	print("Shot failures: %d" % _failures)
 	quit(1 if _failures > 0 else 0)
 

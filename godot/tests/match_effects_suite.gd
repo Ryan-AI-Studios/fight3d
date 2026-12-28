@@ -24,6 +24,8 @@ func run(t: RefCounted) -> void:
 	_first_frame(t)
 	await _in_a_match(t)
 	_dash(t)
+	_floor_dust(t)
+	_one_seed(t)
 
 
 func _strength(t: RefCounted) -> void:
@@ -144,20 +146,23 @@ func _in_a_match(t: RefCounted) -> void:
 	# The same tick's events once more, as a replay would send them.
 	var repeat: Array = [{"id": 77, "tick": 1, "kind": "hit", "who": 0, "x": 0, "y": 8000, "z": 0,
 			"strength": 50, "move": "First Wind"}]
+	var before: int = effects.layers.active_count()
 	scene.effects.observe(repeat, scene.session.state, scene.session.rules)
 	_draw(scene)
 	var first: int = effects.layers.active_count()
 	scene.effects.observe(repeat, scene.session.state, scene.session.rules)
 	_draw(scene)
-	t.equal(effects.layers.active_count(), first, "events seen twice play once")
+	t.ok(first > before, "a tick's events play")
+	t.equal(effects.layers.active_count(), first, "and seen twice play once")
 	var playing: int = effects.layers.active_count()
 	t.ok(playing > 0, "and shows")
 	var trail: RefCounted = (effects.get("_trails") as Array)[0]
 	var shown: MeshInstance3D = trail.get("node")
 	t.ok(trail.get("active") and shown.visible, "the sword's trail shows on the tick of the hit")
 	# The hit's event again, as a replayed tick would send it.
-	var again: Dictionary = {"id": 1, "kind": "hit", "who": 0, "position": Vector3.UP}
-	effects.play(again)
+	var again: Dictionary = {"id": 900001, "kind": "hit", "who": 0, "position": Vector3.UP}
+	var unplayed: int = effects.layers.active_count()
+	t.ok(effects.play(again) and effects.layers.active_count() > unplayed, "a new id plays")
 	var once: int = effects.layers.active_count()
 	t.ok(not effects.play(again) and effects.layers.active_count() == once, "a repeated id plays nothing")
 	# Frozen: the flash goes on and the trail holds.
@@ -212,6 +217,36 @@ func _dash(t: RefCounted) -> void:
 		scene.step([0, 0])
 	t.ok(scene.effects.last_kinds.has("dash"), "a tap up is a dash")
 	t.ok(scene.effects.effects.layers.active_count() > 0, "and it raises a puff")
+	scene.free()
+
+
+# A body knocked down raises its dust where it lands, not where it was struck.
+func _floor_dust(t: RefCounted) -> void:
+	var scene: Versus = _scene()
+	var fighter: Dictionary = scene.session.state.fighters[1]
+	fighter.x = 20000
+	fighter.z = -5000
+	var dust: Dictionary = {"id": 5, "kind": "knockdown", "who": 0, "position": Vector3(0.0, 1.4, 0.0),
+			"target": Vector3.ZERO}
+	scene.effects._falling[1] = dust
+	scene.effects._land_dust(1, fighter, scene.session.rules)
+	t.equal([dust.position, dust.target], [Vector3(2.0, 0.0, -0.5), Vector3(2.0, 0.0, -0.5)],
+			"knockdown dust is on the floor under the body")
+	scene.free()
+
+
+# Two swings of one fighter before a frame: the older trail keeps its own past.
+func _one_seed(t: RefCounted) -> void:
+	var scene: Versus = _scene()
+	var effects: Node3D = scene.effects.effects
+	var past: Array = [[0.02, Vector3.ZERO, Vector3.UP], [0.04, Vector3.RIGHT, Vector3.ONE]]
+	for i: int in 2:
+		effects.play({"kind": "swing", "who": 0, "position": Vector3.UP})
+		effects.seed_swing(0, past)
+		effects.seed_swing(0, past)
+	var trails: Array = effects.get("_trails")
+	t.equal([trails[0].get("_count"), trails[1].get("_count")], [3, 3],
+			"each trail is given its past once")
 	scene.free()
 
 

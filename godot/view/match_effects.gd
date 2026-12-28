@@ -6,6 +6,7 @@ extends Node3D
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const ContactPoint := preload("res://view/contact_point.gd")
+const Units := preload("res://view/units.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Look := preload("res://view/effects/look.gd")
@@ -98,9 +99,9 @@ func warm_up() -> void:
 	add_child(layer)
 	# The camera is placed by the first drawn frame.
 	await get_tree().process_frame
-	await effects.warm_up(WARM_AT)
-	if not is_inside_tree():
-		return
+	# Taken out of the scene meanwhile, there is nothing left to prepare.
+	if is_inside_tree():
+		await effects.warm_up(WARM_AT)
 	layer.queue_free()
 	warming = false
 
@@ -203,7 +204,11 @@ func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
 		return
 	if fighter.action != Reactions.FALL \
 			or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
-		effects.play(_falling[i])
+		# Where the body comes down, not where the blow met it.
+		var dust: Dictionary = _falling[i]
+		dust.position = Units.point(fighter.x, 0, fighter.z)
+		dust.target = dust.position
+		effects.play(dust)
 		_falling[i] = null
 
 
