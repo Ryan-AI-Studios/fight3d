@@ -18,6 +18,7 @@ const D: int = InputWord.DOWN
 ## Ticks after the moment: 0.03, 0.1, 0.2, 0.35, 0.6 and 1.0 seconds.
 const AFTER: Array[int] = [2, 6, 12, 21, 36, 60]
 const FlashMatch := preload("res://tests/flash_match.gd")
+const FlashCount := preload("res://tests/flash_count.gd")
 ## Name: meters apart, player 1's and 2's first words, the event that starts the
 ## clock and, for player 2, what is held afterwards.
 const SCENES: Dictionary = {
@@ -65,7 +66,7 @@ func _run(args: PackedStringArray) -> void:
 	var rest: Array = Array(args.slice(1)).filter(func(a: String) -> bool: return a != "overdraw")
 	var names: Array = Array(String(rest[0]).split(",")) if rest.size() > 0 else SCENES.keys()
 	var quality: String = rest[1] if rest.size() > 1 else "2"
-	if not names.all(SCENES.has) or quality not in ["0", "1", "2"]:
+	if not names.all(func(a: String) -> bool: return SCENES.has(a)) or quality not in ["0", "1", "2"]:
 		printerr("Usage: ... -- <folder> [scene names] [quality 0, 1 or 2] [overdraw]")
 		quit(1)
 		return
@@ -148,7 +149,7 @@ func _share(with: Image) -> float:
 	var without: Image = root.get_texture().get_image()
 	_scene.effects.effects.visible = true
 	_scene.effects.effects.screen.visible = true
-	return FlashMatch.share(with, without)
+	return FlashMatch.share(FlashCount.luminances(with), FlashCount.luminances(without))
 
 
 func _sheet(name: String, pictures: Array[Image]) -> void:
