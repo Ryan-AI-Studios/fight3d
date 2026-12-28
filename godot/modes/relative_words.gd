@@ -33,5 +33,13 @@ static func side_for(relative: int, fighter: Dictionary, opponent: Dictionary, v
 	return Intent.side_of(fighter, opponent, view)
 
 
+## The same side for a word already in screen directions, as a controller gives it.
+static func side_reading(screen: int, fighter: Dictionary, opponent: Dictionary, view: int) -> int:
+	var held: int = int(fighter.word) & SIDEWAYS
+	if held != 0 and screen & SIDEWAYS == held:
+		return fighter.side
+	return Intent.side_of(fighter, opponent, view)
+
+
 static func to_screen(relative: int, fighter: Dictionary, opponent: Dictionary, view: int) -> int:
 	return mirrored(relative, side_for(relative, fighter, opponent, view))
