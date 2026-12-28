@@ -74,7 +74,8 @@ func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, li
 ## Adds where the weapon was before the swing was reported, newest first, each as
 ## [seconds before now, inner, outer].
 func seed_past(past: Array) -> void:
-	if not active:
+	# Once: more than the first sample means it has its past already.
+	if not active or _count > 1:
 		return
 	for entry: Array in past:
 		if _count >= KEPT:

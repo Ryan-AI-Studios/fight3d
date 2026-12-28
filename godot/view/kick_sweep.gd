@@ -20,11 +20,11 @@ static func track(ready: Dictionary, swing: float, start: float, end: float,
 	# height, hips forward, hips over, standing foot's turn, sword hand, blade]
 	var wound: Dictionary = _pose(ready, 2.2, -0.65, -0.45, 0.42, -0.04, 0.02, -0.5,
 			Vector3(0.56, 0.62, 0.08), Vector3(0.75, 0.4, -0.5))
-	var led: Dictionary = _pose(ready, 1.98, -0.2, -0.38, 0.39, -0.01, -0.01, -0.3,
+	var led: Dictionary = _pose(ready, 1.8, -0.2, -0.38, 0.39, -0.01, -0.01, -0.3,
 			Vector3(0.58, 0.54, 0.2), Vector3(0.8, 0.4, -0.35))
-	var low: Dictionary = _pose(ready, 0.9, 0.15, -0.12, 0.355, 0.04, -0.05, 0.05,
+	var low: Dictionary = _pose(ready, 1.0, 0.15, -0.12, 0.355, 0.04, -0.05, 0.05,
 			Vector3(0.36, 0.6, 0.46), Vector3(0.1, 0.5, 0.8))
-	var struck: Dictionary = _pose(ready, 0.45, 0.3, 0.05, 0.37, 0.06, -0.07, 0.2,
+	var struck: Dictionary = _pose(ready, 0.15, 0.3, 0.05, 0.37, 0.06, -0.07, 0.2,
 			Vector3(0.22, 0.68, 0.4), Vector3(-0.4, 0.4, 0.75))
 	var done: Dictionary = _pose(ready, -0.35, 0.65, 0.55, 0.42, 0.07, -0.08, 0.55,
 			Vector3(0.2, 0.76, 0.2), Vector3(-0.85, 0.35, 0.35))
@@ -50,8 +50,8 @@ static func track(ready: Dictionary, swing: float, start: float, end: float,
 	var second: float = minf(maxf(minf(swing - 2.0, 7.0), first + 0.5), lerpf(first, swing, 0.8))
 	# Kept in order however short the wind-up.
 	var gap: float = maxf(start - swing, 0.0)
-	return [[0.0, ready], [first, turned], [second, folded], [swing, wound], [swing + minf(1.5, gap * 0.35), led],
-			[start - minf(1.0, gap * 0.25), low], [start, struck], [end, done], [end + rest * 0.2, on],
+	return [[0.0, ready], [first, turned], [second, folded], [swing, wound], [swing + minf(1.0, gap * 0.25), led],
+			[start - minf(2.0, gap * 0.4), low], [start, struck], [end, done], [end + rest * 0.2, on],
 			[end + rest * 0.42, drawn], [end + rest * 0.65, tucked], [end + rest, ready]]
 
 

@@ -38,6 +38,6 @@ func words(state: Dictionary) -> Array:
 		# A button counts when pressed, so it is let go between presses.
 		var word: int = _held[i] if int(state.tick) % 8 < 3 or _held[i] == InputWord.GUARD else 0
 		if absi(int(me.x) - int(other.x)) + absi(int(me.z) - int(other.z)) > CLOSE:
-			word |= toward
+			word = (word & ~away) | toward
 		result[i] = word
 	return result

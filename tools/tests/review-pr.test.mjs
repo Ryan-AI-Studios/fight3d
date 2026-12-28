@@ -157,6 +157,9 @@ test('only a new file with exactly one ID is covered by rule', () => {
   assert.equal(onlyAnId('a.uid', newFile('uid://abc') + '\\ No newline at end of file\n'), true);
   for (const lines of [['uid://abc', 'uid://def'], ['uid://abc', '++ more'], ['text']])
     assert.equal(onlyAnId('a.uid', newFile(...lines)), false, lines.join());
+  for (const mode of ['100755', '120000'])
+    assert.equal(onlyAnId('a.uid', newFile('uid://abc').replace('100644', mode)), false, mode);
+  assert.equal(onlyAnId('a.uid', newFile('uid://abc') + '\\ more\n'), false);
   const appended = '--- a/a.uid\n+++ b/a.uid\n@@ -1 +1,2 @@\n uid://old\n+uid://new\n';
   assert.equal(onlyAnId('a.uid', appended), false);
 });

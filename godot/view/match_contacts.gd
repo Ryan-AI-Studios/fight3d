@@ -14,7 +14,7 @@ const STYLES: Dictionary = {"Itsuki": Look.Style.ANIME, "Shihou": Look.Style.DON
 const LIGHTEST: float = 30.0
 const THROWN: Dictionary = {"height": "mid", "kind": "throw", "direction": "", "on_hit": "knockdown"}
 ## Meters from the middle of the one hit to where the blow meets them.
-const SURFACE: float = 0.22
+const SURFACE: float = AttackPose.SURFACE
 
 
 ## How strong a blow looks, 0 to 1. Only damage the rules call heavy reaches
@@ -139,7 +139,8 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	result.move = event.move
 	# A throw strikes when the back meets the floor, not at the grip.
 	result.lands = event.move == "Throw"
-	result.strength = strength(event.strength, rules)
+	# By the move and not by what a combo leaves of it, as the hit's freeze is.
+	result.strength = strength(int(move.get("damage", rules.combat.throw_damage)), rules)
 	result.direction = travel(move, forward)
 	result.target = stands
 	if event.kind == "swing":

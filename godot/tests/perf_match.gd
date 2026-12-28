@@ -28,6 +28,10 @@ func _compiled() -> String:
 
 func _run(args: PackedStringArray) -> void:
 	var seconds: float = float(args[0]) if args.size() > 0 else 20.0
+	if seconds <= 0.0:
+		printerr("Usage: ... -- <seconds per case, more than 0>")
+		quit(1)
+		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	root.borderless = true

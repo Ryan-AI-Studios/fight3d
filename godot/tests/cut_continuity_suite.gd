@@ -1,0 +1,86 @@
+# A cut's blade and hands move without a jump from the first tick back to the
+# guard: sampled far finer than a tick, as frames draw fractions of one, with
+# opponents ahead, to either side and below, and with short recoveries.
+extends RefCounted
+
+const AttackPose := preload("res://view/attack_pose.gd")
+const Loader := preload("res://data/loader.gd")
+const Units := preload("res://view/units.gd")
+
+const STEP: float = 0.02
+## The most in one step: the fastest swing turns 75 degrees in a whole tick, and
+## the way back of a single tick a few times that.
+const TURNS: float = 10.0
+const MOVES: float = 0.04
+## And across a seam, where the parts of the move meet, on a half or whole tick:
+## next to nothing in next to no time.
+const NEAR: float = 0.0001
+const SEAM: float = 0.2
+
+
+func run(t: RefCounted) -> void:
+	var rules: Dictionary = Loader.load_rules().rules
+	var height: float = float(rules.fighters[0].height) / Units.METER
+	for name: String in rules.fighters[0].moves:
+		var move: Dictionary = rules.fighters[0].moves[name]
+		if move.kind == "kick":
+			continue
+		var live_end: int = int(move.start) - 1 + int(move.live)
+		var totals: Array[int] = [int(move.total)]
+		for short: int in 6:
+			totals.append(live_end + short + 1)
+		for total: int in totals:
+			var cut: Dictionary = move.duplicate()
+			cut.total = total
+			for chest: Vector3 in _chests(move, height):
+				_check(t, cut, height, chest, "%s, %d ticks back, chest %s" % [name, total - live_end, chest])
+
+
+# Ahead, to each edge of what the move covers, close and far, and below one who
+# has jumped.
+func _chests(move: Dictionary, height: float) -> Array[Vector3]:
+	var up: float = height * AttackPose.CHEST
+	var chests: Array[Vector3] = [Vector3.INF, Vector3(1.3, up, 0.0)]
+	for side: float in [-1.0, 1.0]:
+		if move.kind == "horizontal":
+			var round_to: float = Units.radians(float(move.cover)) * side
+			chests.append(Vector3(cos(round_to), 0.0, sin(round_to)) * 1.2 + Vector3(0.0, up, 0.0))
+		else:
+			chests.append(Vector3(0.75, up, float(move.cover) / Units.METER * side))
+	if move.direction == "air":
+		chests.append(Vector3(0.9, up - 0.6, 0.0))
+	return chests
+
+
+# Only the first jump of each case is reported.
+func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, where: String) -> void:
+	var before: Dictionary = AttackPose.at(move, 0.0, height, {}, chest)
+	var turn: float = 0.0
+	var travel: float = 0.0
+	var turn_at: float = 0.0
+	var travel_at: float = 0.0
+	for i: int in range(1, int(float(move.total) / STEP) + 1):
+		var now: Dictionary = AttackPose.at(move, i * STEP, height, {}, chest)
+		var turned: float = rad_to_deg((before.blade as Vector3).angle_to(now.blade))
+		var moved: float = (before.hand as Vector3).distance_to(now.hand)
+		if turned > turn:
+			turn_at = i * STEP
+		if moved > travel:
+			travel_at = i * STEP
+		turn = maxf(turn, turned)
+		travel = maxf(travel, moved)
+		before = now
+	t.ok(turn < TURNS, "%s: the blade jumps %.0f degrees near tick %.2f" % [where, turn, turn_at])
+	t.ok(travel < MOVES, "%s: the hands jump %.2f m near tick %.2f" % [where, travel, travel_at])
+	var seam: float = 0.0
+	var seam_at: float = 0.0
+	for half: int in range(1, int(move.total) * 2):
+		var turned: float = rad_to_deg((AttackPose.at(move, half * 0.5 - NEAR, height, {}, chest).blade
+				as Vector3).angle_to(AttackPose.at(move, half * 0.5, height, {}, chest).blade))
+		if turned > seam:
+			seam = turned
+			seam_at = half * 0.5
+	t.ok(seam < SEAM, "%s: the blade has a seam of %.1f degrees at tick %.1f" % [where, seam, seam_at])
+	var guard: Dictionary = AttackPose.guard(height)
+	t.ok((before.blade as Vector3).angle_to(guard.blade) < 0.02 and (before.hand as Vector3).distance_to(guard.hand) < 0.02,
+			where + ": the move ends at the guard")

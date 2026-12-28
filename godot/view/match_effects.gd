@@ -5,10 +5,12 @@ extends Node3D
 
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
+const ContactPoint := preload("res://view/contact_point.gd")
+const Units := preload("res://view/units.gd")
+const Parts := preload("res://view/effect_parts.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Look := preload("res://view/effects/look.gd")
-const Units := preload("res://view/units.gd")
 
 ## One long frame moves the effects no further than this.
 const LONGEST_STEP: float = 0.05
@@ -42,6 +44,9 @@ var _swinging: Array[String] = ["", ""]
 var _falling: Array = [null, null]
 ## Per fighter: the blow of a throw, which waits for the same moment.
 var _slam: Array = [null, null]
+# The last tick's blows, waiting for its bodies to be drawn, and the events that
+# came after them in it.
+var _landing: Array = []
 var _clock: float = 0.0
 var _tick: int = 0
 var _phase: String = ""
@@ -59,28 +64,13 @@ func build(view: Node3D) -> void:
 	for i: int in 2:
 		var blade: Node3D = view.body(i).blade()
 		# Children of the blade, so they follow its drawn length.
-		_blades.append([_marker(blade, Vector3(-0.45, 0.0, 0.0)), _marker(blade, Vector3(0.5, 0.0, 0.0))])
+		_blades.append([Parts.marker(blade, Vector3(-0.45, 0.0, 0.0)), Parts.marker(blade, Vector3(0.5, 0.0, 0.0))])
 		var foot: Node3D = view.body(i).kicking_foot()
 		# From a little up the shin to the toes: short and narrow, and a leg
 		# swinging in any direction sweeps one of the two across the other.
-		_feet.append([_marker(foot.get_parent(), foot.position + Vector3(0.0, 0.18, 0.0)),
-				_marker(foot, Vector3(0.16, -0.02, 0.0))])
-	_message = _message_label()
-
-
-func _message_label() -> Label:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	var label := Label.new()
-	label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	label.offset_top = 920.0
-	label.offset_bottom = 965.0
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", 32)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 8)
-	layer.add_child(label)
-	return label
+		_feet.append([Parts.marker(foot.get_parent(), foot.position + Vector3(0.0, 0.18, 0.0)),
+				Parts.marker(foot, Vector3(0.16, -0.02, 0.0))])
+	_message = Parts.message_label(self)
 
 
 ## Draws every effect once behind a plain cover, so that the first hit does not
@@ -99,9 +89,9 @@ func warm_up() -> void:
 	add_child(layer)
 	# The camera is placed by the first drawn frame.
 	await get_tree().process_frame
-	await effects.warm_up(WARM_AT)
-	if not is_inside_tree():
-		return
+	# Taken out of the scene meanwhile, there is nothing left to prepare.
+	if is_inside_tree():
+		await effects.warm_up(WARM_AT)
 	layer.queue_free()
 	warming = false
 
@@ -128,13 +118,6 @@ func message() -> String:
 	return _message.text
 
 
-static func _marker(parent: Node3D, at: Vector3) -> Node3D:
-	var marker := Node3D.new()
-	marker.position = at
-	parent.add_child(marker)
-	return marker
-
-
 ## Quality and reduced flash, for F3, F4 and the tests.
 func set_quality(level: int) -> void:
 	effects.set_quality(level)
@@ -150,6 +133,9 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	if state.phase == "opening" and _phase != "opening":
 		clear()
 	_phase = state.phase
+	# No frame drew that tick: the bodies will not be its own.
+	if int(state.tick) != _tick:
+		_land_blows(false)
 	_tick = state.tick
 	_held = int(state.freeze) > 0
 	last_kinds = events.map(func(event: Dictionary) -> String: return event.kind)
@@ -161,14 +147,20 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		_land_dust(i, fighter, rules)
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
-		if event.kind == "swing":
-			_swing(event)
-		elif event.kind == "knockdown":
+		if event.kind == "knockdown":
 			_falling[1 - who] = event
 		elif event.get("lands", false):
 			_slam[1 - who] = event
+		elif event.kind != "swing" and event.has("move"):
+			# Placed on the blade or foot, which is drawn there with the next frame.
+			var fighter: Dictionary = state.fighters[who]
+			var move: Dictionary = Attacks.move_of(fighter, rules) \
+					if fighter.attack == event.move else {}
+			_landing.append([event, move])
+		elif not _landing.is_empty():
+			_landing.append([event, {}])
 		else:
-			effects.play(event)
+			_show(event)
 	# A cut stopped on the tick it began has its trail ended here: nothing above
 	# had seen it running.
 	for event: Dictionary in events:
@@ -176,6 +168,27 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			var attacker: int = 1 - int(event.who)
 			effects.end_swing(attacker)
 			_swinging[attacker] = ""
+
+
+func _show(event: Dictionary) -> void:
+	if event.kind == "swing":
+		_swing(event)
+	else:
+		effects.play(event)
+
+
+# Plays what waits, the blows on the bodies if those are still their tick's.
+func _land_blows(on_bodies: bool = true) -> void:
+	for blow: Array in _landing:
+		var event: Dictionary = blow[0]
+		# One struck down in the same tick no longer has its blade out.
+		if on_bodies and not (blow[1] as Dictionary).is_empty():
+			var who: int = event.who
+			event.position = ContactPoint.place(event.position,
+					ContactPoint.weapon(_view.body(who), blow[1]),
+					ContactPoint.skeleton(_view.body(1 - who)))
+		_show(event)
+	_landing.clear()
 
 
 func _swing(event: Dictionary) -> void:
@@ -199,7 +212,11 @@ func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
 	if fighter.action != Reactions.FALL \
 			or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
 		if _falling[i] != null:
-			effects.play(_falling[i])
+			# Where the body comes down, not where the blow met it.
+			var dust: Dictionary = _falling[i]
+			dust.position = Units.point(fighter.x, 0, fighter.z)
+			dust.target = dust.position
+			effects.play(dust)
 			_falling[i] = null
 		if _slam[i] != null:
 			# Heavy, and on the floor where the body is.
@@ -225,6 +242,7 @@ func frame(delta: float, waiting: bool, state: Dictionary, rules: Dictionary) ->
 		_waiting = true
 		return
 	_waiting = false
+	_land_blows()
 	var step: float = minf(delta, LONGEST_STEP)
 	if not _held:
 		_clock += step
@@ -266,5 +284,6 @@ func clear() -> void:
 		_swinging[i] = ""
 		_falling[i] = null
 		_slam[i] = null
+	_landing.clear()
 	_held = false
 	_tick = 0

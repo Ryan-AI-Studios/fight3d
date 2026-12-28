@@ -12,9 +12,12 @@ extends RefCounted
 
 ## The figures below are for a fighter this tall, in meters.
 const TALL: float = 1.75
+## The fewest ticks over which a kick steps in to its opponent.
+const STEPPING: float = 15.0
 
 const KickSweep := preload("res://view/kick_sweep.gd")
 const KickAir := preload("res://view/kick_air.gd")
+const Units := preload("res://view/units.gd")
 
 
 ## time is the attack tick minus one, plus the fraction toward the next tick.
@@ -46,7 +49,39 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 		var drop: float = minf(swing, 6.0) if move.height == "low" else swing
 		track = [[0.0, ready], [drop, keys[0]], [swing, keys[0]], [start, keys[1]], [end, keys[2]]]
 		track.append_array(_recovery(move, ready, keys, end, rest))
-	return _sized(_along(track, time), scale)
+	var pose: Dictionary = _sized(_along(track, time), scale)
+	# The flying knee aims itself.
+	if chest != Vector3.INF and not (move.height == "mid" and move.direction == "up"):
+		_reach_for(pose, _sized(_along(track, start), scale), _contact(move, height, chest),
+				chest, move, time, swing, start, end, rest)
+	return pose
+
+
+static func _contact(move: Dictionary, height: float, chest: Vector3) -> Vector3:
+	return (load("res://view/attack_pose.gd") as GDScript).call("contact", move, height, chest)
+
+
+# Steps or leans the whole kick in, or draws the leg up short, so that the foot is
+# on the opponent for the live ticks. It comes on with the strike, not in the
+# wind-up, and only for an opponent within reach.
+static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest: Vector3,
+		move: Dictionary, time: float, swing: float, start: float, end: float, rest: float) -> void:
+	# A step takes its time, however late the leg goes out.
+	var from: float = maxf(minf(swing, start - STEPPING), 0.0)
+	var weight: float = clampf((time - from) / maxf(start - from, 1.0), 0.0, 1.0)
+	if time > end - 1.0:
+		weight = 1.0 - clampf((time - end + 1.0) / maxf(rest * 0.9, 1.0), 0.0, 1.0)
+	weight *= clampf((float(move.reach) / Units.METER + 1.0 - chest.x) / 0.6, 0.0, 1.0)
+	var by: float = clampf(at.x - 0.1 - (struck.feet[1] as Vector3).x, -0.55, 0.65 if move.direction == "air" else 0.82) * weight
+	var foot := Vector3(by, 0.0, 0.0)
+	if by < 0.0:
+		pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + foot]
+		pose.drive = float(pose.drive) + by * 0.35
+		return
+	pose.feet = [(pose.feet[0] as Vector3) + foot * 0.8, (pose.feet[1] as Vector3) + foot]
+	pose.drive = float(pose.drive) + by
+	pose.hand = (pose.hand as Vector3) + foot
+	pose.off_hand = (pose.off_hand as Vector3) + foot
 
 
 static func _along(track: Array, time: float) -> Dictionary:

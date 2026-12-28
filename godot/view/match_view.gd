@@ -8,12 +8,13 @@ const FightCamera := preload("res://view/fight_camera.gd")
 const DebugView := preload("res://view/debug_view.gd")
 const Gait := preload("res://view/gait.gd")
 const ThrowView := preload("res://view/throw_view.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
 
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
 
 ## How high a standing chest is, as a fraction of height.
-const CHEST: float = 0.7
+const CHEST: float = AttackPose.CHEST
 
 var debug: Node3D
 var arena: Arena
