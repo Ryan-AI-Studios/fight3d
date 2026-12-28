@@ -10,6 +10,9 @@ const Match := preload("res://sim/match.gd")
 const Bodies := preload("res://view/bodies.gd")
 const Units := preload("res://view/units.gd")
 const Gait := preload("res://view/gait.gd")
+const Strike := preload("res://view/monkey/monkey_strike.gd")
+const Travel := preload("res://view/monkey/monkey_travel.gd")
+const Moves := preload("res://view/monkey/monkey_moves.gd")
 
 ## How far the weapon may be from the flash, in meters.
 const MEETS: float = 0.27
@@ -26,6 +29,7 @@ func run(t: Check) -> void:
 	_speeds(t, rules)
 	_stands(t, rules)
 	_acts(t, rules)
+	_edges(t)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
@@ -44,7 +48,7 @@ func _floor(t: Check, rules: Dictionary) -> void:
 		var move: Dictionary = rules.fighters[0].moves[name]
 		var lowest: float = INF
 		var chest := Vector3(float(move.reach) / Units.METER, 1.2, 0.0)
-		for tick: int in range(1, int(move.total) + 1):
+		for tick: int in int(move.total) + 1:
 			fighter.action = "attack"
 			fighter.attack = name
 			fighter.attack_tick = tick
@@ -86,6 +90,7 @@ func _meets(t: Check, rules: Dictionary) -> void:
 			if not own and not cross:
 				continue
 			var worst: float = 0.0
+			var seen: int = 0
 			var highest: float = 0.0
 			var move: Dictionary = measure.rules.fighters[entry[0]].moves[entry[1]]
 			if int(move.energy) != 0 or int(move.ultimate) != 0:
@@ -96,9 +101,11 @@ func _meets(t: Check, rules: Dictionary) -> void:
 				# they are his own poses' to mend.
 				if case.hit and (own or case.get("side", 0) == 0):
 					worst = maxf(worst, case.placed)
+					seen += 1
 					if move.height == "high" and case.target == "standing":
 						highest = maxf(highest, case.aim.y)
 			var against: String = "the other" if cross else "his own"
+			t.ok(seen > 0, "%s on %s is measured at all" % [entry[1], against])
 			t.ok(worst <= MEETS, "%s on %s meets its flash (%.2f m)" % [entry[1], against, worst])
 			if highest > 0.0:
 				var target: int = 1 - int(entry[0]) if cross else int(entry[0])
@@ -151,4 +158,49 @@ func _acts(t: Check, rules: Dictionary) -> void:
 		var staff: Transform3D = body.call("joints").staff
 		t.ok(staff.origin.distance_to(guard.origin) > 0.2
 				or staff.basis.x.angle_to(guard.basis.x) > 0.5, action + " is its own pose")
+	body.free()
+
+
+# Places a strip of frames does not show: between ticks, the ends of the staff,
+# and straight up.
+func _edges(t: Check) -> void:
+	var rules: Dictionary = Loader.load_rules(["shihou", "itsuki"]).rules
+	var ready: Dictionary = Strike._ready_pose()
+	var low := Vector2(INF, INF)
+	for n: int in 41:
+		var pose: Dictionary = Travel.tumble(11.0 + n * 0.05, ready, ready)
+		low = low.min(Vector2(pose.get("tuck", 0.0), pose.get("hop", 0.0)))
+	t.ok(low.x > -0.001 and low.y > -0.001,
+			"the tumble ends without stretching or sinking (%.2f, %.2f)" % [low.x, low.y])
+	var vault: Dictionary = rules.fighters[0].moves["Vaulting Kick"]
+	var past: float = 0.0
+	for far: float in [1.0, 1.6, 2.4]:
+		for half: int in int(vault.total) * 2:
+			var pose: Dictionary = Travel.vault(half * 0.5, vault, ready, Vector3(far, 1.15, 0.0))
+			past = maxf(past, maxf(absf(pose.grip), absf(pose.grip2)) - Travel.HALF)
+	t.ok(past < 0.001, "no hand past the end of the vaulting staff (%.2f m)" % past)
+	var sweep: Dictionary = rules.fighters[0].moves["Lazy Swing"]
+	var mark := Vector3(1.2, 2.0, 0.3)
+	var blow: Dictionary = Strike._landed(sweep, Moves.of(sweep), mark, 0.0)
+	mark.y += float(Moves.of(sweep).get("aim", 0.0))
+	var want: float = (mark - (blow.hand as Vector3)).normalized().y
+	t.ok(absf((blow.dir as Vector3).y - want) < 0.001,
+			"a level swing points as high as its mark (%.3f, not %.3f)" % [blow.dir.y, want])
+	var body: Node3D = Bodies.make("Shihou", 1.55, 0)
+	body.call("pose", Match.new_state(rules).fighters[0], rules, 0.0, 0.0, {})
+	body.position.y = 0.0
+	body.set("_tail_shape", Vector3(-1.4, 0.0, 0.0))
+	body.call("_wag")
+	var lowest: float = INF
+	for point: Vector3 in body.call("tail_points"):
+		lowest = minf(lowest, point.y)
+	t.ok(absf(lowest - float(body.get("TAIL_THICK"))) < 0.002,
+			"the tail lies on the floor (%.3f)" % lowest)
+	body.set("_by", "claw")
+	var shoulder := Vector3(0.0, float(body.get("_trunk")) * 0.85,
+			-1.55 * float(body.get("SHOULDER")))
+	for way: Vector3 in [Vector3.UP, Vector3.DOWN]:
+		body.call("_point_striker", shoulder + way * 0.5, Transform3D.IDENTITY)
+		var turned: Basis = (body.get("_striker_root") as Node3D).transform.basis
+		t.ok(absf(absf(turned.determinant()) - 1.0) < 0.01, "a claw straight %s keeps its shape" % way)
 	body.free()

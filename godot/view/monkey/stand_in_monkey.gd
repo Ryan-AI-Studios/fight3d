@@ -203,7 +203,7 @@ func _ground(shape: Dictionary) -> void:
 func _wag() -> void:
 	var hips: Transform3D = _body.transform * _hips.transform
 	_tail_points = Tail.points(hips * Vector3(-_height * 0.07, 0.02, 0.0), hips.basis, _tail_shape,
-			TAIL_LONG, TAIL_PARTS, TAIL_THICK - position.y, TAIL_THICK)
+			TAIL_LONG, TAIL_PARTS, -position.y, TAIL_THICK)
 	for i: int in TAIL_PARTS:
 		_stretch(_tail[i], _tail_points[i], _tail_points[i + 1])
 
@@ -215,7 +215,8 @@ func _point_striker(claw: Vector3, trunk: Transform3D) -> void:
 	if _by == "claw":
 		var shoulder: Vector3 = trunk * Vector3(0.0, _trunk * 0.85, -_height * SHOULDER)
 		var along: Vector3 = (claw - shoulder).normalized()
-		var side: Vector3 = along.cross(Vector3.UP).normalized()
+		var upward: Vector3 = Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT
+		var side: Vector3 = along.cross(upward).normalized()
 		at = _body.transform * Transform3D(Basis(along, side.cross(along), side), claw)
 	_striker_root.transform = at
 

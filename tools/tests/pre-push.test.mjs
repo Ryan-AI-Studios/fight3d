@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -27,7 +28,9 @@ test('a push with art in any commit is refused, others go through', () => {
     assert.equal(push('main').status, 0, 'plain files go through');
     for (const [name, path, text] of [['folder', 'godot/art/x.json', '{}'], ['type', 'view/body.glb', 'x'],
       ['renamed', 'view/body.dat', 'glTF' + 'x'.repeat(2000)],
-      ['small', 'view/tiny.dat', 'glTF' + 'x'.repeat(20)]]) {
+      ['small', 'view/tiny.dat', 'glTF' + 'x'.repeat(20)],
+      // Over the size that is read many to a call.
+      ['large', 'view/huge.dat', 'glTF' + 'x'.repeat((1 << 26) + 1)]]) {
       git('switch', '-q', '-c', name, 'main');
       commit(path, text);
       // Removing it again does not take it out of the history.
@@ -37,6 +40,21 @@ test('a push with art in any commit is refused, others go through', () => {
       assert.notEqual(refused.status, 0, name);
       assert.match(refused.stderr, /Push refused/, name);
     }
+
+    // A file git cannot read must not hide the others read with it.
+    git('switch', '-q', '-c', 'broken', 'main');
+    commit('a.dat', randomBytes(4000));
+    commit('b.dat', 'glTF' + 'x'.repeat(20));
+    const id = git('rev-parse', 'HEAD:a.dat').trim();
+    const stored = join(work, '.git', 'objects', id.slice(0, 2), id.slice(2));
+    const half = readFileSync(stored).subarray(0, 2000);
+    chmodSync(stored, 0o644);
+    writeFileSync(stored, half);
+    // git would not send a broken file, so the hook is run by itself.
+    const run = spawnSync(process.execPath, [join(work, '.git', 'hooks', 'pre-push.mjs')], {cwd: work,
+      encoding: 'utf8', input: `refs/heads/broken ${git('rev-parse', 'HEAD').trim()} refs/heads/broken ${'0'.repeat(40)}\n`});
+    assert.match(run.stderr, /Push refused[\s\S]*b\.dat/);
+    assert.equal(run.status, 1);
   } finally {
     rmSync(folder, {recursive: true, force: true});
   }

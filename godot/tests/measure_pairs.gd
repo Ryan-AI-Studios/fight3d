@@ -31,7 +31,7 @@ func _initialize() -> void:
 		print("%s: Itsuki %d, Shihou %d, drawn %d of %d. Shihou wins %.0f%% of those decided. %.1f s a round."
 				% [level, wins.itsuki, wins.shihou, wins.draw, count / 2 * 2,
 				100.0 * wins.shihou / maxi(wins.itsuki + wins.shihou, 1),
-				float(ticks) / 60.0 / (count / 2 * 2)])
+				float(ticks) / 60.0 / maxi(count / 2 * 2, 1)])
 		for name: String in NAMES:
 			print("  %s damage by move: %s" % [name, _top(damage[name], 7)])
 			print("  %s moves begun: %s" % [name, _top(used[name], 7)])

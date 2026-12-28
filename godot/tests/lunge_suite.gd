@@ -29,7 +29,7 @@ func _lunge(t: Check) -> void:
 			t.ok(found.reached > 0.7, "a far thrust steps in")
 		t.ok(found.hips <= 0.12, "%s: the hips gain at most 12 cm in a tick, not %.2f" % [name, found.hips])
 		t.ok(found.slid == 0.0, "%s: no foot slides along the floor" % name)
-		t.ok(found.end < 0.01, "%s: and steps back again" % name)
+		t.ok(absf(found.end) < 0.01, "%s: and steps back again" % name)
 	var lunge := Lunge.new()
 	lunge.at(thrust, 17.0, Vector3(1.2, 1.0, 0.0), 17.0)
 	t.ok(lunge.hand_out(Vector3(0.4, 1.0, 0.0), Vector3.RIGHT, 1.0) < 0.1,
@@ -65,20 +65,17 @@ func _stepped(ticks: Array) -> Dictionary:
 		found.end = (now.hips as Vector3).x
 		if not was.is_empty():
 			found.hips = maxf(found.hips, absf((now.hips as Vector3).x - (was.hips as Vector3).x))
-			for i: int in 2:
-				var from: Vector3 = was.feet[i]
-				var to: Vector3 = now.feet[i]
-				# A foot that goes anywhere is off the floor on the way.
-				if to.y >= 0.02:
-					down[i] = INF
-				elif down[i] == INF:
-					down[i] = to.x if from.y < 0.02 else INF
-					if absf(to.x - from.x) > 0.02 and from.y < 0.02:
-						found.slid = maxf(found.slid, absf(to.x - from.x))
-				else:
-					var crept: float = absf(to.x - float(down[i]))
-					if crept > 0.02:
-						found.slid = maxf(found.slid, crept)
+		for i: int in 2:
+			var to: Vector3 = now.feet[i]
+			# A foot that goes anywhere is off the floor on the way.
+			if to.y >= 0.02:
+				down[i] = INF
+			elif down[i] == INF:
+				down[i] = to.x
+			else:
+				var crept: float = absf(to.x - float(down[i]))
+				if crept > 0.02:
+					found.slid = maxf(found.slid, crept)
 		was = now
 	return found
 

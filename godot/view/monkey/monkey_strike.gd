@@ -143,7 +143,8 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	hand += flat * step
 	var dir: Vector3 = (mark - hand).normalized() if mark.distance_to(hand) > 0.05 else flat
 	if move.kind == "horizontal":
-		dir = Vector3(cos(round_to), dir.y, sin(round_to)).normalized()
+		var level: float = sqrt(maxf(1.0 - dir.y * dir.y, 0.0))
+		dir = Vector3(cos(round_to) * level, dir.y, sin(round_to) * level)
 	pose.hand = hand
 	pose.dir = dir
 	pose.grip = MonkeyPose.HALF - along - 0.05

@@ -20,11 +20,29 @@ static func manifest(name: String, root: String = ROOT) -> Dictionary:
 			and found.get("scabbard") is Dictionary and found.get("materials") is Dictionary):
 		push_warning("%s is not complete" % path)
 		return {}
+	if not _shaped(found):
+		push_warning("%s is not as it should be" % path)
+		return {}
 	for file: String in _files(found):
 		if not ResourceLoader.exists(found.folder + file):
 			push_warning("%s is missing from %s" % [file, found.folder])
 			return {}
 	return found
+
+
+# Whether what _files reads is of the kind it expects.
+static func _shaped(found: Dictionary) -> bool:
+	for part: Variant in found.parts + [found.weapon, found.scabbard]:
+		if not (part is Dictionary and part.get("file", "") is String):
+			return false
+	for spec: Variant in (found.materials as Dictionary).values():
+		if not (spec is Dictionary and spec.get("shader", "") is String
+				and spec.get("textures", {}) is Dictionary):
+			return false
+		for file: Variant in (spec.get("textures", {}) as Dictionary).values():
+			if not file is String:
+				return false
+	return true
 
 
 # Every file a fighter's art needs.

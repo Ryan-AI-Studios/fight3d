@@ -141,7 +141,8 @@ static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Diction
 			"feet": [Vector3(0.25, 0.031, -0.2), Vector3(-0.3, 0.031, 0.22)]}, true)
 	if tick <= 2.0:
 		return _between(ready, reaching, tick - 1.0)
-	var part: float = (tick - 2.0) / 11.0
+	# Over at 13; between ticks it stays there until the swing has it at 14.
+	var part: float = minf((tick - 2.0) / 11.0, 1.0)
 	var pose: Dictionary = reaching.duplicate()
 	var x: float = 0.15 + float(swung.get("drive", 0.0)) * 0.6 * part
 	_turned(pose, -TAU * part, x, BALL if part < 0.35 else LOOSE)
@@ -246,7 +247,7 @@ static func vault(time: float, move: Dictionary, ready: Dictionary,
 	planted.hand = hand
 	planted.dir = (spot - hand).normalized()
 	planted.grip = HALF - span
-	planted.grip2 = planted.grip - 0.3
+	planted.grip2 = maxf(planted.grip - 0.3, -HALF)
 	for key: String in ["grip", "grip2"]:
 		pose[key] = lerpf(pose[key], planted[key], held)
 	pose.hand = (pose.hand as Vector3).lerp(planted.hand, held)

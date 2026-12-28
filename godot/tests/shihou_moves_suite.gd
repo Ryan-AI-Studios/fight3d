@@ -3,6 +3,7 @@
 extends "res://tests/moves_suite.gd"
 
 const InputWord := preload("res://sim/input_word.gd")
+const MoveLoader := preload("res://data/move_loader.gd")
 const Computers := preload("res://tests/computer_kit.gd")
 const Practice := preload("res://modes/practice_match.gd")
 const Front := preload("res://modes/front.gd")
@@ -44,6 +45,7 @@ func run(t: Check) -> void:
 	_not_yet(t)
 	_no_energy(t)
 	_says_so(t)
+	_names(t)
 	_lessons(t)
 
 
@@ -91,6 +93,15 @@ func _says_so(t: Check) -> void:
 	practice.step([away | InputWord.KICK, 0])
 	t.equal(practice.status_text(), "Away and Kick does nothing yet",
 			"Free Practice says why nothing happened")
+	# In the air Away and Kick is the Air Kick, so there is nothing to explain.
+	practice.reset_positions()
+	practice.step([0, 0])
+	practice._missing = 0.0
+	for tick: int in 12:
+		practice.step([InputWord.JUMP if tick == 0 else 0, 0])
+	practice.step([away | InputWord.KICK, 0])
+	t.equal([practice.session.state.fighters[0].attack, practice.status_text()], ["Air Kick", ""],
+			"nothing said of an Air Kick")
 	tree.root.remove_child(practice)
 	practice.queue_free()
 
@@ -109,3 +120,14 @@ func _lessons(t: Check) -> void:
 	front.back()
 	tree.root.remove_child(front)
 	front.queue_free()
+
+
+# A slip in not_yet would let the plain attack back without a word.
+func _names(t: Check) -> void:
+	var text: String = FileAccess.get_file_as_string("res://data/moves/shihou.json")
+	var combat: Dictionary = s.k.rules.combat
+	t.equal(MoveLoader.read_text(text, "shihou", combat).error, "", "the file is taken")
+	for wrong: String in ['"back K"', '"away k"', '""', '"away K", "away K"']:
+		var changed: String = text.replace('"away K"', wrong)
+		t.ok(changed != text and MoveLoader.read_text(changed, "shihou", combat).error != "",
+				"not_yet %s is refused" % wrong)

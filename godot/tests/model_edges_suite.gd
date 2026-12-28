@@ -28,8 +28,8 @@ func _lying(t: Check) -> void:
 	var at := Transform3D.IDENTITY
 	var joints: Dictionary = {"legs": [Vector3(0.0, 0.1, 0.0)], "ankles": [Vector3(0.8, 0.05, 0.0)],
 			"knees": [Vector3(0.4, 0.1, 0.0)], "head": at, "trunk": at}
-	var first: Dictionary = joints.duplicate()
-	var again: Dictionary = joints.duplicate()
+	var first: Dictionary = joints.duplicate(true)
+	var again: Dictionary = joints.duplicate(true)
 	Lying.ease_in(first, 1.0)
 	Lying.ease_in(again, 1.0)
 	t.ok(first.ankles[0] == again.ankles[0] and joints.ankles[0] == Vector3(0.8, 0.05, 0.0),
@@ -85,6 +85,14 @@ func _art(t: Check) -> void:
 	whole.materials.Cloth.textures.base_tex = "gone.png"
 	_write("zz/fighter.json", JSON.stringify(whole))
 	t.ok(Art.manifest("zz", FOLDER).is_empty(), "a missing texture leaves the stand-in")
+	for wrong: Array in [["parts", ["a.gdshader"]], ["materials", {"Cloth": "bad"}],
+			["materials", {"Cloth": {"shader": "a.gdshader", "textures": null}}],
+			["materials", {"Cloth": {"shader": 3}}]]:
+		var broken: Dictionary = whole.duplicate(true)
+		broken.materials.Cloth.textures.base_tex = "a.gdshader"
+		broken[wrong[0]] = wrong[1]
+		_write("zz/fighter.json", JSON.stringify(broken))
+		t.ok(Art.manifest("zz", FOLDER).is_empty(), "a wrong %s leaves the stand-in" % wrong[0])
 	whole.erase("materials")
 	_write("zz/fighter.json", JSON.stringify(whole))
 	t.ok(Art.manifest("zz", FOLDER).is_empty(), "and so does a description with a part left out")

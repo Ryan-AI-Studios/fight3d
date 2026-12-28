@@ -41,8 +41,11 @@ func _run() -> void:
 		elif arg.begins_with("--moves="):
 			names = arg.get_slice("=", 1).split(",")
 	var rules: Dictionary = Loader.load_rules(["shihou", "itsuki"]).rules
+	var travel: bool = OS.get_cmdline_user_args().has("--travel")
 	if names.is_empty():
-		names = PackedStringArray(rules.fighters[0].moves.keys())
+		names = PackedStringArray(TRAVEL.keys() if travel else rules.fighters[0].moves.keys())
+	elif travel:
+		names = PackedStringArray(Array(names).filter(TRAVEL.has))
 	DisplayServer.window_set_size(CELL)
 	root.content_scale_size = CELL
 	var camera: Camera3D = _stage()
@@ -57,7 +60,6 @@ func _run() -> void:
 		root.add_child(body)
 		bodies.append(body)
 	bodies[1].visible = not front
-	var travel: bool = OS.get_cmdline_user_args().has("--travel")
 	var page := Image.create_empty(CELL.x * (9 if travel else 7), CELL.y * names.size(), false, Image.FORMAT_RGBA8)
 	for row: int in names.size():
 		var move: Dictionary = rules.fighters[0].moves[names[row]]
@@ -135,7 +137,9 @@ func _pose(bodies: Array[Node3D], rules: Dictionary, name: String, tick: int,
 		state.fighters[0].action_tick = tick
 		if move.direction == "air":
 			state.fighters[0].y = 6000
-		elif move.direction == "up" and tick >= int(rules.combat.up_off_ground_from):
+		# Posed at tick - 1 below, so lifted as the rules have him then.
+		elif move.direction == "up" and tick - 1 >= int(rules.combat.up_off_ground_from) \
+				and tick - 1 <= int(move.start) + int(move.live) - 1:
 			state.fighters[0].y = rules.combat.up_height
 	for i: int in [1, 0]:
 		var fighter: Dictionary = state.fighters[i]

@@ -69,11 +69,24 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 	var result: Dictionary = {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo,
 			"error": ""}
 	if data.has("not_yet"):
-		if typeof(data.not_yet) != TYPE_ARRAY or data.not_yet.any(
-				func(input: Variant) -> bool: return typeof(input) != TYPE_STRING or inputs.has(input)):
-			return _refuse(label + ": not_yet must list inputs that no move uses")
+		if typeof(data.not_yet) != TYPE_ARRAY or not _unused(data.not_yet, inputs):
+			return _refuse(label + ": not_yet must list, once each, inputs that no move uses")
 		result.not_yet = data.not_yet
 	return result
+
+
+# Whether each is one button, with or without a direction, that no move has.
+static func _unused(list: Array, inputs: Dictionary) -> bool:
+	var seen: Array = []
+	for input: Variant in list:
+		if typeof(input) != TYPE_STRING or inputs.has(input) or seen.has(input):
+			return false
+		seen.append(input)
+		var words: PackedStringArray = (input as String).split(" ")
+		if words.size() > 2 or (words.size() == 2 and not DIRECTIONS.has(words[0])) \
+				or not ["H", "V", "K"].has(words[-1] if words.size() > 0 else ""):
+			return false
+	return true
 
 
 static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictionary:

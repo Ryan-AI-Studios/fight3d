@@ -21,20 +21,26 @@ function starts(blobs) {
       total += small[i][1] + 100;
     }
     if (group.length === 0) group.push(small[i++][0]);
-    const out = git(['cat-file', '--batch'], group.join('\n') + '\n');
-    // Each answer is a line "id type size", the bytes and a newline.
-    for (let at = 0; at < out.length;) {
-      const end = out.indexOf(10, at);
-      const [id, , size] = out.toString('latin1', at, end).split(' ');
-      read.set(id, out.toString('latin1', end + 1, end + 1 + Math.min(4, Number(size))));
-      at = end + 1 + Number(size) + 1;
+    try {
+      const out = git(['cat-file', '--batch'], group.join('\n') + '\n');
+      // Each answer is a line "id type size", the bytes and a newline.
+      for (let at = 0; at < out.length;) {
+        const end = out.indexOf(10, at);
+        const [id, type, size] = out.toString('latin1', at, end).split(' ');
+        if (end < 0 || type !== 'blob') break;
+        read.set(id, out.toString('latin1', end + 1, end + 1 + Math.min(4, Number(size))));
+        at = end + 1 + Number(size) + 1;
+      }
+    } catch {
+      // Each of them is read by itself below.
     }
   }
-  for (const [id] of blobs.filter(([, size]) => size > MOST)) {
+  // The large ones, and any that a failed call left unread.
+  for (const [id, size] of blobs.filter(([id]) => !read.has(id))) {
     // Cut off once the buffer is full: what has arrived by then holds the start.
     const out = spawnSync('git', ['cat-file', 'blob', id], {maxBuffer: 1 << 16}).stdout;
-    if (out?.length) read.set(id, out.toString('latin1', 0, 4));
-    else console.error('WARNING: a large file could not be checked for art: ' + id);
+    if (out?.length || size === 0) read.set(id, out?.toString('latin1', 0, 4) ?? '');
+    else console.error('WARNING: a file could not be checked for art: ' + id);
   }
   return read;
 }

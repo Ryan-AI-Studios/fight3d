@@ -5,6 +5,7 @@ extends "res://modes/match_mode.gd"
 const Fx := preload("res://sim/fx.gd")
 const Relative := preload("res://modes/relative_words.gd")
 const Recorder := preload("res://modes/practice/recorder.gd")
+const Actions := preload("res://sim/actions.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
 const InputLog := preload("res://modes/practice/input_log.gd")
 const Overlay := preload("res://ui/practice_overlay.gd")
@@ -103,8 +104,11 @@ func step(words: Array) -> void:
 # A press whose move the fighter does not have yet would otherwise seem lost.
 func _notice_missing(who: int, pressed: int) -> void:
 	var kicking: bool = pressed & InputWord.KICK != 0
-	var lacks: Array = session.rules.fighters[session.state.fighters[who].who].get("not_yet", [])
-	if kicking and not _kicking and pressed & Relative.AWAY != 0 \
+	var fighter: Dictionary = session.state.fighters[who]
+	var lacks: Array = session.rules.fighters[fighter.who].get("not_yet", [])
+	# In the air the same press is the Air Kick.
+	var grounded: bool = not [Actions.TAKEOFF, Actions.AIR].has(fighter.action)
+	if kicking and grounded and recorder.state != Recorder.RECORDING and not _kicking and pressed & Relative.AWAY != 0 \
 			and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has("away K"):
 		_missing = 2.5
 	_kicking = kicking
