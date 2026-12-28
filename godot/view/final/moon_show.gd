@@ -56,14 +56,14 @@ void fragment() {
 
 ## The night's own blue for the rolled clouds' paper: faint against the sky, as a
 ## bright one would blink at each cut.
-const CLOUD_PAPER := Color(0.2, 0.24, 0.36)
+const CLOUD_PAPER := Color(0.3, 0.35, 0.49)
 ## One still cloud to each picture of the way up: across and up from the tip.
 const PLACES: Array[Vector2] = [Vector2(1.6, -1.6), Vector2(-2.0, 0.4), Vector2(1.9, 1.7)]
 ## Ticks for the night to lift if the scene is skipped.
 const LIFT: float = 45.0
 const SMALL: float = 0.032
 ## How brightly the jade in the grown staff's cracks shows.
-const JADE: float = 0.5
+const JADE: float = 0.12
 
 var _sky := MeshInstance3D.new()
 var _moon: MeshInstance3D
@@ -89,7 +89,7 @@ func _init() -> void:
 	(_small.material_override as ShaderMaterial).set_shader_parameter("speck", 1.0)
 	for i: int in PLACES.size():
 		var cloud: MeshInstance3D = InkSky.card(i, i == 1)
-		_tune(cloud, "amount", 0.55)
+		_tune(cloud, "amount", 0.8)
 		(cloud.material_override as ShaderMaterial).set_shader_parameter("paper", CLOUD_PAPER)
 		(cloud.material_override as ShaderMaterial).render_priority = -1
 		add_child(cloud)
