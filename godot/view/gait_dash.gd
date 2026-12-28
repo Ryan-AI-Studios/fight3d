@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Units := preload("res://view/units.gd")
+const Intent := preload("res://sim/intent.gd")
 
 ## Ticks of the dash: the pushing foot leaves the floor, then each foot lands.
 const TRAIL_LIFTS: int = 5
@@ -21,6 +22,16 @@ const OVERSHOOT: float = 0.06
 const TILT: float = 0.38
 
 
+## Which way the dash goes. Held in place as it starts, it is the way that was
+## asked for, never that of an earlier dash.
+static func aim(result: Dictionary, begins: bool, fighter: Dictionary, moved: Vector3) -> void:
+	if moved.length() > 0.002:
+		result.way = moved.normalized()
+	elif begins:
+		var heading: float = Units.radians(Intent.heading(fighter.move, fighter.facing, fighter.up_side))
+		result.way = Vector3(cos(heading), 0.0, sin(heading))
+
+
 ## Moves the two feet of a gait record on by a tick. rests are the places of the
 ## ready stance now, way the direction of movement, far how far the body came.
 static func step(result: Dictionary, begins: bool, fighter: Dictionary, rests: Array[Vector3],
@@ -29,7 +40,10 @@ static func step(result: Dictionary, begins: bool, fighter: Dictionary, rests: A
 	var way: Vector3 = result.way
 	var dashing: bool = fighter.action == "dash"
 	var left: float = float(fighter.dash_left) / Units.METER
-	var lead: int = 0 if way.dot(rests[0] - rests[1]) > 0.0 else 1
+	# Chosen once, so that the feet never change parts in mid stride.
+	if begins:
+		result.lead = 0 if way.dot(rests[0] - rests[1]) > 0.0 else 1
+	var lead: int = result.lead
 	var trail: int = 1 - lead
 	if begins:
 		_lift(result, lead, tick - 1)

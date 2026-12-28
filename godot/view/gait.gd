@@ -84,12 +84,12 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		result.merge({"feet": [_rest(body, 0), _rest(body, 1)], "planted": [true, true],
 				"hip": last.get("low", STAND_HIP), "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
 				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0],
-				"settling": [false, false], "dashing": false, "way": Vector3.ZERO, "ahead_by": 0.0, "tilt": 0.0, "drag": 0.0})
+				"settling": [false, false], "dashing": false, "way": Vector3.ZERO, "lead": 0, "ahead_by": 0.0, "tilt": 0.0, "drag": 0.0})
 		return result
 	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going", "settling"]:
 		result[key] = (last[key] as Array).duplicate()
 	result.phase = last.phase
-	result.merge({"way": last.way, "ahead_by": last.ahead_by})
+	result.merge({"way": last.way, "lead": last.lead, "ahead_by": last.ahead_by})
 	var moved: Vector3 = at - (last.at as Vector3)
 	var distance: float = moved.length()
 	var action: String = fighter.action
@@ -101,9 +101,8 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 	var tilt: float = 0.0
 	var drag: float = 0.0
 	if result.dashing:
-		if distance > 0.002:
-			result.way = moved / distance
 		var begins: bool = not last.dashing or (action == Actions.STEP and int(fighter.action_tick) == 1)
+		GaitDash.aim(result, begins, fighter, moved)
 		GaitDash.step(result, begins, fighter, [_rest(body, 0), _rest(body, 1)], distance)
 		var carried: Vector3 = GaitDash.carry(fighter, rules.movement,
 				(result.way as Vector3).dot(body.side), RUN_HIP)

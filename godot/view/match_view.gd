@@ -91,8 +91,12 @@ func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -
 	for foot: int in 2:
 		var at: Vector3 = (from.feet[foot] as Vector3).lerp(to.feet[foot], blend)
 		feet.append(body.affine_inverse() * at)
+	# The direction outlasts the dash while the sword eases back.
+	var way: Vector3 = to.get("way", Vector3.ZERO)
+	if way.is_zero_approx():
+		way = from.get("way", Vector3.ZERO)
 	return {"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
 			"lean": lerpf(from.lean, to.lean, blend),
 			"tilt": lerpf(from.get("tilt", 0.0), to.get("tilt", 0.0), blend),
 			"drag": lerpf(from.get("drag", 0.0), to.get("drag", 0.0), blend),
-			"way": body.basis.inverse() * (to.get("way", Vector3.ZERO) as Vector3)}
+			"way": body.basis.inverse() * way}
