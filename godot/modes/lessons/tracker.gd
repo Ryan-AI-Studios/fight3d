@@ -13,6 +13,8 @@ const BUTTONS: int = InputWord.HORIZONTAL | InputWord.VERTICAL | InputWord.KICK 
 		| InputWord.ENERGY | InputWord.THROW | InputWord.ULTIMATE | InputWord.GUARD | InputWord.JUMP
 ## Ticks a button the step does not use spoils what follows.
 const SPOILED: int = 60
+## A miss this soon after another is the same attempt, still being pressed.
+const AGAIN: int = 90
 ## Ticks after the player's last attack in which its miss is told apart.
 const SETTLE: int = 3
 
@@ -20,8 +22,7 @@ var step: Dictionary
 var done: int = 0
 ## The attack that came out, when it was not the one asked for.
 var came: String = ""
-## Whether the player's attack now running has been told off already.
-var _told: bool = false
+var _missed_at: int = -1000
 var _rules: Dictionary
 var _allowed: int = 0
 var _dirty: int = 0
@@ -58,6 +59,7 @@ func restart() -> void:
 	_blocked_at = -1000
 	_threat = ""
 	_pressed_at.clear()
+	_missed_at = -1000
 
 
 ## The player's turn after being shown: presses made meanwhile spoil nothing.
@@ -77,15 +79,12 @@ func observe(events: Array, state: Dictionary, word: int) -> String:
 		if pressed & bit != 0:
 			_pressed_at[bit] = _tick
 	_dirty = SPOILED if pressed & BUTTONS & ~_allowed != 0 else maxi(_dirty - 1, 0)
-	for event: Dictionary in events:
-		if event.kind == "swing" and event.who == 0:
-			_told = false
 	var result: String = _judge(events, state)
-	# One attack is one miss at most, however much of it goes wrong.
-	if step.goal.type in ["hit", "combo"] and result != "" and result != "success":
-		if _told:
+	# One attempt is one miss, however much of it goes wrong.
+	if result != "" and result != "success":
+		if _tick - _missed_at < AGAIN:
 			return ""
-		_told = true
+		_missed_at = _tick
 	if result == "success":
 		if _dirty > 0 or finished():
 			return ""
@@ -126,9 +125,9 @@ func _hit(events: Array, state: Dictionary, goal: Dictionary) -> String:
 
 # Another attack than the one asked for came out: a running one says why.
 func _other(move: String, wanted: String) -> String:
-	came = move
 	var moves: Dictionary = _rules.fighters[0].moves
 	# A throw is no move of the list.
+	came = move if moves.has(move) else "a throw"
 	if not moves.has(move) or not String(moves[move].input).begins_with("run "):
 		return "wrong"
 	return "running_both" if moves.has(wanted) and String(moves[wanted].input).contains(" ") \
@@ -216,7 +215,7 @@ func _avoid(events: Array, state: Dictionary) -> String:
 	for event: Dictionary in events:
 		if event.who == 1 and event.kind in ["hit", "block"]:
 			_threat = ""
-			return "late" if _tick - int(_pressed_at.get(InputWord.GUARD, -99)) > 30 else "wrong"
+			return "wrong" if _word & InputWord.GUARD != 0 else "late"
 	if them.attack != "" and _threat == "":
 		var move: Dictionary = Attacks.move_of(them, _rules)
 		var apart := Vector2(int(them.x) - int(me.x), int(them.z) - int(me.z))
@@ -267,6 +266,9 @@ func _escape(events: Array) -> String:
 		# Two throws that meet also break, with a strength of 1: not this.
 		if event.kind == "escape" and event.who == 0 and int(event.strength) == 0:
 			return "success"
+		# A throw of the player's own, met or not: pressed before being grabbed.
+		if event.who == 0 and event.kind in ["swing", "hit", "escape"]:
+			return "early"
 		if event.kind == "hit" and event.who == 1:
 			return "early" if _tick - int(_pressed_at.get(InputWord.THROW, -1000)) < 60 else "late"
 	return ""

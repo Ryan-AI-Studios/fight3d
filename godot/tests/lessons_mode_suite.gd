@@ -33,6 +33,7 @@ func run(t: Check) -> void:
 	_no_energy(t, game)
 	_hint_and_watch(t, game)
 	_finishing(t, game)
+	_rebinding(t, game)
 	front.back()
 	front.choose("offense")
 	t.equal((front.running as LessonMatch).lesson_id, "offense", "a Lesson opens again")
@@ -93,6 +94,18 @@ func _hint_and_watch(t: Check, game: LessonMatch) -> void:
 	t.equal(game.phase, LessonMatch.READY, "watched to the end, the signal comes too")
 	t.equal(game.tracker.done, 0, "what was shown does not count")
 	_steps(game, LessonMatch.READY_TICKS)
+
+
+# Changing the controls changes what the Lesson shows.
+func _rebinding(t: Check, game: LessonMatch) -> void:
+	game.go_to(0)
+	game._process(0.0)
+	var before: String = game.panel.task.text
+	for layout: String in game.hub_node.hub.profiles[0].layouts:
+		game.hub_node.hub.profiles[0].assign(layout, "guard", ["key:80"] if layout != "pad" \
+				else ["btn:7"], false, false)
+	game._process(0.0)
+	t.ok(game.panel.task.text != before, "the new button is shown: " + game.panel.task.text)
 
 
 func _finishing(t: Check, game: LessonMatch) -> void:

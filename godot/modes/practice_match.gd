@@ -201,6 +201,10 @@ func _on_chosen(id: String, by: int) -> void:
 	menu.show_items(_menu_items())
 
 
+func _menu_note() -> String:
+	return PauseMenu.NOTE
+
+
 func help_line() -> String:
 	return HELP_KEYS
 

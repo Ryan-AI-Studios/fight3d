@@ -184,7 +184,7 @@ func _next() -> void:
 
 
 func _menu_note() -> String:
-	return "" if phase == FINISHED else super()
+	return "" if phase == FINISHED else "B, Start or Escape goes back to the fight."
 
 
 func _menu_items() -> Array:
@@ -262,7 +262,8 @@ func _process(delta: float) -> void:
 	var held: Array = Words.held_by(hub_node.hub)
 	# Out of the way of a menu, the controls and "Paused". "Finished" stays.
 	panel.visible = controls == null and (menu == null or phase == FINISHED) \
-			and not hub_node.hub.router.lost.has(true)
+			and not hub_node.hub.router.lost.has(true) \
+			and hub_node.hub.router.devices[0] != Router.NONE
 	panel.heading.text = "%s   %d of %d" % [lesson.title, at + 1, lesson.steps.size()]
 	panel.task.text = Words.fill(step_data().text, hub_node.hub, held[0], held[1])
 	panel.count.text = "Done %d of %d" % [tracker.done, int(step_data().times)]

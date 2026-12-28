@@ -54,7 +54,7 @@ const LESSONS: Array = [
 			"goal": {"type": "combo", "moves": ["First Wind", "Second Wind", "Falling Leaf"]},
 			"times": 2, "gap": 14000, "show": [["", 20], ["horizontal", 2], ["", 16], ["horizontal", 2],
 			["", 16], ["vertical", 2], ["", 90]]},
-		{"id": "low", "hints": {"guarded": "Blocked. Press {down} and {horizontal} at the same moment."},
+		{"id": "low", "hints": {"wrong": "That was {move}. Press {down} and {horizontal} at the same moment."},
 			"text": "This opponent guards standing up. Cut the legs: press {down} and {horizontal} at the same moment.",
 			"goal": {"type": "hit", "move": "Reed Cutter"}, "times": 2, "gap": 14000,
 			"dummy": GUARDING, "show": [["", 20], ["down horizontal", 2], ["", 60]]},

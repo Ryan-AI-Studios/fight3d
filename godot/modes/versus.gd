@@ -18,7 +18,7 @@ const InputWord := preload("res://sim/input_word.gd")
 
 const CONTROLS: PackedScene = preload("res://ui/controls_screen.tscn")
 const ControlsScreen := preload("res://ui/controls_screen.gd")
-const HELP: String = "Esc or Start: controls   F1: hitboxes and advantage   F3: effect quality   F4: reduced flash"
+const HELP: String = "Esc or Start: menu   F1: hitboxes and advantage   F3: effect quality   F4: reduced flash"
 
 ## Given a player, returns an input word. Set for scripted runs; otherwise the
 ## players' own devices are read.

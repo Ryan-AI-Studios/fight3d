@@ -147,7 +147,7 @@ func _clashing_throws(t: Check, rules: Dictionary) -> void:
 # A direction held until it is a run gets the running attack, and is told why.
 func _held_too_long(t: Check, rules: Dictionary) -> void:
 	for case: Array in [["thrust", "toward", "vertical", "running_both", "Storm Lunge"],
-			["low", "down", "horizontal", "", ""], ["cut", "toward", "horizontal", "running", "Passing Cut"]]:
+			["low", "down", "horizontal", "running_both", "Passing Cut"], ["cut", "toward", "horizontal", "running", "Passing Cut"]]:
 		for step: Dictionary in _steps():
 			if step.id != case[0]:
 				continue
@@ -157,8 +157,7 @@ func _held_too_long(t: Check, rules: Dictionary) -> void:
 			var tracker := Tracker.new(held, rules)
 			var said: Array = _play(held, rules, tracker, Vector2i.ZERO)
 			t.ok(not said.has("success"), "%s held too long does not pass" % case[0])
-			if case[3] != "":
-				t.equal([said, tracker.came], [[case[3]], case[4]], case[0] + " is told once, by name")
+			t.equal([said, tracker.came], [[case[3]], case[4]], case[0] + " is told once, by name")
 
 
 # Holding down before the guard goes down with it still ducks.
@@ -182,7 +181,7 @@ func _buttons(t: Check) -> void:
 		for layout: String in Presets.LAYOUTS:
 			for style: String in ["xbox", "playstation", "nintendo"]:
 				var filled: String = "".join(PackedStringArray(texts.map(
-						func(text: String) -> String: return Words.fill(text, hub, layout, style))))
+						func(text: String) -> String: return Words.fill(text.replace("{move}", "a move"), hub, layout, style))))
 				var where: String = "%s %s %s" % [preset, layout, style]
 				t.ok(not filled.contains("{") and not filled.contains("[not set]"), where + " names all")
 			for action: String in ["horizontal", "guard", "throw", "jump", "up"]:
@@ -203,6 +202,10 @@ func _texts(t: Check) -> void:
 		texts.append_array(step.get("hints", {}).values())
 	for text: String in texts:
 		t.ok(banned.search(text) == null, "plain words: " + text)
+	for step: Dictionary in _steps():
+		if step.has("praise"):
+			t.ok(step.goal.moves.all(func(move: String) -> bool: return String(step.praise).contains(move)),
+					step.id + " names the moves that were done")
 
 
 func _progress(t: Check) -> void:
