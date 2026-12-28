@@ -28,6 +28,8 @@ func run(t: Check) -> void:
 	for move: Dictionary in kicks:
 		_heights(t, move)
 	_ducks(t)
+	_one_way(t)
+	_clear_blade(t)
 	_aimed(t)
 	_readable(t)
 	_body.free()
@@ -72,6 +74,58 @@ func _heights(t: Check, move: Dictionary) -> void:
 	t.ok(strikes.min() >= band[0] and strikes.max() <= band[1],
 			"%s strikes at %.2f to %.2f m" % [move.name, strikes.min(), strikes.max()])
 	t.ok(lowest_knee > KNEE, "%s keeps both knees off the floor, %.2f m" % [move.name, lowest_knee])
+
+
+# From the strike on, an extended sweeping leg only ever goes one way round, and
+# a high kick does not come back the way it went.
+func _one_way(t: Check) -> void:
+	var move: Dictionary = k.rules.fighters[0].moves["Ankle Tap"]
+	var last: float = INF
+	var back: float = 0.0
+	for half: int in range(int(move.start) * 2 - 6, int(move.total) * 2):
+		_draw(move, half * 0.5)
+		var foot: Vector3 = _body.ankle(1)
+		var out := Vector2(foot.x, foot.z - 0.105)
+		if out.length() > 0.5:
+			back = maxf(back, out.angle() - last if last != INF else 0.0)
+			last = out.angle()
+	t.ok(back < 0.02, "the sweeping leg never travels back, %.3f rad" % back)
+	for name: String in ["Heel", "Back Heel"]:
+		move = k.rules.fighters[0].moves[name]
+		var from: int = int(move.start) - 1 + int(move.live)
+		var path: Array[Vector3] = []
+		for tick: int in [from - int(move.live) - 3, from + (int(move.total) - from) * 2 / 5]:
+			_draw(move, tick)
+			path.append(_body.ankle(1))
+		t.ok(path[0].distance_to(path[1]) > 0.3, "%s does not come back through its wind-up, %.2f m"
+				% [name, path[0].distance_to(path[1])])
+
+
+# The sword stays off the floor and out of its owner all through the sweep.
+func _clear_blade(t: Check) -> void:
+	var move: Dictionary = k.rules.fighters[0].moves["Ankle Tap"]
+	var lowest: float = INF
+	var nearest: float = INF
+	for half: int in int(move.total) * 2:
+		_draw(move, half * 0.5)
+		var sword: Transform3D = _body._body.transform * _body._sword.transform
+		var hilt: Vector3 = sword * Vector3(0.1, 0.0, 0.0)
+		var tip: Vector3 = sword * Vector3(0.1 + _body._blade.scale.x, 0.0, 0.0)
+		lowest = minf(lowest, tip.y)
+		var trunk: Transform3D = _body._body.transform * _body._hips.transform
+		var spine: Transform3D = trunk * _body._spine.transform
+		# Trunk and head, then each thigh and shin, with their thickness.
+		var parts: Array = [[spine.origin, spine * Vector3(0.0, 0.75, 0.0), 0.15]]
+		for i: int in 2:
+			parts.append([trunk * _body._thighs[i].position, _body.knee(i), 0.08])
+			parts.append([_body.knee(i), _body.ankle(i), 0.07])
+		for part: Array in parts:
+			var closest: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
+					hilt, tip, part[0], part[1])
+			nearest = minf(nearest, closest[0].distance_to(closest[1]) - float(part[2]))
+	t.ok(lowest > 0.05, "the sword stays above the floor, %.2f m" % lowest)
+	t.ok(nearest > 0.0, "and outside its owner, %.2f m clear" % nearest)
+	print("Sweep: blade no lower than %.2f m, %.2f m clear of its owner" % [lowest, nearest])
 
 
 # At the top of a jump, what strikes in the air comes down toward an opponent

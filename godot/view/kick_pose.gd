@@ -28,25 +28,76 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 	var keys: Array = _keys(move, ready)
 	if move.direction == "air":
 		_point(keys, (chest if chest != Vector3.INF else Vector3(1.2, 1.22, 0.0)) / scale)
-	var wound: Dictionary = keys[0]
-	var struck: Dictionary = keys[1]
-	var pose: Dictionary
-	if time < swing:
-		# A low kick drops at once: it is under a high attack from early on.
-		var drop: float = minf(swing, 6.0) if move.height == "low" else swing
-		pose = _mix(ready, wound, clampf(time / maxf(drop, 1.0), 0.0, 1.0))
-	elif time < start:
-		pose = _mix(wound, struck, (time - swing) / maxf(start - swing, 1.0))
-	elif time < end:
-		# A sweep goes on moving through its live ticks.
-		pose = _mix(struck, keys[2], (time - start) / maxf(end - start, 1.0))
+	# A low kick drops at once: it is under a high attack from early on.
+	var drop: float = minf(swing, 6.0) if move.height == "low" else swing
+	var rest: float = maxf(float(move.total) - end, 1.0)
+	var track: Array = [[0.0, ready]]
+	if _is_sweep(move):
+		track.append_array(_sweep_in(ready, keys[0], swing))
+		track.append_array([[start, keys[1]], [end, keys[2]]])
+		track.append_array(_sweep_out(ready, keys[2], end, rest))
 	else:
-		var back: float = clampf((time - end) / maxf(float(move.total) - end, 1.0), 0.0, 1.0)
-		if back < 0.55:
-			pose = _mix(keys[2], wound, clampf((back - 0.05) / 0.5, 0.0, 1.0))
-		else:
-			pose = _mix(wound, ready, (back - 0.55) / 0.45)
-	return _sized(pose, scale)
+		track.append_array([[drop, keys[0]], [swing, keys[0]], [start, keys[1]], [end, keys[2]]])
+		track.append_array(_recovery(move, ready, keys, end, rest))
+	return _sized(_along(track, time), scale)
+
+
+static func _along(track: Array, time: float) -> Dictionary:
+	for i: int in range(1, track.size()):
+		if time < float(track[i][0]):
+			var from: float = track[i - 1][0]
+			return _mix(track[i - 1][1], track[i][1],
+					clampf((time - from) / maxf(float(track[i][0]) - from, 0.001), 0.0, 1.0))
+	return (track.back()[1] as Dictionary).duplicate()
+
+
+# The way back after the live ticks, which never plays a high kick in reverse.
+static func _recovery(move: Dictionary, ready: Dictionary, keys: Array, end: float,
+		rest: float) -> Array:
+	var held: Array = [end + rest * 0.05, keys[2]]
+	var last: float = end + rest
+	match [String(move.height), String(move.direction)]:
+		["high", "away"]:
+			# Carries on round and comes down in front, finishing the turn.
+			var through: Dictionary = _make(keys[2], {"hip": 0.81, "lean": 0.2, "twist": 4.7,
+					"feet": [Vector3(0.0, 0.031, 0.1), Vector3(0.42, 0.65, 0.25)],
+					"hand": Vector3(0.1, 1.1, 0.45), "blade": Vector3(0.0, 0.9, 0.45)})
+			return [held, [end + rest * 0.45, through], [last, _make(ready, {"twist": TAU})]]
+		["high", _]:
+			# Carries on across the body, folding the knee as it falls.
+			var across: Dictionary = _make(keys[2], {"lean": -0.15, "tilt": -0.1, "twist": 0.9,
+					"feet": [Vector3(-0.02, 0.031, -0.06), Vector3(0.42, 0.75, -0.22)],
+					"hand": Vector3(0.1, 1.1, 0.4), "blade": Vector3(-0.5, 0.6, 0.4)})
+			return [held, [end + rest * 0.4, across], [last, ready]]
+	return [held, [end + rest * 0.55, keys[0]], [last, ready]]
+
+
+static func _is_sweep(move: Dictionary) -> bool:
+	return move.height == "low" and move.direction != "run"
+
+
+# Shoulders first, then the body folds down onto one hand, and only then does
+# the leg go out behind to come round.
+static func _sweep_in(ready: Dictionary, wound: Dictionary, swing: float) -> Array:
+	var turned: Dictionary = _make(ready, {"yaw": 0.6, "hip": 0.68, "lean": 0.35,
+			"hand": wound.hand, "blade": wound.blade})
+	var folded: Dictionary = _make(wound, {"feet": [wound.feet[0], Vector3(-0.32, 0.05, 0.25)]})
+	folded.erase("sweep")
+	return [[2.0, turned], [minf(swing - 2.0, 7.0), folded], [swing, wound]]
+
+
+# The leg carries on the way it was going, slows, folds in under the hips and
+# the fighter rises.
+static func _sweep_out(ready: Dictionary, done: Dictionary, end: float, rest: float) -> Array:
+	var on: Dictionary = _make(done, {"sweep": -0.75, "yaw": 1.05,
+			"feet": [done.feet[0], _on_arc(-0.75)]})
+	var drawn: Dictionary = _make(done, {"hip": 0.44, "lean": 0.85, "balance": 0.6,
+			"feet": [Vector3(0.3, 0.031, -0.22), Vector3(0.14, 0.24, -0.15)]})
+	drawn.erase("sweep")
+	var tucked: Dictionary = _make(drawn, {"hip": 0.55, "lean": 0.5, "yaw": 0.5, "balance": 0.0,
+			"kneeup": 0.5, "feet": [Vector3(0.18, 0.031, -0.16), Vector3(0.0, 0.1, 0.07)]})
+	return [[end + rest * 0.2, on], [end + rest * 0.42, drawn], [end + rest * 0.65, tucked],
+			[end + rest, ready]]
 
 
 # Turns the struck leg of a kick in the air toward a point, from level with the
@@ -122,15 +173,16 @@ static func _push_kick(ready: Dictionary) -> Array:
 	return [wound, struck, struck]
 
 
-# Sit deep on one leg and draw the other, straight, round the floor.
+# Sit deep on one leg, chest folded over its knee, and draw the other, straight,
+# round the floor.
 static func _sweep(ready: Dictionary) -> Array:
 	var poses: Array = []
 	for angle: float in [2.2, 0.45, -0.35]:
-		poses.append(_make(ready, {"sweep": angle, "kneeup": 1.0, "hip": 0.4, "lean": 0.8, "yaw": 0.9, "balance": 1.0,
-				"off_hand": Vector3(0.22, 0.12, -0.42),
+		poses.append(_make(ready, {"sweep": angle, "kneeup": 1.0, "hip": 0.4, "lean": 1.05,
+				"tilt": -0.2, "yaw": 0.9, "balance": 1.0, "off_hand": Vector3(0.42, 0.07, -0.4),
 				# The sitting leg's foot is ahead of the hip and its knee stands up.
-				"feet": [Vector3(0.36, 0.031, -0.22), _on_arc(angle)], "hand": Vector3(-0.2, 0.62, 0.35),
-				"blade": Vector3(-0.8, 0.3, 0.4)}))
+				"feet": [Vector3(0.36, 0.031, -0.22), _on_arc(angle)],
+				"hand": Vector3(-0.2, 0.62, 0.38), "blade": Vector3(-0.8, 0.3, 0.45)}))
 	return poses
 
 
