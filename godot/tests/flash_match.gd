@@ -10,8 +10,9 @@ const FlashCount := preload("res://tests/flash_count.gd")
 const SMALL := Vector2i(96, 54)
 ## A change of relative luminance this large counts, as flash guidelines have it.
 const CHANGE: float = 0.1
-## The share of the picture the limit is about, and a smaller one for interest.
-const AREAS: Array[float] = [0.2, 0.05]
+## The share of the picture this project limits, and two smaller ones: the
+## usual web guidance is about a fortieth of a screen.
+const AREAS: Array[float] = [0.2, 0.05, 0.025]
 const SIGNALS: Array[String] = ["as shown", "without effects", "added by effects"]
 
 
@@ -105,7 +106,7 @@ func _run(args: PackedStringArray) -> void:
 	for n: int in AREAS.size():
 		for i: int in SIGNALS.size():
 			var meter: RefCounted = meters[n][i]
-			print("over %d%% of the picture, %s: %d opposing changes, most flashes in a second %.1f, widest change %.1f%%" % [
-					roundi(AREAS[n] * 100.0), SIGNALS[i], meter.changes.size(), meter.flashes_in_a_second(),
+			print("over %.1f%% of the picture, %s: %d opposing changes, most flashes in a second %.1f, widest change %.1f%%" % [
+					AREAS[n] * 100.0, SIGNALS[i], meter.changes.size(), meter.flashes_in_a_second(),
 					meter.widest * 100.0])
 	quit(0)
