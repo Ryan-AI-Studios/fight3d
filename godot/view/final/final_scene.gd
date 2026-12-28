@@ -23,7 +23,7 @@ const SHEATHE: int = 266
 const CLICK: int = 290
 
 ## Half the distance between the two as the cut is made, in metres.
-const APART: float = 0.78
+const APART: float = 1.0
 ## How far the backdrop is behind him, and the other behind that.
 const BEHIND: float = 0.9
 
