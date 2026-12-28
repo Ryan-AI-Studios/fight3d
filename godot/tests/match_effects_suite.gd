@@ -22,6 +22,7 @@ func run(t: RefCounted) -> void:
 	_noise(t)
 	_first_frame(t)
 	await _in_a_match(t)
+	_dash(t)
 
 
 func _strength(t: RefCounted) -> void:
@@ -184,6 +185,19 @@ func _in_a_match(t: RefCounted) -> void:
 	fresh.advance([0, 0])
 	scene.effects.observe([], fresh.state, scene.session.rules)
 	t.equal(effects.layers.active_count(), 0, "a restart clears everything")
+	scene.free()
+
+
+# A tap up, let go at once, is a dash.
+func _dash(t: RefCounted) -> void:
+	var scene: Versus = _scene()
+	scene.step([InputWord.UP, 0])
+	for i: int in 20:
+		if scene.effects.last_kinds.has("dash"):
+			break
+		scene.step([0, 0])
+	t.ok(scene.effects.last_kinds.has("dash"), "a tap up is a dash")
+	t.ok(scene.effects.effects.layers.active_count() > 0, "and it raises a puff")
 	scene.free()
 
 

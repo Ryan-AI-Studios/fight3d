@@ -32,6 +32,7 @@ const SCENES: Dictionary = {
 	"sweep": [1.8, D | H, 0, "swing", 0],
 	"kick": [1.5, K, 0, "swing", 0],
 	"landing": [3.0, InputWord.JUMP, 0, "land", 0],
+	"dash": [3.0, U, 0, "dash", 0],
 	# Opposite walls, where the camera is farthest.
 	"far": [17.2, H, 0, "swing", 0],
 }
