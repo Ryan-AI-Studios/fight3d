@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Measure := preload("res://tests/contact_measure.gd")
+const Loader := preload("res://data/loader.gd")
 
 ## The farthest the flash may be from the drawn blade or foot, in meters.
 const LIMIT: float = 0.27
@@ -54,4 +55,21 @@ func run(t: RefCounted) -> void:
 				t.ok(most.foot <= FOOT, "%s: the foot moves %.2f m in a tick" % [where, most.foot])
 			else:
 				t.ok(most.blade < BLADE, "%s: the blade turns %.0f degrees in a tick" % [where, most.blade])
+	_heights(t, measure)
 	measure.free_bodies()
+
+
+# Fighters of different heights: each is measured with bodies of its own height,
+# whichever place it has in the rules.
+func _heights(t: RefCounted, alone: RefCounted) -> void:
+	var names: Array[String] = ["shihou", "itsuki"]
+	var mixed := Measure.new(Loader.load_rules(names).rules)
+	for name: String in ["First Wind", "Heel", "Air Cut"]:
+		var same: Array = mixed.measure(1, name)
+		var expected: Array = alone.measure(0, name)
+		var off: float = 0.0
+		for i: int in mini(same.size(), expected.size()):
+			off = maxf(off, absf(same[i].placed - expected[i].placed))
+		t.ok(same.size() == expected.size() and off < 0.001,
+				"%s: Itsuki measures the same beside a shorter fighter, %.3f m off" % [name, off])
+	mixed.free_bodies()

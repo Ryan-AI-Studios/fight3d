@@ -33,7 +33,8 @@ static func flying_knee(ready: Dictionary, chest: Vector3, start: float, end: fl
 			"feet": [Vector3(0.14, 0.031, -0.12), Vector3(-0.2, 0.031, 0.12)],
 			"hand": Vector3(0.2, 0.9, 0.28), "blade": Vector3(0.4, 0.7, 0.4)})
 	return [[0.0, ready], [4.0, crouch], [8.0, push], [11.5, long], [14.0, long], [start, struck],
-			[end, struck], [end + 4.5, reaching], [end + 14.0, landed], [end + rest, ready]]
+			[end, struck], [end + minf(4.5, rest * 0.25), reaching],
+			[end + minf(14.0, rest * 0.78), landed], [end + rest, ready]]
 
 
 # Shifts the pelvis and the bent leg as one so that the knee meets the other

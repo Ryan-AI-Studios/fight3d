@@ -12,6 +12,10 @@ const STEP: float = 0.02
 ## the way back of a single tick a few times that.
 const TURNS: float = 10.0
 const MOVES: float = 0.04
+## And across a seam, where the parts of the move meet, on a half or whole tick:
+## next to nothing in next to no time.
+const NEAR: float = 0.0001
+const SEAM: float = 0.2
 
 
 func run(t: RefCounted) -> void:
@@ -68,6 +72,15 @@ func _check(t: RefCounted, move: Dictionary, height: float, chest: Vector3, wher
 		before = now
 	t.ok(turn < TURNS, "%s: the blade jumps %.0f degrees near tick %.2f" % [where, turn, turn_at])
 	t.ok(travel < MOVES, "%s: the hands jump %.2f m near tick %.2f" % [where, travel, travel_at])
+	var seam: float = 0.0
+	var seam_at: float = 0.0
+	for half: int in range(1, int(move.total) * 2):
+		var turned: float = rad_to_deg((AttackPose.at(move, half * 0.5 - NEAR, height, {}, chest).blade
+				as Vector3).angle_to(AttackPose.at(move, half * 0.5, height, {}, chest).blade))
+		if turned > seam:
+			seam = turned
+			seam_at = half * 0.5
+	t.ok(seam < SEAM, "%s: the blade has a seam of %.1f degrees at tick %.1f" % [where, seam, seam_at])
 	var guard: Dictionary = AttackPose.guard(height)
 	t.ok((before.blade as Vector3).angle_to(guard.blade) < 0.02 and (before.hand as Vector3).distance_to(guard.hand) < 0.02,
 			where + ": the move ends at the guard")
