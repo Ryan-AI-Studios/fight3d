@@ -18,7 +18,7 @@ var _spots := PackedVector4Array()
 
 func build(floor_material: ShaderMaterial, model_layer: int) -> void:
 	light_color = Color(0.78, 0.87, 1.0)
-	light_energy = 2.8
+	light_energy = 2.2
 	# Models only: on the floor it would be a second sun.
 	light_cull_mask = 1 << (model_layer - 1)
 	shadow_enabled = false

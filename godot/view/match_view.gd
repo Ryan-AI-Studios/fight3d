@@ -171,8 +171,8 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.sheathed)
-		arena.back.ground(i, _bodies[i].transform, _bodies[i].call("joints"))
 		debug.call("show_fighter", i, points[i], yaw, to)
+		arena.back.ground(i, _bodies[i].transform, _bodies[i].call("joints"))
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", drawn[0].at, drawn[1].at, view * Units.TURN / TAU)
 	SceneView.aim(_camera, scene, newer, _rules, blend)

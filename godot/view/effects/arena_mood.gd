@@ -1,5 +1,5 @@
 # A calm arena so the fighters and their effects stand out: ink-wash sky and
-# ridges, haze, a stone court, one sun, and glow that only effects reach.
+# ridges, haze, a stone court, three lights, and glow that only effects reach.
 extends Node3D
 
 const Meshes := preload("res://view/effects/meshes.gd")
