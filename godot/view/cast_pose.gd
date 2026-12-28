@@ -22,7 +22,7 @@ const KEPT: Array[String] = ["hand", "blade", "hip", "lean", "yaw", "legs", "off
 ## time is the attack tick minus one, plus the fraction toward the next tick.
 ## guard is the ready stance.
 static func at(move: Dictionary, time: float, height: float, guard: Dictionary) -> Dictionary:
-	var ready: Dictionary = _ready(guard)
+	var ready: Dictionary = ready(guard)
 	var start: float = float(move.start) - 1.0
 	var end: float = start + float(move.live)
 	var total: float = move.total
@@ -35,7 +35,7 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary) 
 		return _through(ready, _aside(guard, height), drawn, time / gathered)
 	if time < start:
 		var part: float = (time - fling) / (start - fling)
-		return _blend(drawn, thrown, part * part * (3.0 - 2.0 * part)) if beam \
+		return blend(drawn, thrown, part * part * (3.0 - 2.0 * part)) if beam \
 				else _through(drawn, _sweep(height, guard), thrown, part)
 	# The arm stays out while the beam lives and lowers only as it thins.
 	var held: float = end + (8.0 if beam else 5.0)
@@ -70,17 +70,19 @@ static func settle(shape: Dictionary, last: Dictionary, move: Dictionary, action
 	var blade: Vector3 = (shape.blade as Vector3).normalized()
 	var goal: Dictionary = shape.duplicate()
 	goal.merge({"off_hand": hand - blade * 0.09, "balance": 1.0, "palm_open": 0.0, "drive": 0.0}, true)
-	shape.merge(_blend(_filled(last, goal), goal, part), true)
+	shape.merge(blend(whole(last), goal, part), true)
 
 
-static func _filled(last: Dictionary, goal: Dictionary) -> Dictionary:
-	var pose: Dictionary = goal.duplicate()
-	pose.merge(last, true)
-	return pose
+## A pose with every part a blend needs, the left hand on the hilt where the
+## pose says nothing of it.
+static func whole(pose: Dictionary) -> Dictionary:
+	var found: Dictionary = ready(pose)
+	found.merge(pose, true)
+	return found
 
 
-# The guard with the left hand named where it holds the hilt.
-static func _ready(guard: Dictionary) -> Dictionary:
+## The guard with the left hand named where it holds the hilt.
+static func ready(guard: Dictionary) -> Dictionary:
 	var pose: Dictionary = guard.duplicate()
 	var blade: Vector3 = (pose.blade as Vector3).normalized()
 	pose.merge({"off_hand": (pose.hand as Vector3) - blade * 0.09, "balance": 1.0, "palm_open": 0.0,
@@ -91,14 +93,14 @@ static func _ready(guard: Dictionary) -> Dictionary:
 # Half way between the guard and the low carry, so that the point swings down
 # outside the body and never through it.
 static func _aside(guard: Dictionary, height: float) -> Dictionary:
-	var pose: Dictionary = _ready(guard)
+	var pose: Dictionary = ready(guard)
 	pose.merge({"hand": Vector3(0.16, height * 0.53, 0.34), "blade": SIDE_BLADE,
 			"off_hand": Vector3(0.22, height * 0.57, -0.14), "palm_open": 0.5, "hip": height * 0.42}, true)
 	return pose
 
 
 static func _carried(guard: Dictionary, height: float, hip: float) -> Dictionary:
-	var pose: Dictionary = _ready(guard)
+	var pose: Dictionary = ready(guard)
 	pose.merge({"hand": Vector3(-0.16, hip + 0.12, 0.36), "blade": BACK_BLADE, "hip": hip,
 			"palm_open": 1.0}, true)
 	return pose
@@ -145,10 +147,10 @@ static func _wind_thrown(move: Dictionary, height: float, guard: Dictionary) -> 
 static func _through(from: Dictionary, by: Dictionary, to: Dictionary, part: float) -> Dictionary:
 	var p: float = clampf(part, 0.0, 1.0)
 	p = p * p * (3.0 - 2.0 * p)
-	return _blend(_blend(from, by, p), _blend(by, to, p), p)
+	return blend(blend(from, by, p), blend(by, to, p), p)
 
 
-static func _blend(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
+static func blend(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 	var result: Dictionary = to.duplicate()
 	for key: String in ["hand", "off_hand"]:
 		result[key] = (from[key] as Vector3).lerp(to[key], part)

@@ -12,6 +12,7 @@ const Throws := preload("res://sim/throws.gd")
 const Units := preload("res://view/units.gd")
 const LegIk := preload("res://view/leg_ik.gd")
 const Cast := preload("res://view/cast_pose.gd")
+const Recover := preload("res://view/recover_pose.gd")
 
 ## An ankle this high has its sole on the floor, and a blade stays this far up.
 const ANKLE: float = 0.031
@@ -35,6 +36,8 @@ var _off_hand := Vector3.ZERO
 var _open: float = 0.0
 ## What was last drawn of a throw, for easing out of it when a blow lands.
 var _thrown: Dictionary = {}
+## For easing out of held poses.
+var _held: Dictionary = {}
 var _throwing: bool = false
 
 
@@ -140,6 +143,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		_swung = []
 	if fighter.action in [Throws.HOLD, Throws.TOSS]:
 		DefensePose.grip(shape, walking.get("chest", Vector3.INF), _height)
+	Recover.ease(shape, fighter, rules, action_time, _height, _held)
 	var cast: Dictionary = move if attack_time < float(move.get("total", 0)) else {}
 	_throwing = cast.has("cast")
 	Cast.settle(shape, _thrown, cast, fighter.action, action_time)

@@ -12,9 +12,9 @@ const Units := preload("res://view/units.gd")
 const Kit := preload("res://tests/energy_kit.gd")
 const Check := preload("res://tests/check.gd")
 
-## The most each may travel in a tick: the flinging hand, the sword hand, the
-## hips and the point.
-const PALM: float = 0.25
+## The most each may travel in a tick: the free hand (flung, or taking the hilt
+## again after a blow), the sword hand, the hips and the point.
+const PALM: float = 0.3
 const HAND: float = 0.12
 const HIPS: float = 0.08
 const POINT: float = 0.55
@@ -162,8 +162,7 @@ func _off_line(now: Dictionary, from: Array) -> float:
 	return nearest
 
 
-# The other fighter cuts him while he gathers. Measured up to where the stagger
-# ends: from there he is back in his guard at once, after any hit.
+# The other fighter cuts him while he gathers, and he is seen back to his guard.
 func _cut_short(t: Check, name: String, who: int, what: String) -> void:
 	_start(1.7)
 	var words: Array = [0, 0]
@@ -176,8 +175,6 @@ func _cut_short(t: Check, name: String, who: int, what: String) -> void:
 	_tick(words)
 	for i: int in 90:
 		var staggered: bool = _scene.session.state.fighters[who].action == "stagger"
-		if hit >= 0 and not staggered:
-			break
 		var now: Dictionary = _drawn(who)
 		_moved(most, last, now)
 		last = now
