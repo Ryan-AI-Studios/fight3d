@@ -30,6 +30,7 @@ func run(t: Check) -> void:
 	game.hub_node.hub.folder = FOLDER
 	game.input_source = func(player: int) -> int: return _word if player == 0 else 0
 	game.go_to(0)
+	_no_energy(t, game)
 	_hint_and_watch(t, game)
 	_finishing(t, game)
 	front.back()
@@ -45,6 +46,16 @@ func _steps(game: LessonMatch, count: int, word: int = 0) -> void:
 	for i: int in count:
 		game.step(game._words())
 	_word = 0
+
+
+# Energy and Ultimate wait for their own Lesson, and so does their bar.
+func _no_energy(t: Check, game: LessonMatch) -> void:
+	var fighter: Dictionary = game.session.state.fighters[0]
+	_steps(game, 20, InputWord.ENERGY)
+	_steps(game, 20, InputWord.ULTIMATE)
+	var now: Dictionary = game.session.state.fighters[0]
+	t.equal([now.attack, now.energy, now.denied], ["", fighter.energy, 0], "they do nothing")
+	t.ok(game.hud._energy.all(func(bar: Control) -> bool: return not bar.visible), "no bar")
 
 
 # A miss: a straight cut where a wide one is asked for.

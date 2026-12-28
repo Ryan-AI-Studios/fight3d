@@ -6,9 +6,10 @@ const Fx := preload("res://sim/fx.gd")
 const Intent := preload("res://sim/intent.gd")
 
 const ACTION: String = "attack"
-## Buffer positions in the order of priority: Vertical, Horizontal, Kick.
-const PRIORITY: Array[int] = [1, 0, 2]
-const LETTERS: Array[String] = ["H", "V", "K"]
+## Buffer positions in the order of priority: Energy, Vertical, Horizontal, Kick.
+const PRIORITY: Array[int] = [3, 1, 0, 2]
+const LETTERS: Array[String] = ["H", "V", "K", "E"]
+const ULTIMATE_BUTTON: int = 5
 
 
 static func move_of(fighter: Dictionary, rules: Dictionary) -> Dictionary:
@@ -41,9 +42,33 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 				continue
 			key = plain
 		consume(buffers, button)
-		begin(fighter, opponent, book[key], not air)
-		return true
+		return _pay(fighter, opponent, rules, book[key], not air)
 	return false
+
+
+## Begins the Ultimate if it is remembered. It comes before every other button.
+static func try_ultimate(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> bool:
+	var book: Dictionary = rules.fighters[fighter.who].by_input
+	if int(fighter.buffers[ULTIMATE_BUTTON]) <= 0 or not book.has("U"):
+		return false
+	consume(fighter.buffers, ULTIMATE_BUTTON)
+	return _pay(fighter, opponent, rules, book["U"], true)
+
+
+# The bar pays at the start of the move. A move it cannot afford only reports
+# that, and no other move takes its place.
+static func _pay(fighter: Dictionary, opponent: Dictionary, rules: Dictionary, name: String,
+		grounded: bool) -> bool:
+	var move: Dictionary = rules.fighters[fighter.who].moves[name]
+	# One projectile of its own in the air at a time.
+	if move.kind == "projectile" and int(fighter.shot) != 0:
+		return false
+	if int(move.cost) > int(fighter.energy):
+		fighter.denied = 1
+		return false
+	fighter.energy = int(fighter.energy) - int(move.cost)
+	begin(fighter, opponent, name, grounded)
+	return true
 
 
 ## Begins a move on tick 1 facing the opponent. Grounded moves take the action.

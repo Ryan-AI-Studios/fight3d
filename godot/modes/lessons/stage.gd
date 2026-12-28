@@ -13,6 +13,11 @@ const BITS: Dictionary = {"toward": Relative.TOWARD, "away": Relative.AWAY, "up"
 	"jump": InputWord.JUMP}
 
 
+## Energy and Ultimate are in no Lesson yet, so a press of either does nothing.
+static func quiet(word_of_tick: int) -> int:
+	return word_of_tick & ~(InputWord.ENERGY | InputWord.ULTIMATE)
+
+
 ## A relative word from names, such as "toward guard".
 static func word(names: String) -> int:
 	var result: int = 0

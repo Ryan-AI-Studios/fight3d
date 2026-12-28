@@ -5,11 +5,13 @@ extends Node3D
 
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
+const ViewMoves := preload("res://view/view_moves.gd")
 const ContactPoint := preload("res://view/contact_point.gd")
 const Units := preload("res://view/units.gd")
 const Parts := preload("res://view/effect_parts.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const Thrust := preload("res://view/thrust_pose.gd")
 const Look := preload("res://view/effects/look.gd")
 
 ## One long frame moves the effects no further than this.
@@ -18,8 +20,6 @@ const LONGEST_STEP: float = 0.05
 ## sword is still swinging then; a kick's leg has to travel from further back.
 const LEAD: int = 3
 const KICK_LEAD: int = 6
-## Ticks before a fall ends at which the body reaches the floor.
-const FLOOR_EARLY: int = 5
 ## Seconds of places kept: as much as a trail shows, at any frame rate.
 const KEPT_SECONDS: float = 0.1
 ## Seconds a line about a changed setting stays on screen.
@@ -29,14 +29,16 @@ const QUALITY_NAMES: Array[String] = ["low", "medium", "high"]
 const WARM_AT := Vector3(0.0, 1.2, 0.0)
 
 var effects: Effects
-## True while loading; the match must not run yet.
+## True while loading.
 var warming: bool = false
 ## The kinds of the last tick's events, for tests and picture scripts.
 var last_kinds: Array = []
 var _view: Node3D
-## Per fighter: inner and outer marker on the blade, and on the kicking foot.
+## Markers on the seen sword and kicking foot, two per fighter.
 var _blades: Array = []
 var _feet: Array = []
+## Two markers across the point, for a thrust's streak.
+var _points: Array = []
 ## Per fighter: drawn places of the weapon during the wind-up, newest last.
 var _past: Array = [[], []]
 var _swinging: Array[String] = ["", ""]
@@ -62,9 +64,9 @@ func build(view: Node3D) -> void:
 	effects.automatic = false
 	add_child(effects)
 	for i: int in 2:
-		var blade: Node3D = view.body(i).blade()
-		# Children of the blade, so they follow its drawn length.
-		_blades.append([Parts.marker(blade, Vector3(-0.45, 0.0, 0.0)), Parts.marker(blade, Vector3(0.5, 0.0, 0.0))])
+		var markers: Array = Parts.weapon_markers(view.model(i), view.body(i).blade())
+		_blades.append(markers[0])
+		_points.append(markers[1])
 		var foot: Node3D = view.body(i).kicking_foot()
 		# From a little up the shin to the toes: short and narrow, and a leg
 		# swinging in any direction sweeps one of the two across the other.
@@ -155,7 +157,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			# Placed on the blade or foot, which is drawn there with the next frame.
 			var fighter: Dictionary = state.fighters[who]
 			var move: Dictionary = Attacks.move_of(fighter, rules) \
-					if fighter.attack == event.move else {}
+					if fighter.attack == event.move and not ViewMoves.thrown_or_fired(
+							Attacks.move_of(fighter, rules)) else {}
 			_landing.append([event, move])
 		elif not _landing.is_empty():
 			_landing.append([event, {}])
@@ -168,6 +171,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			var attacker: int = 1 - int(event.who)
 			effects.end_swing(attacker)
 			_swinging[attacker] = ""
+			# Nor may one of its swings still waiting start afterwards.
+			_landing = _landing.filter(func(b: Array) -> bool: return b[0].kind != "swing" or b[0].who != attacker)
 
 
 func _show(event: Dictionary) -> void:
@@ -193,7 +198,7 @@ func _land_blows(on_bodies: bool = true) -> void:
 
 func _swing(event: Dictionary) -> void:
 	var who: int = event.who
-	var markers: Array = _feet[who] if event.foot else _blades[who]
+	var markers: Array = _feet[who] if event.foot else _weapon_markers(who, event.move)
 	effects.attach_blade(who, markers[0], markers[1])
 	if effects.play(event):
 		_swinging[who] = event.move
@@ -206,25 +211,12 @@ func _swing(event: Dictionary) -> void:
 		effects.seed_swing(who, past)
 
 
+func _weapon_markers(who: int, move: String) -> Array:
+	return _points[who] if Thrust.THRUSTS.has(move) else _blades[who]
+
+
 func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
-	if _falling[i] == null and _slam[i] == null:
-		return
-	if fighter.action != Reactions.FALL \
-			or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
-		if _falling[i] != null:
-			# Where the body comes down, not where the blow met it.
-			var dust: Dictionary = _falling[i]
-			dust.position = Units.point(fighter.x, 0, fighter.z)
-			dust.target = dust.position
-			effects.play(dust)
-			_falling[i] = null
-		if _slam[i] != null:
-			# Heavy, and on the floor where the body is.
-			var slam: Dictionary = _slam[i]
-			slam.strength = 1.0
-			slam.position = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.25
-			effects.play(slam)
-			_slam[i] = null
+	Parts.land(effects, _falling, _slam, i, fighter, rules)
 
 
 ## Once for each drawn frame, after the bodies are posed. waiting is true while
@@ -262,8 +254,9 @@ func _remember(state: Dictionary, rules: Dictionary) -> void:
 		if int(fighter.attack_tick) < int(move.start) - lead or int(fighter.attack_tick) > int(move.start):
 			_past[i].clear()
 			continue
+		var weapon: Array = _weapon_markers(i, fighter.attack)
 		_past[i].append([_clock, _feet[i][0].global_position, _feet[i][1].global_position,
-				_blades[i][0].global_position, _blades[i][1].global_position])
+				weapon[0].global_position, weapon[1].global_position])
 		while _clock - float(_past[i][0][0]) > KEPT_SECONDS:
 			_past[i].pop_front()
 

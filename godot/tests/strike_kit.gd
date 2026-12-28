@@ -8,7 +8,7 @@ const Actions := preload("res://sim/actions.gd")
 const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
-const BUTTONS: Array[int] = [H, V, K]
+const BUTTONS: Array[int] = [H, V, K, InputWord.ENERGY, InputWord.THROW, InputWord.ULTIMATE]
 ## Words that hold the direction of a move from player 1's side.
 const HOLDS: Dictionary = {"": 0, "toward": Kit.R, "away": Kit.L, "up": Kit.U, "down": Kit.D,
 	"run": Kit.R}
@@ -18,12 +18,30 @@ const RADIUS: int = 3500
 var k := Kit.new()
 ## Set when a move could not be performed. Tests check that it stays empty.
 var error: String = ""
-var moves: Dictionary = k.rules.fighters[0].moves
+## The moves of the sword and the legs. Those of Energy have their own suites.
+var moves: Dictionary = plain(k.rules.fighters[0].moves)
+
+
+static func plain(all: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	for name: String in all:
+		if int(all[name].energy) == 0 and int(all[name].ultimate) == 0:
+			result[name] = all[name]
+	return result
 
 
 func press(name: String) -> int:
 	var move: Dictionary = moves[name]
 	return int(HOLDS.get(move.direction, 0)) | BUTTONS[move.button]
+
+
+## Which way along z a fighter goes from a fresh start with a direction held.
+func sideways(word: int) -> int:
+	k.reset()
+	apart(12000)
+	var from: int = k.fighter(1).z
+	k.hold(0, word, 8)
+	return signi(int(k.fighter(1).z) - from)
 
 
 ## Player 2 is this far in front of player 1, on the line they face along.

@@ -32,6 +32,7 @@ func run(t: Check) -> void:
 	_mashed(t, rules)
 	_clashing_throws(t, rules)
 	_held_too_long(t, rules)
+	_duck_after_circling(t, rules)
 	_buttons(t)
 	_texts(t)
 	_progress(t)
@@ -127,7 +128,8 @@ func _mashed(t: Check, rules: Dictionary) -> void:
 					word = _anything(random)
 				var other: int = Relative.to_screen(theirs[(i % 150) % theirs.size()], state.fighters[1],
 						state.fighters[0], state.view)
-				tracker.observe(Match.advance(state, rules, [word, other]), state, word)
+				var mine: int = Stage.quiet(word)
+				tracker.observe(Match.advance(state, rules, [mine, other]), state, mine)
 			t.ok(not tracker.finished(), "%s is not passed by chance, pressing every %d" % [step.id, every])
 
 
@@ -157,6 +159,16 @@ func _held_too_long(t: Check, rules: Dictionary) -> void:
 			t.ok(not said.has("success"), "%s held too long does not pass" % case[0])
 			if case[3] != "":
 				t.equal([said, tracker.came], [[case[3]], case[4]], case[0] + " is told once, by name")
+
+
+# Holding down before the guard goes down with it still ducks.
+func _duck_after_circling(t: Check, rules: Dictionary) -> void:
+	for step: Dictionary in _steps():
+		if step.id == "duck":
+			var slow: Dictionary = step.duplicate()
+			slow.show = [["down", 40], ["down guard", 300]]
+			t.ok(_play(slow, rules, Tracker.new(slow, rules), Vector2i.ZERO).has("success"),
+					"down, then guard, ducks")
 
 
 func _buttons(t: Check) -> void:

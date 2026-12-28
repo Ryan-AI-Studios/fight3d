@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isArt } from './art-rules.mjs';
 
 export const MAX_LINES = 300;
 const SIM = 'godot/sim/';
@@ -67,7 +68,9 @@ export function lineCount(source) {
 export function checkFiles(files) {
   const errors = [];
   for (const [path, source] of files) {
-    if (/\.(?:glb|fbx|blend\d*)$/i.test(path)) errors.push(`${path}: private art type must not be committed`);
+    if (isArt(path, source)) {
+      errors.push(`${path}: private art must not be committed`);
+    }
     if (SECRET.test(source)) errors.push(`${path}: looks like a token or private key`);
     if (/\.(?:gd|mjs)$/.test(path) && lineCount(source) > MAX_LINES) {
       errors.push(`${path}: ${lineCount(source)} lines; split by responsibility below ${MAX_LINES}`);

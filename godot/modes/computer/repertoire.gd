@@ -16,6 +16,9 @@ func _init(rules: Dictionary, who: int) -> void:
 	_radius = rules.movement.body_radius
 	for name: String in rules.fighters[who].by_input.values():
 		var move: Dictionary = moves[name]
+		# It does not use Energy yet.
+		if move.energy != 0 or move.ultimate != 0:
+			continue
 		(air if move.direction == "air" else opening).append(move)
 
 

@@ -146,7 +146,7 @@ func _leaving(t: Check) -> void:
 		game._on_chosen("controls", 0)
 		var rows: Array = game.controls.model.rows()
 		t.ok((rows.back() as Array).has("menu"), "the controls offer the first screen")
-		t.equal(game.controls.view.buttons["menu"].text, "First screen", "by name")
+		t.equal(game.controls.view.buttons["menu"].text, "Main menu", "by name")
 		game.controls.model.activate("done")
 		t.ok(front.running == game and game.controls == null, "Done goes on with the match")
 		for way: String in ["pause menu", "controls"]:

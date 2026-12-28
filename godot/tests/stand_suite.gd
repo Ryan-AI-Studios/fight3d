@@ -9,6 +9,7 @@ const StandIn := preload("res://view/stand_in.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 const MatchView := preload("res://view/match_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
+const Mix := preload("res://view/pose_mix.gd")
 const Units := preload("res://view/units.gd")
 
 ## How far under the floor a part may reach, in meters.
@@ -204,7 +205,7 @@ func _blade(t: Check) -> void:
 	for axis: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
 		opposite.blade = axis
 		other.blade = -axis
-		var middle: Vector3 = AttackPose._blend(opposite, other, 0.5).blade
+		var middle: Vector3 = Mix.blend(opposite, other, 0.5).blade
 		t.ok(is_equal_approx(middle.length(), 1.0) and absf(middle.dot(axis)) < 0.01,
 				"opposite blades turn by way of a side: %s" % middle)
 	# No kick today reaches far enough to show a sword scaled to it.

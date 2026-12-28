@@ -67,11 +67,14 @@ func _early_press(t: Check) -> void:
 		k.hold(H)
 		k.hold(0, 0, 6)
 		k.hold(0, D2)
+		var pressed: bool = late
 		for i: int in 40:
 			if not _events("deflected").is_empty():
 				break
 			# Pressed again and again, so that one is remembered at the Deflect.
 			k.hold(0 if late or i % 2 == 0 else D1)
+			pressed = pressed or not (late or i % 2 == 0)
+		t.ok(pressed, "the answer was pressed in time to count")
 		t.equal(_events("deflected", 1).size(), 1, "deflected")
 		if late:
 			k.hold(D1)
@@ -100,7 +103,7 @@ func _in_the_air(t: Check) -> void:
 			break
 		k.hold(0)
 		launched = launched or k.fighter(0).action != "stagger"
-	t.equal([launched, k.fighter(0).x, k.fighter(0).action], [false, x, "stagger"],
+	t.equal([launched, k.fighter(0).x, k.fighter(0).y, k.fighter(0).action], [false, x, 0, "stagger"],
 			"it drops where it was and staggers on the ground")
 	# A jump high enough to outlast the stagger still ends it on the ground.
 	_start(15000)

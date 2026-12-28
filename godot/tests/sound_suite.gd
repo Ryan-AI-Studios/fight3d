@@ -241,7 +241,7 @@ func _throw(t: Check, rules: Dictionary) -> void:
 			if event.kind == "hit" and event.move == "Throw":
 				thrown = tick
 		if thrown > 0 and slam < 0 and (state.fighters[1].action != "fall" or int(
-				state.fighters[1].action_tick) >= int(rules.combat.fall_ticks) - MatchSounds.FLOOR_EARLY):
+				state.fighters[1].action_tick) >= int(rules.combat.fall_ticks) - 1):
 			slam = tick
 		sounds.observe(events, state, rules)
 		sounds.frame(false, null)

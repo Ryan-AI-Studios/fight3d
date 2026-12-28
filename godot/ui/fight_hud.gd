@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const Styles := preload("res://ui/styles.gd")
 const Calls := preload("res://ui/match_calls.gd")
+const Bars := preload("res://ui/energy_bars.gd")
 
 const WIDTH: float = 700.0
 const EDGE: float = 60.0
@@ -10,6 +11,7 @@ const EDGE: float = 60.0
 const LINGER: int = 90
 
 var _fills: Array[ColorRect] = []
+var _energy: Array[Bars] = []
 var _titles: Array[Label] = []
 var _combos: Array[Label] = []
 var _lingers: Array[int] = [0, 0]
@@ -36,7 +38,11 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 		var left: float = EDGE if i == 0 else -EDGE - WIDTH
 		_bar(holder, Vector2(left, 40.0), Vector2(WIDTH, 34.0), Color(0.16, 0.05, 0.05))
 		_fills.append(_bar(holder, Vector2(left, 40.0), Vector2(WIDTH, 34.0), colors[i]))
-		var title: Label = _text(holder, Vector2(left, 76.0), 28)
+		var bar := Bars.new()
+		bar.build(Vector2(left, 80.0), WIDTH, colors[i], i == 1)
+		holder.add_child(bar)
+		_energy.append(bar)
+		var title: Label = _text(holder, Vector2(left, 94.0), 28)
 		_titles.append(title)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 \
 				else HORIZONTAL_ALIGNMENT_RIGHT
@@ -135,6 +141,7 @@ func update(state: Dictionary, events: Array = []) -> void:
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		_fills[i].size.x = WIDTH * float(fighter.health) / float(_max_health)
+		_energy[i].show_energy(fighter.energy)
 		# Damage empties each bar from the screen edge inward, so what is left
 		# sits beside the clock. Player 2's fill already starts there.
 		if i == 0:
@@ -178,6 +185,18 @@ func banner_text() -> String:
 
 func combo_text(player: int) -> String:
 	return _combos[player].text
+
+
+## How full each of a bar's three segments is drawn, 0 to 1, from the screen
+## edge's side.
+## For a mode in which Energy cannot be used.
+func hide_energy() -> void:
+	for bar: Bars in _energy:
+		bar.visible = false
+
+
+func energy_shown(player: int) -> Array:
+	return _energy[player].shown()
 
 
 func health_width(player: int) -> float:

@@ -63,8 +63,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_heard.erase(id)
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
+		# A thrown body is drawn in flight to the end of the fall.
+		var early: int = 1 if _falling[i] == "throw_land" else FLOOR_EARLY
 		if _falling[i] != "" and (fighter.action != Reactions.FALL
-				or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY):
+				or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - early):
 			_waiting.append([_falling[i], _tick, Units.point(fighter.x, 0, fighter.z)])
 			_falling[i] = ""
 	for event: Dictionary in events:

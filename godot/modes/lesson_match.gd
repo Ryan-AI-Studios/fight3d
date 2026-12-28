@@ -50,6 +50,7 @@ func _ready() -> void:
 	add_child(panel)
 	panel.build()
 	hud.set_speakers(["You", "The dummy"])
+	hud.hide_energy()
 	show = {"inputs": false, "combo": false, "recovery": false}
 	go_to(Progress.next_step(lesson, Progress.read(hub_node.hub.folder)))
 
@@ -112,7 +113,7 @@ func _words() -> Array:
 		words[0] = 0
 		if phase != DONE:
 			words[1] = 0
-	return words
+	return words.map(Stage.quiet)
 
 
 func _observed(events: Array, words: Array) -> void:

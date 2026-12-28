@@ -59,7 +59,13 @@ static func add_push(fighter: Dictionary) -> void:
 # Verticals are locked from tick 1.
 static func _turn(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		move: Dictionary) -> void:
-	if move.kind == "vertical" or int(fighter.attack_tick) * 3 > int(move.start):
+	if move.kind == "vertical":
+		return
+	# A beam keeps its aim until shortly before it fires.
+	if move.kind == "beam":
+		if int(fighter.attack_tick) > int(move.start) - int(rules.combat.beam_lock_ticks):
+			return
+	elif int(fighter.attack_tick) * 3 > int(move.start):
 		return
 	var dx: int = int(opponent.x) - int(fighter.x)
 	var dz: int = int(opponent.z) - int(fighter.z)
