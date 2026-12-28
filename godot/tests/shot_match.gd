@@ -1,6 +1,7 @@
 # Plays moves in the versus scene at a fixed step and saves pictures at set
 # times after the contact, with one sheet of them. Not a suite. Run Godot in a
 # window with --resolution 1920x1080 and pass: -- <folder> [name,name] [quality]
+# [overdraw] shows how many see-through layers lie over each other.
 extends SceneTree
 
 const InputWord := preload("res://sim/input_word.gd")
@@ -49,6 +50,8 @@ func _initialize() -> void:
 
 func _run(args: PackedStringArray) -> void:
 	DirAccess.make_dir_recursive_absolute(_folder)
+	if args.has("overdraw"):
+		root.debug_draw = Viewport.DEBUG_DRAW_OVERDRAW
 	root.borderless = true
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
 	DisplayServer.window_set_size(Vector2i(1920, 1080))
