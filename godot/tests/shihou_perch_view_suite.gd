@@ -235,9 +235,8 @@ func _mirror(t: Check) -> void:
 		var state: Dictionary = Match.new_state(rules)
 		state.fighters[0].merge({"action": "attack", "attack": "Lazy Swing", "attack_tick": 30,
 				"action_tick": 30, "long": 1}, true)
-		for i: int in 2:
-			view.body(i).call("pose", state.fighters[i], rules, float(state.fighters[i].action_tick),
-					0.0, {"chest": Vector3(1.5, 1.2, 0.0)})
+		view.observe(state)
+		view.draw_between(state, state, 1.0)
 		var grew: Array[float] = []
 		for i: int in 2:
 			var paint := view.model(i).staff.material_override as ShaderMaterial
