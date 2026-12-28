@@ -203,7 +203,8 @@ func _land_blows(on_bodies: bool = true) -> void:
 		if on_bodies and event.kind == "grow":
 			event.position = Parts.staff_end(_view.body(event.who))
 		# One struck down in the same tick no longer has its blade out.
-		if on_bodies and not (blow[1] as Dictionary).is_empty():
+		# A blow on the staff stays there: the body is high above it.
+		if on_bodies and not (blow[1] as Dictionary).is_empty() and not event.get("on_staff", false):
 			var who: int = event.who
 			event.position = ContactPoint.place(event.position,
 					ContactPoint.weapon(_view.body(who), blow[1]),

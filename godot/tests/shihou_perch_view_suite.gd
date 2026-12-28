@@ -34,6 +34,7 @@ func run(t: Check) -> void:
 	_sounds(t)
 	_mirror(t)
 	_heads(t)
+	_sweep(t)
 	_body.free()
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
@@ -193,9 +194,39 @@ func _heads(t: Check) -> void:
 		if down < highest:
 			highest = down
 			at = tick
-	# The bars and the names under them end about a tenth down.
+	# The bars end about 0.09 down the picture; the names under them reach 0.12.
 	t.ok(highest > 0.1, "his head stays under the bars: %.3f down the picture at tick %d" % [highest, at])
 	view.free()
+
+
+# The same through the match's own effects, where a blow is placed again on the
+# drawn blade and body: a sweep still shows low on the staff.
+func _sweep(t: Check) -> void:
+	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	scene.fighters.assign(["shihou", "itsuki"])
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.set_physics_process(false)
+	scene.set_process(false)
+	var rules: Dictionary = scene.session.rules
+	var state: Dictionary = scene.session.state
+	state.phase = "fight"
+	state.tick = 100
+	state.freeze = 8
+	state.fighters[0].merge({"x": 0, "action": "fall", "off_perch": 40}, true)
+	var name: String = rules.fighters[1].by_input["down H"]
+	state.fighters[1].merge({"x": 15000, "action": "attack", "attack": name,
+			"attack_tick": int(rules.fighters[1].moves[name].start)}, true)
+	scene.effects.observe([{"id": 910001, "tick": 100, "kind": "hit", "who": 1, "x": 0, "y": 7750,
+			"z": 0, "strength": 45, "move": name}], state, rules)
+	var waiting: Array = scene.effects.get("_landing")
+	t.equal(waiting.size(), 1, "the sweep's flash waits for the drawn bodies")
+	var event: Dictionary = waiting[0][0]
+	scene.view.observe(state)
+	scene.view.draw_between(state, state, 1.0)
+	scene.effects.frame(0.0, false, state, rules)
+	var at: Vector3 = event.position
+	t.ok(at.y <= 0.7 and Vector2(at.x, at.z).length() <= 0.05, "%s shows low on the staff: %v" % [name, at])
+	scene.free()
 
 
 # Without the art the staff still grows at both ends, from the same grip.
