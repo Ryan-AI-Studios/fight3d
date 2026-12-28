@@ -8,6 +8,10 @@ const BodyPose := preload("res://view/body_pose.gd")
 const Units := preload("res://view/units.gd")
 const LegIk := preload("res://view/leg_ik.gd")
 
+## An ankle this high has its sole on the floor, and a blade stays this far up.
+const ANKLE: float = 0.031
+const CLEAR: float = 0.08
+
 var _height: float = 1.75
 var _body: Node3D
 var _hips: Node3D
@@ -88,23 +92,33 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	# spin turns a lying body about its own length.
 	_body.basis = Basis(Vector3.RIGHT, float(shape.spin) * spin_side) * Basis(Vector3.BACK, tip)
 	_body.position = Vector3(sin(tip) * _height * 0.4, float(shape.lift), 0.0)
-	_hips.position.y = shape.hip
-	_spine.rotation = Vector3(0.0, shape.yaw, -float(shape.lean))
+	# Hips first, then the trunk set in the body's space, so that turning the
+	# hips does not carry the trunk's lean round with them.
+	var twist: float = shape.get("twist", 0.0)
+	_hips.position = Vector3(float(shape.get("drive", 0.0)), float(shape.hip), 0.0)
+	_hips.rotation = Vector3(0.0, twist, 0.0)
+	_spine.basis = _hips.basis.inverse() * Basis(Vector3.RIGHT, float(shape.get("tilt", 0.0))) \
+			* Basis(Vector3.UP, twist + float(shape.yaw)) * Basis(Vector3.BACK, -float(shape.lean))
 	for i: int in 2:
 		if shape.has("feet"):
-			_reach(i, shape.feet[i], Vector3.RIGHT)
+			_reach(i, shape.feet[i], shape.knees[i] if shape.has("knees") else Vector3.RIGHT)
 			continue
 		var bend: Vector2 = shape.legs[i]
 		_thighs[i].rotation = Vector3(0.0, 0.0, bend.x)
 		_shins[i].rotation = Vector3(0.0, 0.0, bend.y)
 		# The sole stays level with the body's feet, so toes do not dig in.
 		_feet[i].rotation = Vector3(0.0, 0.0, -(bend.x + bend.y))
+		# A bent stance that would sink a foot stands on the floor instead.
+		var at: Vector3 = ankle(i)
+		if is_zero_approx(float(shape.tip)) and at.y < ANKLE - position.y:
+			_reach(i, Vector3(at.x, ANKLE - position.y, at.z), Vector3.RIGHT)
 	var hand: Vector3 = shape.hand
 	var direction: Vector3 = (shape.blade as Vector3).normalized()
+	var length: float = shape.length
+	direction = _above_floor(hand, direction, 0.1 + length)
 	var upward: Vector3 = Vector3.UP if absf(direction.y) < 0.95 else Vector3.RIGHT
 	var side: Vector3 = direction.cross(upward).normalized()
 	_sword.transform = Transform3D(Basis(direction, side.cross(direction), side), hand)
-	var length: float = shape.length
 	_blade.scale.x = length
 	_blade.position.x = 0.1 + length * 0.5
 	var trunk: Transform3D = _hips.transform * _spine.transform
@@ -112,7 +126,36 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		var sign_of: float = -1.0 if i == 0 else 1.0
 		var shoulder: Vector3 = trunk * Vector3(0.0, _trunk * 0.85, sign_of * _height * 0.11)
 		# The second hand holds the hilt a little behind the first.
-		_stretch(_arms[i], shoulder, hand - direction * (0.09 if i == 0 else 0.0))
+		var grip: Vector3 = hand - direction * (0.09 if i == 0 else 0.0)
+		# The free hand may leave the hilt, to steady a low kick.
+		if i == 0:
+			grip = grip.lerp(shape.get("off_hand", grip), shape.get("balance", 0.0))
+		_stretch(_arms[i], shoulder, grip)
+
+
+## Where a knee is, in this node's space.
+func knee(i: int) -> Vector3:
+	return (_body.transform * _hips.transform * _thighs[i].transform * _shins[i].transform).origin
+
+
+# The blade's direction, lifted as far as its point needs to clear the floor.
+# Takes and returns directions in the body's space.
+func _above_floor(hand: Vector3, direction: Vector3, reach: float) -> Vector3:
+	var held: Vector3 = _body.transform * hand
+	var way: Vector3 = _body.basis * direction
+	var lowest: float = CLEAR - position.y
+	if held.y + way.y * reach >= lowest:
+		return direction
+	var rise: float = clampf((lowest - held.y) / reach, -1.0, 1.0)
+	var flat := Vector2(way.x, way.z)
+	flat = flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
+	flat *= sqrt(1.0 - rise * rise)
+	return _body.basis.inverse() * Vector3(flat.x, rise, flat.y)
+
+
+## Where the sword points, in this node's space.
+func blade_direction() -> Vector3:
+	return (_body.transform * _sword.transform).basis.x.normalized()
 
 
 # Puts an ankle at a point of this node's space, knee toward pole, sole level.

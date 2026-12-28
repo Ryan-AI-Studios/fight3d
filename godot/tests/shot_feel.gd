@@ -1,0 +1,135 @@
+# Picture strips of the walking legs and the kicks, made in a window. Not a
+# suite. Run Godot windowed and pass: -- <folder for the pictures>
+extends SceneTree
+
+const InputWord := preload("res://sim/input_word.gd")
+const Units := preload("res://view/units.gd")
+
+const K: int = InputWord.KICK
+const R: int = InputWord.RIGHT
+const L: int = InputWord.LEFT
+const U: int = InputWord.UP
+const D: int = InputWord.DOWN
+const G: int = InputWord.GUARD
+const SIZE := Vector2i(340, 420)
+
+var _scene: Node
+var _camera: Camera3D
+var _folder: String
+var _failures: int = 0
+
+
+func _initialize() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.is_empty():
+		print("Usage: ... -- <folder for the pictures>")
+		quit(1)
+		return
+	_folder = args[0]
+	_run()
+
+
+func _reset(apart: float) -> void:
+	if _scene != null:
+		_scene.queue_free()
+		await process_frame
+	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	root.add_child(_scene)
+	_scene.set_physics_process(false)
+	var half: int = roundi(apart * 5000.0)
+	_scene.session.state.fighters[0].x = -half
+	_scene.session.state.fighters[1].x = half
+	_camera = Camera3D.new()
+	_camera.fov = 30.0
+	_scene.add_child(_camera)
+
+
+func _play(word: int, ticks: int = 1) -> void:
+	for i: int in ticks:
+		_scene.step([word, 0])
+
+
+# A piece of the window round player 1. from is where to look from, relative to
+# the fighter; zero keeps the match's own camera.
+func _take(from: Vector3) -> Image:
+	_scene._older = _scene.session.state.duplicate(true)
+	await process_frame
+	var fighter: Dictionary = _scene.session.state.fighters[0]
+	var at: Vector3 = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.85
+	if from != Vector3.ZERO:
+		_camera.position = at + from
+		_camera.look_at(at)
+		_camera.make_current()
+	for i: int in 2:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image: Image = root.get_texture().get_image()
+	var centre := Vector2i(root.get_camera_3d().unproject_position(at)
+			* Vector2(image.get_size()) / root.get_visible_rect().size)
+	var piece := Image.create(SIZE.x, SIZE.y, false, image.get_format())
+	piece.blit_rect(image, Rect2i(centre - SIZE / 2, SIZE), Vector2i.ZERO)
+	return piece
+
+
+func _save(name: String, pieces: Array, columns: int) -> void:
+	var rows: int = ceili(float(pieces.size()) / columns)
+	var sheet := Image.create(SIZE.x * columns, SIZE.y * rows, false, pieces[0].get_format())
+	for i: int in pieces.size():
+		var at := Vector2i(i % columns, floori(float(i) / columns)) * SIZE
+		sheet.blit_rect(pieces[i], Rect2i(Vector2i.ZERO, SIZE), at)
+		sheet.fill_rect(Rect2i(at, Vector2i(2, SIZE.y)), Color.WHITE)
+	var error: Error = sheet.save_png(_folder.path_join(name + ".png"))
+	_failures += int(error != OK)
+	print("saved %s: %s" % [name, error_string(error)])
+
+
+func _strip(name: String, word: int, apart: float, warm: int, every: int, from: Vector3) -> void:
+	await _reset(apart)
+	_scene.view._bodies[1].visible = false
+	# Seen standing first, as in a match.
+	_play(0, 2)
+	_play(word, warm)
+	var pieces: Array = []
+	for i: int in 8:
+		_play(word if name != "sidestep" else 0, every)
+		pieces.append(await _take(from))
+	await _save(name, pieces, 8)
+
+
+# The wind-up and the hit of one kick, seen by the match camera.
+func _kick(pieces: Array, name: String, before: Array, press: int) -> void:
+	await _reset(1.9)
+	for part: Array in before:
+		_play(part[0], part[1])
+	_play(press)
+	var move: Dictionary = _scene.session.rules.fighters[0].moves[name]
+	for tick: int in [int(move.start) * 6 / 10, int(move.start)]:
+		var fighter: Dictionary = _scene.session.state.fighters[0]
+		while fighter.attack == name and int(fighter.attack_tick) < tick:
+			_play(0)
+			fighter = _scene.session.state.fighters[0]
+		_failures += int(fighter.attack != name)
+		pieces.append(await _take(Vector3.ZERO))
+
+
+func _run() -> void:
+	await process_frame
+	var side := Vector3(0.0, 0.4, 6.0)
+	var front := Vector3(6.0, 0.9, 0.0)
+	await _strip("run-toward", R, 16.0, 30, 3, side)
+	await _reset(4.0)
+	await _strip("sidestep", U, 4.0, 1, 2, front)
+	await _strip("run-sideways", U, 6.0, 30, 3, front)
+	var high: Array = []
+	await _kick(high, "Heel", [], K)
+	await _kick(high, "Back Heel", [], L | K)
+	await _kick(high, "Gate Kick", [], R | K)
+	await _kick(high, "Ankle Tap", [], D | K)
+	await _save("kicks-high-mid-low", high, 4)
+	var rest: Array = []
+	await _kick(rest, "Flying Knee", [], U | K)
+	await _kick(rest, "Slide", [[R, 24]], R | K)
+	await _kick(rest, "Air Kick", [[G | U, 1], [G, 6]], K)
+	await _save("kicks-others", rest, 2)
+	print("Shot failures: %d" % _failures)
+	quit(1 if _failures > 0 else 0)

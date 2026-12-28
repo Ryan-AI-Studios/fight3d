@@ -23,6 +23,7 @@ var k := Kit.new()
 func run(t: Check) -> void:
 	_floor(t)
 	_two_times(t)
+	_moves(t)
 	_blade(t)
 	_arms(t)
 
@@ -51,6 +52,34 @@ func _floor(t: Check) -> void:
 		t.ok(lowest > -SINK, "%s stays above the floor, lowest %.3f" % [action, lowest])
 		if action == "roll":
 			t.ok(highest < LOW, "a roll stays low, highest %.3f" % highest)
+	body.free()
+
+
+# No part of the body or the sword goes under the floor in any attack.
+func _moves(t: Check) -> void:
+	var body := StandIn.new()
+	body.build(float(k.rules.fighters[0].height) / Units.METER, Color.BLUE)
+	var fighter: Dictionary = k.fighter(0)
+	for move: Dictionary in k.rules.fighters[0].moves.values():
+		var lowest: float = INF
+		var at: float = 0.0
+		fighter.action = "attack"
+		fighter.attack = move.name
+		var turn: float = 0.0
+		var before: Vector3 = Vector3.ZERO
+		for half: int in int(move.total) * 2 + 1:
+			body.pose(fighter, k.rules, half * 0.5, half * 0.5)
+			# The blade as drawn, a whole tick apart, after any lifting.
+			if half % 2 == 0:
+				if before != Vector3.ZERO:
+					turn = maxf(turn, rad_to_deg(before.angle_to(body.blade_direction())))
+				before = body.blade_direction()
+			var low: float = _span(body, Transform3D.IDENTITY).x
+			if low < lowest:
+				lowest = low
+				at = half * 0.5
+		t.ok(lowest > -SINK, "%s stays above the floor, lowest %.3f at %.1f" % [move.name, lowest, at])
+		t.ok(turn < TURN, "%s: the drawn blade turns %.0f degrees in a tick" % [move.name, turn])
 	body.free()
 
 
@@ -99,10 +128,12 @@ func _two_times(t: Check) -> void:
 		if move.direction == "air":
 			fighter.attack = move.name
 	fighter.action = "air"
-	fighter.action_tick = 30
+	fighter.action_tick = 13
+	# In the air, so the floor does not move the legs.
+	fighter.y = 8000
 	fighter.attack_tick = int(moves[fighter.attack].total) + 1
 	view.draw_between(state, state, 0.0)
-	var wanted: Vector2 = BodyPose.of("air", 29.0, k.rules, 1.75).legs[0]
+	var wanted: Vector2 = BodyPose.of("air", 12.0, k.rules, 1.75).legs[0]
 	var thigh: Node3D = view._bodies[0].get("_thighs")[0]
 	t.ok(is_equal_approx(thigh.rotation.z, wanted.x), "the legs are at the jump's own tick")
 	view.free()

@@ -17,11 +17,11 @@ const HIP_SIDE: float = 0.105
 ## The ready stance: forward and sideways of each foot from the body.
 const REST: Array[Vector2] = [Vector2(0.06, -HIP_SIDE), Vector2(-0.18, HIP_SIDE)]
 const STAND_HIP: float = 0.7875
-const RUN_HIP: float = 0.72
+const RUN_HIP: float = 0.76
 const STAND_LEAN: float = 0.08
 ## Ground a foot covers while planted, and the furthest it may trail its hip.
-const CONTACT: float = 0.62
-const REACH: float = 0.40
+const CONTACT: float = 0.54
+const REACH: float = 0.37
 ## Steps a second while running: this many, and more with speed in m/s.
 const CADENCE: float = 1.2
 const CADENCE_PER_SPEED: float = 0.385
@@ -68,26 +68,27 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 			"side": Vector3(-sin(facing), 0.0, cos(facing))}
 	if not last.has("feet"):
 		result.merge({"feet": [_rest(body, 0), _rest(body, 1)], "planted": [true, true],
-				"hip": STAND_HIP, "lean": STAND_LEAN, "running": false, "phase": 0.0,
-				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0]})
+				"hip": STAND_HIP, "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
+				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0]})
 		return result
-	for key: String in ["feet", "planted", "lift_from", "lift_at", "going"]:
+	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going"]:
 		result[key] = (last[key] as Array).duplicate()
 	result.phase = last.phase
 	var moved: Vector3 = at - (last.at as Vector3)
 	var distance: float = moved.length()
 	var action: String = fighter.action
+	result.stepping = action == Actions.STEP and distance > 0.0005
 	var hip: float = STAND_HIP
 	var lean: float = STAND_LEAN
 	result.running = action == Actions.RUN and distance > 0.005
 	if result.running:
 		var way: Vector3 = moved / distance
 		_run(result, last, body, way, distance)
-		hip = RUN_HIP + 0.03 * absf(sin(TAU * float(result.phase)))
+		hip = RUN_HIP + 0.025 * absf(sin(TAU * float(result.phase)))
 		var forward: float = way.dot(body.ahead)
-		lean = 0.2 * forward if forward > 0.0 else 0.08 * forward
-	elif action == Actions.STEP and distance > 0.0005:
-		_step(result, fighter, rules, body, moved / distance)
+		lean = 0.16 * forward if forward > 0.0 else 0.08 * forward
+	elif result.stepping:
+		_step(result, fighter, rules, body, moved / distance, not last.stepping)
 		hip = RUN_HIP
 		lean = STAND_LEAN + 0.06 * (moved / distance).dot(body.ahead)
 	else:
@@ -112,6 +113,7 @@ static func _trail(body: Dictionary, i: int, foot: Vector3) -> float:
 static func _lift(result: Dictionary, body: Dictionary, i: int, at_phase: float) -> void:
 	result.planted[i] = false
 	result.lift_from[i] = result.feet[i]
+	result.lift_rel[i] = (result.feet[i] as Vector3) - (body.at as Vector3)
 	result.lift_at[i] = at_phase
 	result.going[i] = 0
 
@@ -148,12 +150,15 @@ static func _run(result: Dictionary, last: Dictionary, body: Dictionary, way: Ve
 		if not result.planted[i]:
 			var from: float = result.lift_at[i]
 			var part: float = clampf((u - from) / maxf(1.0 - from, 0.01), 0.0, 1.0)
-			var start: Vector3 = result.lift_from[i]
-			var foot: Vector3 = start.lerp(spot + way * contact * 0.5, smoothstep(0.0, 1.0, part))
+			# Swung beside the body, not from the spot left behind, so that the
+			# leg folds and comes through instead of trailing stretched out.
+			var start: Vector3 = (body.at as Vector3) + (result.lift_rel[i] as Vector3)
+			var foot: Vector3 = start.lerp(spot + way * contact * 0.5,
+					smoothstep(0.0, 1.0, pow(part, 0.8)))
 			# The heel kicks up behind, then the foot reaches out ahead.
-			foot -= way * 0.14 * sin(TAU * part) * sin(PI * part)
+			foot -= way * 0.26 * sin(TAU * part) * sin(PI * part)
 			var forward: float = maxf(way.dot(body.ahead), 0.0)
-			foot.y = ANKLE + lerpf(0.13, 0.27, forward) * _arc(part) \
+			foot.y = ANKLE + lerpf(0.13, 0.32, forward) * _arc(pow(part, 0.65)) \
 					+ (start.y - ANKLE) * (1.0 - part)
 			result.feet[i] = foot
 
@@ -167,7 +172,7 @@ static func _arc(part: float) -> float:
 # A sidestep is one wide step by the leading foot and one gather by the other,
 # both to where the ready stance will be when the step ends.
 static func _step(result: Dictionary, fighter: Dictionary, rules: Dictionary, body: Dictionary,
-		way: Vector3) -> void:
+		way: Vector3, begins: bool) -> void:
 	var tick: int = fighter.action_tick
 	var units: Array = rules.movement.step_units
 	var percent: int = Movement._step_percent(rules.movement, fighter.move)
@@ -176,8 +181,8 @@ static func _step(result: Dictionary, fighter: Dictionary, rules: Dictionary, bo
 		left += float(units[i]) * percent / 100.0 / Units.METER
 	var lead: int = 0 if way.dot(body.side) * REST[0].y + way.dot(body.ahead) * REST[0].x \
 			> way.dot(body.side) * REST[1].y + way.dot(body.ahead) * REST[1].x else 1
-	if tick == 1:
-		_lift(result, body, lead, 0.0)
+	if begins or tick == 1:
+		_lift(result, body, lead, float(tick - 1))
 		result.planted[1 - lead] = true
 	for i: int in 2:
 		var lands: int = LEAD_LANDS if i == lead else units.size() - 1
