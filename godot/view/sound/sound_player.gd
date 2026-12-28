@@ -141,6 +141,9 @@ func variants(name: String) -> Array:
 	if not streams.has(name):
 		var found: Array = []
 		while ResourceLoader.exists("%s/%s_%d.wav" % [folder, name, found.size() + 1]):
-			found.append(load("%s/%s_%d.wav" % [folder, name, found.size() + 1]))
+			var stream := load("%s/%s_%d.wav" % [folder, name, found.size() + 1]) as AudioStream
+			if stream == null:
+				break # a file that is there and cannot be read
+			found.append(stream)
 		streams[name] = found
 	return streams[name]

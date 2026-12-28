@@ -4,11 +4,18 @@
 extends "res://modes/versus.gd"
 
 const Router := preload("res://input/router.gd")
+const PauseMenu := preload("res://ui/practice_menu.gd")
+const SoundScreen := preload("res://ui/sound_screen.gd")
 
 ## Back to the first screen was chosen.
 signal left
 
 var solo: bool = false
+## The pause menu or the sound screen, while one is open.
+var menu: PauseMenu
+## Whether leaving would lose a match, so that it is asked for twice.
+var asks_before_leaving: bool = true
+var _asking: bool = false
 
 
 func _ready() -> void:
@@ -40,13 +47,98 @@ func close_controls() -> void:
 		router.devices[1] = Router.NONE
 		router.lost[1] = false
 		hub_node.hub.joining = router.devices[0] == Router.NONE
-	if leaving:
+	if not leaving:
+		return
+	# With a controller lost, "Paused" would hide the question and Start leads back
+	# here, so the choice made in the controls is taken as it is.
+	if asks_before_leaving and not hub_node.hub.router.lost.has(true):
+		open_controls()
+		_ask_to_leave()
+	else:
 		# After the press that chose it has been dealt with.
 		left.emit.call_deferred()
 
 
+## With a controller lost, Escape and Start lead to the controls as the cover says.
+func open_controls() -> void:
+	if session != null and hub_node.hub.router.lost.has(true):
+		show_controls()
+		return
+	if menu != null or controls != null or session == null:
+		return
+	menu = PauseMenu.new()
+	_add_menu()
+	_asking = false
+	menu.show_items(_menu_items(), _menu_note())
+
+
+func _add_menu() -> void:
+	add_child(menu)
+	menu.build()
+	menu.chosen.connect(_on_chosen)
+	menu.dismissed.connect(_on_dismissed)
+
+
+## What the menu says under its rows.
+func _menu_note() -> String:
+	return "B, Start or Escape goes back to the fight."
+
+
+# B, Start or Escape in the menu.
+func _on_dismissed() -> void:
+	close_menu()
+
+
+func _menu_items() -> Array:
+	return [["resume", "Resume"], ["controls", "Controls"], ["sound", "Sound"],
+		["first", "Main menu"]]
+
+
+func _ask_to_leave() -> void:
+	_asking = true
+	menu.show_items([["resume", "No, play on"], ["first", "Yes, leave the match"]], _menu_note())
+	menu.list.point_at("resume")
+
+
+func _on_chosen(id: String, by: int) -> void:
+	if by != 0:
+		return
+	if id == "first" and asks_before_leaving and not _asking:
+		_ask_to_leave()
+		return
+	close_menu()
+	match id:
+		"controls":
+			show_controls()
+		"sound":
+			open_sound()
+		"first":
+			left.emit.call_deferred()
+
+
+func open_sound() -> void:
+	var screen := SoundScreen.new()
+	menu = screen
+	add_child(screen)
+	screen.open(hub_node.hub.folder)
+	screen.dismissed.connect(close_menu)
+
+
+func close_menu() -> void:
+	if menu == null:
+		return
+	remove_child(menu)
+	menu.queue_free()
+	menu = null
+	# As after the controls: what is still held from the menu does not attack.
+	hub_node.hub.sample()
+	var held: Array[int] = hub_node.hub.sample()
+	for i: int in 2:
+		_swallowed[i] = held[i] & _attack_buttons()
+
+
 func _is_waiting() -> bool:
-	if super():
+	if menu != null or super():
 		return true
 	return solo and not input_source.is_valid() \
 			and hub_node.hub.router.devices[0] == Router.NONE
@@ -70,6 +162,12 @@ func _process(delta: float) -> void:
 	super(delta)
 	if view != null:
 		hud.set_lines(help_line(), notice_line(), advantage_line())
+	if menu == null:
+		return
+	# A lost controller's "Paused" is not to be hidden behind a menu.
+	var lost: bool = hub_node.hub.router.lost.has(true)
+	menu.visible = not lost and controls == null
+	menu.set_process_unhandled_input(menu.visible)
 
 
 func help_line() -> String:
