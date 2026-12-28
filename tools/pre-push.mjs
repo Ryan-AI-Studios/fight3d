@@ -1,11 +1,43 @@
 // Refuses a push that would publish a model, a texture or anything under
 // godot/art/, in any of its commits. git gives the refs on standard input.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isArt } from './art-rules.mjs';
 
 const git = (args, input) => execFileSync('git', args, {input, maxBuffer: 1 << 28});
 const lines = buffer => buffer.toString('utf8').split('\n').filter(Boolean);
+// Blobs up to this size are read many to a call; a larger one only for its start.
+const MOST = 1 << 26;
+
+// The first four bytes of each [id, size] blob, by id. A blob that cannot be read
+// is warned of and left out: it must not lose what was found in the others.
+function starts(blobs) {
+  const read = new Map();
+  const small = blobs.filter(([, size]) => size <= MOST);
+  for (let i = 0; i < small.length;) {
+    const group = [];
+    for (let total = 0; i < small.length && total + small[i][1] <= MOST; i += 1) {
+      group.push(small[i][0]);
+      total += small[i][1] + 100;
+    }
+    if (group.length === 0) group.push(small[i++][0]);
+    const out = git(['cat-file', '--batch'], group.join('\n') + '\n');
+    // Each answer is a line "id type size", the bytes and a newline.
+    for (let at = 0; at < out.length;) {
+      const end = out.indexOf(10, at);
+      const [id, , size] = out.toString('latin1', at, end).split(' ');
+      read.set(id, out.toString('latin1', end + 1, end + 1 + Math.min(4, Number(size))));
+      at = end + 1 + Number(size) + 1;
+    }
+  }
+  for (const [id] of blobs.filter(([, size]) => size > MOST)) {
+    // Cut off once the buffer is full: what has arrived by then holds the start.
+    const out = spawnSync('git', ['cat-file', 'blob', id], {maxBuffer: 1 << 16}).stdout;
+    if (out?.length) read.set(id, out.toString('latin1', 0, 4));
+    else console.error('WARNING: a large file could not be checked for art: ' + id);
+  }
+  return read;
+}
 
 // The private files among everything new in these commits.
 function find(tips) {
@@ -19,11 +51,13 @@ function find(tips) {
   if (objects.size === 0) return found;
   const blobs = lines(git(['cat-file', '--batch-check=%(objectname) %(objecttype) %(objectsize)'],
     [...objects.keys()].join('\n') + '\n')).map(line => line.split(' ')).filter(part => part[1] === 'blob');
-  for (const [id, , size] of blobs) {
-    // A model is big; a small file cannot hide one, and most source is small.
-    if (Number(size) < 1000 || found.has(objects.get(id))) continue;
-    const start = git(['cat-file', 'blob', id]).subarray(0, 4).toString('latin1');
-    if (isArt(objects.get(id), start)) found.add(objects.get(id));
+  try {
+    for (const [id, start] of starts(blobs.filter(([id]) => !found.has(objects.get(id)))
+      .map(([id, , size]) => [id, Number(size)]))) {
+      if (isArt(objects.get(id), start)) found.add(objects.get(id));
+    }
+  } catch (error) {
+    console.error('WARNING: the contents could not be checked for art: ' + error.message);
   }
   return found;
 }

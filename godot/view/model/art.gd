@@ -6,8 +6,8 @@ const ROOT: String = "res://art/fighters/"
 
 
 ## The fighter's description, or {} when there is no art for it.
-static func manifest(name: String) -> Dictionary:
-	var path: String = ROOT + name + "/fighter.json"
+static func manifest(name: String, root: String = ROOT) -> Dictionary:
+	var path: String = root + name + "/fighter.json"
 	if not FileAccess.file_exists(path):
 		return {}
 	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -15,12 +15,28 @@ static func manifest(name: String) -> Dictionary:
 		push_warning("%s cannot be read" % path)
 		return {}
 	var found: Dictionary = read
-	found.folder = ROOT + name + "/"
-	for part: Dictionary in found.parts + [found.weapon, found.scabbard]:
-		if not ResourceLoader.exists(found.folder + part.file):
-			push_warning("%s is missing from %s" % [part.file, found.folder])
+	found.folder = root + name + "/"
+	if not (found.get("parts") is Array and found.get("weapon") is Dictionary
+			and found.get("scabbard") is Dictionary and found.get("materials") is Dictionary):
+		push_warning("%s is not complete" % path)
+		return {}
+	for file: String in _files(found):
+		if not ResourceLoader.exists(found.folder + file):
+			push_warning("%s is missing from %s" % [file, found.folder])
 			return {}
 	return found
+
+
+# Every file a fighter's art needs.
+static func _files(found: Dictionary) -> Array[String]:
+	var files: Array[String] = []
+	for part: Dictionary in found.parts + [found.weapon, found.scabbard]:
+		files.append(String(part.get("file", "")))
+	for spec: Dictionary in (found.materials as Dictionary).values():
+		files.append(String(spec.get("shader", "")))
+		for file: String in (spec.get("textures", {}) as Dictionary).values():
+			files.append(file)
+	return files
 
 
 static func materials(found: Dictionary) -> Dictionary:

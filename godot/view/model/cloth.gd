@@ -2,6 +2,8 @@
 # its speed, falls, is drawn toward its modelled place and stays out of the body.
 extends RefCounted
 
+const Turns := preload("res://view/model/cloth_turns.gd")
+
 ## How steeply hair and coat hang at the least: the drop per unit of length.
 const DROOP: float = 0.35
 ## How much heavier the front of the trousers falls, and what it keeps of its speed.
@@ -153,6 +155,8 @@ func update(delta: float, floor_y: float) -> void:
 		travel = Vector3.ZERO
 	_root = root
 	for chain: Chain in chains:
+		# The root too: a frame may be too short for a step of its own.
+		chain.points[0] = to_world * skeleton.get_bone_global_pose(chain.bones[0]).origin
 		for k: int in range(1, chain.points.size()):
 			chain.points[k] += travel * chain.carried
 			chain.past[k] += travel * chain.carried
@@ -230,11 +234,7 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 				next = closest + (next - closest) * (least / apart)
 		# The first length leaves the head or belt as it was modelled.
 		if chain.hangs and k > 0:
-			var out: Vector3 = (next - from).normalized()
-			var flat := Vector2(out.x, out.z)
-			if out.y > -DROOP and flat.length() > 0.001:
-				flat = flat.normalized() * sqrt(1.0 - DROOP * DROOP)
-				next = from + Vector3(flat.x, -DROOP, flat.y) * length
+			next = from + Turns.drooped((next - from).normalized(), DROOP) * length
 		next.y = maxf(next.y, floor_y + FLOOR)
 		chain.points[k + 1] = next
 
@@ -277,8 +277,8 @@ func _turn(chain: Chain, to_world: Transform3D) -> void:
 		var from: Vector3 = (basis * chain.seg[k]).normalized()
 		var to: Vector3 = (chain.points[k + 1] - chain.points[k]).normalized()
 		var turned: Basis = basis
-		if from.is_normalized() and to.is_normalized() and from.dot(to) > -0.999:
-			turned = Basis(Quaternion(from, to)) * basis
+		if from.is_normalized() and to.is_normalized():
+			turned = Turns.swing(from, to) * basis
 		skeleton.set_bone_pose_rotation(chain.bones[k],
 				(basis.inverse() * turned).orthonormalized().get_rotation_quaternion())
 		basis = turned

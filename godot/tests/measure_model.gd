@@ -37,6 +37,9 @@ var _last_name: Array[String] = ["", ""]
 ## Per row: ticks with the wrist past 70 degrees, past 80, and the longest run past
 ## 70 now and at worst.
 var _bent: Dictionary = {}
+## Per fighter: the row it was last in, and how long its wrist has been past 70.
+var _run_row: Array[String] = ["", ""]
+var _streak: Array[int] = [0, 0]
 var _strike := Strike.new()
 var _rows: Dictionary = {}
 var _low: Dictionary = {}
@@ -81,7 +84,7 @@ func _run() -> void:
 	_sweep()
 	print("holding hand to the held one's chest or neck, cm at most: ", grips)
 	print("centimeters. short: the point from where it should reach, on live ticks and at worst."
-			+ " floor: bone below it. joint: knee or elbow folded backward, degrees")
+			+ " floor: bone below it. joint: knee folded backward, degrees")
 	print(("%-18s %7s %7s %7s %7s %7s %7s" % ["", "short", "worst", "hand2", "sole", "floor", "joint"]) + "   free   wrist   turn")
 	for name: String in _rows:
 		var w: Array = _rows[name]
@@ -96,9 +99,9 @@ func _run() -> void:
 	var breaches: int = 0
 	for name: String in _bent:
 		var past: Array = _bent[name]
-		if int(past[1]) > 0 or int(past[3]) > PASSING:
+		if int(past[1]) > 0 or int(past[2]) > PASSING:
 			breaches += 1
-			print("OVER %s: %d ticks past 70 (%d in a row), %d past 80, of %d" % [name, past[0], past[3],
+			print("OVER %s: %d ticks past 70 (%d in a row), %d past 80, of %d" % [name, past[0], past[2],
 					past[1], _free[name][1]])
 	print("wrist: %d moves or states over the limit" % breaches)
 	quit(1 if breaches > 0 else 0)
@@ -173,11 +176,14 @@ func _measure(name: String, live: bool, who: int = 0) -> void:
 				(now[1] as Vector3).angle_to(_last[who][1])))
 	_last[who] = now
 	_last_name[who] = line
-	var past: Array = _bent.get_or_add(name, [0, 0, 0, 0])
+	var past: Array = _bent.get_or_add(name, [0, 0, 0])
 	past[0] += 1 if found[6] > 70.0 else 0
 	past[1] += 1 if found[6] > 80.0 else 0
-	past[2] = past[2] + 1 if found[6] > 70.0 else 0
-	past[3] = maxi(past[3], past[2])
+	if _run_row[who] != name:
+		_run_row[who] = name
+		_streak[who] = 0
+	_streak[who] = _streak[who] + 1 if found[6] > 70.0 else 0
+	past[2] = maxi(past[2], _streak[who])
 	found[1] = float(model.retarget.missing) * 100.0
 	found[0] = found[1] if live else 0.0
 	# While it holds, how far the second hand is off the end of the hilt.

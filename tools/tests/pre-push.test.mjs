@@ -26,7 +26,8 @@ test('a push with art in any commit is refused, others go through', () => {
     commit('a.txt', 'plain');
     assert.equal(push('main').status, 0, 'plain files go through');
     for (const [name, path, text] of [['folder', 'godot/art/x.json', '{}'], ['type', 'view/body.glb', 'x'],
-      ['renamed', 'view/body.dat', 'glTF' + 'x'.repeat(2000)]]) {
+      ['renamed', 'view/body.dat', 'glTF' + 'x'.repeat(2000)],
+      ['small', 'view/tiny.dat', 'glTF' + 'x'.repeat(20)]]) {
       git('switch', '-q', '-c', name, 'main');
       commit(path, text);
       // Removing it again does not take it out of the history.
