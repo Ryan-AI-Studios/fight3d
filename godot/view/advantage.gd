@@ -18,6 +18,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_waiting = true
 			_free = [-1, -1]
 			_what = "%s %s" % [event.move, "blocked" if event.kind == "block" else "hit"]
+			# No one is free on the tick of the contact itself.
+			return
 	if not _waiting:
 		return
 	for i: int in 2:

@@ -18,6 +18,8 @@ func run(t: Check) -> void:
 	await _close_in_tree(t)
 	_still_while_waiting(t)
 	await _shown_again(t)
+	_hidden_from_the_start(t)
+	_direction_joins(t)
 
 
 func _key(code: Key, pressed: bool = true) -> InputEventKey:
@@ -156,6 +158,27 @@ func _still_while_waiting(t: Check) -> void:
 	scene.close_controls()
 	scene.hub_node.hub.router.lost[1] = true
 	t.ok(is_equal_approx(drawn.call(), x / 10000.0), "and while a controller is lost")
+	scene.free()
+
+
+func _hidden_from_the_start(t: Check) -> void:
+	var screen := Screen.new()
+	screen.hide()
+	_tree.root.add_child(screen)
+	t.ok(not screen.hub.router.joined.is_connected(screen.model._on_joined),
+			"a screen that starts hidden does not listen")
+	screen.free()
+
+
+# Joining with a direction holds no button, so an attack right after it counts.
+func _direction_joins(t: Check) -> void:
+	var scene := _match()
+	_send(scene, KEY_D, true)
+	_send(scene, KEY_D, false)
+	_send(scene, KEY_U, true)
+	t.equal(scene.hub_node.hub.router.devices[0], scene.hub_node.hub.router.KEYBOARD, "D joins")
+	_ticks(scene, 1)
+	t.ok(_attack(scene) != "", "an attack pressed before the next tick is not lost")
 	scene.free()
 
 

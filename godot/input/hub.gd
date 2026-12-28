@@ -50,6 +50,13 @@ func connection_changed(device: int, connected: bool) -> void:
 		router.disconnect_device(device)
 
 
+# The word of what a joined player is holding right now, between two ticks.
+func peek(slot: int) -> int:
+	var layout: String = router.layout_for(slot)
+	var active: Dictionary = sampler.peek(router.devices[slot])
+	return Actions.word(Sampler.held(active, profiles[slot].layouts[layout]), true)
+
+
 # The two input words for this tick. A player without a device gets 0.
 # toward_right says, per player, which way their opponent is on screen.
 func sample(toward_right: Array[bool] = [true, false]) -> Array[int]:

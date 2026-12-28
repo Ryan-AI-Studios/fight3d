@@ -42,6 +42,11 @@ func drop(device: int) -> void:
 	_devices.erase(device)
 
 
+# A device's buttons and keys as they stand, without reading the tick.
+func peek(device: int) -> Dictionary:
+	return (_devices[device] as DeviceState).peek() if _devices.has(device) else {}
+
+
 # Where an axis of this device is now, and whether an input of it is held.
 func axis(device: int, index: int) -> float:
 	return (_devices[device] as DeviceState).axis(index) if _devices.has(device) else 0.0
