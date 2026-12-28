@@ -62,5 +62,7 @@
   "freeze_deflect": 9,
   "round_open_ticks": 90,
   "round_close_ticks": 150,
-  "rounds_to_win": 3
+  "rounds_to_win": 3,
+  "endless": 0,
+  "endless_refill_ticks": 45
 }

@@ -99,7 +99,7 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		target.air_hits = 0
 		target.push_ticks = 0
 		Events.emit(events, tick, "launch", index, at, damage, move.name)
-	elif move.on_hit == "knockdown" or int(target.health) == 0:
+	elif move.on_hit == "knockdown" or int(target.health) == 0 and int(combat.endless) == 0:
 		_fall(attacker, target, combat)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
 	else:

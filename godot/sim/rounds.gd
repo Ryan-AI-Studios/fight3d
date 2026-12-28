@@ -1,9 +1,11 @@
 # The flow of a match: rounds open, are fought and close, the first to take
-# enough of them wins, and Jump starts the next match.
+# enough of them wins, and Jump starts the next match. Or, endless, no rounds.
 extends RefCounted
 
 const InputWord := preload("res://sim/input_word.gd")
 const Events := preload("res://sim/events.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const Throws := preload("res://sim/throws.gd")
 
 const OPENING: String = "opening"
 const FIGHT: String = "fight"
@@ -38,6 +40,9 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 					state.fighters[i].word = state.last_inputs[i]
 				Events.emit(events, tick, "round_start", 0, [0, 0, 0])
 		FIGHT:
+			if int(combat.endless) != 0:
+				_refill(state, rules)
+				return
 			var winner: int = _decided(state)
 			if winner != NOBODY:
 				_close(state, combat, winner, tick, events)
@@ -56,6 +61,17 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 				state.round = 1
 				state.wins = [0, 0]
 				_reset(state, rules, fresh)
+
+
+# Without rounds, health is whole again once a fighter has been free of hits and
+# holds for a while.
+static func _refill(state: Dictionary, rules: Dictionary) -> void:
+	for fighter: Dictionary in state.fighters:
+		var held: bool = Reactions.is_reaction(fighter.action) or fighter.action == Throws.HELD
+		fighter.calm = 0 if held else int(fighter.calm) + 1
+		if int(fighter.calm) >= int(rules.combat.endless_refill_ticks):
+			fighter.calm = int(rules.combat.endless_refill_ticks)
+			fighter.health = rules.movement.max_health
 
 
 # NOBODY while the round goes on: it ends at no health or no time, and level

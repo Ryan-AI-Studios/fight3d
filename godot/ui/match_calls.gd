@@ -12,6 +12,15 @@ var color: Color = Color.WHITE
 var _left: int = 0
 
 
+## Who is spoken of, "You" among them in a one-player match.
+var speakers: Array = ["Player 1", "Player 2"]
+
+
+## The subject and its verb.
+static func say(names: Array, who: int, third: String, second: String) -> String:
+	return "%s %s" % [names[who], second if names[who] == "You" else third]
+
+
 ## Call once for each tick with its confirmed events and the state after it.
 func observe(events: Array, state: Dictionary) -> void:
 	_left = maxi(_left - 1, 0)
@@ -19,25 +28,31 @@ func observe(events: Array, state: Dictionary) -> void:
 		text = ""
 		_left = 0
 	for event: Dictionary in events:
-		var who: int = int(event.who) + 1
+		var who: int = int(event.who)
 		match String(event.kind):
 			"throw":
-				_say("Player %d reaches to throw" % who)
+				_say(say(speakers, who, "reaches", "reach") + " to throw")
 			"grab":
-				_say("Player %d has a hold: press Throw to escape" % who)
+				_say(say(speakers, who, "has", "have") + " a hold: Throw escapes")
 			"escape":
 				_say("The throws broke each other" if event.strength == 1
-						else "Player %d escaped the throw" % who)
+						else say(speakers, who, "escaped", "escaped") + " the throw")
 			"hit":
 				if event.move == "Throw":
-					_say("Player %d threw player %d" % [who, 3 - who])
+					var other: String = speakers[1 - who]
+					other = other.to_lower()
+					_say("%s threw %s" % [speakers[who], other])
 			"deflected":
-				_say("Player %d deflected" % who, Look.DEFLECT_GOLD)
+				_tell(say(speakers, who, "deflected", "deflected"), Look.DEFLECT_GOLD)
 			"deflect_failed":
-				_say("Player %d missed a Deflect" % who)
+				_say(say(speakers, who, "missed", "missed") + " a Deflect")
 
 
-func _say(line: String, tint: Color = Color.WHITE) -> void:
+func _say(line: String) -> void:
+	_tell(line, Color.WHITE)
+
+
+func _tell(line: String, tint: Color) -> void:
 	text = line
 	color = tint
 	_left = LINGER

@@ -10,6 +10,7 @@ const EDGE: float = 60.0
 const LINGER: int = 90
 
 var _fills: Array[ColorRect] = []
+var _titles: Array[Label] = []
 var _combos: Array[Label] = []
 var _lingers: Array[int] = [0, 0]
 var _clock: Label
@@ -17,8 +18,10 @@ var _help: Label
 var _notice: Label
 var _advantage: Label
 var _max_health: int = 1000
-var _titles: Array[Label] = []
-var _names: Array = []
+## Each bar's title without the rounds won, and who the lines speak of.
+var _bases: Array[String] = ["", ""]
+var _speakers: Array = ["Player 1", "Player 2"]
+var _rounds_shown: bool = true
 var _banner: Label
 var _call: Label
 var _calls := Calls.new()
@@ -40,11 +43,14 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 		var combo: Label = _text(holder, Vector2(left, 140.0), 48)
 		combo.horizontal_alignment = title.horizontal_alignment
 		_combos.append(combo)
-	_names = names
+	for i: int in 2:
+		set_title(i, "%s  (player %d)" % [names[i], i + 1])
 	_clock = _across(30.0, 48)
-	_banner = _across(170.0, 56)
-	_call = _across(295.0, 36)
-	_notice = _across(120.0, 28)
+	# All text in the middle stays above the fighters' heads or below their feet,
+	# and clear of practice's own.
+	_banner = _across(165.0, 52)
+	_call = _across(104.0, 34)
+	_notice = _across(885.0, 28)
 	# Long notes break onto more lines instead of running off the screen.
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_advantage = _across(970.0, 30)
@@ -84,6 +90,32 @@ func _across(top: float, size: int) -> Label:
 	return label
 
 
+func set_title(player: int, text: String) -> void:
+	_bases[player] = text
+	_titles[player].text = text
+
+
+## "You" for the one playing, so that the lines read as they should.
+func set_speakers(names: Array) -> void:
+	_speakers = names
+	_calls.speakers = names
+
+
+func show_rounds(shown: bool) -> void:
+	_rounds_shown = shown
+
+
+func show_clock(shown: bool) -> void:
+	_clock.visible = shown
+
+
+## Takes the combo counts away, for a new start.
+func clear() -> void:
+	_lingers = [0, 0]
+	for combo: Label in _combos:
+		combo.text = ""
+
+
 func set_lines(help: String, notice: String, advantage: String) -> void:
 	_help.text = help
 	_notice.text = notice
@@ -95,9 +127,10 @@ func update(state: Dictionary, events: Array = []) -> void:
 	_calls.observe(events, state)
 	_call.text = _calls.text
 	_call.add_theme_color_override("font_color", _calls.color)
-	_banner.text = banner(state)
+	_banner.text = banner(state, _speakers)
 	for i: int in 2:
-		_titles[i].text = "%s  (player %d)   rounds: %d" % [_names[i], i + 1, state.wins[i]]
+		_titles[i].text = _bases[i] \
+				+ ("   rounds: %d" % state.wins[i] if _rounds_shown else "")
 	_clock.text = str(ceili(float(state.clock) / 60.0))
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
@@ -118,17 +151,17 @@ func update(state: Dictionary, events: Array = []) -> void:
 
 
 ## What the middle of the screen says between rounds of fighting.
-static func banner(state: Dictionary) -> String:
+static func banner(state: Dictionary, names: Array = ["Player 1", "Player 2"]) -> String:
 	match String(state.phase):
 		"opening":
 			return "Round %d" % state.round
 		"closing":
 			if int(state.winner) == 2:
 				return "Draw: both take the round"
-			return "Player %d takes the round" % (int(state.winner) + 1)
+			return Calls.say(names, int(state.winner), "takes", "take") + " the round"
 		"over":
 			var winner: int = 0 if int(state.wins[0]) > int(state.wins[1]) else 1
-			return "Player %d wins the match\nJump to play again" % (winner + 1)
+			return Calls.say(names, winner, "wins", "win") + " the match\nJump to play again"
 	return ""
 
 

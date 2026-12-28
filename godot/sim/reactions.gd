@@ -57,7 +57,7 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 		FALL:
 			return _until(fighter, int(combat.fall_ticks), LIE)
 		LIE:
-			if int(fighter.health) <= 0:
+			if int(fighter.health) <= 0 and int(combat.endless) == 0:
 				return ""
 			var held: int = int(fighter.held) & (Intent.UP | Intent.DOWN)
 			if held != 0:

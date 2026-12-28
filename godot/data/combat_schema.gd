@@ -15,6 +15,7 @@ const WHOLE: Array[String] = [
 	"throw_safe_ticks", "deflect_first", "deflect_last", "deflect_rest", "deflect_stagger",
 	"deflect_answer_ticks", "freeze_deflect", "round_open_ticks", "round_close_ticks",
 	"rounds_to_win",
+	"endless", "endless_refill_ticks",
 ]
 ## Used as a divisor or as the length of an action, so never zero.
 const AT_LEAST_ONE: Array[String] = [

@@ -43,7 +43,8 @@ func _ready() -> void:
 		push_error(loaded.error)
 		_fail(loaded.error)
 		return
-	session = Session.new(loaded.rules, Match.opening_state(loaded.rules))
+	loaded.rules = _match_rules(loaded.rules)
+	session = Session.new(loaded.rules, _start_state(loaded.rules))
 	_older = session.state.duplicate(true)
 	view = MatchView.new()
 	add_child(view)
@@ -66,6 +67,15 @@ func _ready() -> void:
 	hub_node.hub.joining = true
 	# The verifier requires this line, so a scene that fails to load is noticed.
 	print("Main scene ready")
+
+
+# A mode's own settings, made before anything is built from the rules.
+func _match_rules(rules: Dictionary) -> Dictionary:
+	return rules
+
+
+func _start_state(rules: Dictionary) -> Dictionary:
+	return Match.opening_state(rules)
 
 
 func _exit_tree() -> void:

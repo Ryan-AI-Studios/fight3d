@@ -21,8 +21,9 @@ var row: int = 0
 var col: int = 0
 var message: String = ""
 var testing: bool = false
+var leaving: bool = false # closed to go back to the first screen
 var capture: Capture
-# Empty, or {"text": String, "options": [[id, label]]} plus what is waiting.
+# Empty, or {"text", "options": [[id, label]]} plus what is waiting.
 var dialog: Dictionary = {}
 var menu := MenuInput.new()
 # Set by the screen from the connected controller's name.
@@ -50,7 +51,6 @@ func attach() -> void:
 
 # Drops whatever was waiting: a capture, a question, joining or test mode.
 func leave() -> void:
-	# The prompt for what is dropped here would otherwise stay on screen.
 	if capture != null or testing or hub.joining:
 		message = "Nothing changed."
 	capture = null
@@ -70,7 +70,7 @@ func detach() -> void:
 
 
 func rows() -> Array:
-	return Rows.of(dialog)
+	return Rows.of(dialog, hub.offers_first_screen)
 
 
 func hint() -> String:
@@ -184,7 +184,8 @@ func activate(id: String) -> void:
 			testing = true
 			message = "Test mode: buttons only light up. Press %s or Escape to leave." \
 					% Words.pad_name(JOY_BUTTON_START, pad_style)
-		"done":
+		"done", "menu":
+			leaving = parts[0] == "menu"
 			closed.emit()
 		"move", "both":
 			_resolve(parts[0] == "move")
