@@ -56,9 +56,9 @@ static func air_kick(ready: Dictionary, chest: Vector3, start: float, end: float
 		rest: float) -> Array:
 	var tuck: Dictionary = _made(ready, {"hip": 0.85, "lean": 0.12, "kneeup": 1.0,
 			"feet": [Vector3(-0.06, 0.52, -0.11), Vector3(0.08, 0.6, 0.11)],
-			"hand": Vector3(0.12, 1.12, -0.3), "blade": Vector3(0.1, 0.95, -0.3)})
+			"hand": Vector3(0.12, 0.96, -0.36), "blade": Vector3(0.25, 0.6, -0.75)})
 	var struck: Dictionary = _made(tuck, {"twist": 1.45, "lean": 0.0, "kneeup": 0.3,
-			"turn1": 1.45, "hand": Vector3(-0.22, 1.15, -0.45), "blade": Vector3(-0.6, 0.75, -0.3)})
+			"turn1": 1.45, "hand": Vector3(-0.2, 0.86, -0.46), "blade": Vector3(-0.8, 0.0, -0.55)})
 	# The heel goes toward the chest, from level with the hips to steeply down,
 	# and the trunk leans away so that heel, hip and head make one line.
 	var joint := Vector3(float(struck.drive), float(struck.hip), 0.0) \

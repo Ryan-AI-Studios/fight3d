@@ -4,6 +4,7 @@ extends Node3D
 
 const Shapes := preload("res://view/shapes.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
+const GaitDash := preload("res://view/gait_dash.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 const Units := preload("res://view/units.gd")
 const LegIk := preload("res://view/leg_ik.gd")
@@ -82,6 +83,8 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
 	if walking.has("feet"):
 		shape.merge(walking, true)
+		if float(walking.get("drag", 0.0)) > 0.0:
+			GaitDash.trail_sword(shape, walking.way, walking.drag, _height)
 	# A finished air attack goes back to the jump's own pose.
 	if not move.is_empty() and attack_time < float(move.total):
 		var chest: Vector3 = walking.get("chest", Vector3.INF)

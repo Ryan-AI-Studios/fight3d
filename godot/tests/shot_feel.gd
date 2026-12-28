@@ -105,6 +105,23 @@ func _strip(name: String, word: int, apart: float, warm: int, every: int, from: 
 	await _save(name, pieces, 8)
 
 
+# A tapped dash above and the same direction held below, whole body, on the
+# same ticks, from in front of the fighter.
+func _dash_and_circle() -> void:
+	var pieces: Array = []
+	for held: bool in [false, true]:
+		await _reset(4.0)
+		_scene.view._bodies[1].visible = false
+		_play(0, 2)
+		var played: int = 0
+		for tick: int in [1, 4, 6, 8, 10, 12, 15, 18]:
+			while played < tick:
+				_play(U if held or played == 0 else 0)
+				played += 1
+			pieces.append(await _take(Vector3(5.0, 0.6, 0.0)))
+	await _save("dash-and-circle", pieces, 8)
+
+
 # The wind-up and the hit of one kick, seen by the match camera.
 func _kick(pieces: Array, name: String, before: Array, press: int,
 		apart: float = 1.9) -> void:
@@ -149,6 +166,7 @@ func _run() -> void:
 	await _reset(4.0)
 	await _strip("sidestep", U, 4.0, 1, 2, front)
 	await _strip("run-sideways", U, 6.0, 30, 3, front)
+	await _dash_and_circle()
 	var high: Array = []
 	await _kick(high, "Heel", [], K)
 	await _kick(high, "Back Heel", [], L | K)

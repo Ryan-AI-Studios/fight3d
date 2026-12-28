@@ -56,10 +56,9 @@ func _directions(t: Check) -> void:
 			["First Wind", [[Kit.G | Kit.R, 20], [H, 1]]]]:
 		t.equal(_after(case[1]), case[0], "presses %s" % [case[1]])
 	k.reset()
-	k.hold(Kit.U)
-	k.hold(0, 0, 3)
+	k.hold(Kit.U, 0, 4)
 	var covered: int = k.fighter(0).z
-	k.hold(V)
+	k.hold(Kit.U | V)
 	t.equal([_attack(), k.fighter(0).action], ["Heaven Splitter", "attack"], "an attack cancels a step")
 	t.ok(covered < 0 and absi(int(k.fighter(0).z) - covered) < 200, "and ground already covered is kept")
 	k.reset()

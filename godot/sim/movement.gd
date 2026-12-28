@@ -5,6 +5,7 @@ const Fx := preload("res://sim/fx.gd")
 const Intent := preload("res://sim/intent.gd")
 const Actions := preload("res://sim/actions.gd")
 const Motion := preload("res://sim/motion.gd")
+const Dash := preload("res://sim/dash.gd")
 
 
 ## Sets vx, vy and vz from the action. Positions are not changed here.
@@ -15,9 +16,14 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 	var distance: int = 0
 	var held: int = fighter.move
 	match String(fighter.action):
+		Actions.DASH:
+			distance = Dash.travel(fighter, movement)
 		Actions.STEP:
-			var units: Array = movement.step_units
-			distance = Fx.div_round(int(units[tick - 1]) * _step_percent(movement, held), 100)
+			if Dash.plain(held):
+				distance = Dash.opening(fighter, movement)
+			else:
+				var units: Array = movement.step_units
+				distance = Fx.div_round(int(units[tick - 1]) * _step_percent(movement, held), 100)
 		Actions.RUN:
 			distance = _run_speed(movement, held)
 		Actions.AIR:

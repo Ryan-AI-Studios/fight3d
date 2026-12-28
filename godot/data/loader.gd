@@ -11,7 +11,9 @@ const FIGHTER: Dictionary = {"name": TYPE_STRING, "height": TYPE_INT}
 const MOVEMENT: Array[String] = [
 	"body_radius", "duck_height", "max_health", "round_ticks", "step_ticks",
 	"step_toward_percent", "step_away_percent", "step_side_percent", "step_redirect_ticks",
-	"step_restart_tick", "run_toward_speed", "run_side_speed", "run_away_speed", "turn_rate",
+	"step_restart_tick", "dash_distance",
+	"dash_decide_ticks", "dash_cap", "dash_restart_tick",
+	"dash_commit_ticks", "run_toward_speed", "run_side_speed", "run_away_speed", "turn_rate",
 	"view_turn_rate", "takeoff_ticks", "air_ticks", "land_ticks", "jump_peak",
 	"jump_toward_speed", "jump_away_speed", "button_buffer_ticks", "directional_window_ticks",
 	"sequence_window_ticks", "deflect_guard_ticks", "press_memory_ticks",
@@ -21,7 +23,8 @@ const MOVEMENT: Array[String] = [
 ## Returns {"rules": ..., "error": ""}. names are files in the fighters folder.
 static func load_rules(names: Array[String] = ["itsuki", "itsuki"],
 		folder: String = "res://data") -> Dictionary:
-	var movement_schema: Dictionary = {"step_units": TYPE_ARRAY}
+	var movement_schema: Dictionary = {"step_units": TYPE_ARRAY, "dash_open_units": TYPE_ARRAY,
+			"dash_weights": TYPE_ARRAY}
 	for field: String in MOVEMENT:
 		movement_schema[field] = TYPE_INT
 	for name: String in names:
@@ -125,4 +128,13 @@ static func check_movement(movement: Dictionary) -> String:
 	for unit: Variant in units:
 		if typeof(unit) != TYPE_INT or int(unit) < 0:
 			return "movement: step_units must hold whole numbers, none negative"
+	for name: String in ["dash_open_units", "dash_weights"]:
+		for unit: Variant in movement[name]:
+			if typeof(unit) != TYPE_INT or int(unit) < 1:
+				return "movement: %s must hold whole numbers above zero" % name
+	if (movement.dash_open_units as Array).size() <= int(movement.dash_decide_ticks):
+		return "movement: dash_open_units must outlast dash_decide_ticks"
+	if (movement.dash_weights as Array).size() <= int(movement.dash_decide_ticks) \
+			or int(movement.dash_restart_tick) > (movement.dash_weights as Array).size():
+		return "movement: dash_weights must outlast the deciding and hold the restart"
 	return ""

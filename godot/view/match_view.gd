@@ -97,4 +97,7 @@ func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -
 		var at: Vector3 = (from.feet[foot] as Vector3).lerp(to.feet[foot], blend)
 		feet.append(body.affine_inverse() * at)
 	return {"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
-			"lean": lerpf(from.lean, to.lean, blend)}
+			"lean": lerpf(from.lean, to.lean, blend),
+			"tilt": lerpf(from.get("tilt", 0.0), to.get("tilt", 0.0), blend),
+			"drag": lerpf(from.get("drag", 0.0), to.get("drag", 0.0), blend),
+			"way": body.basis.inverse() * (to.get("way", Vector3.ZERO) as Vector3)}

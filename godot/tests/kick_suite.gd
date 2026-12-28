@@ -3,6 +3,7 @@
 # they strike.
 extends RefCounted
 
+const AttackPose := preload("res://view/attack_pose.gd")
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
@@ -266,7 +267,7 @@ func _ducks(t: Check) -> void:
 				var mesh: Mesh = (part as MeshInstance3D).mesh
 				if mesh is SphereMesh:
 					var head: Transform3D = _body._body.transform * _body._hips.transform \
-							* _body._spine.transform * _body._head.transform
+							* _body._spine.transform * _body._head.transform * (part as Node3D).transform
 					top = maxf(top, head.origin.y + (mesh as SphereMesh).radius)
 		print("Kick %s: head no higher than %.2f m while ducking" % [name, top])
 		t.ok(top < 1.3, "%s gets under a high cut, head at %.2f m" % [name, top])

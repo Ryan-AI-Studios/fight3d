@@ -35,10 +35,10 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 	if _is_sweep(move):
 		# A low kick drops at once: it is under a high attack from early on.
 		track = KickSweep.track(ready, swing, start, end, rest)
-	elif move.direction == "up":
+	elif move.height == "mid" and move.direction == "up":
 		track = KickAir.flying_knee(ready, chest / scale if chest != Vector3.INF else chest,
 				start, end, rest)
-	elif move.direction == "air":
+	elif move.height == "mid" and move.direction == "air":
 		var aim: Vector3 = chest if chest != Vector3.INF else Vector3(1.2, 1.22, 0.0)
 		track = KickAir.air_kick(ready, aim / scale, start, end, rest)
 	else:
