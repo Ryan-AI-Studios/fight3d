@@ -88,9 +88,9 @@ func _apart(model: ModelFighter, move: Dictionary, flash: Vector3) -> float:
 	else:
 		var rig: RefCounted = model.retarget.rig
 		var ankle: Vector3 = model.transform * (rig.at("RightFoot") as Vector3)
-		# The shoe reaches past the toe bone.
+		# The shoe mesh reaches this far past the toe bone.
 		var toe: Vector3 = model.transform * ((rig.at("RightToes") as Vector3)
-				+ (rig.turned("RightFoot") as Basis).x.normalized() * 0.08)
+				+ (rig.turned("RightFoot") as Basis).x.normalized() * 0.16)
 		var ball: Vector3 = model.transform * (rig.at("RightToes") as Vector3)
 		parts.append([ankle, ball])
 		parts.append([ball, toe])

@@ -44,8 +44,8 @@ var arms: Arms
 ## Where the main hand and the point are, and which way the edge faces.
 var grip: Vector3
 var point: Vector3
-## How far the point is from where the stand-in's reaches, in meters. A kick's
-## sword is held where the arm can, and counts as none.
+## How far the point is from where it was asked to be, one blade's length past
+## where the hand should go, in meters. A kick's sword counts as none.
 var missing: float = 0.0
 var off_hand := OffHand.new()
 var wrist := Wrist.new()
@@ -85,10 +85,8 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 ## opponent's chest, which the attack is aimed by.
 func state(action: String, action_time: float, move: Dictionary, time: float,
 		attack_time: float = 0.0, chest: Vector3 = Vector3.INF) -> void:
-	if move.is_empty() or move.kind == "kick":
-		lunge.at(move, attack_time, Vector3.INF)
-	else:
-		lunge.at(move, attack_time, AttackPose.contact(move, _height, chest))
+	lunge.at(move, attack_time, Vector3.INF if move.is_empty() or move.kind == "kick" \
+			else AttackPose.contact(move, _height, chest), time)
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
 	_attacking = not move.is_empty()
@@ -284,4 +282,5 @@ func reset() -> void:
 	_last_tip = Vector3.INF
 	_time = -1.0
 	wrist.reset()
+	lunge.reset()
 	edge = Vector3.DOWN

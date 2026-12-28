@@ -1,6 +1,7 @@
 # The model's sword is one length, so where a cut lands farther than its arms can
-# take it, the whole fighter steps in: the front foot first and lifted, the hips
-# with it, the rear foot after, and back the same way. Feet never slide.
+# take it, the whole fighter steps in: the hips toward it and each foot lifted
+# before it goes. What has been stepped is kept and only ever changes little by
+# little, so a move cut short or followed by another carries on from there.
 extends RefCounted
 
 ## A blow this far ahead or farther is stepped into.
@@ -13,48 +14,81 @@ const DEEP: float = 0.55
 const ROOM: float = 1.2
 ## The rear foot follows by what the step has beyond this.
 const SPREAD: float = 0.4
-const LIFT: float = 0.08
 ## How far the hips drop over a full step.
 const DROP: float = 0.2
-## The most the hips gain in one tick, and the fewest ticks a step takes.
+## The most the hips, a foot and a foot's height change in one tick, and how high
+## a foot is before it goes anywhere.
 const PER_TICK: float = 0.11
-const FEWEST: float = 6.0
+const FOOT: float = 0.2
+const RISE: float = 0.04
+const LIFT: float = 0.08
 ## Where along the blade, from the hand, a blow aims to meet the body, and the
 ## most the hand draws back for one nearer than that.
 const SWEET: float = 0.75
 const BACK: float = 0.0
-## Moves made with the sword hand alone, and how far the trunk turns to send it.
+## Moves made with the sword hand alone, how far the trunk turns to send it and
+## how much of that a tick may add.
 const ONE_HANDED: Array[String] = ["Storm Lunge"]
 const TURN: float = 0.45
+const TURN_PER_TICK: float = 0.2
 
-## How far the step goes, in meters, and how much of it is taken, 0 to 1.
-var length: float = 0.0
-var part: float = 0.0
+## How far the hips, the front foot and the rear foot have stepped, in meters,
+## and how high each foot is.
+var hips: float = 0.0
+var feet: Array[float] = [0.0, 0.0]
+var lifts: Array[float] = [0.0, 0.0]
 var one_handed: bool = false
+var _turn: float = 0.0
+## The step the move asks for, set in the wind-up and kept from then on.
+var _asked: float = 0.0
 var _contact: Vector3 = Vector3.INF
+var _clock: float = -1.0
+## Which of the stand-in's feet leads, or -1 before a step.
+var _front: int = -1
 
 
-## contact is where the blow lands in the stand-in's space, or INF for none.
-func at(move: Dictionary, time: float, contact: Vector3) -> void:
-	part = 0.0
+func reset() -> void:
+	hips = 0.0
+	feet = [0.0, 0.0]
+	lifts = [0.0, 0.0]
+	_turn = 0.0
+	_asked = 0.0
+	_clock = -1.0
+	_front = -1
+
+
+## move is the attack being made or {}, time its attack tick, contact where the
+## blow lands in the stand-in's space or INF for none, and clock the match's tick.
+func at(move: Dictionary, time: float, contact: Vector3, clock: float) -> void:
+	if _clock < 0.0 or clock < _clock - 1.0:
+		reset()
+	var passed: float = 0.0 if _clock < 0.0 else clampf(clock - _clock, 0.0, 4.0)
+	_clock = clock
 	_contact = contact
+	var wanted: float = 0.0
 	one_handed = false
-	if contact == Vector3.INF:
-		length = 0.0
-		return
-	var start: float = float(move.start) - 1.0
-	var far: float = clampf(Vector2(contact.x, contact.z).length() - FROM, 0.0, MOST)
-	if LUNGES.has(String(move.name)):
-		far = maxf(far, clampf(Vector2(contact.x, contact.z).length() - ROOM, 0.0, DEEP))
-	# Set in the wind-up and kept, so that an opponent knocked away drags nobody after.
-	if time <= start - _ticks(far, start) or length == 0.0 and time < start:
-		length = far
-	var ticks: float = _ticks(length, start)
-	var up: float = smoothstep(start - ticks, start, time)
-	var held: float = start + float(move.live) + 2.0
-	var down: float = 1.0 - smoothstep(held, maxf(float(move.total) - 1.0, held + 1.0), time)
-	part = minf(up, down)
-	one_handed = ONE_HANDED.has(String(move.name)) and part > 0.2
+	if contact != Vector3.INF:
+		var start: float = float(move.start) - 1.0
+		var ahead: float = Vector2(contact.x, contact.z).length()
+		# Until the first live tick the step follows the opponent, who may be run
+		# up to; after it, one knocked away drags nobody after.
+		if time <= start:
+			_asked = clampf(ahead - FROM, 0.0, MOST)
+			if LUNGES.has(String(move.name)):
+				_asked = maxf(_asked, clampf(ahead - ROOM, 0.0, DEEP))
+		var lead: float = maxf(ceilf(_asked / PER_TICK) + 3.0, 8.0)
+		if time >= start - lead and time <= start + float(move.live) + 2.0:
+			wanted = _asked
+		one_handed = ONE_HANDED.has(String(move.name)) and time >= start - lead \
+				and time <= float(move.total) - 6.0
+	hips = move_toward(hips, wanted, PER_TICK * passed)
+	_turn = move_toward(_turn, TURN if one_handed else 0.0, TURN_PER_TICK * passed)
+	for i: int in 2:
+		var goal: float = wanted if i == 0 else maxf(wanted - SPREAD, 0.0)
+		var going: bool = absf(goal - feet[i]) > 0.001
+		if going and lifts[i] >= RISE * 0.5:
+			feet[i] = move_toward(feet[i], goal, FOOT * passed)
+		lifts[i] = move_toward(lifts[i], LIFT if going else 0.0, RISE * passed)
 
 
 ## How far out from the stand-in's hand the model's goes along the blade, where
@@ -69,20 +103,16 @@ func hand_out(hand: Vector3, along: Vector3, beyond: float) -> float:
 	return minf(beyond, maxf(to.length() - SWEET, -BACK) * toward)
 
 
-# A smooth step is half again as fast in its middle as on average.
-static func _ticks(far: float, start: float) -> float:
-	return minf(maxf(ceilf(1.5 * far / PER_TICK), FEWEST), maxf(start, 1.0))
-
-
 ## Moves a stand-in's joints along the step.
 func into(joints: Dictionary) -> void:
-	if one_handed:
+	if _turn > 0.0:
 		var trunk: Transform3D = joints.trunk
-		trunk.basis = Basis(Vector3.UP, TURN * part) * trunk.basis
+		trunk.basis = Basis(Vector3.UP, _turn) * trunk.basis
 		joints.trunk = trunk
-	if length <= 0.0 or part <= 0.0:
+	if hips <= 0.0 and feet == [0.0, 0.0] and lifts == [0.0, 0.0]:
+		_front = -1
 		return
-	var body := Vector3(length * part, -DROP * minf(length * 1.6, 1.0) * part, 0.0)
+	var body := Vector3(hips, -DROP * minf(hips * 1.6, 1.0), 0.0)
 	for key: String in ["hips", "trunk", "head", "sword"]:
 		var at_now: Transform3D = joints[key]
 		at_now.origin += body
@@ -90,11 +120,11 @@ func into(joints: Dictionary) -> void:
 	var ankles: Array = (joints.ankles as Array).duplicate()
 	var knees: Array = (joints.knees as Array).duplicate()
 	var legs: Array = (joints.legs as Array).duplicate()
-	var front: int = 0 if (ankles[0] as Vector3).x > (ankles[1] as Vector3).x else 1
+	if _front < 0:
+		_front = 0 if (ankles[0] as Vector3).x > (ankles[1] as Vector3).x else 1
 	for i: int in 2:
-		var far: float = length if i == front else maxf(length - SPREAD, 0.0)
-		var done: float = smoothstep(0.0, 0.7, part) if i == front else smoothstep(0.4, 1.0, part)
-		var step := Vector3(far * done, LIFT * sqrt(maxf(sin(PI * done), 0.0)) * minf(far * 4.0, 1.0), 0.0)
+		var which: int = 0 if i == _front else 1
+		var step := Vector3(feet[which], lifts[which], 0.0)
 		ankles[i] = (ankles[i] as Vector3) + step
 		legs[i] = (legs[i] as Vector3) + body
 		knees[i] = (knees[i] as Vector3) + (body + step) * 0.5
