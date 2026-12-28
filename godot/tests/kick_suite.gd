@@ -107,9 +107,14 @@ func _one_way(t: Check) -> void:
 		t.ok(nearest > 0.3, "%s does not come back through its wind-up, %.2f m" % [name, nearest])
 
 
-# The sword stays off the floor and out of its owner all through the sweep.
+# The sword stays off the floor and out of its owner all through the kicks that move it most.
 func _clear_blade(t: Check) -> void:
-	var move: Dictionary = k.rules.fighters[0].moves["Ankle Tap"]
+	for name: String in ["Ankle Tap", "Flying Knee", "Air Kick"]:
+		_clear_of(t, name)
+
+
+func _clear_of(t: Check, name: String) -> void:
+	var move: Dictionary = k.rules.fighters[0].moves[name]
 	var lowest: float = INF
 	var nearest: float = INF
 	for half: int in int(move.total) * 2:
@@ -129,9 +134,9 @@ func _clear_blade(t: Check) -> void:
 			var closest: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
 					hilt, tip, part[0], part[1])
 			nearest = minf(nearest, closest[0].distance_to(closest[1]) - float(part[2]))
-	t.ok(lowest > 0.05, "the sword stays above the floor, %.2f m" % lowest)
-	t.ok(nearest > 0.0, "and outside its owner, %.2f m clear" % nearest)
-	print("Sweep: blade no lower than %.2f m, %.2f m clear of its owner" % [lowest, nearest])
+	t.ok(lowest > 0.05, "%s: the sword stays above the floor, %.2f m" % [name, lowest])
+	t.ok(nearest > 0.03, "and outside its owner, %.2f m clear" % nearest)
+	print("%s: blade no lower than %.2f m, %.2f m clear of its owner" % [name, lowest, nearest])
 
 
 # At the top of a jump, what strikes in the air comes down toward an opponent
@@ -216,6 +221,7 @@ func _to_the_chest(t: Check) -> void:
 	for who: int in 2:
 		var body := StandIn.new()
 		body.build(float(k.rules.fighters[who].height) / Units.METER, Color.BLUE)
+		body.position.y = up
 		for other: int in 2:
 			var chest: float = MatchView.CHEST * float(k.rules.fighters[other].height) / Units.METER
 			for apart: float in [0.8, float(move.reach) / Units.METER]:

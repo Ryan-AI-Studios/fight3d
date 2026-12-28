@@ -87,8 +87,8 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		var chest: Vector3 = walking.get("chest", Vector3.INF)
 		if move.kind == "kick" and move.direction == "up" and chest != Vector3.INF:
 			# Aimed from where the kick hits, up off the floor, not from where the
-			# body is just now.
-			chest.y += float(int(fighter.y) - int(rules.combat.up_height)) / Units.METER
+			# body is drawn just now.
+			chest.y += position.y - float(rules.combat.up_height) / Units.METER
 		var base: Dictionary = {}
 		if move.kind == "kick":
 			if move.direction == "air":
@@ -128,9 +128,11 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	_spine.basis = _hips.basis.inverse() * Basis(Vector3.BACK, float(shape.get("recline", 0.0))) \
 			* Basis(Vector3.RIGHT, float(shape.get("tilt", 0.0))) \
 			* Basis(Vector3.UP, twist + float(shape.yaw)) * Basis(Vector3.BACK, -float(shape.lean))
-	# The head turns back to the front as far as a neck goes.
-	_head.rotation.y = -clampf(wrapf(twist + float(shape.yaw), -PI, PI), -1.2, 1.2) \
-			* float(shape.get("look", 0.0))
+	# The head turns back to the front as far as a neck goes, and lets go as the
+	# back comes round, so that it never whips from one shoulder to the other.
+	var turned: float = wrapf(twist + float(shape.yaw), -PI, PI)
+	var neck: float = minf(absf(turned), 1.2 * clampf((PI - absf(turned)) / 0.9, 0.0, 1.0))
+	_head.rotation.y = -signf(turned) * neck * float(shape.get("look", 0.0))
 	for i: int in 2:
 		if shape.has("feet"):
 			_reach(i, shape.feet[i], _knee_way(i, shape.feet[i], shape.get("kneeup", 0.0)))

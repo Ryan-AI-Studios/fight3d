@@ -38,7 +38,34 @@ func run(t: Check) -> void:
 	for name: String in KICKS:
 		_smooth(t, name)
 	_aimed_in_a_match(t)
+	_knee_lands(t)
 	_view.free()
+
+
+# A flying knee at a close opponent is aimed at them all the way down, between
+# ticks too, without the body jumping as the rules drop it.
+func _knee_lands(t: Check) -> void:
+	k.reset()
+	k.place(0, -6000, 0)
+	k.place(1, 6000, 0)
+	k.state.tick = 1000 * _starts
+	_starts += 1
+	_view.observe(k.state)
+	k.hold(Kit.U | K)
+	var body: Node3D = _view._bodies[0]
+	var last: float = INF
+	var worst: float = 0.0
+	for i: int in 60:
+		var older: Dictionary = k.state.duplicate(true)
+		k.hold(0)
+		_view.observe(k.state)
+		for blend: float in [0.1, 0.5, 0.9]:
+			_view.draw_between(older, k.state, blend)
+			var hips: float = body.position.y + body._body.position.y + body._hips.position.y
+			if int(k.fighter(0).attack_tick) >= 20 and last != INF:
+				worst = maxf(worst, absf(hips - last))
+			last = hips
+	t.ok(worst < 0.09, "the hips of a landing knee move %.3f m between draws" % worst)
 
 
 # Drawn by the match's own view: a kick from the air points at an opponent who

@@ -69,8 +69,12 @@ func _moves(t: Check) -> void:
 		fighter.attack = move.name
 		var turn: float = 0.0
 		var before: Vector3 = Vector3.ZERO
+		var facing: float = 0.0
+		var neck: float = 0.0
 		for half: int in int(move.total) * 2 + 1:
 			body.pose(fighter, k.rules, half * 0.5, half * 0.5)
+			neck = maxf(neck, absf(body._head.rotation.y - facing) if half > 0 else 0.0)
+			facing = body._head.rotation.y
 			# The blade as drawn, a whole tick apart, after any lifting.
 			if half % 2 == 0:
 				if before != Vector3.ZERO:
@@ -86,6 +90,7 @@ func _moves(t: Check) -> void:
 				lowest = low
 				at = half * 0.5
 		t.ok(lowest > -SINK, "%s stays above the floor, lowest %.3f at %.1f" % [move.name, lowest, at])
+		t.ok(neck < 0.8, "%s: the head turns %.2f rad in half a tick" % [move.name, neck])
 		t.ok(turn < TURN, "%s: the drawn blade turns %.0f degrees in a tick" % [move.name, turn])
 	body.free()
 
