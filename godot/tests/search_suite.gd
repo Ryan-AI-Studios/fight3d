@@ -23,6 +23,8 @@ var _tried: int = 0
 var _capped: int = 0
 var _best: Dictionary = {"damage": 0, "hits": 0, "route": []}
 var _deepest: int = 0
+## Swings in a tried link that were not the move being tried.
+var _strays: Array = []
 
 
 func run(t: Check) -> void:
@@ -36,6 +38,7 @@ func run(t: Check) -> void:
 	print("Combo search: best %d damage in %d hits, %s. Longest %d hits. Limit reached by %d of %d." % [
 			_best.damage, _best.hits, " > ".join(PackedStringArray(_best.route)), _deepest, _capped,
 			_tried])
+	t.equal(_strays.slice(0, 3), [], "each link performs the move it names and no other")
 	t.ok(_best.damage >= 198, "the search finds at least the easy combo, got %d" % _best.damage)
 	t.ok(_best.damage <= limit, "no route is above %d" % limit)
 
@@ -121,6 +124,9 @@ func _children(node: Dictionary) -> Array:
 			if not _press_after(name, delay):
 				continue
 			var child: Dictionary = _until_hit(name, node.hits, node.route + [name])
+			for event: Dictionary in k.events:
+				if event.kind == "swing" and event.who == 0 and event.move != name:
+					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])
 			if not child.is_empty():
 				_tally(child)
 				found.append(child)
@@ -132,13 +138,25 @@ func _children(node: Dictionary) -> Array:
 # or the string takes it at the first chance. A delay waits until player 1 is
 # free, or for a follow-up simply lets ticks pass, before pressing.
 func _press_after(name: String, delay: int) -> bool:
-	if delay > 0:
-		var last: Dictionary = s.moves[k.fighter(0).attack]
-		if not (last.follow as Array).has(name):
-			while k.fighter(0).attack != "" or k.state.freeze > 0:
+	var f: Dictionary = k.fighter(0)
+	var last: Dictionary = s.moves[f.attack]
+	if not (last.follow as Array).has(name):
+		# A follow-up on the same button would take the press, so hold back until
+		# its window has closed. The buffer still starts this move in time.
+		if _takes(last, name):
+			var closes: int = int(last.start) + int(last.live) - 1 + int(k.rules.combat.follow_window)
+			while f.attack != "" and (int(f.attack_tick) < closes or k.state.freeze > 0):
 				k.hold(0)
-		k.hold(0, 0, delay)
+		if delay > 0:
+			while f.attack != "" or k.state.freeze > 0:
+				k.hold(0)
+	k.hold(0, 0, delay)
 	return s.tap(name, 80)
+
+
+func _takes(last: Dictionary, name: String) -> bool:
+	return (last.follow as Array).any(
+			func(next: String) -> bool: return s.moves[next].button == s.moves[name].button)
 
 
 # Plays on until this move's hit, while the combo still holds. {} if it does not.
