@@ -4,6 +4,7 @@ extends MarginContainer
 const Actions := preload("res://input/actions.gd")
 const Labels := preload("res://input/labels.gd")
 const Model := preload("res://ui/controls_model.gd")
+const PadCheck := preload("res://ui/pad_check.gd")
 const Presets := preload("res://input/presets.gd")
 const Styles := preload("res://ui/styles.gd")
 const TestPanel := preload("res://ui/test_panel.gd")
@@ -22,6 +23,7 @@ var shade: ColorRect # hides the list behind a warning
 var dialog_text: Label
 var dialog_row: HBoxContainer
 var panel: TestPanel
+var check: PadCheck
 
 
 func build(screen_model: Model) -> void:
@@ -53,6 +55,9 @@ func build(screen_model: Model) -> void:
 	body.add_child(panel)
 	panel.build()
 	panel.custom_minimum_size.x = 470
+	check = PadCheck.new()
+	body.add_child(check)
+	check.build()
 	_button_row(page, all[all.size() - 1])
 	message = _text(page, "")
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

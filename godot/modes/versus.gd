@@ -7,6 +7,7 @@ const Session := preload("res://session/session.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Advantage := preload("res://view/advantage.gd")
 const Hud := preload("res://ui/fight_hud.gd")
+const PauseOverlay := preload("res://ui/pause_overlay.gd")
 const HubNode := preload("res://input/hub_node.gd")
 const Hub := preload("res://input/hub.gd")
 const Intent := preload("res://sim/intent.gd")
@@ -24,6 +25,7 @@ var controls: ControlsScreen
 var hub_node: HubNode
 var view: MatchView
 var hud: Hud
+var pause: PauseOverlay
 var advantage := Advantage.new()
 var _older: Dictionary
 var _controls_layer: CanvasLayer
@@ -51,6 +53,9 @@ func _ready() -> void:
 	hub_node.hub = Hub.new()
 	add_child(hub_node)
 	hub_node.hub.router.joined.connect(_on_joined)
+	pause = PauseOverlay.new()
+	add_child(pause)
+	pause.watch(hub_node.hub)
 	hub_node.hub.joining = true
 	# The verifier requires this line, so a scene that fails to load is noticed.
 	print("Main scene ready")
@@ -72,11 +77,15 @@ func _on_joined(slot: int, _device: int) -> void:
 func _physics_process(_delta: float) -> void:
 	if not _is_waiting():
 		step(_words())
+	elif session != null and controls == null:
+		pause.tick()
+		hub_node.hub.sample() # what is pressed and let go while waiting is dropped
 
 
-# The match waits behind the controls screen, and for a lost controller.
+# The match waits behind the controls screen, for a lost controller, and for a
+# moment after its player is back.
 func _is_waiting() -> bool:
-	return session == null or controls != null or hub_node.hub.router.lost.has(true)
+	return session == null or controls != null or pause.waiting()
 
 
 ## Plays one tick with a word for each player.
@@ -110,9 +119,8 @@ func _process(_delta: float) -> void:
 			1.0 if _is_waiting() else Engine.get_physics_interpolation_fraction())
 	var hub_router: Object = hub_node.hub.router
 	var notice: String = ""
-	if hub_router.lost.has(true):
-		notice = "A controller was lost. Press any button to rejoin."
-	elif hub_router.devices.has(hub_router.NONE):
+	pause.refresh(controls != null)
+	if not pause.waiting() and hub_router.devices.has(hub_router.NONE):
 		notice = "Press any button on each player's controller or keyboard to join."
 	hud.set_lines(HELP, notice, advantage.text if view.debug.visible else "")
 
