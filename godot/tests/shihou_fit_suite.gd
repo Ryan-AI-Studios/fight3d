@@ -9,6 +9,7 @@ const MatchMode := preload("res://modes/match_mode.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Art := preload("res://view/model/art.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const Intent := preload("res://sim/intent.gd")
 const Energy := preload("res://sim/energy.gd")
 const Loader := preload("res://data/loader.gd")
 const Match := preload("res://sim/match.gd")
@@ -29,6 +30,7 @@ func run(t: Check) -> void:
 	await _lesson(t)
 	MatchView.models = models
 	_no_sword_recovery(t)
+	_no_way_to_a_guard(t)
 	_struck_by_a_scene(t)
 
 
@@ -64,6 +66,7 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 	var half: int = 6000
 	var did: Dictionary = {}
 	var seen: Array = [0, 0]
+	var scenes: int = 0
 	var word: Array[int] = [0]
 	game.input_source = func(_player: int) -> int: return word[0]
 	for button: int in [InputWord.ENERGY, InputWord.ULTIMATE]:
@@ -84,6 +87,7 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 				if tick % 6 == 0:
 					game._process(0.05)
 				state = game.session.state
+				scenes += int(int(state.scene_left) > 0)
 				for i: int in 2:
 					var fighter: Dictionary = state.fighters[i]
 					if pair[i] == "itsuki":
@@ -94,7 +98,7 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 					var energy: bool = fighter.attack != "" and (int(moves[fighter.attack].energy) != 0
 							or int(moves[fighter.attack].ultimate) != 0)
 					# Only his own presses count: the computer may strike as it likes.
-					if (energy or int(fighter.denied) != 0 or int(state.scene_by[i]) != 0
+					if (energy or int(state.scene_by[i]) != 0
 							or state.projectiles.any(func(shot: Dictionary) -> bool: return int(shot.who) == i)
 							or (fighter.attack != "" and (i == 0 or mode == "two"))):
 						seen[i] += 1
@@ -110,6 +114,9 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 		t.ok(did.keys().any(func(name: String) -> bool: return int(moves[name].ultimate) != 0)
 				and did.keys().any(func(name: String) -> bool: return int(moves[name].energy) != 0),
 				"%s: Itsuki's still work, got %s" % [where, did.keys()])
+	# Against the computer it may be blocked.
+	if pair.has("itsuki") and (pair[0] == "itsuki" and mode != "computer" or mode == "two"):
+		t.ok(scenes > 0, "%s: Itsuki's Ultimate lands on Shihou and its scene is played" % where)
 	await _done(front)
 
 
@@ -151,6 +158,37 @@ func _no_sword_recovery(t: Check) -> void:
 				fresh.free()
 		t.equal(off, 0, "his %s then %s are drawn with no sword's way between" % order)
 		used.free()
+
+
+# The last ticks of these bring a sword back toward what is held. He is drawn the
+# same whatever is held.
+func _no_way_to_a_guard(t: Check) -> void:
+	var names: Array[String] = ["shihou", "itsuki"]
+	var rules: Dictionary = Loader.load_rules(names).rules
+	var fighter: Dictionary = Match.new_state(rules).fighters[0]
+	var combat: Dictionary = rules.combat
+	var ends: Dictionary = {"stagger": 24,
+			"deflect": int(combat.deflect_last) + int(combat.deflect_rest),
+			"throw": int(combat.throw_start) + int(combat.throw_live) - 1 + int(combat.throw_rest),
+			"toss": combat.throw_recover_ticks}
+	for action: String in ends:
+		var bodies: Array[Node3D] = [Bodies.make("Shihou", 1.55, 0), Bodies.make("Shihou", 1.55, 0),
+				Bodies.make("Shihou", 1.55, 0)]
+		var off: int = 0
+		fighter.action = action
+		fighter.stun = ends[action]
+		for tick: int in range(int(ends[action]) - 8, int(ends[action]) + 1):
+			fighter.action_tick = tick
+			var drawn: Array = []
+			for i: int in 3:
+				fighter.word = 0 if i == 0 else InputWord.GUARD
+				fighter.held = Intent.DOWN if i == 2 else 0
+				bodies[i].call("pose", fighter, rules, float(tick), 0.0)
+				drawn.append(_hands(bodies[i]))
+			off += int(not _same(drawn[0], drawn[1])) + int(not _same(drawn[0], drawn[2]))
+		t.equal(off, 0, "his %s ends the same with a guard held, high or low" % action)
+		for body: Node3D in bodies:
+			body.free()
 
 
 static func _hands(body: Node3D) -> Array:
