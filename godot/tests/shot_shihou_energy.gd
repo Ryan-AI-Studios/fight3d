@@ -12,15 +12,16 @@ const LARGE := Vector2i(960, 540)
 const E: int = InputWord.ENERGY
 const U: int = InputWord.ULTIMATE
 const PILLAR: int = InputWord.RIGHT | InputWord.ENERGY
-const SCENE: Array = [25, 55, 90, 120, 155, 190, 225, 248, 252, 258, 262, 268, 274, 282, 296,
-		318, 330, 345, 362]
+## Steps after the press; a scene tick is its step less the strike's start.
+const SCENE: Array = [44, 76, 96, 120, 148, 180, 222, 256, 265, 274, 284, 296, 314, 332, 342, 353,
+		372]
 ## page: the sheet a run's pictures go on. press: the word, or 0 for none. at:
 ## the steps to picture after the press. who: which player presses. energy: each
 ## bar. gap: meters apart. wall: the other stands against it.
 const RUNS: Array = [
 	{"page": "pebble", "press": E, "gap": 4.0, "at": [8, 17, 20, 23, 27, 32, 38, 50]},
 	{"page": "pillar", "press": PILLAR, "gap": 6.0, "at": [10, 24, 31, 35, 40, 46, 52, 70]},
-	{"page": "ultimate_strike", "press": U, "gap": 1.8, "at": [5, 12, 17, 19]},
+	{"page": "ultimate_strike", "press": U, "gap": 1.8, "at": [6, 14, 20, 23]},
 	{"page": "ultimate_scene", "press": U, "gap": 1.8, "at": SCENE},
 	{"page": "scene_player_two", "press": U, "who": 1, "gap": 1.8, "at": SCENE},
 	{"page": "scene_at_wall", "press": U, "wall": true, "gap": 1.8, "at": SCENE},

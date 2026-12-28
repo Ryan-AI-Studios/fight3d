@@ -8,7 +8,7 @@ const Flat := preload("res://view/energy/flat.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const Units := preload("res://view/units.gd")
-const LongStaff := preload("res://view/energy/long_staff.gd")
+const StoneStaff := preload("res://view/energy/stone_staff.gd")
 
 ## Ticks a pebble takes from the palm onto the rules' line, the height of its
 ## arc and the distance the arc takes.
@@ -17,16 +17,10 @@ const ARC: float = 0.14
 const ARC_LONG: float = 3.0
 const STONE := Color(0.33, 0.35, 0.34)
 const JADE := Color(0.2, 0.85, 0.6)
-const CRACKS: int = 36
 
 var _pebble := Node3D.new()
 var _wisp := Flat.new()
-var _pillar := Node3D.new()
-var _shaft: MeshInstance3D
-var _cap: MeshInstance3D
-var _cracks: Array[MeshInstance3D] = []
-## His own staff for the pillar, or null without art; then the stone one draws.
-var _long: MeshInstance3D = LongStaff.make()
+var _pillar := StoneStaff.new()
 var _motes := Flat.new()
 var _offset := Vector3.ZERO
 var _left := Vector3.ZERO
@@ -48,17 +42,7 @@ func _init() -> void:
 	_pebble.visible = false
 	add_child(_wisp)
 	add_child(_motes)
-	# Along its own x, a meter long before it is stretched.
-	_shaft = Shapes.cylinder(_pillar, 1.0, 1.0, stone, Vector3.ZERO)
-	_cap = Shapes.cylinder(_pillar, 1.0, 1.0, jade, Vector3.ZERO)
-	for node: Node in _pillar.get_children():
-		(node as Node3D).rotation.z = -PI * 0.5
-	for i: int in CRACKS:
-		_cracks.append(Shapes.box(_pillar, Vector3(0.24, 0.02, 0.02), jade, Vector3.ZERO))
 	add_child(_pillar)
-	_pillar.visible = false
-	if _long != null:
-		add_child(_long)
 
 
 ## show is the energy_show.gd that asks, for its beam's line and floor lane.
@@ -77,8 +61,6 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, show: Nod
 			else rules.fighters[fighter.who].moves[fighter.attack]
 	_motes.flush()
 	_pillar.visible = false
-	if _long != null:
-		_long.visible = false
 	var lane: Flat = show._lanes[i]
 	if move.is_empty() or move.kind != "beam":
 		lane.flush()
@@ -105,25 +87,10 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, show: Nod
 			* (1.0 - smoothstep(live + 6.0, live + 18.0, since))
 	if long <= 0.01:
 		return
+	# Forward only, from where the rules start it: behind, the staff stays as
+	# it is in his hands.
 	var way: Vector3 = from[1]
-	var radius: float = lerpf(0.03, half, thin)
-	if _long != null:
-		_long.span(from[0], from[0] + way * long, radius, 0.7)
-		return
-	_pillar.visible = true
-	_pillar.transform = Transform3D(Basis(way, Vector3.UP, way.cross(Vector3.UP)), from[0])
-	_shaft.scale = Vector3(radius * 0.9, long, radius * 0.9)
-	_shaft.position = Vector3(long * 0.5, 0.0, 0.0)
-	_cap.scale = Vector3(radius, 0.18, radius)
-	_cap.position = Vector3(long - 0.09, 0.0, 0.0)
-	# Crooked lines of jade wandering round the stone.
-	for k: int in CRACKS:
-		var at: float = (k + 0.5) * length / CRACKS
-		var turn: float = k * 1.9
-		var crack: MeshInstance3D = _cracks[k]
-		crack.visible = at < long - 0.25 and thin > 0.5
-		crack.position = Vector3(at, cos(turn) * radius * 0.92, sin(turn) * radius * 0.92)
-		crack.rotation = Vector3(turn, 0.45 if k % 2 == 0 else -0.45, 0.0)
+	_pillar.span(from[0] - way * 0.12, from[0] + way * long, lerpf(0.03, half, thin), 0.4, true)
 
 
 # Motes of jade drawn in to the end of the staff.
@@ -181,8 +148,6 @@ static func _of(state: Dictionary, who: int) -> Dictionary:
 func clear() -> void:
 	_pebble.visible = false
 	_pillar.visible = false
-	if _long != null:
-		_long.visible = false
 	_wisp.flush()
 	_motes.flush()
 	_thrown_at = -1

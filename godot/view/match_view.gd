@@ -153,7 +153,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		lit[i] = EnergyGlow.amount(move, float(to.attack_tick) + into)
 		if not scene.is_empty():
 			# The scene's own poses, over a body that is doing nothing.
-			to = SceneView.idle(to)
+			to = SceneView.idle(to, scene.pose[i])
 			move = {}
 			shape = {"over": scene.pose[i]}
 			lit[i] = 1.0 if i == scene.who else 0.0

@@ -83,7 +83,7 @@ func _page(t: Check) -> void:
 	t.equal([mountain.kind, mountain.height, mountain.start, mountain.live, mountain.rest,
 			mountain.reach, mountain.cover, mountain.travel, mountain.scene, mountain.damage,
 			mountain.cost, mountain.on_hit],
-			["vertical", "mid", 20, 3, 30, 22000, 3000, 10000, 330, 400, 300, "knockdown"],
+			["vertical", "mid", 24, 3, 30, 22000, 3000, 10000, 330, 400, 300, "knockdown"],
 			"Five Finger Mountain")
 	t.equal(mountain.block_stun - (mountain.live - 1 + mountain.rest), -20, "-20 when blocked")
 
@@ -220,7 +220,7 @@ func _sidestep(t: Check) -> void:
 	who = 0
 	var latest: Array[int] = [-1, -1]
 	for side: int in 2:
-		for press: int in 20:
+		for press: int in 24:
 			_start(20000)
 			_hold(U)
 			_hold(0, 0, press)
@@ -228,8 +228,8 @@ func _sidestep(t: Check) -> void:
 			if int(k.state.scene_left) == 0:
 				latest[side] = press + 1
 	t.ok(latest[0] >= 1 and latest[1] >= 1, "a sidestep avoids it")
-	t.ok(latest[0] < 19, "but not one begun at the last moment")
-	print("  Five Finger Mountain: a sidestep works pressed up to tick %d and %d of its 20." % latest)
+	t.ok(latest[0] < 23, "but not one begun at the last moment")
+	print("  Five Finger Mountain: a sidestep works pressed up to tick %d and %d of its 24." % latest)
 
 
 func _computer(t: Check) -> void:

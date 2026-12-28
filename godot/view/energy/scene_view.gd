@@ -30,10 +30,11 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 	return out
 
 
-## A fighter as the scene's poses take it: standing, whatever it was doing.
-static func idle(fighter: Dictionary) -> Dictionary:
+## A fighter as the scene's poses take it: standing, whatever it was doing, or
+## in the action the pose names.
+static func idle(fighter: Dictionary, pose: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = fighter.duplicate()
-	out.merge({"action": "idle", "action_tick": 1, "attack": "", "attack_tick": 0,
+	out.merge({"action": pose.get("action", "idle"), "action_tick": pose.get("action_tick", 1), "attack": "", "attack_tick": 0,
 			"counter_tick": 0, "parried": 0, "y": 0, "vx": 0, "vz": 0}, true)
 	return out
 

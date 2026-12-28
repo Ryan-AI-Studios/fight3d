@@ -2,6 +2,7 @@
 extends Node3D
 
 const Art := preload("res://view/model/art.gd")
+const JadeShader := preload("res://view/model/jade_shader.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const Weapon := preload("res://view/model/weapon.gd")
@@ -45,6 +46,8 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	_lit.assign([materials.get("Cloth"), materials.get("Weapon")])
 	_jade.assign([materials.get("Fur"), materials.get("Staff")].filter(
 			func(paint: Variant) -> bool: return paint != null))
+	for paint: ShaderMaterial in _jade:
+		paint.shader = JadeShader.patched(paint.shader)
 	_size = height / float(art.height)
 	_turns = art.get("scabbard", {}).get("turns_yxz", {})
 	# What this fighter's art asks for over the game's own settings.
@@ -121,11 +124,15 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.apply(joints, -position.y)
 	_joints = joints
 	for paint: ShaderMaterial in _jade:
-		paint.set_shader_parameter("energy", float(joints.get("jade", 0.0)))
+		var lit: float = joints.get("jade", 0.0)
+		# A full bar shows the paint as it is; an empty one a third of it.
+		paint.set_shader_parameter("jade_paint", lerpf(0.33, 1.0, clampf(lit / 0.4, 0.0, 1.0)))
+		paint.set_shader_parameter("energy", lit * 1.5)
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff
+		staff.visible = not joints.get("rides", false)
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
 	face.show(face_wanted if face_wanted != "" \
