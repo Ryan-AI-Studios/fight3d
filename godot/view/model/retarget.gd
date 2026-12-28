@@ -8,6 +8,7 @@ const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
 const Arms := preload("res://view/model/arms.gd")
 const OffHand := preload("res://view/model/off_hand.gd")
+const Wrist := preload("res://view/model/wrist.gd")
 const Lying := preload("res://view/model/lying.gd")
 
 ## From the hand to the point, in every move.
@@ -18,6 +19,8 @@ const KNEE: float = 0.06
 const POINT_FLOOR: float = 0.04
 ## States in which a fighter has only the main hand on the sword.
 const LOOSE: Array[String] = ["stagger", "launched", "fall", "lie", "roll"]
+## The most the edge turns about the blade in one pose, in radians.
+const EDGE_TURN: float = 0.45
 ## A blade in a kick keeps this far from the leg's middle.
 const LEG_CLEAR: float = 0.11
 ## How thick the model is round these bones, for keeping it out of the floor.
@@ -42,6 +45,7 @@ var point: Vector3
 ## sword is held where the arm can, and counts as none.
 var missing: float = 0.0
 var off_hand := OffHand.new()
+var wrist := Wrist.new()
 var _time: float = -1.0
 var _state: String = ""
 var _kicking: bool = false
@@ -50,6 +54,8 @@ var _step: float = 1.0
 ## How much of the lying pose was eased in, from 0 to 1.
 var lying: float = 0.0
 var edge: Vector3 = Vector3.DOWN
+## The edge as the sword is held, turned as far as the wrist needed.
+var blade_edge: Vector3 = Vector3.DOWN
 var _height: float
 # What the hips are raised by, for the model's longer legs.
 var _lift: float
@@ -200,6 +206,12 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	grip = off_hand.pose(arms, joints, palm, way, _hand(way), other, GRIP, trunk, grip,
 			_kicking or LOOSE.has(_state), not _attacking, lying, floor_at, _step, LENGTH)
 	way = arms.aimed
+	grip = wrist.pose(arms, grip, way, _hand(way), rig.turned("UpperChest"), _step, floor_at)
+	for attempt: int in 3 if kicking else 0:
+		way = _clear_of_legs(grip, _above_floor(grip, wrist.ease_sword(rig, way), floor_at))
+		grip = arms.place(1, grip, Basis(way, deg_to_rad(wrist.roll)) * _hand(way),
+				rig.turned("UpperChest"), deg_to_rad(wrist.swing))
+	blade_edge = edge.rotated(way, deg_to_rad(wrist.roll))
 	point = grip + way * LENGTH
 	missing = 0.0 if kicking else point.distance_to(target)
 	# The chest may have turned since the head was.
@@ -252,11 +264,17 @@ func _turn_edge(along: Vector3, resting: Vector3, tip: Vector3) -> void:
 	next -= along * next.dot(along)
 	if next.length() < 0.001:
 		next = resting - along * resting.dot(along)
-	edge = next.normalized()
+	next = (next - along * next.dot(along)).normalized()
+	var was: Vector3 = edge - along * edge.dot(along)
+	if _last_tip != Vector3.INF and was.length() > 0.2:
+		var turn: float = was.normalized().signed_angle_to(next, along)
+		next = was.normalized().rotated(along, clampf(turn, -EDGE_TURN, EDGE_TURN))
+	edge = next
 
 
 ## Forgets the last point, so that a new round turns no edge after it.
 func reset() -> void:
 	_last_tip = Vector3.INF
 	_time = -1.0
+	wrist.reset()
 	edge = Vector3.DOWN

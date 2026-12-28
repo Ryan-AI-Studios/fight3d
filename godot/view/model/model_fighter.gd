@@ -47,8 +47,9 @@ func build(art: Dictionary, height: float) -> void:
 		fingers[bone] = Quaternion(q[0], q[1], q[2], q[3])
 	retarget = Retarget.new(rig, height, Art.basis(art.weapon.held), fingers)
 	weapon = Weapon.new()
+	weapon.mesh = _mesh_of(art, art.weapon.file)
+	weapon.material_override = materials.Weapon
 	add_child(weapon)
-	weapon.build(_mesh_of(art, art.weapon.file), float(art.weapon.blade_from), materials.Weapon)
 	var at := BoneAttachment3D.new()
 	at.bone_name = "Scabbard"
 	skeleton.add_child(at)
@@ -66,7 +67,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.apply(joints, -position.y)
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)
-	weapon.lie(retarget.grip, retarget.point, retarget.edge)
+	weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
 
 
 # After the frame's pose is set.

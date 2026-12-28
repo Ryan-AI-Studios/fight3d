@@ -6,6 +6,7 @@ const Check := preload("res://tests/check.gd")
 const Strike := preload("res://tests/strike_kit.gd")
 const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
+const Wrist := preload("res://view/model/wrist.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
@@ -56,6 +57,7 @@ func run(t: Check) -> void:
 		t.ok((rig.at(side + "Foot").z < 0.0) == (i == 0), side + " is on the stand-in's " + side)
 	var loose_hands: int = 0
 	var hovering: int = 0
+	var jumps: int = 0
 	var time: float = 0.0
 	for name: String in strike.moves:
 		strike.begin(name, 16000)
@@ -65,10 +67,22 @@ func run(t: Check) -> void:
 			stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
 			time += 1.0
 			model.state("attack", float(fighter.action_tick), strike.moves[name], time)
+			var was := Vector2(model.wrist.roll, model.wrist.swing)
 			model.apply(stand.joints(), -100.0)
+			if tick > 0 and (absf(wrapf(model.wrist.roll - was.x, -180.0, 180.0)) > Wrist.PER_TICK + 0.1
+					or absf(model.wrist.swing - was.y) > Wrist.PER_TICK + 0.1):
+				jumps += 1
 			loose_hands += 1 if model.off_hand.free else 0
 			hovering += 1 if not model.off_hand.free and model.off_hand.gap > 0.02 else 0
 		t.ok(rig.at("Head").is_finite() and rig.at("RightHand").is_finite(), name + " gives a pose")
+	t.ok(jumps == 0, "the sword hand and elbow never turn suddenly")
+	# The blade's line and the point are asked for; only the hand and elbow give way.
+	stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
+	strike.k.reset()
+	stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
+	model.reset()
+	model.apply(stand.joints(), 0.0)
+	t.ok(Wrist.bend(rig) <= 70.0, "the wrist in guard is one a wrist can bend to")
 	t.ok(loose_hands > 0 and hovering == 0, "the other hand is on the hilt or clearly free")
 	strike.k.reset()
 	for tick: int in 8:

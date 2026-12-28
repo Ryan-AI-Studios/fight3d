@@ -10,6 +10,9 @@ const SHRUG: float = 0.6
 ## The furthest the second hand turns round the hilt from the modelled grip.
 const ROUND: float = 1.3
 ## The furthest the chest turns, and the hilt moves, to meet the second hand.
+## Which way each elbow bends unless swung, in the chest's space.
+const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
+const POLE_RIGHT := Vector3(-0.45, -1.0, 0.6)
 const CHEST: float = 0.7
 const HILT_MOVE: float = 0.22
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
@@ -96,7 +99,7 @@ func _round_hilt(hand: Basis, way: Vector3, palm: Vector3) -> Basis:
 
 ## Puts a palm at a point. hand is the socket's orientation, or the identity for a
 # hand that just hangs from its arm. Returns where the palm got to.
-func place(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Vector3:
+func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0) -> Vector3:
 	var side: String = "Left" if i == 0 else "Right"
 	var socket: String = "Weapon" + ("L" if i == 0 else "R")
 	var offset: Vector3 = rig.rest(socket) - rig.rest(side + "Hand")
@@ -105,7 +108,10 @@ func place(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Vector3:
 	rig.turn(side + "Shoulder", trunk)
 	_shrug(side, wrist, trunk)
 	rig.turn(side + "UpperArm", trunk)
-	var pole: Vector3 = trunk * Vector3(-0.45, -1.0, -0.6 if i == 0 else 0.6)
+	var pole: Vector3 = trunk * (POLE_LEFT if i == 0 else POLE_RIGHT)
+	if swing != 0.0:
+		var line: Vector3 = (wrist - rig.at(side + "UpperArm")).normalized()
+		pole = (pole - line * pole.dot(line)).normalized().rotated(line, swing)
 	rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", wrist, pole, Vector3.LEFT)
 	if gripping:
 		rig.turn_to(side + "Hand", hand)

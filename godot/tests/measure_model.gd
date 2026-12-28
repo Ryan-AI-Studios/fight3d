@@ -6,14 +6,23 @@ extends SceneTree
 const Strike := preload("res://tests/strike_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Lying := preload("res://view/model/lying.gd")
+const Wrist := preload("res://view/model/wrist.gd")
 
 ## States that need no move, and how many ticks of each are posed.
 const STATES: Array = [["guard", 12], ["duck", 12], ["blockstun", 12], ["takeoff", 4],
 		["air", 40], ["land", 6], ["stagger", 24], ["launched", 30], ["fall", 24], ["lie", 12],
 		["roll", 30], ["rise", 30]]
-const COLUMNS: int = 6
+const COLUMNS: int = 8
+## Ticks in a row a wrist may be past 70 degrees and only be passing.
+const PASSING: int = 4
 
 var _view: MatchView
+## The hand and forearm on the tick before, in the same move or state.
+var _last: Array = []
+var _last_name: String = ""
+## Per row: ticks with the wrist past 70 degrees, past 80, and the longest run past
+## 70 now and at worst.
+var _bent: Dictionary = {}
 var _strike := Strike.new()
 var _rows: Dictionary = {}
 var _low: Dictionary = {}
@@ -54,20 +63,47 @@ func _run() -> void:
 			_measure(state[0], false)
 	print("centimeters. short: the point from where it should reach, on live ticks and at worst."
 			+ " floor: bone below it. joint: knee or elbow folded backward, degrees")
-	print(("%-18s %7s %7s %7s %7s %7s %7s" % ["", "short", "worst", "hand2", "sole", "floor", "joint"]) + "   free")
+	print(("%-18s %7s %7s %7s %7s %7s %7s" % ["", "short", "worst", "hand2", "sole", "floor", "joint"]) + "   free   wrist   turn")
 	for name: String in _rows:
 		var w: Array = _rows[name]
-		print("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %6d%%" % [name, w[0], w[1], w[2], w[3], w[4], w[5],
-				int(_free[name][0]) * 100 / int(_free[name][1])])
+		print("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f %6d%% %7.0f %7.0f" % [name, w[0], w[1], w[2], w[3], w[4], w[5],
+				int(_free[name][0]) * 100 / int(_free[name][1]), w[6], w[7]])
 	print("bones under the floor: ", _low)
-	quit()
+	var over: Array = _rows.keys()
+	over.sort_custom(func(a: String, b: String) -> bool: return _rows[a][6] > _rows[b][6])
+	for name: String in over.slice(0, 5):
+		print("worst wrist: %s %.0f, fastest turn %.0f" % [name, _rows[name][6], _rows[name][7]])
+	# A wrist may pass 70 degrees for a few ticks in passing, never 80.
+	var breaches: int = 0
+	for name: String in _bent:
+		var past: Array = _bent[name]
+		if int(past[1]) > 0 or int(past[3]) > PASSING:
+			breaches += 1
+			print("OVER %s: %d ticks past 70 (%d in a row), %d past 80, of %d" % [name, past[0], past[3],
+					past[1], _free[name][1]])
+	print("wrist: %d moves or states over the limit" % breaches)
+	quit(1 if breaches > 0 else 0)
 
 
 func _measure(name: String, live: bool) -> void:
 	var model: Node3D = _view.model(0)
 	var rig: RefCounted = model.retarget.rig
 	var joints: Dictionary = _view.body(0).call("joints")
-	var found: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var found: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	found[6] = Wrist.bend(rig)
+	# How far the hand or the forearm turned in one tick.
+	var now: Array = [rig.turned("RightHand").get_rotation_quaternion(),
+			(rig.at("RightHand") - rig.at("RightLowerArm")).normalized()]
+	if name == _last_name:
+		found[7] = rad_to_deg(maxf((now[0] as Quaternion).angle_to(_last[0]),
+				(now[1] as Vector3).angle_to(_last[1])))
+	_last = now
+	_last_name = name
+	var past: Array = _bent.get_or_add(name, [0, 0, 0, 0])
+	past[0] += 1 if found[6] > 70.0 else 0
+	past[1] += 1 if found[6] > 80.0 else 0
+	past[2] = past[2] + 1 if found[6] > 70.0 else 0
+	past[3] = maxi(past[3], past[2])
 	found[1] = float(model.retarget.missing) * 100.0
 	found[0] = found[1] if live else 0.0
 	# While it holds, how far the second hand is off the end of the hilt.
@@ -99,6 +135,6 @@ func _measure(name: String, live: bool) -> void:
 		if -(at.y + model.position.y) > 0.02:
 			_low[named] = maxf(_low.get(named, 0.0), -(at.y + model.position.y) * 100.0)
 		found[4] = maxf(found[4], -(at.y + model.position.y) * 100.0)
-	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	for i: int in COLUMNS:
 		row[i] = maxf(row[i], found[i])

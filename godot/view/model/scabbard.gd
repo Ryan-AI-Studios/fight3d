@@ -15,8 +15,10 @@ static func pose_of(fighter: Dictionary, move: Dictionary) -> String:
 			return "lying"
 		"duck":
 			return "duck"
-		"dash", "step", "takeoff", "air":
+		"dash", "step":
 			return "dash"
+		"takeoff", "air":
+			return "tuck"
 	return "stand"
 
 
