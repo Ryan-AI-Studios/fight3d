@@ -15,6 +15,8 @@ var blocked: Array[int] = [0, 0]
 var wins: Array[int] = [0, 0]
 var draws: int = 0
 var rounds: int = 0
+## Per side: downward swings at it that ended without contact while it dashed.
+var dodged: Array[int] = [0, 0]
 var ticks: int = 0
 ## The longest time without a hit, and each side's longest time standing still.
 var quiet: int = 0
@@ -41,6 +43,8 @@ func play(first: Callable, second: Callable, log: Array = []) -> Dictionary:
 	var last_hit: int = 0
 	var still: Array[int] = [0, 0]
 	var before: Array[String] = ["", ""]
+	var dashed: Array[bool] = [false, false]
+	var touched: Array[bool] = [false, false]
 	while int(state.clock) > 0 and state.fighters[0].health > 0 and state.fighters[1].health > 0:
 		var words: Array = [players[0].call(state), players[1].call(state)]
 		log.append(words)
@@ -58,6 +62,16 @@ func play(first: Callable, second: Callable, log: Array = []) -> Dictionary:
 		for i: int in 2:
 			var fighter: Dictionary = state.fighters[i]
 			var name: String = fighter.attack
+			var other: int = 1 - i
+			if name != before[i]:
+				if before[i] != "" and not touched[i] and dashed[other] \
+						and rules.fighters[i].moves[before[i]].kind == "vertical":
+					dodged[other] += 1
+				dashed[other] = false
+				touched[i] = false
+			if name != "":
+				touched[i] = touched[i] or int(fighter.hit) != 0
+				dashed[other] = dashed[other] or state.fighters[other].action in ["dash", "step"]
 			if name != "" and name != before[i]:
 				used[i][name] = int(used[i].get(name, 0)) + 1
 			before[i] = name

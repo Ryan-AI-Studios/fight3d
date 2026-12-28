@@ -41,6 +41,8 @@ func _initialize() -> void:
 				var taken: int = guarded + one.landed[1 - int(side[2])] + two.landed[1 - int(side[4])]
 				print("  %s blocks %d of %d attacks that reach it (%d%%)" % [side[0], guarded, taken,
 						guarded * 100 / maxi(taken, 1)])
+				print("  %s dashes clear of %d downward swings" % [side[0],
+						one.dodged[side[2]] + two.dodged[side[4]]])
 				var tally: Dictionary = use.get_or_add(side[0], {})
 				for source: Dictionary in [one.used[side[2]], two.used[side[4]]]:
 					for name: String in source:

@@ -23,6 +23,9 @@ const AGAINST: Dictionary = {
 }
 
 
+## Energy attacks and the Ultimate are not moves yet. Once they are in the move
+## data they are picked with the rest, and what they cost in Energy is checked in
+## repertoire.gd, where each move is weighed.
 static func wanted(stance: String, move: Dictionary) -> int:
 	var table: Dictionary = AGAINST[stance]
 	return table.get(move.kind, table.get(move.height, table.get("other", 100)))

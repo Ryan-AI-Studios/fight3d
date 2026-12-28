@@ -16,6 +16,8 @@ var _defend: bool = false
 var _low: bool = false
 var _sidestep: int = 0
 var _stepped: bool = false
+## Until this tick nothing is pressed, or a tap would turn into circling.
+var _still_until: int = 0
 var _punish: bool = false
 var _learned: bool = false
 ## Attacks seen so often that they are known, and whether that was taken in.
@@ -35,6 +37,8 @@ func reset() -> void:
 	_serial = 0
 	_guard_until = 0
 	_blocked_serial = 0
+	_known.clear()
+	_still_until = 0
 
 
 ## Call once in every tick. Each new attack seen is decided on once.
@@ -50,7 +54,7 @@ func consider() -> void:
 	var name: String = sight.recent.back()
 	if sight.repeats() >= 3 and not _known.get(name, false):
 		_known[name] = dice.chance(level.learn_percent)
-	_learned = _known.get(name, false)
+	_learned = sight.repeats() >= 3 and _known.get(name, false)
 	# The next of a string is guarded as readily as the one before it.
 	var string: bool = sight.recent.size() > 1 \
 			and (_mind.theirs.moves[sight.recent[-2]].follow as Array).has(name)
@@ -87,6 +91,8 @@ func _in_reach(move: Dictionary) -> bool:
 
 ## A word against what is coming, or -1 when there is nothing to answer.
 func answer() -> int:
+	if _mind.tick <= _still_until:
+		return 0
 	var move: Dictionary = _attack()
 	if not move.is_empty() and _along() < int(move.start) + int(move.live) and _in_reach(move):
 		for choice: Dictionary in Choices.DEFENCE:
@@ -106,6 +112,7 @@ func _word_for(id: String, move: Dictionary) -> int:
 		# One tick of up or down is a dash, then nothing to do but watch.
 		_sidestep = 0
 		_stepped = true
+		_still_until = _mind.tick + 8
 		return word
 	if id == "guard" and _defend and not _stepped:
 		_guard = DUCKING if _low else GUARD
