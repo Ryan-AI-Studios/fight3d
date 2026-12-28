@@ -62,13 +62,22 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 	var at: Vector3 = Units.point(fighter.x, 0.0, fighter.z)
 	var result: Dictionary = {"tick": tick, "at": at}
 	if not is_walking(fighter):
+		# Kept through a move, so that it can start from where the legs were.
+		if last.has("feet"):
+			result.entry = _local(last)
+		elif last.has("entry"):
+			result.entry = last.entry
+		if fighter.action == Actions.LAND:
+			result.low = RUN_HIP - 0.09
 		return result
 	var facing: float = Units.radians(fighter.facing)
 	var body: Dictionary = {"at": at, "ahead": Vector3(cos(facing), 0.0, sin(facing)),
 			"side": Vector3(-sin(facing), 0.0, cos(facing))}
+	result.ahead = body.ahead
+	result.side = body.side
 	if not last.has("feet"):
 		result.merge({"feet": [_rest(body, 0), _rest(body, 1)], "planted": [true, true],
-				"hip": STAND_HIP, "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
+				"hip": last.get("low", STAND_HIP), "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
 				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0]})
 		return result
 	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going"]:
@@ -97,6 +106,15 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 	result.hip = move_toward(float(last.hip), hip, 0.02)
 	result.lean = move_toward(float(last.lean), lean, 0.035)
 	return result
+
+
+# A record's feet, hips and trunk as seen from the body.
+static func _local(record: Dictionary) -> Dictionary:
+	var feet: Array[Vector3] = []
+	for foot: Vector3 in record.feet:
+		var from: Vector3 = foot - (record.at as Vector3)
+		feet.append(Vector3(from.dot(record.ahead), from.y, from.dot(record.side)))
+	return {"feet": feet, "hip": record.hip, "lean": record.lean}
 
 
 static func _rest(body: Dictionary, i: int) -> Vector3:

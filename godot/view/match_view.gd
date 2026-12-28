@@ -11,6 +11,9 @@ const Gait := preload("res://view/gait.gd")
 ## Two shades of Itsuki's blue, told apart at a glance.
 const COLORS: Array[Color] = [Color(0.1, 0.24, 0.8), Color(0.25, 0.68, 0.9)]
 
+## How high a standing chest is, as a fraction of height.
+const CHEST: float = 0.7
+
 var debug: Node3D
 var _rules: Dictionary
 var _bodies: Array[Node3D] = []
@@ -54,14 +57,23 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var from: Dictionary = older.fighters[i]
 		var to: Dictionary = newer.fighters[i]
 		var at: Vector3 = Units.point(from.x, from.y, from.z).lerp(Units.point(to.x, to.y, to.z), blend)
-		var yaw: float = -lerp_angle(Units.radians(from.facing), Units.radians(to.facing), blend)
 		points.append(at)
+	for i: int in 2:
+		var to: Dictionary = newer.fighters[i]
+		var from: Dictionary = older.fighters[i]
+		var at: Vector3 = points[i]
+		var yaw: float = -lerp_angle(Units.radians(from.facing), Units.radians(to.facing), blend)
+		var body := Transform3D(Basis(Vector3.UP, yaw), at)
+		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body)
+		# What an attack in the air is aimed at: the opponent's chest.
+		shape.chest = body.affine_inverse() * (points[1 - i]
+				+ Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER)
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
 		# Nothing moves in a hit's freeze, so nothing is drawn moving either.
 		var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
-				_walking(i, int(older.tick), int(newer.tick), blend, Transform3D(Basis(Vector3.UP, yaw), at)))
+				shape)
 		debug.call("show_fighter", i, at, yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", points[0], points[1], view * Units.TURN / TAU)
@@ -71,7 +83,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -> Dictionary:
 	var to: Dictionary = _gaits[i].record(newer)
 	if not to.has("feet"):
-		return {}
+		return {"entry": to.entry} if to.has("entry") else {}
 	var from: Dictionary = _gaits[i].record(older)
 	if not from.has("feet"):
 		from = to

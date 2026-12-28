@@ -113,6 +113,25 @@ func _kick(pieces: Array, name: String, before: Array, press: int,
 		pieces.append(await _take(Vector3.ZERO))
 
 
+# One kick from before the press to after the last tick, twelve frames.
+func _whole(name: String, before: Array, press: int, apart: float = 4.0) -> void:
+	await _reset(apart)
+	_scene.view._bodies[1].visible = false
+	_play(0, 2)
+	for part: Array in before:
+		_play(part[0], part[1])
+	var total: int = _scene.session.rules.fighters[0].moves[name].total
+	var pieces: Array = [await _take(Vector3.ZERO)]
+	_play(press)
+	var played: int = 1
+	for i: int in 11:
+		var tick: int = 1 + roundi((total + 2) * (i + 1) / 12.0)
+		_play(0, tick - played)
+		played = tick
+		pieces.append(await _take(Vector3.ZERO))
+	await _save("kick-" + name.to_lower().replace(" ", "-"), pieces, 6)
+
+
 func _run() -> void:
 	await process_frame
 	var side := Vector3(0.0, 0.4, 6.0)
@@ -140,5 +159,12 @@ func _run() -> void:
 		_play(0, case[1] - 1)
 		blades.append(await _take(Vector3.ZERO))
 	await _save("blades-near-the-floor", blades, 2)
+	await _whole("Heel", [], K)
+	await _whole("Back Heel", [], L | K)
+	await _whole("Gate Kick", [], R | K)
+	await _whole("Ankle Tap", [], D | K)
+	await _whole("Flying Knee", [], U | K)
+	await _whole("Slide", [[R, 24]], R | K, 7.0)
+	await _whole("Air Kick", [[G | U, 1], [G, 6]], K)
 	print("Shot failures: %d" % _failures)
 	quit(1 if _failures > 0 else 0)

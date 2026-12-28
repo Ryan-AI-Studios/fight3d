@@ -26,9 +26,46 @@ static func guard(height: float) -> Dictionary:
 
 
 ## time is the attack tick minus one, plus the fraction toward the next tick.
-static func at(move: Dictionary, time: float, height: float) -> Dictionary:
+static func at(move: Dictionary, time: float, height: float, base: Dictionary = {},
+		chest: Vector3 = Vector3.INF) -> Dictionary:
 	if move.kind == "kick":
-		return KickPose.at(move, time, height, guard(height))
+		return KickPose.at(move, time, height, guard(height), base, chest)
+	var pose: Dictionary = _cut(move, time, height)
+	if move.direction == "air" and chest != Vector3.INF:
+		_aim(pose, move, time, height, chest)
+	return pose
+
+
+# Tips an attack in the air down about the shoulders, toward the opponent.
+static func _aim(pose: Dictionary, move: Dictionary, time: float, height: float,
+		chest: Vector3) -> void:
+	var start: float = float(move.start) - 1.0
+	var end: float = start + float(move.live)
+	var weight: float = clampf(time / maxf(start - 3.0, 1.0), 0.0, 1.0) if time < end \
+			else 1.0 - clampf((time - end) / maxf(float(move.total) - end, 1.0), 0.0, 1.0)
+	var pivot := Vector3(0.0, height * 0.73, 0.0)
+	var tip := Basis(Vector3.BACK, weight
+			* clampf(atan2(chest.y - pivot.y, maxf(chest.x, 0.3)), -1.2, 0.0))
+	pose.hand = pivot + tip * ((pose.hand as Vector3) - pivot)
+	pose.blade = tip * (pose.blade as Vector3)
+
+
+## How far above where the rules have it an up attack is drawn, so that the body
+## leaves the floor and comes back gradually, not in one tick. Zero while
+## the rules have it up.
+static func hop(move: Dictionary, rules: Dictionary, time: float) -> float:
+	var from: int = rules.combat.up_off_ground_from
+	var last: int = int(move.start) + int(move.live) - 1
+	var up: float = float(rules.combat.up_height) / Units.METER
+	var tick: int = int(floorf(time))
+	var stepped: float = lerpf(float(tick >= from and tick <= last),
+			float(tick + 1 >= from and tick + 1 <= last), time - tick)
+	var eased: float = minf(clampf((time - from + 5.0) / 5.0, 0.0, 1.0),
+			clampf((last + 5.0 - time) / 5.0, 0.0, 1.0))
+	return up * (eased - stepped)
+
+
+static func _cut(move: Dictionary, time: float, height: float) -> Dictionary:
 	var start: float = float(move.start) - 1.0
 	var end: float = start + float(move.live)
 	var rest: float = float(move.total)

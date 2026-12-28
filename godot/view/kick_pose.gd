@@ -2,30 +2,39 @@
 # are places in the body's space, which the legs reach for, so each kick
 # reaches the level its name says. See attack_pose.gd for the other keys.
 #
-# feet and knees: where each ankle goes and which way its knee points.
+# feet: where each ankle goes. kneeup turns the knees from where the hips would
+# fold them to straight up.
 # twist turns the hips, tilt leans the trunk sideways, drive moves the hips
 # forward, and balance brings the free hand to off_hand. Leg 1 kicks.
 extends RefCounted
 
 ## The figures below are for a fighter this tall, in meters.
 const TALL: float = 1.75
-const AHEAD: Vector3 = Vector3(1.0, 0.0, 0.0)
 
 
 ## time is the attack tick minus one, plus the fraction toward the next tick.
-static func at(move: Dictionary, time: float, height: float, guard: Dictionary) -> Dictionary:
+## base overrides the stance the kick leaves from and returns to, and chest is
+## what a kick in the air points at, both in this fighter's own meters.
+static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
+		base: Dictionary = {}, chest: Vector3 = Vector3.INF) -> Dictionary:
+	var scale: float = height / TALL
 	var start: float = float(move.start) - 1.0
 	var end: float = start + float(move.live)
-	var swing: float = maxf(start - 3.0, 0.0)
+	var swing: float = maxf(start - 5.0, floorf(start * 0.5))
 	var ready: Dictionary = _ready_stance(guard)
+	if not base.is_empty():
+		ready.merge({"hip": float(base.hip) / scale, "lean": base.lean, "feet":
+				[(base.feet[0] as Vector3) / scale, (base.feet[1] as Vector3) / scale]}, true)
 	var keys: Array = _keys(move, ready)
+	if move.direction == "air":
+		_point(keys, (chest if chest != Vector3.INF else Vector3(1.2, 1.22, 0.0)) / scale)
 	var wound: Dictionary = keys[0]
 	var struck: Dictionary = keys[1]
 	var pose: Dictionary
 	if time < swing:
 		# A low kick drops at once: it is under a high attack from early on.
-		var quick: float = 0.3 if move.height == "low" else 0.55
-		pose = _mix(ready, wound, clampf(time / maxf(swing * quick, 1.0), 0.0, 1.0))
+		var drop: float = minf(swing, 6.0) if move.height == "low" else swing
+		pose = _mix(ready, wound, clampf(time / maxf(drop, 1.0), 0.0, 1.0))
 	elif time < start:
 		pose = _mix(wound, struck, (time - swing) / maxf(start - swing, 1.0))
 	elif time < end:
@@ -34,17 +43,25 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary) 
 	else:
 		var back: float = clampf((time - end) / maxf(float(move.total) - end, 1.0), 0.0, 1.0)
 		if back < 0.55:
-			pose = _mix(keys[2], wound, smoothstep(0.15, 0.55, back))
+			pose = _mix(keys[2], wound, clampf((back - 0.05) / 0.5, 0.0, 1.0))
 		else:
-			pose = _mix(wound, ready, smoothstep(0.55, 1.0, back))
-	return _sized(pose, height / TALL)
+			pose = _mix(wound, ready, (back - 0.55) / 0.45)
+	return _sized(pose, scale)
+
+
+# Turns the struck leg of a kick in the air toward a point, from level with the
+# hips to steeply down.
+static func _point(keys: Array, chest: Vector3) -> void:
+	var struck: Dictionary = keys[1]
+	var hip := Vector3(float(struck.drive), float(struck.hip), 0.105)
+	var pitch: float = clampf(atan2(chest.y - hip.y, maxf(chest.x - hip.x, 0.1)), -1.3, 0.0)
+	struck.feet = [struck.feet[0], hip + Vector3(cos(pitch), sin(pitch), 0.0) * 0.79]
 
 
 static func _ready_stance(guard: Dictionary) -> Dictionary:
 	var pose: Dictionary = guard.duplicate()
-	pose.merge({"feet": [Vector3(0.06, 0.031, -0.105), Vector3(-0.18, 0.031, 0.105)],
-			"knees": [AHEAD, AHEAD], "twist": 0.0, "tilt": 0.0, "drive": 0.0,
-			"balance": 0.0, "off_hand": guard.hand})
+	pose.merge({"feet": [Vector3(0.06, 0.031, -0.105), Vector3(-0.18, 0.031, 0.105)], "twist": 0.0, "tilt": 0.0, "drive": 0.0,
+			"balance": 0.0, "off_hand": guard.hand, "kneeup": 0.0})
 	return pose
 
 
@@ -75,12 +92,10 @@ static func _keys(move: Dictionary, ready: Dictionary) -> Array:
 # Round to head height: the hips turn over and the trunk leans far away.
 static func _heel(ready: Dictionary) -> Array:
 	var wound: Dictionary = _make(ready, {"hip": 0.81, "lean": -0.3, "tilt": -0.35, "twist": 0.5,
-			"feet": [Vector3(0.0, 0.031, -0.08), Vector3(0.16, 1.05, 0.42)],
-			"knees": [AHEAD, Vector3(0.5, 0.8, 0.5)], "hand": Vector3(0.1, 1.15, -0.3),
+			"feet": [Vector3(0.0, 0.031, -0.08), Vector3(0.2, 1.05, 0.38)], "hand": Vector3(0.1, 1.15, -0.3),
 			"blade": Vector3(0.2, 0.9, -0.4)})
-	var struck: Dictionary = _make(wound, {"hip": 0.83, "lean": -0.7, "tilt": -0.3, "twist": 1.2,
-			"feet": [Vector3(-0.02, 0.031, -0.06), Vector3(0.42, 1.55, 0.05)],
-			"knees": [AHEAD, Vector3(0.0, 0.2, 1.0)], "hand": Vector3(-0.15, 1.0, 0.38),
+	var struck: Dictionary = _make(wound, {"hip": 0.83, "lean": -0.45, "tilt": -0.25, "twist": 1.2,
+			"feet": [Vector3(-0.02, 0.031, -0.06), Vector3(0.52, 1.42, 0.05)], "hand": Vector3(-0.15, 1.0, 0.38),
 			"blade": Vector3(-0.8, -0.2, 0.3)})
 	return [wound, struck, struck]
 
@@ -89,12 +104,10 @@ static func _heel(ready: Dictionary) -> Array:
 static func _back_heel(ready: Dictionary) -> Array:
 	var away := Vector3(-1.0, 0.0, 0.0)
 	var wound: Dictionary = _make(ready, {"hip": 0.8, "lean": 0.2, "twist": 2.7,
-			"feet": [Vector3(0.0, 0.031, 0.1), Vector3(-0.12, 0.55, -0.2)],
-			"knees": [away, Vector3(-0.7, 0.6, 0.0)], "hand": Vector3(-0.35, 1.1, 0.1),
+			"feet": [Vector3(0.0, 0.031, 0.1), Vector3(-0.25, 0.5, -0.15)], "hand": Vector3(-0.35, 1.1, 0.1),
 			"blade": Vector3(-0.3, 0.9, 0.2)})
-	var struck: Dictionary = _make(wound, {"hip": 0.83, "lean": 0.85, "twist": 3.05,
-			"feet": [Vector3(-0.02, 0.031, 0.1), Vector3(0.38, 1.55, -0.08)],
-			"knees": [away, Vector3(0.3, -1.0, 0.0)], "hand": Vector3(-0.55, 0.95, 0.05),
+	var struck: Dictionary = _make(wound, {"hip": 0.83, "lean": 0.6, "twist": 3.05,
+			"feet": [Vector3(-0.02, 0.031, 0.1), Vector3(0.5, 1.42, -0.08)], "hand": Vector3(-0.55, 0.95, 0.05),
 			"blade": Vector3(-0.9, -0.3, 0.2)})
 	return [wound, struck, struck]
 
@@ -102,12 +115,10 @@ static func _back_heel(ready: Dictionary) -> Array:
 # A push: folded up high first, then driven into the belly, standing tall.
 static func _push_kick(ready: Dictionary) -> Array:
 	var wound: Dictionary = _make(ready, {"hip": 0.8, "lean": 0.08,
-			"feet": [Vector3(-0.02, 0.031, -0.1), Vector3(0.18, 0.72, 0.1)],
-			"knees": [AHEAD, Vector3(0.6, 0.9, 0.0)], "hand": Vector3(0.12, 1.05, -0.28),
+			"feet": [Vector3(-0.02, 0.031, -0.1), Vector3(0.18, 0.72, 0.1)], "hand": Vector3(0.12, 1.05, -0.28),
 			"blade": Vector3(0.3, 0.95, -0.1)})
 	var struck: Dictionary = _make(wound, {"hip": 0.82, "lean": 0.12, "drive": 0.16,
-			"feet": [Vector3(0.02, 0.031, -0.1), Vector3(0.95, 1.0, 0.1)],
-			"knees": [AHEAD, Vector3(0.0, 1.0, 0.0)]})
+			"feet": [Vector3(0.02, 0.031, -0.1), Vector3(0.95, 1.0, 0.1)]})
 	return [wound, struck, struck]
 
 
@@ -115,11 +126,10 @@ static func _push_kick(ready: Dictionary) -> Array:
 static func _sweep(ready: Dictionary) -> Array:
 	var poses: Array = []
 	for angle: float in [2.2, 0.45, -0.35]:
-		poses.append(_make(ready, {"sweep": angle, "hip": 0.4, "lean": 0.8, "yaw": 0.9, "balance": 1.0,
+		poses.append(_make(ready, {"sweep": angle, "kneeup": 1.0, "hip": 0.4, "lean": 0.8, "yaw": 0.9, "balance": 1.0,
 				"off_hand": Vector3(0.22, 0.12, -0.42),
 				# The sitting leg's foot is ahead of the hip and its knee stands up.
-				"feet": [Vector3(0.36, 0.031, -0.22), _on_arc(angle)],
-				"knees": [Vector3.UP, Vector3.UP], "hand": Vector3(-0.2, 0.62, 0.35),
+				"feet": [Vector3(0.36, 0.031, -0.22), _on_arc(angle)], "hand": Vector3(-0.2, 0.62, 0.35),
 				"blade": Vector3(-0.8, 0.3, 0.4)}))
 	return poses
 
@@ -132,14 +142,12 @@ static func _on_arc(angle: float) -> Vector3:
 
 # Feet first along the floor, lying back.
 static func _slide(ready: Dictionary) -> Array:
-	var wound: Dictionary = _make(ready, {"hip": 0.42, "lean": -0.65,
-			"feet": [Vector3(-0.15, 0.06, -0.15), Vector3(0.6, 0.15, 0.1)],
-			"knees": [Vector3(0.5, 1.0, 0.0), Vector3.UP], "hand": Vector3(0.15, 0.85, 0.35),
+	var wound: Dictionary = _make(ready, {"hip": 0.38, "lean": -0.68, "kneeup": 0.8,
+			"feet": [Vector3(0.08, 0.05, -0.2), Vector3(0.6, 0.15, 0.1)], "hand": Vector3(0.15, 0.85, 0.35),
 			"blade": Vector3(0.3, 0.9, 0.2)})
 	var struck: Dictionary = _make(wound, {"hip": 0.28, "lean": -0.85, "balance": 1.0,
 			"off_hand": Vector3(-0.5, 0.1, -0.3),
-			"feet": [Vector3(0.18, 0.08, -0.2), Vector3(0.79, 0.09, 0.1)],
-			"knees": [Vector3(0.2, 1.0, -0.3), Vector3.UP], "hand": Vector3(0.15, 0.6, 0.35),
+			"feet": [Vector3(0.18, 0.08, -0.2), Vector3(0.79, 0.09, 0.1)], "hand": Vector3(0.15, 0.6, 0.35),
 			"blade": Vector3(0.6, 0.7, 0.2)})
 	return [wound, struck, struck]
 
@@ -150,8 +158,7 @@ static func _flying_knee(ready: Dictionary) -> Array:
 			"feet": [Vector3(-0.14, 0.031, -0.1), Vector3(0.02, 0.031, 0.1)],
 			"hand": Vector3(-0.1, 0.85, 0.35), "blade": Vector3(-0.8, -0.2, 0.3)})
 	var struck: Dictionary = _make(wound, {"hip": 0.86, "lean": -0.15, "drive": 0.15,
-			"feet": [Vector3(-0.38, 0.28, -0.1), Vector3(0.14, 0.55, 0.1)],
-			"knees": [AHEAD, Vector3(1.0, 0.6, 0.0)], "hand": Vector3(-0.2, 1.2, 0.4),
+			"feet": [Vector3(-0.2, 0.5, -0.1), Vector3(0.3, 0.63, 0.1)], "hand": Vector3(-0.2, 1.2, 0.4),
 			"blade": Vector3(-0.6, 0.8, 0.2)})
 	return [wound, struck, struck]
 
@@ -159,11 +166,9 @@ static func _flying_knee(ready: Dictionary) -> Array:
 # In the air: one leg tucked under, the other thrust down and forward.
 static func _air_kick(ready: Dictionary) -> Array:
 	var wound: Dictionary = _make(ready, {"hip": 0.85, "lean": 0.0,
-			"feet": [Vector3(-0.2, 0.45, -0.1), Vector3(0.1, 0.75, 0.1)],
-			"knees": [AHEAD, Vector3(1.0, 0.7, 0.0)]})
+			"feet": [Vector3(-0.2, 0.45, -0.1), Vector3(0.1, 0.75, 0.1)]})
 	var struck: Dictionary = _make(wound, {"lean": -0.25,
-			"feet": [Vector3(-0.2, 0.5, -0.1), Vector3(0.73, 0.9, 0.1)],
-			"knees": [AHEAD, Vector3.UP]})
+			"feet": [Vector3(-0.2, 0.5, -0.1), Vector3(0.73, 0.9, 0.1)]})
 	return [wound, struck, struck]
 
 
@@ -171,11 +176,10 @@ static func _mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 	var pose: Dictionary = from.duplicate()
 	for key: String in ["hand", "off_hand"]:
 		pose[key] = (from[key] as Vector3).lerp(to[key], part)
-	for key: String in ["length", "hip", "lean", "yaw", "twist", "tilt", "drive", "balance"]:
+	for key: String in ["length", "hip", "lean", "yaw", "twist", "tilt", "drive", "balance", "kneeup"]:
 		pose[key] = lerpf(from[key], to[key], part)
-	for key: String in ["feet", "knees"]:
-		pose[key] = [(from[key][0] as Vector3).lerp(to[key][0], part),
-				(from[key][1] as Vector3).lerp(to[key][1], part)]
+	pose.feet = [(from.feet[0] as Vector3).lerp(to.feet[0], part),
+			_swung(from, to, pose, part)]
 	# A sweep goes round its arc, not straight across it.
 	if from.has("sweep") and to.has("sweep"):
 		pose.sweep = lerpf(from.sweep, to.sweep, part)
@@ -184,12 +188,26 @@ static func _mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 	return pose
 
 
+# The kicking foot goes round the hip, never straight through it, so the leg
+# does not fold up on itself on the way.
+static func _swung(from: Dictionary, to: Dictionary, pose: Dictionary, part: float) -> Vector3:
+	var out: Vector3 = (from.feet[1] as Vector3) - _joint(from)
+	var back: Vector3 = (to.feet[1] as Vector3) - _joint(to)
+	var foot: Vector3 = _joint(pose) + _turned(out, back, part) * lerpf(out.length(), back.length(), part)
+	foot.y = maxf(foot.y, 0.031)
+	return foot
+
+
+static func _joint(pose: Dictionary) -> Vector3:
+	return Vector3(pose.drive, pose.hip, 0.105)
+
+
 static func _turned(from: Vector3, to: Vector3, part: float) -> Vector3:
 	var start: Vector3 = from.normalized()
 	var end: Vector3 = to.normalized()
 	var axis: Vector3 = start.cross(end)
 	if axis.length() < 0.001:
-		axis = start.cross(Vector3.UP if absf(start.y) < 0.9 else Vector3.RIGHT)
+		axis = Vector3.UP if absf(start.y) < 0.9 else Vector3.RIGHT
 	return start.rotated(axis.normalized(), start.angle_to(end) * part)
 
 

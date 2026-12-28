@@ -10,7 +10,9 @@ const Units := preload("res://view/units.gd")
 
 ## Heights of the striking point by attack height, meters above the fighter's
 ## own floor.
-const BANDS: Dictionary = {"high": [1.45, 1.7], "mid": [0.85, 1.2], "low": [0.0, 0.2]}
+const BANDS: Dictionary = {"high": [1.39, 1.46], "mid": [0.85, 1.2], "low": [0.0, 0.2]}
+### A flying knee strikes at a standing chest.
+const KNEE_STRIKE: Array = [1.2, 1.3]
 ## A knee lower than this would be touching.
 const KNEE: float = 0.15
 
@@ -26,6 +28,7 @@ func run(t: Check) -> void:
 	for move: Dictionary in kicks:
 		_heights(t, move)
 	_ducks(t)
+	_aimed(t)
 	_readable(t)
 	_body.free()
 
@@ -63,12 +66,35 @@ func _heights(t: Check, move: Dictionary) -> void:
 					* _body._thighs[1].transform).origin
 			var reach: float = hip.distance_to(_body.ankle(1))
 			t.ok(reach > 0.79, "%s sweeps with a straight leg, %.3f m hip to ankle" % [move.name, reach])
-	var band: Array = BANDS[move.height]
+	var band: Array = KNEE_STRIKE if move.name == "Flying Knee" else BANDS[move.height]
 	print("Kick %s (%s): strikes at %.2f to %.2f m, lowest knee %.2f m" % [move.name, move.height,
 			strikes.min(), strikes.max(), lowest_knee])
 	t.ok(strikes.min() >= band[0] and strikes.max() <= band[1],
 			"%s strikes at %.2f to %.2f m" % [move.name, strikes.min(), strikes.max()])
 	t.ok(lowest_knee > KNEE, "%s keeps both knees off the floor, %.2f m" % [move.name, lowest_knee])
+
+
+# At the top of a jump, what strikes in the air comes down toward an opponent
+# standing on the floor.
+func _aimed(t: Check) -> void:
+	var up: float = float(k.rules.movement.jump_peak) / Units.METER
+	var chest := Vector3(1.2, 1.22 - up, 0.0)
+	for name: String in ["Air Kick", "Air Cut", "Air Drop"]:
+		var move: Dictionary = k.rules.fighters[0].moves[name]
+		var fighter: Dictionary = k.fighter(0)
+		fighter.action = "air"
+		fighter.attack = name
+		var time: float = float(move.start) - 1.0 + float(move.live) * 0.5
+		var tips: Array[float] = []
+		for target: Vector3 in [Vector3.INF, chest]:
+			_body.pose(fighter, k.rules, 12.0, time, {"chest": target})
+			var tip: float = _body.ankle(1).y if name == "Air Kick" \
+					else (_body._body.transform * _body._sword.transform
+					* Vector3(1.0, 0.0, 0.0)).y
+			tips.append(tip + up)
+		print("Aimed %s: %.2f m above the floor, %.2f m unaimed" % [name, tips[1], tips[0]])
+		t.ok(tips[1] < tips[0] - 0.3, "%s comes down toward the chest" % name)
+		t.ok(tips[1] < 1.75, "%s is no higher than a standing head, %.2f m" % [name, tips[1]])
 
 
 # While the rules count a low kick as ducking, its drawn head is well
