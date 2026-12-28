@@ -13,6 +13,7 @@ func run(t: Check) -> void:
 	_never_interrupts(t)
 	_loses_to_an_attack(t)
 	_goes_where_held(t)
+	_lands_to_the_side(t)
 
 
 func _starts_at_once(t: Check) -> void:
@@ -66,3 +67,29 @@ func _goes_where_held(t: Check) -> void:
 				"held %d leaves the ground at %d and %d" % [case[0], fighter.vx, fighter.vz])
 	t.ok(int(movement.run_side_speed) < int(movement.run_away_speed),
 			"circling is now slower than backing away")
+
+
+# A whole jump to one side covers that speed for all its time in the air, the
+# other way for up and for down, and the same for either player.
+func _lands_to_the_side(t: Check) -> void:
+	var ticks: int = k.rules.movement.air_ticks
+	var far: int = ticks * int(k.rules.movement.jump_away_speed)
+	for slot: int in 2:
+		var ends: Array[Vector2] = []
+		for side: int in [Kit.U, Kit.D]:
+			k.reset()
+			k.place(0, -30000, 0)
+			k.place(1, 30000, 0)
+			var from := Vector2(k.fighter(slot).x, k.fighter(slot).z)
+			var words: Array = [0, 0]
+			words[slot] = Kit.J | side
+			k.hold(words[0], words[1])
+			words[slot] = side
+			for i: int in ticks + 6:
+				if k.fighter(slot).action == "land":
+					break
+				k.hold(words[0], words[1])
+			t.equal(k.fighter(slot).action, "land", "it lands")
+			ends.append(Vector2(k.fighter(slot).x, k.fighter(slot).z) - from)
+		t.ok(absf(absf(ends[0].y) - far) < 200.0 and absf(ends[0].y + ends[1].y) < 100.0,
+				"player %d lands %d and %d to the sides" % [slot + 1, ends[0].y, ends[1].y])
