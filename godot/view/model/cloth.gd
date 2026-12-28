@@ -2,6 +2,8 @@
 # its speed, falls, is drawn toward its modelled place and stays out of the body.
 extends RefCounted
 
+## How steeply hair and coat hang at the least: the drop per unit of length.
+const DROOP: float = 0.35
 const STEP: float = 1.0 / 60.0
 ## A frame counts for no more than this, so a stall never flings anything.
 const LONGEST: float = 0.05
@@ -41,6 +43,8 @@ class Chain:
 	var past: Array[Vector3] = []
 	var stiffness: float
 	var carried: float
+	## Hair and coat trail the swing but never stand out level.
+	var hangs: bool
 	var knee: int = -1
 	## [limb name, per point how near it may come]
 	var limbs: Array = []
@@ -75,6 +79,7 @@ func _add(side: String, kind: Array) -> void:
 	chain.seg.append(chain.seg.back().normalized() * float(kind[4]))
 	chain.stiffness = kind[2]
 	chain.carried = kind[6]
+	chain.hangs = String(kind[0]).begins_with("Coat") or kind[0] == "Ponytail"
 	if (kind[0] as String).begins_with("Hakama"):
 		chain.knee = skeleton.find_bone(side + "LowerLeg")
 	var names: Array = []
@@ -195,6 +200,13 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 			var least: float = limb[1][k] * scale
 			if apart < least and apart > 0.0001:
 				next = closest + (next - closest) * (least / apart)
+		# The first length leaves the head or belt as it was modelled.
+		if chain.hangs and k > 0:
+			var out: Vector3 = (next - from).normalized()
+			var flat := Vector2(out.x, out.z)
+			if out.y > -DROOP and flat.length() > 0.001:
+				flat = flat.normalized() * sqrt(1.0 - DROOP * DROOP)
+				next = from + Vector3(flat.x, -DROOP, flat.y) * length
 		next.y = maxf(next.y, floor_y + FLOOR)
 		chain.points[k + 1] = next
 

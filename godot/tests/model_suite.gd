@@ -102,9 +102,13 @@ func _hair(t: Check, skeleton: Skeleton3D) -> void:
 	var cloth := Cloth.new(skeleton)
 	t.equal(cloth.chains.size(), 1, "the swinging bones are found")
 	var chain: Cloth.Chain = cloth.chains[0]
+	var highest: float = -1.0
 	for frame: int in 120:
 		skeleton.position.x = sin(frame * 0.2) * 0.3
 		cloth.update(1.0 / 60.0 if frame % 40 != 39 else 2.0, 0.0)
+		for k: int in range(1, chain.seg.size()):
+			highest = maxf(highest, (chain.points[k + 1] - chain.points[k]).normalized().y)
+	t.ok(highest <= -Cloth.DROOP + 0.02, "hair never stands out level")
 	t.ok(chain.points[-1].distance_to(chain.points[0]) <= 0.14 + 0.14 + 0.13 + 0.001,
 			"it keeps its length through a long frame")
 	t.ok(chain.points[-1].y < chain.points[0].y and chain.points[-1].y > 0.0, "it hangs")
