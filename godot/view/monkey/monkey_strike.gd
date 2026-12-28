@@ -139,7 +139,9 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 		pose.yaw = float(pose.yaw) + 0.2 * creep
 		pose.twist = float(pose.twist) + 0.2 * creep
 	var span: float = hand.distance_to(mark)
-	var along: float = clampf(span, NEAR, FAR)
+	# A grown staff meets the blow that much further out.
+	var grown: float = 0.7 if int(move.get("grown", 0)) != 0 else 0.0
+	var along: float = clampf(span, NEAR, FAR + grown)
 	var step: float = clampf(span - along, 0.0, STEP)
 	var flat := Vector3(mark.x - hand.x, 0.0, mark.z - hand.z)
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.RIGHT
@@ -150,7 +152,8 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 		dir = Vector3(cos(round_to) * level, dir.y, sin(round_to) * level)
 	pose.hand = hand
 	pose.dir = dir
-	pose.grip = MonkeyPose.HALF - along - 0.05
+	# The stand-in moves the grips back as the staff runs out.
+	pose.grip = MonkeyPose.HALF - (along - grown) - 0.05
 	pose.grip2 = float(pose.grip) + float(row.get("apart", 0.3))
 	if row.has("aloft"):
 		# In the air there is no step to take: the body only reaches.

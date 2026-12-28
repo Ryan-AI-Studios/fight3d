@@ -2,12 +2,14 @@
 # arm, with a tail and a staff that both hands slide along.
 extends "res://view/monkey/monkey_ground.gd"
 
-const Gait := preload("res://view/gait.gd")
-const Travel := preload("res://view/monkey/monkey_travel.gd")
-const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 const MonkeyEnergy := preload("res://view/monkey/monkey_energy.gd")
 const Tail := preload("res://view/monkey/tail.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+const MonkeyPerch := preload("res://view/monkey/monkey_perch.gd")
+
+## The actions drawn by monkey_perch.gd.
+const STANCES: Array[String] = ["perch", "hop_off", "false_step"]
 
 const SHOULDER: float = 0.155
 const ARM: float = 0.66
@@ -39,6 +41,13 @@ var _tail_shape := Vector3.ZERO
 var _tuck: float = 0.0
 ## Riding the grown staff, with none in his hands.
 var _rides: bool = false
+## The staff's half length as last posed, and how far Long Staff has run out.
+var _half: float = MonkeyPose.HALF
+var _grown: float = 0.0
+var _rod: MeshInstance3D
+var _caps: Array[MeshInstance3D] = []
+var _stance_data: Dictionary = {}
+var _lofted: float = 0.0
 
 
 func build(height: float, color: Color) -> void:
@@ -66,12 +75,13 @@ func build(height: float, color: Color) -> void:
 	_sword.visible = false
 	_staff = Shapes.joint(_body, Vector3.ZERO)
 	var wood: Material = Shapes.material(Color(0.36, 0.24, 0.14))
-	var rod: MeshInstance3D = Shapes.cylinder(_staff, 0.022, MonkeyPose.STAFF, wood, Vector3.ZERO)
-	rod.rotation.z = -PI * 0.5
+	_rod = Shapes.cylinder(_staff, 0.022, MonkeyPose.STAFF, wood, Vector3.ZERO)
+	_rod.rotation.z = -PI * 0.5
 	for side: float in [-1.0, 1.0]:
 		var cap: MeshInstance3D = Shapes.cylinder(_staff, 0.028, 0.09, _jade.paint,
 				Vector3(side * (MonkeyPose.HALF - 0.045), 0.0, 0.0))
 		cap.rotation.z = -PI * 0.5
+		_caps.append(cap)
 	# The trail follows the outer part of the staff, past the hand.
 	_blade = Shapes.box(_staff, Vector3(1.0, 0.01, 0.01), wood, Vector3.ZERO)
 	_blade.transparency = 1.0
@@ -82,48 +92,17 @@ func build(height: float, color: Color) -> void:
 	_striker = Shapes.joint(_striker_root, Vector3.ZERO)
 
 
-# The walk is drawn about Itsuki's stance, so each foot, the hips and the lean
-# are moved by how his guard differs from it.
-func _stance(walking: Dictionary) -> Dictionary:
-	var out: Dictionary = walking.duplicate()
-	if out.has("entry"):
-		out.entry = _crouched(out.entry)
-	return _crouched(out) if out.has("feet") else out
-
-
-func _crouched(legs: Dictionary) -> Dictionary:
-	var guard: Dictionary = MonkeyPose.guard(0.0)
-	var scale: float = _height / MonkeyPose.TALL
-	var out: Dictionary = legs.duplicate()
-	var feet: Array[Vector3] = []
-	for i: int in 2:
-		var rest := Vector3(Gait.REST[i].x, 0.031, Gait.REST[i].y)
-		feet.append((legs.feet[i] as Vector3) + (guard.feet[i] as Vector3) * scale - rest)
-		feet[i].y = (legs.feet[i] as Vector3).y
-	out.feet = feet
-	out.hip = float(legs.hip) + float(guard.hip) * scale - Gait.STAND_HIP
-	out.lean = float(legs.lean) + float(guard.lean) - Gait.STAND_LEAN
-	return out
-
-
-# His leaps are drawn as high as their own flight has them, not only as high as
-# the rules lift him.
-func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) -> float:
-	if not Travel.FLIGHTS.has(move.name):
-		return super(shape, move, rules, time)
-	var off: float = Travel.offset(move, rules, time)
-	Travel.fly(shape, move, time, off, position.y)
-	return off
-
-
 func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float,
 		walking: Dictionary = {}) -> void:
 	# The last frame of a move on the floor keeps its last pose: without one his
 	# legs would flick to another stance for that frame.
+	_grown = 0.0
+	_stance_data = rules.fighters[fighter.who].get("perch", {})
 	if fighter.attack != "":
-		var move: Dictionary = rules.fighters[fighter.who].moves[fighter.attack]
+		var move: Dictionary = Attacks.move_of(fighter, rules)
 		if move.direction != "air":
 			attack_time = minf(attack_time, float(move.total) - 0.01)
+		_grown = MonkeyStaff.grown(move, attack_time)
 	super(fighter, rules, action_time, attack_time, walking)
 	_jade.show(fighter, rules, get_process_delta_time())
 
@@ -131,6 +110,11 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	_by = "staff"
 	_rules = rules
+	if action in STANCES:
+		var shape: Dictionary = MonkeyPose.of("idle", time, rules, _height)
+		shape.erase("feet")
+		shape.merge(MonkeyPerch.of(action, time, rules, _stance_data, _height), true)
+		return shape
 	return MonkeyPose.of(action, time, rules, _height)
 
 
@@ -157,6 +141,9 @@ func _over(shape: Dictionary, over: Dictionary, rules: Dictionary) -> void:
 func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
 	_by = MonkeyStrike.by(move)
+	if move.direction == "perch":
+		_by = "staff" if move.kind == "vertical" else "feet"
+		return MonkeyPerch.attack(move, time, _height, base, chest)
 	# His hands aim from where the flight will have the body.
 	if Travel.FLIGHTS.has(move.name) and chest != Vector3.INF:
 		chest.y -= Travel.offset(move, _rules, time)
@@ -167,16 +154,29 @@ func _hold(shape: Dictionary) -> void:
 	_head.scale = Vector3.ONE
 	_tuck = shape.get("tuck", 0.0)
 	_rides = shape.get("rides", false)
+	_lofted = shape.get("lofted", 0.0)
 	if shape.get("grounded", false):
 		_ground(shape)
 	var along: Vector3 = (shape.blade as Vector3).normalized()
 	var grip: float = shape.get("grip", -0.3)
 	var hand: Vector3 = shape.hand
-	# Neither end goes under the floor.
-	along = _above_floor(hand, along, MonkeyPose.HALF - grip)
-	along = -_above_floor(hand, -along, MonkeyPose.HALF + grip)
+	_half = MonkeyStaff.half(_grown)
+	grip -= MonkeyStaff.shift(_grown)
+	var planted: float = shape.get("planted_staff", 0.0)
+	if planted <= 0.0:
+		# Neither end goes under the floor.
+		along = _above_floor(hand, along, _half - grip)
+		along = -_above_floor(hand, -along, _half + grip)
 	_middle = hand - along * grip
-	_grips = Vector2(grip, shape.get("grip2", 0.1))
+	if planted > 0.0:
+		var stood: Array = MonkeyStaff.stand(hand, along, grip, planted, _half, _body.position.y)
+		_middle = stood[0]
+		along = stood[1]
+		grip = stood[2]
+	_rod.scale.y = _half / MonkeyPose.HALF
+	for i: int in 2:
+		_caps[i].position.x = (i * 2 - 1) * (_half - 0.045)
+	_grips = Vector2(grip, shape.get("grip2", 0.1) - MonkeyStaff.shift(_grown))
 	_free = shape.get("balance", 0.0)
 	var upward: Vector3 = Vector3.UP if absf(along.y) < 0.95 else Vector3.RIGHT
 	var side: Vector3 = along.cross(upward).normalized()
@@ -184,8 +184,8 @@ func _hold(shape: Dictionary) -> void:
 	_staff.transform = Transform3D(turned.scaled(Vector3.ONE * 0.001) if _rides else turned, _middle)
 	# The joints' "sword": the staff from the right palm.
 	_sword.transform = Transform3D(turned, hand)
-	_blade.scale.x = MonkeyPose.HALF - grip
-	_blade.position.x = grip + (MonkeyPose.HALF - grip) * 0.5
+	_blade.scale.x = _half - grip
+	_blade.position.x = grip + (_half - grip) * 0.5
 	var trunk: Transform3D = _hips.transform * _spine.transform
 	var claw := Vector3.ZERO
 	for i: int in 2:
@@ -264,7 +264,7 @@ func strikers(move: Dictionary) -> Array:
 				parts.append([transform * foot, transform * (foot + way.x.normalized() * 0.14)])
 				parts.append([transform * knee(i), transform * foot])
 		_:
-			var along: Vector3 = _staff.basis.x.normalized() * MonkeyPose.HALF
+			var along: Vector3 = _staff.basis.x.normalized() * _half
 			parts.append([place * (_middle - along), place * (_middle + along)])
 	return parts
 
@@ -272,7 +272,8 @@ func strikers(move: Dictionary) -> Array:
 ## As the stand-in's, with where the staff, both palms and the tail are.
 func joints() -> Dictionary:
 	var out: Dictionary = super()
-	out.tip = MonkeyPose.HALF - _grips.x
+	out.tip = _half - _grips.x
+	out.stretch = _half / MonkeyPose.HALF
 	out.off_hand = _body.transform * _off_hand
 	out.elbows = [_body.transform * _elbows[0], _body.transform * _elbows[1]]
 	out.staff = _body.transform * Transform3D(_staff.basis, _middle)
@@ -283,6 +284,7 @@ func joints() -> Dictionary:
 	out.tuck = _tuck
 	out.jade = _jade.level
 	out.rides = _rides
+	out.lofted = _lofted
 	return out
 
 

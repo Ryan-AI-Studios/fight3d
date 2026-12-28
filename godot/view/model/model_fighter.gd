@@ -133,6 +133,8 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff
+		# Long Staff draws the same staff out along its own length.
+		staff.scale_object_local(Vector3(1.0, joints.get("stretch", 1.0), 1.0))
 		staff.visible = not joints.get("rides", false)
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)

@@ -84,8 +84,9 @@ func _engage(bored: bool) -> int:
 		_engaged = 0
 		var seen: Dictionary = _mind.sight.seen
 		var guard: String = "stand" if seen.action == "guard" else \
-				("duck" if seen.action == "duck" else "")
-		if bored:
+				("duck" if seen.action == "duck" else
+				("perch" if seen.action == "perch" else ""))
+		if bored and guard != "perch":
 			# Nothing has landed for a while: go under or through the guard.
 			guard = "duck" if seen.action == "duck" else "break"
 		var careful: bool = _mind.dice.chance(_mind.level.careful_percent)

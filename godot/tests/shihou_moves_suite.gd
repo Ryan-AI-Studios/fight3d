@@ -51,10 +51,11 @@ func run(t: Check) -> void:
 	_lessons(t)
 
 
-# Away and Kick is Perch, which is not in the game: it must not become a Scratch.
+# Away and Energy is Stone Echo, which is not in the game: it must not become a
+# Spat Pebble.
 func _not_yet(t: Check) -> void:
 	var k: Kit = s.k
-	for case: Array in [[Kit.L | InputWord.KICK, "", "away K does nothing yet"],
+	for case: Array in [[Kit.L | InputWord.ENERGY, "", "away E does nothing yet"],
 			[InputWord.KICK, "Scratch", "a plain K still scratches"]]:
 		k.reset()
 		k.hold(int(case[0]))
@@ -86,47 +87,32 @@ func _says_so(t: Check) -> void:
 	var side: int = practice.session.state.fighters[0].side
 	var away: int = InputWord.LEFT if side > 0 else InputWord.RIGHT
 	t.equal(practice.status_text(), "", "nothing to say at first")
-	practice.step([away | InputWord.KICK, 0])
-	t.equal(practice.status_text(), "Away and Kick does nothing yet",
+	practice.step([away | InputWord.ENERGY, 0])
+	t.equal(practice.status_text(), "Away and Energy does nothing yet",
 			"Free Practice says why nothing happened")
-	# In the air Away and Kick is the Air Kick, so there is nothing to explain.
+	# In the air there is no such move to miss.
 	practice.reset_positions()
 	practice.step([0, 0])
 	practice._missing = 0.0
 	for tick: int in 12:
 		practice.step([InputWord.JUMP if tick == 0 else 0, 0])
-	practice.step([away | InputWord.KICK, 0])
-	t.equal([practice.session.state.fighters[0].attack, practice.status_text()], ["Air Kick", ""],
-			"nothing said of an Air Kick")
-	# In a string the press is the next of it, whatever is held.
-	practice.reset_positions()
-	for tick: int in 90:
-		practice.step([0, 0])
-	practice._missing = 0.0
-	practice.step([InputWord.KICK, 0])
-	practice.step([0, 0])
-	practice.step([away | InputWord.KICK, 0])
-	var said: String = practice.status_text()
-	for tick: int in 30:
-		if practice.session.state.fighters[0].attack != "Scratch Scratch":
-			practice.step([0, 0])
-	t.equal([practice.session.state.fighters[0].attack, said], ["Scratch Scratch", ""],
-			"nothing said of the second Scratch")
+	practice.step([away | InputWord.ENERGY, 0])
+	t.equal(practice.status_text(), "", "nothing said in the air")
 	# What is pressed for a recording is not said once it is over.
 	for tick: int in 90:
 		practice.step([0, 0])
 	practice.recorder.state = Practice.Recorder.RECORDING
-	practice.step([away | InputWord.KICK, 0])
+	practice.step([away | InputWord.ENERGY, 0])
 	t.equal(practice._missing, 0.0, "nothing kept while recording")
 	practice.recorder.state = Practice.Recorder.PLAYING
 	practice._pressing = 0
-	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.KICK)
+	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.ENERGY)
 	t.equal(practice._missing, 0.0, "nothing kept while a recording plays")
 	practice.recorder.state = Practice.Recorder.IDLE
 	# The last tick of a full recording is recorded, though it has already stopped.
 	practice._pressing = 0
 	practice._recorded = true
-	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.KICK)
+	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.ENERGY)
 	t.equal(practice._missing, 0.0, "nor on the last tick of a recording")
 	tree.root.remove_child(practice)
 	practice.queue_free()
@@ -153,7 +139,7 @@ func _names(t: Check) -> void:
 	var text: String = FileAccess.get_file_as_string("res://data/moves/shihou.json")
 	var combat: Dictionary = s.k.rules.combat
 	t.equal(MoveLoader.read_text(text, "shihou", combat).error, "", "the file is taken")
-	for wrong: String in ['"back K"', '"away k"', '""', '"away K", "away K"']:
-		var changed: String = text.replace('"away K"', wrong)
+	for wrong: String in ['"back E"', '"away e"', '""', '"away E", "away E"']:
+		var changed: String = text.replace('"away E"', wrong)
 		t.ok(changed != text and MoveLoader.read_text(changed, "shihou", combat).error != "",
 				"not_yet %s is refused" % wrong)

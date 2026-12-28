@@ -7,6 +7,8 @@ const Choices := preload("res://modes/computer/choices.gd")
 var moves: Dictionary
 var opening: Array[Dictionary] = []
 var air: Array[Dictionary] = []
+## Those made on top of Perch.
+var perched: Array[Dictionary] = []
 ## The moves of Energy and the Ultimate, and what a punish may spend on them.
 var energy: Array[Dictionary] = []
 var bar: int = -1
@@ -22,7 +24,10 @@ func _init(rules: Dictionary, who: int) -> void:
 		if move.energy != 0 or move.ultimate != 0:
 			energy.append(move)
 			continue
-		(air if move.direction == "air" else opening).append(move)
+		if move.direction == "perch":
+			perched.append(move)
+		else:
+			(air if move.direction == "air" else opening).append(move)
 
 
 ## How far apart two centers may be for the move to touch.
@@ -44,7 +49,7 @@ func remember(name: String) -> void:
 
 
 ## A move to attack with, or {}. guard is what the opponent was seen doing:
-## "stand", "duck" or "", or "break" to go under a standing guard. careful favours moves that are safe when blocked.
+## "stand", "duck", "perch" or "", or "break" to go under a standing guard. careful favours moves that are safe when blocked.
 func choose(dice: Dice, distance: int, guard: String, careful: bool,
 		running: bool) -> Dictionary:
 	var weights: Array = []

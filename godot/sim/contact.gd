@@ -10,6 +10,7 @@ const Reactions := preload("res://sim/reactions.gd")
 const Shapes := preload("res://sim/shapes.gd")
 const Deflect := preload("res://sim/deflect.gd")
 const Throws := preload("res://sim/throws.gd")
+const Perch := preload("res://sim/perch.gd")
 
 
 ## {} or {"attacker", "move", "blocked", "deflected", "counter"}.
@@ -32,7 +33,8 @@ static func find(state: Dictionary, rules: Dictionary, index: int) -> Dictionary
 static func can_touch(target: Dictionary, rules: Dictionary, move: Dictionary) -> bool:
 	return not Reactions.is_down(target.action) \
 			and int(target.combo_hits) < int(rules.combat.combo_hit_limit) \
-			and _height_allows(target, rules, move)
+			and _height_allows(target, rules, move) \
+			and not (Perch.is_up(target, rules) and Perch.misses(move))
 
 
 static func touches(attacker: Dictionary, target: Dictionary, rules: Dictionary,

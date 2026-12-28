@@ -6,6 +6,8 @@ const Intent := preload("res://sim/intent.gd")
 const Actions := preload("res://sim/actions.gd")
 const Motion := preload("res://sim/motion.gd")
 const Dash := preload("res://sim/dash.gd")
+const Perch := preload("res://sim/perch.gd")
+const FalseStep := preload("res://sim/false_step.gd")
 
 
 ## Sets vx, vy and vz from the action. Positions are not changed here.
@@ -40,6 +42,14 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 			if held != 0:
 				distance = _blend(held, movement.jump_toward_speed, movement.jump_away_speed,
 						movement.jump_away_speed)
+		FalseStep.ACTION:
+			var now: Array[int] = FalseStep.at(fighter, rules, tick)
+			var last: Array[int] = FalseStep.at(fighter, rules, tick - 1)
+			fighter.vx = now[0] - last[0]
+			fighter.vy = -int(fighter.y)
+			fighter.vz = now[1] - last[1]
+			Motion.add_push(fighter)
+			return
 		_:
 			if Motion.set_velocity(fighter, opponent, rules):
 				return
@@ -67,9 +77,10 @@ static func angle_to(fighter: Dictionary, opponent: Dictionary) -> int:
 	return Fx.angle_of(int(opponent.x) - int(fighter.x), int(opponent.z) - int(fighter.z))
 
 
-## Turns a free fighter toward the opponent, at a limited rate.
+## Turns a free or perched fighter toward the opponent, at a limited rate.
 static func face(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> void:
-	if not Actions.is_free(fighter.action):
+	if not Actions.is_free(fighter.action) \
+			and not fighter.action in [Perch.ACTION, FalseStep.ACTION]:
 		return
 	var turn: int = Fx.angle_diff(fighter.facing, angle_to(fighter, opponent))
 	if turn == -Fx.HALF_TURN:

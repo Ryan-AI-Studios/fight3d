@@ -3,6 +3,7 @@
 extends RefCounted
 
 const JsonInts := preload("res://data/json_ints.gd")
+const StanceLoader := preload("res://data/stance_loader.gd")
 const Fx := preload("res://sim/fx.gd")
 
 const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind": TYPE_STRING,
@@ -14,7 +15,8 @@ const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind":
 ## it; a beam begins from_cm in front.
 const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost": TYPE_INT,
 	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT,
-	"scene_leaves": TYPE_STRING}
+	"scene_leaves": TYPE_STRING, "grows": TYPE_INT, "keeps_perch": TYPE_INT, "cancel": TYPE_STRING,
+	"rhythm": TYPE_STRING, "rhythm_ticks": TYPE_INT}
 
 const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
 const HEIGHTS: Array[String] = ["high", "mid", "low"]
@@ -23,7 +25,9 @@ const WORDS: Array[String] = ["knockdown", "launch", "push_back", "runs_past"]
 const BUTTONS: Array[String] = ["H", "V", "K", "E", "", "U"]
 const ENERGY_BUTTON: int = 3
 const ULTIMATE_BUTTON: int = 5
-const DIRECTIONS: Array[String] = ["toward", "away", "up", "down", "run", "air"]
+## down_toward is Down then Toward, and perch is a press made on top of Perch.
+const DIRECTIONS: Array[String] = ["toward", "away", "up", "down", "run", "air", "down_toward",
+	"perch"]
 ## A push or a run past is worth this much advantage.
 const PUSH_ADVANTAGE: int = 4
 
@@ -50,6 +54,7 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 		return _refuse(label + ": final_scene_ticks must be at least 1")
 	if typeof(data) != TYPE_DICTIONARY \
 			or data.size() != 2 + int(data.has("final_scene_ticks")) + int(data.has("not_yet")) \
+			+ StanceLoader.count(data) \
 			or typeof(data.get("moves")) != TYPE_ARRAY or typeof(data.get("easy_combo")) != TYPE_ARRAY:
 		return _refuse(label + ": expected exactly the lists moves and easy_combo")
 	var moves: Dictionary = {}
@@ -76,6 +81,11 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 		return _refuse(error)
 	var result: Dictionary = {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo,
 			"final_ticks": int(scene), "error": ""}
+	error = StanceLoader.read(data, inputs, result)
+	if error != "":
+		return _refuse("%s: %s" % [label, error])
+	if result.has("long_staff"):
+		StanceLoader.grow(moves, result.long_staff)
 	if data.has("not_yet"):
 		if typeof(data.not_yet) != TYPE_ARRAY or not _unused(data.not_yet, inputs):
 			return _refuse(label + ": not_yet must list, once each, inputs that no move uses")
@@ -143,6 +153,10 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		return {"error": at + ": scene_leaves is \"lying\", for a move with a scene"}
 	if data.kind == "horizontal" and int(data.cover) > 180:
 		return {"error": at + ": a horizontal covers at most 180 degrees to each side"}
+	if data.has("cancel") and String(data.cancel) != "perch":
+		return {"error": at + ": cancel is \"perch\""}
+	if data.has("rhythm") != data.has("rhythm_ticks") or int(data.get("rhythm_ticks", 1)) < 1:
+		return {"error": at + ": rhythm names a move and needs rhythm_ticks of at least 1"}
 	for name: Variant in data.get("follow", []):
 		if typeof(name) != TYPE_STRING:
 			return {"error": at + ": follow must hold move names"}
@@ -164,7 +178,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	if block_stun < 1:
 		return {"error": at + ": the block advantage leaves no stun"}
 	var travel: int = int(data.travel_cm) * 100 if data.has("travel_cm") \
-			else int(combat["travel_" + (direction if direction != "" else "plain")])
+			else int(combat.get("travel_" + direction, combat.travel_plain))
 	var cover: int = int(data.cover)
 	if data.kind == "horizontal":
 		cover = Fx.div_round(cover * Fx.TURN, 360)
@@ -185,7 +199,9 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		"rest": data.rest, "total": int(data.start) + extra, "reach": int(data.reach_cm) * 100,
 		"cover": cover, "damage": data.damage, "travel": travel, "on_hit": hit_word,
 		"hit_stun": hit_stun, "block_stun": block_stun, "follow": data.get("follow", []),
-		"low_profile": int(low_profile),
+		"low_profile": int(low_profile), "grows": int(data.get("grows", 1)), "grown": 0,
+		"keeps_perch": int(data.get("keeps_perch", 0)), "cancel": data.get("cancel", ""),
+		"rhythm": data.get("rhythm", ""), "rhythm_ticks": int(data.get("rhythm_ticks", 0)),
 	}}
 
 
@@ -194,20 +210,22 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 static func _check_follows(moves: Dictionary, label: String, combat: Dictionary) -> String:
 	for move: Dictionary in moves.values():
 		var buttons: Array[int] = []
-		for name: String in move.follow:
+		var after: Array = (move.follow as Array) + ([move.rhythm] if move.rhythm != "" else [])
+		for name: String in after:
 			if not moves.has(name):
 				return "%s: %s follows into no move %s" % [label, move.name, name]
 			var next: Dictionary = moves[name]
 			if next.input != "%s %s" % [move.input, BUTTONS[next.button]]:
 				return "%s: %s needs the input of %s and one button" % [label, name, move.name]
-			if buttons.has(next.button):
+			if buttons.has(next.button) and name != move.rhythm:
 				return "%s: %s has two follow-ups on one button" % [label, move.name]
 			buttons.append(next.button)
 		if not move.follow.is_empty() and int(move.rest) < int(combat.follow_window):
 			return "%s: %s ends before its follow-up window does" % [label, move.name]
 	for move: Dictionary in moves.values():
 		if move.string > 1 and not moves.values().any(
-				func(parent: Dictionary) -> bool: return (parent.follow as Array).has(move.name)):
+				func(parent: Dictionary) -> bool:
+					return (parent.follow as Array).has(move.name) or parent.rhythm == move.name):
 			return "%s: nothing follows into %s" % [label, move.name]
 	return ""
 

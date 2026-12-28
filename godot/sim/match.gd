@@ -72,6 +72,10 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"throw_press": 0, "throw_away": 0, "throw_safe": 0, "deflect_wait": 0,
 		"parried": 0, "answer": 0, "counter_tick": 0, "riposte": 0, "calm": 0,
 		"felled": 0, "offered": 0, "asked": 0, "down_at": -1000,
+		# Stances: ticks on the weapon, a held move drawn out, a blow's openings,
+		# and the path of a roll round the opponent.
+		"perch": 0, "long": 0, "rhythm": 0, "opened": 0,
+		"roll_x": 0, "roll_z": 0, "roll_from": 0, "roll_far": 0, "roll_side": 0,
 	}
 
 
@@ -108,6 +112,8 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		Ultimate.step(state, rules, inputs, tick, events)
 	elif frozen:
 		state.freeze = int(state.freeze) - 1
+		for fighter: Dictionary in fighters:
+			Attacks.eat_early(fighter, rules)
 	else:
 		# 2. Turn intents into actions.
 		for i: int in 2:

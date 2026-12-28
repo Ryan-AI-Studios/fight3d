@@ -8,6 +8,7 @@ const Intent := preload("res://sim/intent.gd")
 const Relative := preload("res://modes/relative_words.gd")
 const Mind := preload("res://modes/computer/mind.gd")
 const Choices := preload("res://modes/computer/choices.gd")
+const Stances := preload("res://modes/computer/stances.gd")
 
 const GUARD: int = InputWord.GUARD
 const DUCKING: int = InputWord.GUARD | InputWord.DOWN
@@ -20,6 +21,7 @@ var _defend: bool = false
 var _low: bool = false
 var _sidestep: int = 0
 var _deflect: bool = false
+var _climb: bool = false
 ## Set on the tick a Deflect is pressed on purpose.
 var deflecting: bool = false
 var _stepped: bool = false
@@ -46,6 +48,7 @@ func reset() -> void:
 	_low = false
 	_sidestep = 0
 	_deflect = false
+	_climb = false
 	deflecting = false
 	_stepped = false
 	_still_until = 0
@@ -88,6 +91,7 @@ func consider() -> void:
 		_sidestep = InputWord.UP if dice.chance(50) else InputWord.DOWN
 	_punish = dice.chance(level.punish_percent)
 	_deflect = int(level.deflect_percent) > 0 and dice.chance(level.deflect_percent)
+	_climb = not _mind.mine.perched.is_empty() and dice.chance(level.perch_percent)
 	_notice_at = _mind.tick + (0 if _learned else dice.below(int(level.slow_ticks) + 1))
 
 
@@ -96,7 +100,9 @@ func _attack() -> Dictionary:
 	var sight: Mind.Sight = _mind.sight
 	if sight.seen.attack == "" or _mind.tick < _notice_at:
 		return {}
-	return _mind.theirs.moves[sight.seen.attack]
+	var move: Dictionary = _mind.theirs.moves[sight.seen.attack]
+	# A staff seen to have grown is reckoned with at its new length.
+	return move.long if int(sight.seen.long) != 0 else move
 
 
 func _along() -> int:
@@ -134,6 +140,11 @@ func answer() -> int:
 
 # The word for one row of the defence table, or -1 when it was not chosen.
 func _word_for(id: String, move: Dictionary) -> int:
+	if id == "perch" and _climb and move.height != "low" \
+			and int(_mind.me.held) & Intent.AWAY == 0 and int(_mind.me.word) & InputWord.KICK == 0:
+		_climb = false
+		_still_until = _mind.tick + 14
+		return Relative.AWAY | InputWord.KICK
 	if id == "leave_lane" and _sidestep != 0:
 		# A step before the aim locks is followed: stands and watches until then.
 		if _along() <= int(move.start) - int(_mind.rules.combat.beam_lock_ticks):
@@ -181,6 +192,8 @@ func opening() -> Dictionary:
 	if ticks <= 0:
 		return {}
 	var found: Dictionary = _mind.mine.answer(_mind.dice, _mind.distance, ticks, _mind.running())
+	if not found.is_empty() and Stances.passes_under(found, seen):
+		return {}
 	if not found.is_empty():
 		_punish = false
 		_learned = false

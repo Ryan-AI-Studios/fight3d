@@ -5,10 +5,13 @@ const Units := preload("res://view/units.gd")
 const Arena := preload("res://view/effects/arena_mood.gd")
 const Bodies := preload("res://view/bodies.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
+## Meters a tick the camera rises or settles for one up on his staff.
+const LOFT_PACE: float = 0.07
 const DebugView := preload("res://view/debug_view.gd")
 const Gait := preload("res://view/gait.gd")
 const Art := preload("res://view/model/art.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
+const Attacks := preload("res://sim/attacks.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const ThrowView := preload("res://view/throw_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
@@ -34,6 +37,10 @@ var _bodies: Array[Node3D] = []
 var _models: Array[ModelFighter] = [null, null]
 var _named: Array[String] = []
 var _camera: Camera3D
+## How high the camera is making room, for one who is up on his staff, and the
+## tick it was last moved on.
+var _lofted: float = 0.0
+var _lofted_tick: float = 0.0
 var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 var _throws := ThrowView.new()
 var final := FinalShow.new()
@@ -153,7 +160,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		if drawn[i].has("middle"):
 			shape.over = {"middle": body.affine_inverse() * (drawn[i].middle as Vector3),
 					"turn": drawn[i].turn}
-		var move: Dictionary = {} if to.attack == "" else _rules.fighters[to.who].moves[to.attack]
+		var move: Dictionary = {} if to.attack == "" else Attacks.move_of(to, _rules)
 		lit[i] = EnergyGlow.amount(move, float(to.attack_tick) + into)
 		final.after.pose(shape, newer, _rules, i, blend, _models[i])
 		if not scene.is_empty():
@@ -180,10 +187,22 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				_models[i].sheathe(1.0)
 		debug.call("show_fighter", i, points[i], yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
-	_camera.call("frame", drawn[0].at, drawn[1].at, view * Units.TURN / TAU)
+	var room := Vector3.UP * _loft(float(older.tick) + blend)
+	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU)
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)
+
+
+# How much higher to frame, going there a little each tick: knocked off, he
+# must not take the whole view down with him at once.
+func _loft(tick: float) -> float:
+	var wanted: float = 0.0
+	for body: Node3D in _bodies:
+		wanted = maxf(wanted, float((body.call("joints") as Dictionary).get("lofted", 0.0)) * 0.5)
+	_lofted = move_toward(_lofted, wanted, LOFT_PACE * clampf(absf(tick - _lofted_tick), 0.0, 6.0))
+	_lofted_tick = tick
+	return _lofted
 
 
 # The gait between the two states, with its feet brought into the body's space.

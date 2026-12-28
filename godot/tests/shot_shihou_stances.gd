@@ -1,0 +1,148 @@
+# Labelled strips of Shihou's Perch, Long Staff and techniques in a match with
+# real presses, from the match's own camera, and Perch also from the front.
+# Not a suite. Needs a window.
+# Run: Godot --path godot --resolution 960x540 --script res://tests/shot_shihou_stances.gd --
+#      <folder> [page ...]
+extends SceneTree
+
+const InputWord := preload("res://sim/input_word.gd")
+const Match := preload("res://sim/match.gd")
+
+const CELL := Vector2i(640, 360)
+## Player one starts on the left.
+const AWAY_K: int = InputWord.LEFT | InputWord.KICK
+const H: int = InputWord.HORIZONTAL
+const V: int = InputWord.VERTICAL
+const K: int = InputWord.KICK
+const CLIMB: Array = [[AWAY_K, 1]]
+## page: the picture it goes on. words: what player one holds, as [word, ticks].
+## other: the same for player two. at: the steps to picture. gap: meters apart.
+## wall: Shihou's back is to it. front: seen from where the opponent stands.
+const RUNS: Array = [
+	{"page": "perch_side", "words": CLIMB, "at": [3, 7, 10, 14, 40, 70, 100, 130]},
+	{"page": "perch_front", "words": CLIMB, "front": true, "at": [3, 7, 10, 14, 40, 70, 100, 130]},
+	{"page": "perch_wall", "words": CLIMB, "wall": true, "at": [3, 7, 10, 14, 40, 70, 100, 130]},
+	{"page": "perch_under", "words": CLIMB, "gap": 1.9, "other": [[0, 20], [H, 1]],
+			"at": [20, 30, 34, 37, 40, 44, 52, 60]},
+	{"page": "perch_circling", "words": [[AWAY_K, 1], [0, 29], [H, 1]], "gap": 1.8,
+			"at": [32, 39, 43, 46, 49, 52, 58, 68]},
+	{"page": "perch_felled", "words": [[AWAY_K, 1], [0, 29], [V, 1]], "gap": 2.6,
+			"at": [32, 42, 48, 51, 54, 60, 72, 86]},
+	{"page": "perch_dive", "words": [[AWAY_K, 1], [0, 29], [K, 1]], "gap": 2.0,
+			"at": [32, 37, 41, 44, 47, 52, 58, 68]},
+	{"page": "perch_hop", "words": [[AWAY_K, 1], [0, 29], [InputWord.GUARD, 1]],
+			"at": [30, 32, 34, 36, 38, 40, 42, 46]},
+	{"page": "swing_normal", "words": [[H, 1]], "gap": 3.0, "at": [6, 10, 13, 15, 16, 19, 26, 36]},
+	{"page": "swing_long", "words": [[H, 14]], "gap": 3.0, "at": [6, 10, 13, 15, 16, 19, 24, 34]},
+	{"page": "drop_normal", "words": [[V, 1]], "gap": 3.0, "at": [6, 10, 14, 17, 19, 22, 30, 42]},
+	{"page": "drop_long", "words": [[V, 14]], "gap": 3.0, "at": [10, 14, 18, 23, 27, 30, 38, 52]},
+	{"page": "false_step", "words": [[InputWord.DOWN, 1], [InputWord.RIGHT | K, 1]], "gap": 1.8,
+			"at": [2, 6, 9, 12, 15, 18, 22, 27]},
+]
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.is_empty():
+		print("Usage: ... -- <folder> [page ...]")
+		quit(1)
+		return
+	create_timer(500.0).timeout.connect(func() -> void:
+		print("timed out")
+		quit(1))
+	var label := Label.new()
+	label.position = Vector2(12.0, 150.0)
+	label.add_theme_font_size_override("font_size", 28)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	layer.add_child(label)
+	root.add_child(layer)
+	for run: Dictionary in RUNS:
+		if args.size() > 1 and not args.slice(1).has(run.page):
+			continue
+		await _strip(run, label, args[0])
+	quit()
+
+
+func _strip(run: Dictionary, label: Label, folder: String) -> void:
+	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	scene.fighters.assign(["shihou", "itsuki"])
+	root.add_child(scene)
+	scene.session.rules.combat.endless = 1
+	scene.set_physics_process(false)
+	while scene.effects.warming:
+		await process_frame
+	scene.set_process(false)
+	scene.session.state = Match.new_state(scene.session.rules)
+	scene.session.state.phase = "fight"
+	scene._older = scene.session.state.duplicate(true)
+	var gap: int = roundi(float(run.get("gap", 3.0)) * 10000.0)
+	var places: Array[int] = [-gap / 2, gap / 2]
+	if run.get("wall", false):
+		places = [-86000, gap - 86000]
+	for i: int in 2:
+		scene.session.state.fighters[i].x = places[i]
+	for i: int in 20:
+		await _frame(scene, 0, 0)
+	var words: Array = _spread(run.words)
+	var other: Array = _spread(run.get("other", []))
+	var shots: Array[Image] = []
+	var step: int = 0
+	for at: int in run.at:
+		while step < at:
+			await _frame(scene, words[step] if step < words.size() else 0,
+					other[step] if step < other.size() else 0)
+			step += 1
+		var fighter: Dictionary = scene.session.state.fighters[0]
+		var doing: String = "%s %d" % [fighter.action, fighter.action_tick]
+		if fighter.attack != "":
+			doing = "%s%s, tick %d" % ["long " if int(fighter.long) != 0 else "", fighter.attack,
+					fighter.attack_tick]
+		label.text = "%s: step %d, %s" % [run.page, step, doing]
+		if run.get("front", false):
+			var camera: Camera3D = root.get_camera_3d()
+			var here: Vector3 = (scene.view.body(0) as Node3D).position
+			var there: Vector3 = (scene.view.body(1) as Node3D).position
+			var toward: Vector3 = (there - here).normalized()
+			(scene.view.body(1) as Node3D).visible = false
+			if scene.view.model(1) != null:
+				(scene.view.model(1) as Node3D).visible = false
+			camera.look_at_from_position(here + toward * 7.0 + Vector3.UP * 2.0,
+					here + Vector3.UP * 1.9)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var shot: Image = root.get_texture().get_image()
+		shot.convert(Image.FORMAT_RGBA8)
+		shot.resize(CELL.x, CELL.y)
+		shots.append(shot)
+	scene.queue_free()
+	await process_frame
+	var page := Image.create_empty(CELL.x * 4, CELL.y * ceili(shots.size() / 4.0), false,
+			Image.FORMAT_RGBA8)
+	for n: int in shots.size():
+		page.blit_rect(shots[n], Rect2i(Vector2i.ZERO, CELL),
+				Vector2i((n % 4) * CELL.x, (n / 4) * CELL.y))
+	page.save_png("%s/%s.png" % [folder, run.page])
+	print("saved %s/%s.png" % [folder, run.page])
+
+
+# [[word, ticks]] as one word a tick.
+func _spread(parts: Array) -> Array:
+	var words: Array = []
+	for part: Array in parts:
+		for i: int in int(part[1]):
+			words.append(part[0])
+	return words
+
+
+func _frame(scene: Node, word: int, other: int) -> void:
+	scene.step([word, other])
+	scene.view.draw_between(scene._older, scene.session.state, 1.0)
+	scene.effects.frame(1.0 / 60.0, false, scene.session.state, scene.session.rules)
+	await process_frame
