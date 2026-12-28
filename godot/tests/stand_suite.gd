@@ -73,7 +73,7 @@ func _moves(t: Check) -> void:
 		var neck: float = 0.0
 		for half: int in int(move.total) * 2 + 1:
 			body.pose(fighter, k.rules, half * 0.5, half * 0.5)
-			neck = maxf(neck, absf(body._head.rotation.y - facing) if half > 0 else 0.0)
+			neck = maxf(neck, absf(angle_difference(facing, body._head.rotation.y)) if half > 0 else 0.0)
 			facing = body._head.rotation.y
 			# The blade as drawn, a whole tick apart, after any lifting.
 			if half % 2 == 0:

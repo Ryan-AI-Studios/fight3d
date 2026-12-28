@@ -50,6 +50,9 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"buffers": buffers,
 		"aimed": buffers.map(func(_count: int) -> int: return 0),
 		"jump_buffer": 0,
+		"dash_left": 0,
+		"dash_press": 0,
+		"dash_wait": 0,
 		"presses": [],
 		"attack": "", "attack_tick": 0, "hit": 0, "queued": "",
 		"stun": 0, "combo_hits": 0, "combo_damage": 0,
@@ -96,7 +99,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		Results.apply(state, rules, contacts, tick, events)
 		# 7. Timers, the view angle and match flow.
 		for fighter: Dictionary in fighters:
-			Actions.age_buffers(fighter)
+			Actions.age_buffers(fighter, rules)
 		state.clock = maxi(int(state.clock) - 1, 0)
 		ViewAngle.follow(state, rules.movement.view_turn_rate)
 	state.tick = tick

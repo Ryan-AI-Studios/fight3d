@@ -5,6 +5,9 @@ const Check := preload("res://tests/check.gd")
 const Events := preload("res://tests/input_events.gd")
 const Presets := preload("res://input/presets.gd")
 const Profile := preload("res://input/profile.gd")
+const Upgrade := preload("res://input/upgrade.gd")
+const Codes := preload("res://input/codes.gd")
+const Hub := preload("res://input/hub.gd")
 const Store := preload("res://input/store.gd")
 
 var _folder: String
@@ -16,7 +19,10 @@ func run(t: Check) -> void:
 	_saving(t)
 	_damaged(t)
 	_from_before_jump(t)
+	_two_old_saves(t)
+	_nothing_lost(t)
 	_user_folder(t)
+	Events.clean_folder("store")
 
 
 func _rebinding(t: Check) -> void:
@@ -105,6 +111,51 @@ func _from_before_jump(t: Check) -> void:
 			"the message says which: %s" % loaded.message)
 
 
+# Two players whose old saves both sit on the button Jump would get share the
+# keyboard: neither is given a key the other holds.
+func _two_old_saves(t: Check) -> void:
+	for slot: int in 2:
+		var own: Dictionary = Presets.build_before_jump("standard", slot)
+		own["kb_shared"]["guard"] = [[Presets.build("standard", slot)["kb_shared"]["jump"][0][0]]]
+		_write(JSON.stringify({"version": 1, "preset": "standard", "layouts": own}), slot)
+		DirAccess.remove_absolute(Store.path(_folder, slot) + ".before-jump")
+	var both: Array = [Store.load_profile(_folder, 0).profile, Store.load_profile(_folder, 1).profile]
+	var first: Array = Upgrade.inputs(both[0].layouts["kb_shared"])
+	for id: String in Upgrade.inputs(both[1].layouts["kb_shared"]):
+		t.ok(not first.has(id), "the two players share no key, %s" % id)
+	# Every key the list of spares names is taken, and the preset's own.
+	var full: Dictionary = Presets.build_before_jump("standard", 0)
+	var taken: Array = Upgrade.SPARE["kb"].map(func(id: int) -> Array: return [Codes.key(id)])
+	taken.append([Codes.key(KEY_J)])
+	for action: String in ["guard", "throw", "ultimate", "energy"]:
+		full["kb_solo"][action] = taken.slice(0, Profile.MAX_BINDINGS)
+		taken = taken.slice(Profile.MAX_BINDINGS)
+	t.ok(taken.is_empty(), "every spare is held")
+	var data: Dictionary = {"version": 1, "preset": "standard", "layouts": full}
+	var next: Dictionary = Upgrade.add_jump(data, 0).data
+	var jump: Array = next.layouts["kb_solo"]["jump"]
+	t.ok(jump.size() == 1 and not Upgrade.inputs(full["kb_solo"]).has(jump[0][0]),
+			"Jump still gets a free key, %s" % [jump])
+	t.ok(Profile.new(0).from_data(next), "and the file stays good")
+	# A profile with no Jump binding at all can still be named in the help line.
+	var hub := Hub.new(Events.clean_folder("store"))
+	hub.profiles[0].layouts["pad"]["jump"] = []
+	t.ok(hub.jump_keys().begins_with("P1 none"), hub.jump_keys())
+
+
+# The old save is left alone when no copy of it can be made.
+func _nothing_lost(t: Check) -> void:
+	var file_path: String = Store.path(_folder, 0)
+	var old: String = JSON.stringify({"version": 1, "preset": "standard",
+			"layouts": Presets.build_before_jump("standard", 0)})
+	_write(old)
+	DirAccess.remove_absolute(file_path + ".before-jump")
+	DirAccess.make_dir_absolute(file_path + ".before-jump")
+	Store.load_profile(_folder, 0)
+	t.equal(FileAccess.get_file_as_string(file_path), old, "an old save with no copy stays as it was")
+	DirAccess.remove_absolute(file_path + ".before-jump")
+
+
 func _write_old(preset: String, layouts: Dictionary) -> void:
 	_write(JSON.stringify({"version": 1, "preset": preset, "layouts": layouts}))
 
@@ -120,8 +171,8 @@ func _user_folder(t: Check) -> void:
 
 
 # Takes text, or raw bytes for what text cannot say.
-func _write(content: Variant) -> void:
-	var file: FileAccess = FileAccess.open(Store.path(_folder, 0), FileAccess.WRITE)
+func _write(content: Variant, slot: int = 0) -> void:
+	var file: FileAccess = FileAccess.open(Store.path(_folder, slot), FileAccess.WRITE)
 	file.store_buffer(content if content is PackedByteArray else (content as String).to_utf8_buffer())
 	file.close()
 

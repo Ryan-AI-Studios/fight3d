@@ -65,7 +65,8 @@ func jump_keys() -> String:
 	for slot: int in 2:
 		var layout: String = router.layout_for(slot)
 		var bindings: Array = profiles[slot].layouts[layout if layout != "" else "pad"].jump
-		parts.append("P%d %s" % [slot + 1, Labels.binding(bindings.back(), "xbox")])
+		parts.append("P%d %s" % [slot + 1,
+				"none" if bindings.is_empty() else Labels.binding(bindings.back(), "xbox")])
 	return ", ".join(parts)
 
 

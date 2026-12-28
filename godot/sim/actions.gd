@@ -6,9 +6,11 @@ const History := preload("res://sim/history.gd")
 const Intent := preload("res://sim/intent.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Dash := preload("res://sim/dash.gd")
 
 const IDLE: String = "idle"
 const STEP: String = "step"
+const DASH: String = "dash"
 const RUN: String = "run"
 const GUARD: String = "guard"
 const DUCK: String = "duck"
@@ -19,7 +21,7 @@ const LAND: String = "land"
 
 ## Free fighters may start something new and turn to face the opponent.
 static func is_free(action: String) -> bool:
-	return action in [IDLE, STEP, RUN, GUARD, DUCK]
+	return action in [IDLE, STEP, DASH, RUN, GUARD, DUCK]
 
 
 ## Remembers buttons, Jump among them, until they can be used.
@@ -35,12 +37,15 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 		fighter.jump_buffer = int(rules.movement.button_buffer_ticks) + 1
 
 
-## Counts the buffers down at the end of a tick.
-static func age_buffers(fighter: Dictionary) -> void:
-	var buffers: Array = fighter.buffers
-	for i: int in buffers.size():
-		buffers[i] = maxi(int(buffers[i]) - 1, 0)
-	fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
+## Counts the buffers down at the end of a tick. While a dash is committed an
+## attack or a Jump keeps its memory, so that no press made then is lost.
+static func age_buffers(fighter: Dictionary, rules: Dictionary) -> void:
+	if not _committed(fighter, rules.movement):
+		var buffers: Array = fighter.buffers
+		for i: int in buffers.size():
+			buffers[i] = maxi(int(buffers[i]) - 1, 0)
+		fighter.jump_buffer = maxi(int(fighter.jump_buffer) - 1, 0)
+	fighter.dash_wait = maxi(int(fighter.dash_wait) - 1, 0)
 
 
 ## Sets action, action_tick and any attack. Returns the name of a movement
@@ -114,6 +119,12 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	var tick: int = fighter.action_tick
 	var held: int = fighter.held
 	var pressed: int = int(read.pressed) & Intent.DIRECTIONS
+	# A dash is a commitment: for its first ticks nothing else comes out of it.
+	# A button pressed meanwhile comes out as soon as that is over.
+	if _committed(fighter, movement) and tick + 1 < int(movement.dash_commit_ticks):
+		Dash.remember(fighter, movement, pressed)
+		fighter.action_tick = tick + 1
+		return ""
 	# An attack wins over a Jump pressed with it.
 	if Attacks.try_start(fighter, opponent, rules, false):
 		fighter.jump_buffer = 0
@@ -123,24 +134,51 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		return _begin(fighter, TAKEOFF)
 	if int(fighter.word) & InputWord.GUARD != 0:
 		return _keep(fighter, DUCK if held & Intent.DOWN != 0 else GUARD)
-	if action == STEP:
+	if action == DASH:
+		Dash.remember(fighter, movement, pressed)
+		if int(fighter.dash_wait) > 0 and tick + 1 >= int(movement.dash_restart_tick):
+			return _move_off(fighter, movement, fighter.dash_press)
+		if tick < (movement.dash_weights as Array).size():
+			fighter.action_tick = tick + 1
+			return ""
+	elif action == STEP:
 		if pressed != 0 and tick + 1 >= int(movement.step_restart_tick):
+			return _move_off(fighter, movement, held)
+		# A diagonal pressed a moment apart still counts as one press.
+		if pressed != 0 and tick < int(movement.step_redirect_ticks):
+			if Dash.plain(held) and not Dash.plain(fighter.move):
+				Dash.start(fighter, movement, tick * int(movement.dash_open_units[0]))
 			fighter.move = held
-			return _begin(fighter, STEP)
-		if tick < int(movement.step_ticks):
-			# A diagonal pressed a moment apart still counts as one press.
-			if pressed != 0 and tick < int(movement.step_redirect_ticks):
-				fighter.move = held
+		if Dash.plain(fighter.move):
+			# Let go early, it was a dash. Held on, it goes on into circling.
+			if held & int(fighter.move) == 0:
+				if tick <= int(movement.dash_decide_ticks):
+					fighter.action = DASH
+					fighter.action_tick = tick + 1
+					return DASH
+			elif tick < (movement.dash_open_units as Array).size():
+				fighter.action_tick = tick + 1
+				return ""
+		elif tick < int(movement.step_ticks):
 			fighter.action_tick = tick + 1
 			return ""
 	elif action != RUN and pressed != 0:
-		fighter.move = held
-		return _begin(fighter, STEP)
+		return _move_off(fighter, movement, held)
 	# A direction held past a step, or through something else, is a run.
 	if held == 0:
 		return _keep(fighter, IDLE)
 	fighter.move = held
 	return _keep(fighter, RUN)
+
+
+static func _committed(fighter: Dictionary, movement: Dictionary) -> bool:
+	return fighter.action == DASH and int(fighter.action_tick) < int(movement.dash_commit_ticks)
+
+
+static func _move_off(fighter: Dictionary, movement: Dictionary, move: int) -> String:
+	fighter.move = move
+	Dash.start(fighter, movement)
+	return _begin(fighter, STEP)
 
 
 static func _keep(fighter: Dictionary, action: String) -> String:

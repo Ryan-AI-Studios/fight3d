@@ -88,5 +88,5 @@ func fight_word(player: int) -> int:
 		word |= toward
 	# Now and then each in turn holds Guard for a while without attacking.
 	if (int(state.tick) >> 7) % 4 == player * 2:
-		word = (word & ~(InputWord.HORIZONTAL | InputWord.VERTICAL | InputWord.KICK)) | G
+		word = (word & ~(InputWord.HORIZONTAL | InputWord.VERTICAL | InputWord.KICK | J)) | G
 	return _jumping(word)
