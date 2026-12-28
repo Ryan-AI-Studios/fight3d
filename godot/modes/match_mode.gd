@@ -181,6 +181,8 @@ func _is_waiting() -> bool:
 ## Goes on from a given state. The tick keeps counting, so that nothing on
 ## screen mistakes the new start for ticks it has already shown.
 func restart(fresh: Dictionary) -> void:
+	_slow_left = 0
+	_slow_skipped = false
 	fresh.tick = int(session.state.tick) + 2
 	session = Session.new(session.rules, fresh)
 	_older = session.state.duplicate(true)

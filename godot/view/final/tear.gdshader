@@ -1,50 +1,67 @@
 // The Final Stroke over the whole finished picture: the dimming round the two
 // while it is offered, then the line of the cut, the picture torn along it with
-// its halves slid apart, and ink pouring from the gap.
+// one half slid down and the other up and aside, and ink pouring from the gap.
 shader_type canvas_item;
 
 uniform sampler2D screen : hint_screen_texture, filter_linear, repeat_disable;
+// The scene's last picture, over which the ink closes as it ends.
+uniform sampler2D still : source_color, filter_linear, repeat_disable;
+uniform float frozen = 0.0;
 // Where the two fighters are, in screen UV.
 uniform vec2 one = vec2(0.4, 0.6);
 uniform vec2 two = vec2(0.6, 0.6);
 uniform float dim = 0.0;
-// How far down the line has been cut, how far the halves are apart, how far the
+// How far down the line has been cut, how far the halves have slid, how far the
 // ink has spread from the gap, and a flat cover of ink over everything.
 uniform float cut = 0.0;
 uniform float open = 0.0;
 uniform float spread = 0.0;
 uniform float cover = 0.0;
 uniform vec3 ink : source_color = vec3(0.035, 0.045, 0.085);
-uniform vec3 paper : source_color = vec3(0.86, 0.83, 0.76);
+uniform vec3 paper : source_color = vec3(0.89, 0.86, 0.79);
 
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
 }
 
 float noise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
+	f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
 			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
 }
 
+// Each octave is turned, so that no grid shows.
 float rough(vec2 p) {
-	return noise(p) * 0.55 + noise(p * 2.7) * 0.3 + noise(p * 7.1) * 0.15;
+	mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	float out_of = noise(p) * 0.55;
+	p = turn * p * 2.3;
+	out_of += noise(p) * 0.3;
+	p = turn * p * 2.1;
+	return out_of + noise(p) * 0.15;
+}
+
+// Where the line crosses this height: straight as it is cut, ragged once torn.
+float line(float y, float torn) {
+	float ragged = (noise(vec2(y * 9.0, 1.3)) - 0.5) * 0.034
+			+ (noise(vec2(y * 41.0, 5.1)) - 0.5) * 0.012
+			+ (noise(vec2(y * 170.0, 9.7)) - 0.5) * 0.004;
+	return mix(0.53, 0.47, y) + ragged * torn;
+}
+
+// The white fibre a torn edge shows, as wide as it is at this height.
+float fibre(vec2 at, float seed) {
+	float wide = 0.0015 + 0.009 * pow(noise(vec2(at.y * 13.0, seed)), 2.0);
+	return wide * (0.45 + 1.1 * noise(vec2(at.x * 420.0, at.y * 130.0 + seed)));
 }
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
-	float line = mix(0.53, 0.47, uv.y) + (rough(vec2(uv.y * 38.0, 1.0)) - 0.5) * 0.022
-			* clamp(open * 60.0, 0.0, 1.0);
-	float away = uv.x - line;
-	float side = sign(away);
-	float gap = open * 0.5;
-	vec2 at = uv;
-	// Each half slides out from the line, one a little down and one up.
-	at -= vec2(side * gap, side * gap * 0.7);
-	vec3 color = texture(screen, at).rgb;
+	vec3 color = frozen > 0.0 ? texture(still, uv).rgb : texture(screen, uv).rgb;
 	if (dim > 0.0) {
 		vec2 wide = vec2(aspect, 1.0);
 		vec2 along = (two - one) * wide;
@@ -53,28 +70,71 @@ void fragment() {
 		float far = length(from - along * part);
 		color *= 1.0 - dim * smoothstep(0.16, 0.5, far);
 	}
-	float out_of = abs(away) - gap;
-	if (open > 0.0) {
-		// The torn edge shows the paper's white, unevenly.
-		float torn = 0.006 * (0.4 + rough(uv * vec2(90.0, 140.0)));
-		color = mix(color, paper, step(out_of, torn) * step(0.0, out_of));
-		color *= 1.0 - 0.45 * (1.0 - smoothstep(torn, torn + 0.02, out_of)) * step(torn, out_of);
-	}
 	float wet = 0.0;
 	if (open > 0.0) {
-		float run = rough(vec2(uv.x * 9.0, uv.y * 5.0 - spread * 3.0));
-		float reach = spread * spread * 0.85;
-		wet = step(out_of, 0.0);
+		float torn = clamp(open * 8.0, 0.0, 1.0);
+		// The left half slides down; the right, which lies over it, up and aside.
+		vec2 low = uv - vec2(-0.014, 0.055) * open;
+		vec2 high = uv - vec2(0.05, -0.04) * open;
+		float in_low = line(low.y, torn) - low.x;
+		float in_high = high.x - line(high.y, torn);
+		// The upper half's edge, seen a little lower: where its shadow falls.
+		vec2 cast_from = high - vec2(-0.008, 0.016);
+		float shadow = smoothstep(-0.022, 0.006, cast_from.x - line(cast_from.y, torn)) * 0.6 * torn;
+		vec3 shade = ink;
+		bool gap = false;
+		if (in_high >= 0.0) {
+			shade = texture(screen, high).rgb;
+			if (high.x > 1.0 || high.y > 1.0 || high.y < 0.0) {
+				shade = ink;
+			}
+			float edge = fibre(high, 3.0) * torn;
+			if (in_high < edge) {
+				shade = paper * (0.86 + 0.2 * noise(high * vec2(260.0, 340.0)));
+			}
+		} else {
+			if (in_low >= 0.0) {
+				shade = texture(screen, low).rgb;
+				if (low.x < 0.0 || low.y < 0.0 || low.y > 1.0) {
+					shade = ink;
+				}
+				if (in_low < fibre(low, 17.0) * 0.55 * torn) {
+					shade = paper * (0.7 + 0.2 * noise(low * vec2(280.0, 300.0)));
+				}
+			} else {
+				gap = true;
+			}
+			shade *= 1.0 - shadow;
+		}
+		color = shade;
 		if (spread > 0.0) {
-			wet = max(wet, smoothstep(0.015, -0.015, out_of - reach * (0.45 + run * 1.3)));
+			// Heavy out of the gap from the top, running down and out, with runs
+			// falling ahead of the rest.
+			vec2 p = vec2(uv.x * aspect, uv.y);
+			float away = abs(uv.x - line(uv.y, 0.0)) * aspect;
+			float brush = (rough(p * 3.2 + vec2(0.0, -spread * 1.6)) - 0.5) * 0.3
+					+ (rough(p * 11.0 + vec2(4.0, -spread * 3.0)) - 0.5) * 0.08;
+			float run = pow(noise(vec2(p.x * 9.0, 2.0)), 3.0) * 0.55;
+			float head = spread * (2.1 + run) - away - 0.05;
+			float wide = spread * 1.3 - 0.02;
+			float dist = max(uv.y - head - brush * 0.7, away - wide - brush * min(spread * 4.0, 1.0));
+			float soft = max(fwidth(dist), 0.004);
+			wet = 1.0 - smoothstep(-soft, soft, dist);
+			// The dry brush beyond the edge.
+			float dry = (1.0 - smoothstep(0.0, 0.05, dist)) * smoothstep(0.45, 0.75, rough(p * vec2(34.0, 9.0)));
+			wet = max(wet, dry * 0.75);
+		}
+		if (gap) {
+			wet = max(wet, smoothstep(-0.05, 0.05, spread * 5.0 - uv.y));
 		}
 	}
-	color = mix(color, ink * (0.8 + 0.5 * rough(uv * vec2(7.0, 3.0))), wet);
+	vec3 dark = ink * (0.8 + 0.5 * rough(uv * vec2(5.0, 3.0)));
+	color = mix(color, dark, wet);
 	// The cut itself: one thin pale line, drawn from the top down.
 	if (cut > 0.0 && open == 0.0 && uv.y < cut) {
 		float thin = 1.6 * SCREEN_PIXEL_SIZE.x;
-		color = mix(color, paper, 1.0 - smoothstep(thin * 0.6, thin * 1.6, abs(away)));
+		color = mix(color, paper, 1.0 - smoothstep(thin * 0.6, thin * 1.6, abs(uv.x - line(uv.y, 0.0))));
 	}
-	color = mix(color, ink, cover);
+	color = mix(color, dark, cover);
 	COLOR = vec4(color, 1.0);
 }

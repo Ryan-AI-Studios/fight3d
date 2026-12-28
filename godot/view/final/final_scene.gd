@@ -9,21 +9,22 @@ const Units := preload("res://view/units.gd")
 const Storm := preload("res://view/energy/ultimate_scene.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 
-const STEP_FROM: int = 45
-const STEP_TO: int = 85
-const RAISE: int = 125
-const CUT_FROM: int = 135
-const CUT_TO: int = 178
-## The halves slide apart, then the ink pours.
-const TEAR: int = 190
-const INK: int = 222
+const STEP_FROM: int = 6
+const STEP_TO: int = 36
+const RAISE: int = 72
+const CUT_FROM: int = 72
+const CUT_TO: int = 114
+## After a silence in which nothing moves, the halves slide apart, then the ink
+## pours.
+const TEAR: int = 132
+const INK: int = 170
 ## The ink covers everything, and behind it he is seen from the back.
-const TURN: int = 252
-const SHEATHE: int = 266
-const CLICK: int = 290
+const TURN: int = 207
+const SHEATHE: int = 232
+const CLICK: int = 285
 
 ## Half the distance between the two as the cut is made, in metres.
-const APART: float = 1.0
+const APART: float = 0.95
 ## How far the backdrop is behind him, and the other behind that.
 const BEHIND: float = 0.9
 
@@ -86,7 +87,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	pose[1 - who] = BodyPose.of("stagger", 8.0, rules, heights[1 - who])
 	pose[1 - who].merge({"lean": 0.25, "hip": heights[1 - who] * 0.42}, true)
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "who": who, "glow": 0.0,
-			"final": true, "sheathed": smoothstep(float(SHEATHE) + 6.0, float(CLICK), t)}
+			"final": true, "sheathed": smoothstep(float(SHEATHE), float(CLICK), t)}
 
 
 static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -> Dictionary:
@@ -103,29 +104,36 @@ static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -
 	var upright: Dictionary = Storm._key(height, Vector3.ZERO, along * -1.0, 0.45, 0.02, 0.0,
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
-	upright.hand = mouth + along * 0.75 * (1.0 - smoothstep(float(SHEATHE) + 6.0, float(CLICK), t))
+	upright.hand = mouth + along * 0.75 * (1.0 - smoothstep(float(SHEATHE), float(CLICK), t))
 	if t < float(STEP_FROM):
 		return calm
-	if t < float(RAISE - 30):
+	if t < float(STEP_TO):
 		return Storm._mix(calm, stepped, smoothstep(float(STEP_FROM), float(STEP_TO), t))
 	if t < float(CUT_FROM):
-		return Storm._mix(stepped, high, smoothstep(float(RAISE - 30), float(RAISE), t))
+		return Storm._mix(stepped, high, smoothstep(float(STEP_TO), float(RAISE), t))
+	# Slow all the way, only easing at the two ends.
 	var down: float = smoothstep(float(CUT_FROM), float(CUT_TO), t)
 	if t < float(TURN):
 		return Storm._mix(high, level, down * 2.0) if down < 0.5 \
 				else Storm._mix(level, low, down * 2.0 - 1.0)
-	return Storm._mix(low, upright, smoothstep(float(TURN), float(SHEATHE) + 6.0, t))
+	return Storm._mix(low, upright, smoothstep(float(TURN), float(SHEATHE), t))
 
 
-## {"from", "to", "fov"}: from the side for the step, the cut and the tear, then
-## behind him.
+## {"from", "to", "fov"}: from the side, close, for the step, the cut and the
+## tear, pushing in until the cut and then still; after that, behind him.
 static func camera(t: float, spots: Dictionary) -> Dictionary:
 	var side: Vector3 = spots.side
 	if t < float(TURN):
-		var near: float = lerpf(3.9, 3.5, clampf(t / float(CUT_TO), 0.0, 1.0))
+		var near: float = lerpf(3.5, 3.15, smoothstep(0.0, float(CUT_FROM), t))
 		var middle: Vector3 = spots.middle
-		return {"from": middle + side * near + Vector3.UP * 1.15, "to": middle + Vector3.UP * 0.95,
+		return {"from": middle + side * near + Vector3.UP * 1.2, "to": middle + Vector3.UP * 1.12,
 				"fov": 35.0}
 	var his: Vector3 = spots.winner
-	var back: float = lerpf(2.9, 3.2, clampf((t - TURN) / 40.0, 0.0, 1.0))
+	var back: float = lerpf(2.9, 3.2, clampf((t - TURN) / 60.0, 0.0, 1.0))
 	return {"from": his + side * back + Vector3.UP * 1.25, "to": his + Vector3.UP * 0.95, "fov": 35.0}
+
+
+## How he stands once it is over, as the scene left him: the sword put away, his
+## hand still on the hilt.
+static func at_ease(height: float, mouth: Vector3, along: Vector3) -> Dictionary:
+	return _striking(float(CLICK), height, mouth, along)

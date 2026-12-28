@@ -58,6 +58,7 @@ func _ready() -> void:
 	effects = MatchEffects.new()
 	add_child(effects)
 	effects.build(view)
+	view.final.effects = effects.effects
 	effects.warm_up()
 	sounds = MatchSounds.new()
 	add_child(sounds)

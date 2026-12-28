@@ -29,6 +29,8 @@ var _rounds_shown: bool = true
 var _banner: Label
 var _call: Label
 var _calls := Calls.new()
+## The round being closed took the match and offered the Final Stroke.
+var _last_round: bool = false
 
 
 func build(max_health: int, names: Array, colors: Array) -> void:
@@ -140,7 +142,13 @@ func update(state: Dictionary, events: Array = []) -> void:
 	_calls.observe(events, state)
 	_call.text = _calls.text
 	_call.add_theme_color_override("font_color", _calls.color)
+	for event: Dictionary in events:
+		_last_round = _last_round or event.kind == "final_offer"
+	_last_round = _last_round and state.phase != "opening"
 	_banner.text = banner(state, _speakers)
+	# No round follows, so the match is what was won.
+	if _last_round and state.phase == "closing":
+		_banner.text = Calls.say(_speakers, int(state.winner), "wins", "win") + " the match"
 	for i: int in 2:
 		_titles[i].text = _bases[i] \
 				+ ("   rounds: %d" % state.wins[i] if _rounds_shown else "")

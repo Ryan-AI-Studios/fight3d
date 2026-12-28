@@ -111,6 +111,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				model.reset()
 	observe(older)
 	observe(newer)
+	final.after.see(newer)
 	for i: int in 2:
 		var from: Dictionary = older.fighters[i]
 		var to: Dictionary = newer.fighters[i]
@@ -122,7 +123,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
 	var scene: Dictionary = SceneView.bodies(self, newer, blend)
 	# Hair and coat would swing for a second from the jump into the scene's poses.
-	if not scene.is_empty() and int(older.scene_left) == 0:
+	if (int(older.scene_left) == 0) != (int(newer.scene_left) == 0):
 		for model: ModelFighter in _models:
 			if model != null:
 				model.cloth.reset()
@@ -139,7 +140,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		if not scene.is_empty():
 			drawn[i] = {"at": scene.at[i], "yaw": scene.yaw[i]}
 	for i: int in 2:
-		var to: Dictionary = newer.fighters[i]
+		var to: Dictionary = final.after.shown(newer.fighters[i], i)
 		var from: Dictionary = older.fighters[i]
 		var at: Vector3 = drawn[i].at
 		var yaw: float = drawn[i].yaw
@@ -154,7 +155,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 					"turn": drawn[i].turn}
 		var move: Dictionary = {} if to.attack == "" else _rules.fighters[to.who].moves[to.attack]
 		lit[i] = EnergyGlow.amount(move, float(to.attack_tick) + into)
-		final.daze(shape, newer, _rules, i)
+		final.after.pose(shape, newer, _rules, i, blend, _models[i])
 		if not scene.is_empty():
 			# The scene's own poses, over a body that is doing nothing.
 			to = SceneView.idle(to)
@@ -175,6 +176,8 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.sheathed)
+			elif final.after.at_ease(i):
+				_models[i].sheathe(1.0)
 		debug.call("show_fighter", i, points[i], yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	_camera.call("frame", drawn[0].at, drawn[1].at, view * Units.TURN / TAU)
