@@ -207,6 +207,8 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		next = next.lerp(from + way, chain.stiffness)
 		var length: float = way.length()
 		next = from + (next - from).normalized() * length
+		if chain.side != 0 and chain.knee >= 0:
+			next = _keep(chain, to_world, k, from, next, length, floor_y)
 		for limb: Array in chain.limbs:
 			var ends: Array = _capsules.get(limb[0], [])
 			if ends.is_empty():
@@ -223,8 +225,6 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 			if out.y > -DROOP and flat.length() > 0.001:
 				flat = flat.normalized() * sqrt(1.0 - DROOP * DROOP)
 				next = from + Vector3(flat.x, -DROOP, flat.y) * length
-		if chain.side != 0 and chain.knee >= 0:
-			next = _keep(chain, to_world, k, from, next, length, floor_y)
 		next.y = maxf(next.y, floor_y + FLOOR)
 		chain.points[k + 1] = next
 

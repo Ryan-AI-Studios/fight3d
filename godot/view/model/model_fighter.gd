@@ -5,6 +5,7 @@ const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const Weapon := preload("res://view/model/weapon.gd")
+const Team := preload("res://view/model/team.gd")
 const Arena := preload("res://view/effects/arena_mood.gd")
 const Helpers := preload("res://view/model/helpers.gd")
 const Scabbard := preload("res://view/model/scabbard.gd")
@@ -19,8 +20,9 @@ var _size: float = 1.0
 var _turns: Dictionary = {}
 
 
-func build(art: Dictionary, height: float) -> void:
+func build(art: Dictionary, height: float, color: Color) -> void:
 	var materials: Dictionary = Art.materials(art)
+	Team.dress(materials, color)
 	_size = height / float(art.height)
 	_turns = art.scabbard.get("turns_yxz", {})
 	var holder := Node3D.new()

@@ -8,6 +8,7 @@ const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Wrist := preload("res://view/model/wrist.gd")
 const Arena := preload("res://view/effects/arena_mood.gd")
+const Team := preload("res://view/model/team.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
@@ -104,10 +105,20 @@ func run(t: Check) -> void:
 		stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
 		model.apply(stand.joints(), -100.0)
 	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
+	_team(t)
 	_fill(t)
 	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()
+
+
+# Two copies of one model are told apart by their player's color.
+func _team(t: Check) -> void:
+	var code: String = "uniform float energy = 0.0;\nvoid fragment() {\n\tfloat glow = n.z;\n" \
+			+ "\tEMISSION += energy_color * energy * glow;\n}"
+	t.ok(Team.painted(code).contains("uniform vec4 team") and Team.painted(code).contains("team.rgb"),
+			"the player's color is written into the cloth shader")
+	t.equal(Team.painted("void fragment() {}"), "void fragment() {}", "another shader is left alone")
 
 
 # Whoever stands with their back to the sun is lit more from the camera's side.

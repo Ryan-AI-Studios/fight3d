@@ -58,7 +58,7 @@ func _dress(i: int, name: String, height: float) -> void:
 		(shape as GeometryInstance3D).visible = false
 	_models[i] = ModelFighter.new()
 	add_child(_models[i])
-	_models[i].build(art, height)
+	_models[i].build(art, height, COLORS[i])
 
 
 func model(i: int) -> ModelFighter:
