@@ -6,6 +6,8 @@ render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 uniform vec3 ink : source_color = vec3(0.035, 0.045, 0.085);
 uniform vec3 paper : source_color = vec3(0.78, 0.75, 0.69);
 uniform vec2 size = vec2(16.0, 9.0);
+// How much of the white is kept: less with reduced flash, as this is wide.
+uniform float white = 1.0;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -45,5 +47,5 @@ void fragment() {
 	// Washed paper: broad soft patches and a fine grain, the same every way.
 	vec3 pale = paper * (0.82 + 0.2 * rough(at * 1.4) + 0.07 * noise(at * 70.0));
 	vec3 dark = ink * (0.8 + 0.5 * rough(at * 0.9));
-	ALBEDO = mix(mix(dark, pale, inside), paper * 1.08, edge);
+	ALBEDO = mix(mix(dark, pale * white, inside), paper * 1.08 * white, edge);
 }

@@ -21,6 +21,8 @@ const DIM_OUT: float = 20.0
 const CLOSE: float = 15.0
 const CLEAR: float = 24.0
 const DIM: float = 0.45
+## How much of the paper's white reduced flash keeps.
+const CALM_WHITE: float = 0.55
 const TAPE := Vector2(16.0, 9.0)
 const WARM_FRAMES: int = 6
 
@@ -105,6 +107,9 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 				else 1.0 - smoothstep(0.0, CLEAR, gone - CLOSE)
 		if gone >= CLOSE + CLEAR:
 			_closing_from = -1
+	var white: float = CALM_WHITE if effects != null and effects.reduced_flash else 1.0
+	_material.set_shader_parameter("white", white)
+	(_backdrop.material_override as ShaderMaterial).set_shader_parameter("white", white)
 	_picture.visible = _values.dim > 0.0 or _values.cut > 0.0 or _values.open > 0.0 \
 			or _values.cover > 0.0 or _values.frozen > 0.0
 	for name: String in _values:

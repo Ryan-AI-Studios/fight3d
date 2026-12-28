@@ -19,6 +19,9 @@ uniform float spread = 0.0;
 uniform float cover = 0.0;
 uniform vec3 ink : source_color = vec3(0.035, 0.045, 0.085);
 uniform vec3 paper : source_color = vec3(0.89, 0.86, 0.79);
+// How much of the white is kept: less with reduced flash, where the moving edges
+// are bright against the ink.
+uniform float white = 1.0;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -90,7 +93,7 @@ void fragment() {
 			}
 			float edge = fibre(high, 3.0) * torn;
 			if (in_high < edge) {
-				shade = paper * (0.86 + 0.2 * noise(high * vec2(260.0, 340.0)));
+				shade = paper * white * (0.86 + 0.2 * noise(high * vec2(260.0, 340.0)));
 			}
 		} else {
 			if (in_low >= 0.0) {
@@ -99,7 +102,7 @@ void fragment() {
 					shade = ink;
 				}
 				if (in_low < fibre(low, 17.0) * 0.55 * torn) {
-					shade = paper * (0.7 + 0.2 * noise(low * vec2(280.0, 300.0)));
+					shade = paper * white * (0.7 + 0.2 * noise(low * vec2(280.0, 300.0)));
 				}
 			} else {
 				gap = true;
@@ -133,7 +136,7 @@ void fragment() {
 	// The cut itself: one thin pale line, drawn from the top down.
 	if (cut > 0.0 && open == 0.0 && uv.y < cut) {
 		float thin = 1.6 * SCREEN_PIXEL_SIZE.x;
-		color = mix(color, paper, 1.0 - smoothstep(thin * 0.6, thin * 1.6, abs(uv.x - line(uv.y, 0.0))));
+		color = mix(color, paper * white, 1.0 - smoothstep(thin * 0.6, thin * 1.6, abs(uv.x - line(uv.y, 0.0))));
 	}
 	color = mix(color, dark, cover);
 	COLOR = vec4(color, 1.0);
