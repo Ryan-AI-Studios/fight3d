@@ -51,6 +51,15 @@ func _blade_gone(t: RefCounted) -> void:
 			inner.free()
 		outer.free()
 		trail.node.free()
+	# The real check, not the stand-in's answer: these markers are in no scene.
+	var plain := Trail.new()
+	var near := Node3D.new()
+	var far := Node3D.new()
+	plain.start(0, [near, far], Vector3.UP, Vector3.RIGHT, 0.2, 0, Color.BLUE, 1.0, 0.0)
+	t.ok(not plain.active, "a blade outside the scene starts no trail")
+	near.free()
+	far.free()
+	plain.node.free()
 
 
 func _slow_frame(t: RefCounted) -> void:
