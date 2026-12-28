@@ -10,6 +10,7 @@ const ACTION: String = "attack"
 const PRIORITY: Array[int] = [3, 1, 0, 2]
 const LETTERS: Array[String] = ["H", "V", "K", "E"]
 const ULTIMATE_BUTTON: int = 5
+const ENERGY_BUTTON: int = 3
 
 
 static func move_of(fighter: Dictionary, rules: Dictionary) -> Dictionary:
@@ -30,7 +31,9 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 		air: bool) -> bool:
 	var buffers: Array = fighter.buffers
 	for button: int in PRIORITY:
-		if int(buffers[button]) <= 0:
+		# Offered the Final Stroke, the match is over: nothing is paid for a move
+		# that would pass through the loser.
+		if int(buffers[button]) <= 0 or button == ENERGY_BUTTON and int(fighter.offered) != 0:
 			continue
 		var book: Dictionary = rules.fighters[fighter.who].by_input
 		var direction: String = "air" if air else _direction(fighter, button)
@@ -49,7 +52,8 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 ## Begins the Ultimate if it is remembered. It comes before every other button.
 static func try_ultimate(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> bool:
 	var book: Dictionary = rules.fighters[fighter.who].by_input
-	if int(fighter.buffers[ULTIMATE_BUTTON]) <= 0 or not book.has("U"):
+	if int(fighter.buffers[ULTIMATE_BUTTON]) <= 0 or not book.has("U") \
+			or int(fighter.offered) != 0:
 		return false
 	consume(fighter.buffers, ULTIMATE_BUTTON)
 	return _pay(fighter, opponent, rules, book["U"], true)
@@ -114,7 +118,7 @@ static func _queue(fighter: Dictionary, rules: Dictionary, move: Dictionary, tic
 	var buffers: Array = fighter.buffers
 	var moves: Dictionary = rules.fighters[fighter.who].moves
 	for button: int in PRIORITY:
-		if int(buffers[button]) <= 0:
+		if int(buffers[button]) <= 0 or button == ENERGY_BUTTON and int(fighter.offered) != 0:
 			continue
 		for name: String in move.follow:
 			if int(moves[name].button) == button:

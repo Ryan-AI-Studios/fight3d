@@ -14,6 +14,8 @@ const Events := preload("res://sim/events.gd")
 const NONE: int = 0
 const HIT: int = 1
 const COUNTER: int = 2
+## The Final Stroke's scene, held the same way. It deals nothing.
+const FINAL: int = 3
 
 
 static func begin(state: Dictionary, contact: Dictionary, tick: int, events: Array) -> void:
@@ -31,7 +33,13 @@ static func begin(state: Dictionary, contact: Dictionary, tick: int, events: Arr
 static func step(state: Dictionary, rules: Dictionary, inputs: Array, tick: int,
 		events: Array) -> void:
 	state.scene_left = int(state.scene_left) - 1
-	if int(rules.combat.endless) != 0:
+	var skippable: bool = int(rules.combat.endless) != 0
+	# The end of a match may be skipped by either player once it has been seen.
+	var final: int = state.scene_by.find(FINAL)
+	if final >= 0:
+		var length: int = rules.fighters[state.fighters[final].who].final_ticks
+		skippable = length - int(state.scene_left) > int(rules.combat.final_skip_ticks)
+	if skippable:
 		for i: int in 2:
 			var fresh: int = InputWord.clean(inputs[i]) & ~int(state.last_inputs[i])
 			if fresh & InputWord.JUMP != 0:
@@ -49,6 +57,16 @@ static func _end(state: Dictionary, rules: Dictionary, tick: int, events: Array)
 		(fighter.buffers as Array).fill(0)
 		for key: String in ["jump_buffer", "throw_press", "deflect_wait"]:
 			fighter[key] = 0
+	var final: int = by.find(FINAL)
+	if final >= 0:
+		var loser: Dictionary = state.fighters[1 - final]
+		Reactions.clear(loser)
+		loser.action = Reactions.FALL
+		loser.action_tick = 1
+		# Tells final_stroke.gd that the match closes now.
+		state.final_left = 0
+		Events.emit(events, tick, "final_end", final, Events.place(loser))
+		return
 	# The strikers are let go first, so that two who struck each other both fall.
 	for i: int in 2:
 		var attacker: Dictionary = state.fighters[i]

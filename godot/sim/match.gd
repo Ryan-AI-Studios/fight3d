@@ -34,6 +34,7 @@ static func new_state(rules: Dictionary) -> Dictionary:
 		"freeze": 0,
 		"projectiles": [],
 		"scene_left": 0, "scene_by": [0, 0],
+		"final_by": -1, "final_left": 0, "final_armed": 0,
 		"fighters": [_fighter(rules, 0, -half, 1), _fighter(rules, 1, half, -1)],
 	}
 
@@ -70,6 +71,7 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"leap_x": 0, "leap_z": 0,
 		"throw_press": 0, "throw_away": 0, "throw_safe": 0, "deflect_wait": 0,
 		"parried": 0, "answer": 0, "counter_tick": 0, "riposte": 0, "calm": 0,
+		"felled": 0, "offered": 0, "asked": 0,
 	}
 
 
@@ -144,7 +146,8 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		# 7. Timers, the view angle and match flow.
 		for fighter: Dictionary in fighters:
 			Actions.age_buffers(fighter, rules)
-		state.clock = maxi(int(state.clock) - int(fighting and int(rules.combat.endless) == 0), 0)
+		var running: bool = state.phase == Rounds.FIGHT and int(rules.combat.endless) == 0
+		state.clock = maxi(int(state.clock) - int(running), 0)
 		ViewAngle.follow(state, rules.movement.view_turn_rate)
 	state.tick = tick
 	Rounds.advance(state, rules, inputs, _fighter, tick, events)

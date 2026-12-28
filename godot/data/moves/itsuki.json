@@ -1,4 +1,5 @@
 {
+  "final_scene_ticks": 300,
   "moves": [
     {"name": "First Wind", "input": "H", "kind": "horizontal", "start": 14, "live": 3, "rest": 17, "height": "high", "reach_cm": 175, "cover": 65, "damage": 50, "on_block": -4, "on_hit": 6, "follow": ["Second Wind"]},
     {"name": "Second Wind", "input": "H H", "kind": "horizontal", "start": 13, "live": 3, "rest": 19, "height": "high", "reach_cm": 180, "cover": 65, "damage": 50, "on_block": -6, "on_hit": 4, "follow": ["Falling Leaf"]},

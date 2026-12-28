@@ -27,6 +27,7 @@ const PUSH_ADVANTAGE: int = 4
 
 
 ## Returns {"moves": {name: move}, "by_input": {input: name}, "easy_combo": [...],
+## "final_ticks": how long the fighter's Final Stroke is held, 0 for none,
 ## "error": ""}. combat is the loaded combat.json.
 static func load_file(path: String, combat: Dictionary) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -39,7 +40,12 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 	if parsed.error != "":
 		return _refuse(parsed.error)
 	var data: Variant = parsed.value
-	if typeof(data) != TYPE_DICTIONARY or data.size() != 2 \
+	var scene: Variant = data.get("final_scene_ticks", 0) if data is Dictionary else 0
+	if data is Dictionary and data.has("final_scene_ticks") \
+			and (typeof(scene) != TYPE_INT or int(scene) < 1):
+		return _refuse(label + ": final_scene_ticks must be at least 1")
+	if typeof(data) != TYPE_DICTIONARY \
+			or data.size() != 2 + int(data.has("final_scene_ticks")) \
 			or typeof(data.get("moves")) != TYPE_ARRAY or typeof(data.get("easy_combo")) != TYPE_ARRAY:
 		return _refuse(label + ": expected exactly the lists moves and easy_combo")
 	var moves: Dictionary = {}
@@ -64,7 +70,8 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 			error = "%s: easy_combo names no move %s" % [label, name]
 	if error != "":
 		return _refuse(error)
-	return {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo, "error": ""}
+	return {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo,
+			"final_ticks": int(scene), "error": ""}
 
 
 static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictionary:
@@ -176,4 +183,4 @@ static func _check_follows(moves: Dictionary, label: String, combat: Dictionary)
 
 
 static func _refuse(error: String) -> Dictionary:
-	return {"moves": {}, "by_input": {}, "easy_combo": [], "error": error}
+	return {"moves": {}, "by_input": {}, "easy_combo": [], "final_ticks": 0, "error": error}
