@@ -40,7 +40,7 @@ func _run() -> void:
 	root.add_child(_view)
 	_view.build(_strike.k.rules)
 	if _view.model(0) == null:
-		print("No art: nothing to measure")
+		print("SKIPPED: the private art is not here, so nothing was measured or checked")
 		quit()
 		return
 	for name: String in _strike.moves:

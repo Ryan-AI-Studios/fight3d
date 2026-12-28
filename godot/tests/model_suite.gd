@@ -58,6 +58,7 @@ func run(t: Check) -> void:
 	var loose_hands: int = 0
 	var hovering: int = 0
 	var jumps: int = 0
+	var strayed: int = 0
 	var time: float = 0.0
 	for name: String in strike.moves:
 		strike.begin(name, 16000)
@@ -66,16 +67,25 @@ func run(t: Check) -> void:
 			var fighter: Dictionary = strike.k.fighter(0)
 			stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
 			time += 1.0
-			model.state("attack", float(fighter.action_tick), strike.moves[name], time)
+			model.state("attack", float(fighter.action_tick), strike.moves[name], time, float(fighter.attack_tick))
 			var was := Vector2(model.wrist.roll, model.wrist.swing)
+			var leant: Vector3 = model.wrist.lean
+			var on: int = int(fighter.attack_tick)
 			model.apply(stand.joints(), -100.0)
 			if tick > 0 and (absf(wrapf(model.wrist.roll - was.x, -180.0, 180.0)) > Wrist.PER_TICK + 0.1
 					or absf(model.wrist.swing - was.y) > Wrist.PER_TICK + 0.1):
 				jumps += 1
+			if leant.distance_to(model.wrist.lean) > deg_to_rad(Wrist.LEAN_TICK) + 0.001 and tick > 0:
+				jumps += 1
+			var move: Dictionary = strike.moves[name]
+			if on >= int(move.start) and on < int(move.start) + int(move.live) \
+					and (model.wrist.lean != Vector3.ZERO or model.wrist.pull != Vector3.ZERO):
+				strayed += 1
 			loose_hands += 1 if model.off_hand.free else 0
 			hovering += 1 if not model.off_hand.free and model.off_hand.gap > 0.02 else 0
 		t.ok(rig.at("Head").is_finite() and rig.at("RightHand").is_finite(), name + " gives a pose")
-	t.ok(jumps == 0, "the sword hand and elbow never turn suddenly")
+	t.ok(jumps == 0, "the sword hand, elbow and blade never turn suddenly")
+	t.ok(strayed == 0, "on live ticks the sword is exactly where the move asks")
 	# The blade's line and the point are asked for; only the hand and elbow give way.
 	stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
 	strike.k.reset()

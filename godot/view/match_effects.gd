@@ -53,9 +53,15 @@ func build(view: Node3D) -> void:
 	effects.automatic = false
 	add_child(effects)
 	for i: int in 2:
-		var blade: Node3D = view.body(i).blade()
-		# Children of the blade, so they follow its drawn length.
-		_blades.append([_marker(blade, Vector3(-0.45, 0.0, 0.0)), _marker(blade, Vector3(0.5, 0.0, 0.0))])
+		# On the sword that is seen, which a model may hold a little off the
+		# stand-in's line. Children of the blade, so they follow it.
+		var model: Node3D = view.model(i)
+		if model != null:
+			_blades.append([_marker(model.weapon, Vector3(0.0, 0.0, -0.16)),
+					_marker(model.weapon, Vector3(0.0, 0.0, -1.1))])
+		else:
+			var blade: Node3D = view.body(i).blade()
+			_blades.append([_marker(blade, Vector3(-0.45, 0.0, 0.0)), _marker(blade, Vector3(0.5, 0.0, 0.0))])
 		var foot: Node3D = view.body(i).kicking_foot()
 		# From a little up the shin to the toes: short and narrow, and a leg
 		# swinging in any direction sweeps one of the two across the other.

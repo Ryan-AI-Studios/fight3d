@@ -62,8 +62,9 @@ func build(art: Dictionary, height: float) -> void:
 
 ## Takes the stand-in's last pose. Set this node where the stand-in is first.
 ## move is the attack being made, or {}.
-func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: float) -> void:
-	retarget.state(fighter.action, float(fighter.action_tick), move, time)
+func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: float,
+		attack_time: float) -> void:
+	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time)
 	retarget.apply(joints, -position.y)
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)

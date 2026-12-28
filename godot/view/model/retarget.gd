@@ -7,6 +7,7 @@ extends RefCounted
 const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
 const Arms := preload("res://view/model/arms.gd")
+const Clear := preload("res://view/model/clear.gd")
 const OffHand := preload("res://view/model/off_hand.gd")
 const Wrist := preload("res://view/model/wrist.gd")
 const Lying := preload("res://view/model/lying.gd")
@@ -21,8 +22,8 @@ const POINT_FLOOR: float = 0.04
 const LOOSE: Array[String] = ["stagger", "launched", "fall", "lie", "roll"]
 ## The most the edge turns about the blade in one pose, in radians.
 const EDGE_TURN: float = 0.45
-## A blade in a kick keeps this far from the leg's middle.
-const LEG_CLEAR: float = 0.11
+## Ticks over which the sword's freedom comes and goes round a move's live ticks.
+const RAMP: float = 5.0
 ## How thick the model is round these bones, for keeping it out of the floor.
 const THICK: Dictionary = {"Hips": 0.11, "UpperChest": 0.12, "Head": 0.1, "LeftUpperArm": 0.07,
 		"RightUpperArm": 0.07}
@@ -51,6 +52,8 @@ var _state: String = ""
 var _kicking: bool = false
 var _attacking: bool = false
 var _step: float = 1.0
+## How much the sword may stray from its asked line now: 0 on live ticks.
+var _give: float = 0.0
 ## How much of the lying pose was eased in, from 0 to 1.
 var lying: float = 0.0
 var edge: Vector3 = Vector3.DOWN
@@ -76,13 +79,21 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 
 ## Tells the next apply() what is being posed: the fighter's action and its ticks,
 ## the attack made or {}, and the time in ticks, so that changes are eased.
-func state(action: String, action_time: float, move: Dictionary, time: float) -> void:
+func state(action: String, action_time: float, move: Dictionary, time: float,
+		attack_time: float = 0.0) -> void:
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
 	_attacking = not move.is_empty()
 	_step = OffHand.LET_GO if _time < 0.0 or time < _time - 1.0 else clampf(time - _time, 0.0, OffHand.LET_GO)
 	_time = time
 	lying = Lying.amount(action, action_time)
+	_give = 0.0
+	if _attacking:
+		# Nothing before the first live tick is reached, and none until past the last.
+		var before: float = float(move.start) - 1.0 - attack_time
+		var after: float = attack_time - float(move.start) - float(move.live)
+		var left: float = float(move.total) - attack_time
+		_give = clampf(maxf(before, minf(after, left)) / RAMP, 0.0, 1.0)
 
 
 ## joints is what the stand-in's joints() gives; floor_at is the floor's height in
@@ -198,9 +209,16 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	grip = arms.place(1, palm, _hand(along), trunk)
 	# From where the hand got to, the sword points at where it should reach.
 	var way: Vector3 = along if kicking else (target - grip).normalized()
-	way = _above_floor(grip, way, floor_at)
+	way = Clear.above_floor(grip, way, floor_at + POINT_FLOOR, LENGTH)
+	var asked: Vector3 = edge
 	if kicking:
-		way = _clear_of_legs(grip, way)
+		way = Clear.of_legs(rig, grip, way, LENGTH)
+	else:
+		wrist.aid(rig, palm, way, _hand(way), rig.turned("UpperChest"), _step,
+				_give if _attacking else 1.0, _attacking, floor_at)
+		palm += wrist.pull
+		way = wrist.leaning() * way
+		edge = wrist.leaning() * edge
 	grip = arms.place(1, palm, _hand(way), trunk)
 	var other: Basis = _weapon(way) * MIRROR * held.inverse() * MIRROR
 	grip = off_hand.pose(arms, joints, palm, way, _hand(way), other, GRIP, trunk, grip,
@@ -208,45 +226,22 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	way = arms.aimed
 	grip = wrist.pose(arms, grip, way, _hand(way), rig.turned("UpperChest"), _step, floor_at)
 	for attempt: int in 3 if kicking else 0:
-		way = _clear_of_legs(grip, _above_floor(grip, wrist.ease_sword(rig, way), floor_at))
+		var eased: Basis = wrist.ease_sword(rig)
+		way = Clear.of_legs(rig, grip, Clear.above_floor(grip, eased * way, floor_at + POINT_FLOOR, LENGTH), LENGTH)
+		edge = eased * edge
 		grip = arms.place(1, grip, Basis(way, deg_to_rad(wrist.roll)) * _hand(way),
 				rig.turned("UpperChest"), deg_to_rad(wrist.swing))
 	blade_edge = edge.rotated(way, deg_to_rad(wrist.roll))
+	edge = asked
 	point = grip + way * LENGTH
 	missing = 0.0 if kicking else point.distance_to(target)
-	# The chest may have turned since the head was.
+	# The chest may have turned.
 	var head: Basis = (joints.head as Transform3D).basis.orthonormalized()
 	rig.turn("Neck", Basis(rig.turned("UpperChest").get_rotation_quaternion().slerp(
 			head.get_rotation_quaternion(), 0.5)))
 	rig.turn("Head", head)
 	arms.close("Right", 1.0)
 	arms.close("Left", 1.0 - 0.65 * off_hand.loose())
-
-
-static func _above_floor(hand: Vector3, way: Vector3, floor_at: float) -> Vector3:
-	var lowest: float = floor_at + POINT_FLOOR
-	if hand.y + way.y * LENGTH >= lowest:
-		return way
-	var rise: float = clampf((lowest - hand.y) / LENGTH, -1.0, 1.0)
-	var flat := Vector2(way.x, way.z)
-	flat = flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
-	flat *= sqrt(1.0 - rise * rise)
-	return Vector3(flat.x, rise, flat.y)
-
-
-# Turns a blade that would pass through a leg away from it.
-func _clear_of_legs(hand: Vector3, way: Vector3) -> Vector3:
-	for attempt: int in 4:
-		for side: String in ["Left", "Right"]:
-			for part: Array in [["UpperLeg", "LowerLeg"], ["LowerLeg", "Foot"]]:
-				var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
-						hand + way * 0.1, hand + way * LENGTH,
-						rig.at(side + part[0]), rig.at(side + part[1]))
-				var apart: Vector3 = near[0] - near[1]
-				if apart.length() < LEG_CLEAR:
-					var out: Vector3 = apart.normalized() if apart.length() > 0.001 else Vector3.BACK
-					way = (near[0] + out * (LEG_CLEAR - apart.length() + 0.02) - hand).normalized()
-	return way
 
 
 # The edge leads the point's travel, and faces down when it rests.
