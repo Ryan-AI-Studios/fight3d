@@ -87,6 +87,8 @@ var _staff := MeshInstance3D.new()
 var _night: float = 0.0
 ## The night as the scene was last drawn, to lift from.
 var _left_at: float = 0.0
+## Which of the scene's pictures was last drawn.
+var _shot: int = 0
 
 
 func _init() -> void:
@@ -198,6 +200,7 @@ func _hang(camera: Camera3D, amount: float, white: float) -> void:
 
 
 func _scene(view: Node3D, state: Dictionary, rules: Dictionary, t: float, white: float) -> void:
+	_cut(view, t)
 	var spots: Dictionary = Scene.places(state, rules)
 	var heights: Array[float] = []
 	for i: int in 2:
@@ -216,6 +219,24 @@ func _scene(view: Node3D, state: Dictionary, rules: Dictionary, t: float, white:
 		_span(span[0], span[1], span[2])
 
 
+# At each cut a body may be somewhere else: hair and cloth must not swing there.
+func _cut(view: Node3D, t: float) -> void:
+	var shot: int = 0
+	if t >= float(Scene.GROUND):
+		shot = Scene.STILLS + 2
+	elif t >= float(Scene.MOON):
+		shot = Scene.STILLS + 1
+	elif t >= float(Scene.CLOUDS):
+		shot = Scene.still(t) + 1
+	if shot == _shot:
+		return
+	_shot = shot
+	for i: int in 2:
+		var model: Node3D = view.model(i)
+		if model != null:
+			model.get("cloth").call("reset")
+
+
 func _span(from: Vector3, to: Vector3, radius: float) -> void:
 	var along: Vector3 = to - from
 	var long: float = maxf(along.length(), 0.01)
@@ -229,6 +250,7 @@ func _span(from: Vector3, to: Vector3, radius: float) -> void:
 func clear() -> void:
 	_night = 0.0
 	_left_at = 0.0
+	_shot = 0
 	_hide()
 
 
