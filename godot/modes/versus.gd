@@ -70,10 +70,13 @@ func _on_joined(slot: int, _device: int) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	# The match waits behind the controls screen, and for a lost controller.
-	if session == null or controls != null or hub_node.hub.router.lost.has(true):
-		return
-	step(_words())
+	if not _is_waiting():
+		step(_words())
+
+
+# The match waits behind the controls screen, and for a lost controller.
+func _is_waiting() -> bool:
+	return session == null or controls != null or hub_node.hub.router.lost.has(true)
 
 
 ## Plays one tick with a word for each player.
@@ -81,7 +84,7 @@ func step(words: Array) -> void:
 	_older = session.state.duplicate(true)
 	session.advance(words)
 	# Effects and sounds will follow these events.
-	advantage.observe(session.take_confirmed(), session.state)
+	advantage.observe(session.take_confirmed(), session.state, session.rules)
 	hud.update(session.state)
 
 
@@ -102,7 +105,9 @@ func _words() -> Array:
 func _process(_delta: float) -> void:
 	if view == null:
 		return
-	view.draw_between(_older, session.state, Engine.get_physics_interpolation_fraction())
+	# While waiting no newer state is coming, so the latest one is held.
+	view.draw_between(_older, session.state,
+			1.0 if _is_waiting() else Engine.get_physics_interpolation_fraction())
 	var hub_router: Object = hub_node.hub.router
 	var notice: String = ""
 	if hub_router.lost.has(true):

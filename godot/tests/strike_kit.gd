@@ -123,6 +123,10 @@ func route(names: Array, distance: int) -> Array:
 				return []
 			k.hold(0)
 			waited += 1
+		var f: Dictionary = k.fighter(0)
+		if (f.attack != name or int(f.attack_tick) != 1):
+			error = "%s was dropped" % name
+			return []
 	k.hold(0, 0, 150)
 	return k.events.filter(func(e: Dictionary) -> bool: return e.kind == "hit" and e.who == 0)
 

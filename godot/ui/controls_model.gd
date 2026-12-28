@@ -50,6 +50,9 @@ func attach() -> void:
 
 # Drops whatever was waiting: a capture, a question, joining or test mode.
 func leave() -> void:
+	# The prompt for what is dropped here would otherwise stay on screen.
+	if capture != null or testing or hub.joining:
+		message = "Nothing changed."
 	capture = null
 	testing = false
 	hub.joining = false

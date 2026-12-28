@@ -110,6 +110,7 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 static func _stretch(tube: MeshInstance3D, from: Vector3, to: Vector3) -> void:
 	var span: Vector3 = to - from
 	var length: float = maxf(span.length(), 0.01)
-	var up: Vector3 = span / length
+	# Where the two ends all but meet there is no direction to take.
+	var up: Vector3 = span.normalized() if span.length() > 0.001 else Vector3.UP
 	var side: Vector3 = up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
 	tube.transform = Transform3D(Basis(side, up * length, side.cross(up)), (from + to) * 0.5)

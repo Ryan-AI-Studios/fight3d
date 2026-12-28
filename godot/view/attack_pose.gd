@@ -13,6 +13,8 @@ const AIM: Dictionary = {"high": 0.84, "mid": 0.58, "low": 0.2}
 const BLADE: float = 1.0
 ## How far in front of the body the hands are when a cut lands.
 const HANDS_OUT: float = 0.45
+## Where a horizontal is drawn back to, level, turned from the front to the right.
+const DRAWN: Vector3 = Vector3(-0.9, 0.0, 0.44)
 
 
 ## The ready stance.
@@ -36,8 +38,12 @@ static func at(move: Dictionary, time: float, height: float) -> Dictionary:
 		return _blend(guard(height), wound, clampf(time / maxf(swing * 0.55, 1.0), 0.0, 1.0))
 	if time < end:
 		var part: float = clampf((time - swing) / (end - swing), 0.0, 1.0)
-		var pose: Dictionary = _swing(move, height, part)
-		pose.length = maxf(float(move.reach) / Units.METER - HANDS_OUT, BLADE)
+		# 1 as the swing leaves the wind-up, 0 from the first live tick on.
+		var lead: float = clampf((start - time) / maxf(start - swing, 1.0), 0.0, 1.0)
+		var pose: Dictionary = _swing(move, height, part, lead)
+		# A kick reaches with the leg, so the sword stays its own length.
+		if move.kind != "kick":
+			pose.length = maxf(float(move.reach) / Units.METER - HANDS_OUT, BLADE)
 		return pose
 	var back: float = clampf((time - end) / maxf(rest - end, 1.0), 0.0, 1.0)
 	return _blend(done, guard(height), clampf((back - 0.55) / 0.45, 0.0, 1.0))
@@ -45,13 +51,24 @@ static func at(move: Dictionary, time: float, height: float) -> Dictionary:
 
 static func _blend(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 	var result: Dictionary = {}
-	for key: String in ["hand", "blade"]:
-		result[key] = (from[key] as Vector3).lerp(to[key], part)
+	result.hand = (from.hand as Vector3).lerp(to.hand, part)
+	result.blade = _turn(from.blade, to.blade, part)
 	for key: String in ["length", "hip", "lean", "yaw"]:
 		result[key] = lerpf(from[key], to[key], part)
 	result.legs = [(from.legs[0] as Vector2).lerp(to.legs[0], part),
 			(from.legs[1] as Vector2).lerp(to.legs[1], part)]
 	return result
+
+
+# Turns one direction into another at full length. Exactly opposite ones have no
+# single arc between them, so any side will do.
+static func _turn(from: Vector3, to: Vector3, part: float) -> Vector3:
+	var start: Vector3 = from.normalized()
+	var end: Vector3 = to.normalized()
+	var axis: Vector3 = start.cross(end)
+	if axis.length() < 0.001:
+		axis = start.cross(Vector3.UP if absf(start.y) < 0.9 else Vector3.RIGHT)
+	return start.rotated(axis.normalized(), start.angle_to(end) * part)
 
 
 static func _wind_up(move: Dictionary, height: float) -> Dictionary:
@@ -61,13 +78,14 @@ static func _wind_up(move: Dictionary, height: float) -> Dictionary:
 		"horizontal":
 			# Level at the height it will strike, drawn back to the right.
 			pose.hand = Vector3(-0.12, aim, 0.36)
-			pose.blade = Vector3(-0.9, 0.0, 0.44)
+			pose.blade = DRAWN
 			pose.yaw = -0.7
 		"vertical":
 			if move.on_hit == "launch":
-				# A rising cut starts low behind.
+				# A rising cut starts low behind. Leaning out to the side, it is
+				# drawn back past the body and not down through the floor.
 				pose.hand = Vector3(-0.1, height * 0.4, 0.2)
-				pose.blade = Vector3(-0.75, -0.66, 0.0)
+				pose.blade = Vector3(-0.72, -0.62, 0.3)
 			else:
 				# Raised high over the head.
 				pose.hand = Vector3(-0.05, float(pose.hip) + height * 0.62, 0.05)
@@ -79,13 +97,15 @@ static func _wind_up(move: Dictionary, height: float) -> Dictionary:
 	return pose
 
 
-static func _swing(move: Dictionary, height: float, part: float) -> Dictionary:
+static func _swing(move: Dictionary, height: float, part: float, lead: float = 0.0) -> Dictionary:
 	var pose: Dictionary = _stance(move, height)
 	var aim: float = height * float(AIM[move.height])
 	match String(move.kind):
 		"horizontal":
 			var cover: float = Units.radians(float(move.cover))
 			var angle: float = lerpf(cover + 0.3, -cover, part)
+			# Catches up with the arc from where the wind-up left the blade.
+			angle += (atan2(DRAWN.z, DRAWN.x) - cover - 0.3) * lead
 			pose.blade = Vector3(cos(angle), 0.0, sin(angle))
 			pose.hand = Vector3(cos(angle) * HANDS_OUT, aim, sin(angle) * HANDS_OUT)
 			pose.yaw = lerpf(-0.7, 0.6, part)

@@ -41,7 +41,7 @@ func _ready() -> void:
 
 func _enter_tree() -> void:
 	if model != null:
-		model.attach()
+		_listen()
 	if not Input.joy_connection_changed.is_connected(_on_connection):
 		Input.joy_connection_changed.connect(_on_connection)
 
@@ -50,6 +50,14 @@ func _exit_tree() -> void:
 	if Input.joy_connection_changed.is_connected(_on_connection):
 		Input.joy_connection_changed.disconnect(_on_connection)
 	if model != null:
+		model.detach()
+
+
+# Only a screen that can be seen hears the hub.
+func _listen() -> void:
+	if is_visible_in_tree():
+		model.attach()
+	else:
 		model.detach()
 
 
@@ -86,10 +94,7 @@ func _notification(what: int) -> void:
 	if model == null:
 		return
 	if what == NOTIFICATION_VISIBILITY_CHANGED:
-		if is_visible_in_tree():
-			model.attach()
-		else:
-			model.leave()
+		_listen()
 		view.refresh()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		model.set_focus(what == NOTIFICATION_APPLICATION_FOCUS_IN)

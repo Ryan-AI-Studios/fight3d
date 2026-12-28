@@ -26,6 +26,14 @@ func run(t: Check) -> void:
 	_routes(t)
 
 
+# Loses every queued move, as an interruption would.
+class Dropping extends Strike:
+	func tap(name: String, limit: int = 200) -> bool:
+		var taken: bool = super.tap(name, limit)
+		k.fighter(0).queued = ""
+		return taken
+
+
 func _attack() -> String:
 	return k.fighter(0).attack
 
@@ -192,3 +200,6 @@ func _routes(t: Check) -> void:
 	own.moves["Heel"].follow = ["Heel"]
 	own.route(["Heel", "Heel", "Heel"], 30000)
 	t.equal([own.k.events.filter(_swings).size(), own.error], [3, ""], "each queued repeat is waited for")
+	var lost := Dropping.new()
+	lost.route(["First Wind", "Second Wind"], 30000)
+	t.equal(lost.error, "Second Wind was dropped", "a queued move that never begins is a failure")

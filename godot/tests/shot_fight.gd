@@ -110,6 +110,13 @@ func _run() -> void:
 	_scene.session.state.fighters[1].health = 300
 	_play(0)
 	await _save("12-health-bars")
+	# The rising cut's wind-up, turning and then held.
+	await _reset(2.4)
+	_play(L | V)
+	_play(0, 0, 4)
+	await _save("13-rising-windup-turning")
+	_play(0, 0, 8)
+	await _save("14-rising-windup-held")
 	await _menu_and_back()
 	print("Shot failures: %d" % _failures)
 	quit(1 if _failures > 0 else 0)
@@ -117,6 +124,8 @@ func _run() -> void:
 
 # Opens and closes the controls with real events in a running scene.
 func _key(code: Key, pressed: bool) -> void:
+	# Another window may take the focus at any point in the run.
+	_scene.hub_node.hub.set_focus(true)
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.pressed = pressed
@@ -125,6 +134,7 @@ func _key(code: Key, pressed: bool) -> void:
 
 
 func _button(index: JoyButton, pressed: bool) -> void:
+	_scene.hub_node.hub.set_focus(true)
 	var event := InputEventJoypadButton.new()
 	event.button_index = index
 	event.pressed = pressed

@@ -16,6 +16,7 @@ func run(t: Check) -> void:
 	_keys(t)
 	_presses(t)
 	await _close_in_tree(t)
+	_still_while_waiting(t)
 	await _shown_again(t)
 
 
@@ -46,6 +47,15 @@ func _ticks(scene: Versus, count: int) -> void:
 		scene._physics_process(0.0)
 
 
+# Whether player 1 starts no attack on any of these ticks.
+func _quiet(scene: Versus, count: int) -> bool:
+	var quiet: bool = true
+	for i: int in count:
+		_ticks(scene, 1)
+		quiet = quiet and _attack(scene) == ""
+	return quiet
+
+
 # The match waits behind the controls screen and goes on when it closes.
 func _pause(t: Check) -> void:
 	var scene := _match()
@@ -68,19 +78,21 @@ func _pause(t: Check) -> void:
 func _keys(t: Check) -> void:
 	var scene := _match()
 	_send(scene, KEY_U, true)
-	_ticks(scene, 20)
-	t.equal(_attack(scene), "", "the press that joins does not attack, however long it is held")
+	t.ok(_quiet(scene, 90), "the press that joins does not attack, however long it is held")
 	t.equal(scene.hub_node.hub.router.devices[0], scene.hub_node.hub.router.KEYBOARD, "it joins")
 	_send(scene, KEY_U, false)
 	_ticks(scene, 1)
 	_send(scene, KEY_U, true)
 	_ticks(scene, 1)
 	t.equal([_attack(scene), _attack(scene, 1)], ["First Wind", ""], "the next press cuts")
+	for i: int in 90:
+		if _attack(scene) != "":
+			_ticks(scene, 1)
+	t.ok(_quiet(scene, 60), "still held, it does not attack a second time")
 	# A button still down when the controls close does nothing until pressed anew.
 	scene.open_controls()
 	scene.close_controls()
-	_ticks(scene, 60)
-	t.equal(_attack(scene), "", "a held button is ignored after closing")
+	t.ok(_quiet(scene, 120), "a held button is ignored after closing")
 	_send(scene, KEY_U, false)
 	_ticks(scene, 1)
 	_send(scene, KEY_U, true)
@@ -94,8 +106,7 @@ func _presses(t: Check) -> void:
 	var scene := _match()
 	_send(scene, KEY_U, true)
 	_send(scene, KEY_U, false)
-	_ticks(scene, 2)
-	t.equal(_attack(scene), "", "a joining tap does not attack either")
+	t.ok(_quiet(scene, 60), "a joining tap does not attack either")
 	scene.open_controls()
 	scene.close_controls()
 	_send(scene, KEY_U, true)
@@ -107,8 +118,7 @@ func _presses(t: Check) -> void:
 	scene.controls.handle(_key(KEY_U))
 	scene.controls.handle(_key(KEY_U, false))
 	scene.close_controls()
-	_ticks(scene, 3)
-	t.equal(_attack(scene), "", "a tap made in the menu does not attack")
+	t.ok(_quiet(scene, 60), "a tap made in the menu does not attack")
 	scene.free()
 
 
@@ -123,9 +133,29 @@ func _close_in_tree(t: Check) -> void:
 	t.ok(scene.controls == null, "Escape closes the controls and does not open them again")
 	await _tree.process_frame
 	await _tree.process_frame
+	t.ok(scene.controls == null, "and they stay closed")
 	t.ok(scene.hub_node.hub.joining, "a player who has not joined still can")
 	_send(scene, KEY_LEFT, true)
 	t.equal(scene.hub_node.hub.router.devices[1], scene.hub_node.hub.router.KEYBOARD, "and does")
+	scene.free()
+
+
+# Nothing steps while the match waits, so nothing may be drawn between states.
+func _still_while_waiting(t: Check) -> void:
+	var scene := Versus.new()
+	_tree.root.add_child(scene)
+	scene.set_physics_process(false)
+	_ticks(scene, 1)
+	var x: int = scene.session.state.fighters[0].x
+	scene._older.fighters[0].x = x - 20000
+	var drawn := func() -> float:
+		scene._process(0.0)
+		return scene.view._bodies[0].position.x
+	scene.open_controls()
+	t.ok(is_equal_approx(drawn.call(), x / 10000.0), "still while the controls are open")
+	scene.close_controls()
+	scene.hub_node.hub.router.lost[1] = true
+	t.ok(is_equal_approx(drawn.call(), x / 10000.0), "and while a controller is lost")
 	scene.free()
 
 
@@ -135,11 +165,17 @@ func _shown_again(t: Check) -> void:
 	screen.setup(hub)
 	_tree.root.add_child(screen)
 	screen.model.activate("done")
-	t.ok(not hub.router.joined.is_connected(screen.model._on_joined), "closed, it stops listening")
+	t.ok(not hub.router.joined.is_connected(screen.model._on_joined)
+			and not hub.router.device_lost.is_connected(screen.model._on_lost),
+			"closed, it stops listening")
 	screen.hide()
 	screen.show()
 	await _tree.process_frame
 	t.ok(hub.router.joined.is_connected(screen.model._on_joined)
 			and hub.router.device_lost.is_connected(screen.model._on_lost),
 			"shown again, it listens again")
+	screen.hide()
+	t.ok(not hub.router.joined.is_connected(screen.model._on_joined)
+			and not hub.router.device_lost.is_connected(screen.model._on_lost),
+			"hidden, it does not listen")
 	screen.free()

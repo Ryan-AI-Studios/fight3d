@@ -45,6 +45,7 @@ func _refusals(t: Check) -> void:
 	for case: Array in [
 			[[missing], "missing field \"rest\""],
 			[[_move({"name": ""})], "a move needs a name"],
+			[[_move({"name": "   "})], "a move needs a name"],
 			[[_move({"hieght": 1})], "unknown field \"hieght\""],
 			[[_move({"start": "14"})], "field \"start\" must be int"],
 			[[_move({"start": 0})], "start must be at least 1"],

@@ -70,8 +70,50 @@ func _advantage(t: Check) -> void:
 		for i: int in 60:
 			var before: int = s.k.events.size()
 			s.k.hold(0, case[0])
-			watch.observe(s.k.events.slice(before), s.k.state)
+			watch.observe(s.k.events.slice(before), s.k.state, s.k.rules)
 		t.equal(watch.text, case[1], "the advantage shown after an exchange")
+	_first_free_tick(t)
+
+
+# An attack begun on the first free tick still counts from that tick, and a
+# follow-up cut short of its parent's end does not count as being free.
+func _first_free_tick(t: Check) -> void:
+	var s := Strike.new()
+	var watch := Advantage.new()
+	s.begin("First Wind", 15000, Strike.Kit.G)
+	s.contact(s.k.state.tick, Strike.Kit.G)
+	watch.observe(s.k.events, s.k.state, s.k.rules)
+	var begun: bool = false
+	for i: int in 60:
+		var before: int = s.k.events.size()
+		# The blocker taps the whole time, so the buffer has it on the first tick.
+		s.k.hold(0, Strike.Kit.G if begun else Strike.Kit.G | (Strike.H if i % 2 == 0 else 0))
+		begun = begun or s.k.fighter(1).attack != ""
+		if begun:
+			s.apart(80000)
+		watch.observe(s.k.events.slice(before), s.k.state, s.k.rules)
+	t.ok(begun, "the blocker's buffered cut came out")
+	t.equal(watch.text, "First Wind blocked: player 1 -4, player 2 +4",
+			"a buffered attack does not hide the first free tick")
+	s = Strike.new()
+	watch = Advantage.new()
+	s.begin("First Wind", 15000)
+	s.contact(s.k.state.tick)
+	watch.observe(s.k.events, s.k.state, s.k.rules)
+	s.apart(80000)
+	var follow: Dictionary = s.moves[s.moves["First Wind"].follow[0]]
+	var queued: bool = false
+	var cancelled: int = -1
+	for i: int in 90:
+		var before: int = s.k.events.size()
+		s.k.hold(Strike.H if not queued and i % 2 == 1 else 0)
+		queued = queued or s.k.fighter(0).queued != ""
+		if cancelled < 0 and s.k.fighter(0).attack == follow.name:
+			cancelled = s.k.state.tick
+		watch.observe(s.k.events.slice(before), s.k.state, s.k.rules)
+	t.ok(cancelled >= 0, "the follow-up came out")
+	# +6 alone, less the 17 ticks the follow-up adds to the cut it interrupts.
+	t.equal(watch.text, "First Wind hit: player 1 -11, player 2 +11", "a follow-up is not a free tick")
 
 
 func _leaving(t: Check) -> void:
@@ -79,18 +121,26 @@ func _leaving(t: Check) -> void:
 	var screen := Screen.new()
 	screen.setup(hub)
 	screen.model.activate("change:horizontal")
+	var prompt: String = screen.model.message
 	t.ok(screen.model.capture != null, "waiting for an input")
 	t.ok(hub.router.joined.is_connected(screen.model._on_joined), "listening to the hub")
 	screen.model.detach()
 	t.ok(screen.model.capture == null, "leaving ends the capture")
+	t.ok(screen.model.message != prompt, "and takes its prompt away")
 	t.ok(not hub.router.joined.is_connected(screen.model._on_joined)
 			and not hub.router.device_lost.is_connected(screen.model._on_lost),
 			"and stops listening")
 	screen.model.attach()
 	t.ok(hub.router.joined.is_connected(screen.model._on_joined), "shown again, it listens again")
 	screen.model.activate("join")
+	t.ok(hub.joining, "joining is on")
 	screen.model.detach()
 	t.ok(not hub.joining, "leaving stops joining")
+	t.equal(screen.model.message, "Nothing changed.", "and its prompt")
+	screen.model.attach()
+	screen.model.activate("test")
+	screen.model.detach()
+	t.equal(screen.model.message, "Nothing changed.", "as for test mode")
 	screen.free()
 
 
