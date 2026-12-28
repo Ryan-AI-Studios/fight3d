@@ -80,7 +80,7 @@ func start(s: Spec, power: float, fire: bool, windup: float = CHARGE) -> void:
 	beam.age = 0.0
 	beam.charge = windup if fire else (s.duration if s.duration > 0.0 else 0.8)
 	_param(beam.body, &"throat", 0.08 if true_width else 0.55)
-	_param(beam.body, &"opening", 0.9 if true_width else 0.8)
+	_param(beam.body, &"opening", 0.35 if true_width else 0.8)
 	_param(beam.body, &"sheath", 0.55 if true_width else 1.0)
 	_param(beam.body, &"outside", 0.4 if true_width else 1.0)
 	beam.live = (s.duration if s.duration > 0.0 else 0.6) if fire else 0.0

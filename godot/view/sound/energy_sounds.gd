@@ -51,13 +51,13 @@ func stops(state: Dictionary, rules: Dictionary) -> Array[String]:
 		elif _flying[i] and not flying:
 			cut.append("wind_flight")
 		_flying[i] = flying
-	# The two share a name: one's end must not silence the other's.
-	if _charging.has(true):
-		cut.erase("energy_charge")
-		cut.erase("energy_charge")
-	if _flying.has(true):
-		cut.erase("wind_flight")
-		cut.erase("wind_flight")
+	# The two share a name: one's end must not silence the other's. Where one
+	# begins as the other ends, the old sound is cut and the new one heard.
+	for shared: Array in [["energy_charge", _charging], ["wind_flight", _flying]]:
+		if (shared[1] as Array).has(true) \
+				and not cues.any(func(cue: Array) -> bool: return cue[0] == shared[0]):
+			while cut.has(shared[0]):
+				cut.erase(shared[0])
 	_storm(state, rules, cut)
 	return cut
 

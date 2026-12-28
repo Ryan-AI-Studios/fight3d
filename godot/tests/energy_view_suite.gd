@@ -1,4 +1,4 @@
-# What Energy shows: the charge on the blade, the lane at the lock and no wider
+# What Energy shows: the charge in the hand, the lane at the lock and no wider
 # than the beam, a star that does not stay, the Ultimate's few cuts, its scene
 # with stand-ins, and the bar's shake.
 extends RefCounted
@@ -52,7 +52,9 @@ func _burst(t: Check) -> void:
 		var rising: bool = true
 		var last: float = 0.0
 		var peak: float = 0.0
-		for tick: int in 80:
+		var rules: Dictionary = Kit.new().k.rules
+		var left: int = int(rules.fighters[0].moves["Eye of the Storm"].scene) - Scene.CLICK
+		for tick: int in left + 1:
 			var now: float = Burst.level(float(tick), calm)
 			if rising and now < last or not rising and now > last:
 				turns += 1
@@ -120,7 +122,7 @@ func _beam(t: Check) -> void:
 		lanes.append(lane.visible)
 		if lane.visible:
 			width = lane.mesh.get_aabb().size.z
-	t.ok(show._charges[0] and sizes[-1] > sizes[3], "the charge grows along the blade")
+	t.ok(show._charges[0] and sizes[-1] > sizes[3], "the charge grows in the hand")
 	t.equal(lanes.find(true), lock - 2, "the lane shows from the lock and not before")
 	t.ok(absf(width - float(int(move.cover) * 2) / 10000.0) < 0.001,
 			"and is as wide as what hits (%s)" % width)

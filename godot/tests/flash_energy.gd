@@ -41,7 +41,7 @@ func _run(args: PackedStringArray) -> void:
 	_scene.set_process(false)
 	if mode == "reduced":
 		_scene.effects.effects.set_reduced_flash(true)
-	for case: Array in [["beam", 4.0, R | E, 0, 130], ["clash", 5.0, R | E, L | E, 130],
+	for case: Array in [["beam", 4.0, R | E, 0, 130], ["wind", 4.0, E, 0, 80], ["clash", 5.0, R | E, L | E, 130],
 			["ultimate", 1.8, U, 0, 450], ["ultimate far side", 1.8, 0, U, 450], ["drawn breath and trails", 1.6, L | E, R | E, 90], ["both trails", 1.4, H, H, 60],
 			]:
 		await _case(str(case[0]), float(case[1]), int(case[2]), int(case[3]), int(case[4]), mode)

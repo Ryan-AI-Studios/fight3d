@@ -11,6 +11,7 @@ const DefensePose := preload("res://view/defense_pose.gd")
 const Throws := preload("res://sim/throws.gd")
 const Units := preload("res://view/units.gd")
 const LegIk := preload("res://view/leg_ik.gd")
+const Cast := preload("res://view/cast_pose.gd")
 
 ## An ankle this high has its sole on the floor, and a blade stays this far up.
 const ANKLE: float = 0.031
@@ -31,6 +32,10 @@ var _trunk: float = 0.0
 ## The hand and blade of the last cut drawn, for knocking it back from there.
 var _swung: Array = []
 var _off_hand := Vector3.ZERO
+var _open: float = 0.0
+## What was last drawn of a throw, for easing out of it when a blow lands.
+var _thrown: Dictionary = {}
+var _throwing: bool = false
 
 
 func build(height: float, color: Color) -> void:
@@ -135,6 +140,9 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		_swung = []
 	if fighter.action in [Throws.HOLD, Throws.TOSS]:
 		DefensePose.grip(shape, walking.get("chest", Vector3.INF), _height)
+	var cast: Dictionary = move if attack_time < float(move.get("total", 0)) else {}
+	_throwing = cast.has("cast")
+	Cast.settle(shape, _thrown, cast, fighter.action, action_time)
 	if walking.has("over"):
 		shape.merge(walking.over, true)
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
@@ -183,7 +191,7 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	var hand: Vector3 = shape.hand
 	var direction: Vector3 = (shape.blade as Vector3).normalized()
 	var length: float = shape.length
-	direction = _above_floor(hand, direction, 0.1 + length)
+	direction = Shapes.above_floor(_body, hand, direction, 0.1 + length, CLEAR - position.y)
 	var upward: Vector3 = Vector3.UP if absf(direction.y) < 0.95 else Vector3.RIGHT
 	var side: Vector3 = direction.cross(upward).normalized()
 	_sword.transform = Transform3D(Basis(direction, side.cross(direction), side), hand)
@@ -199,7 +207,13 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		if i == 0:
 			grip = grip.lerp(shape.get("off_hand", grip), shape.get("balance", 0.0))
 			_off_hand = grip
-		_stretch(_arms[i], shoulder, grip)
+			_open = shape.get("palm_open", 0.0)
+		Shapes.stretch(_arms[i], shoulder, grip)
+
+
+## The free hand in the world.
+func palm() -> Vector3:
+	return global_transform * (_body.transform * _off_hand)
 
 
 ## The pelvis, the top of the chest and the head, in this node's space.
@@ -227,21 +241,6 @@ func kicking_foot() -> Node3D:
 ## Where a knee is, in this node's space.
 func knee(i: int) -> Vector3:
 	return (_body.transform * _hips.transform * _thighs[i].transform * _shins[i].transform).origin
-
-
-# The blade's direction, lifted as far as its point needs to clear the floor.
-# Takes and returns directions in the body's space.
-func _above_floor(hand: Vector3, direction: Vector3, reach: float) -> Vector3:
-	var held: Vector3 = _body.transform * hand
-	var way: Vector3 = _body.basis * direction
-	var lowest: float = CLEAR - position.y
-	if held.y + way.y * reach >= lowest:
-		return direction
-	var rise: float = clampf((lowest - held.y) / reach, -1.0, 1.0)
-	var flat := Vector2(way.x, way.z)
-	flat = flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
-	flat *= sqrt(1.0 - rise * rise)
-	return _body.basis.inverse() * Vector3(flat.x, rise, flat.y)
 
 
 ## Where the sword points, in this node's space.
@@ -274,15 +273,6 @@ func ankle(i: int) -> Vector3:
 			* _feet[i].transform).origin
 
 
-static func _stretch(tube: MeshInstance3D, from: Vector3, to: Vector3) -> void:
-	var span: Vector3 = to - from
-	var length: float = maxf(span.length(), 0.01)
-	# Where the two ends all but meet there is no direction to take.
-	var up: Vector3 = span.normalized() if span.length() > 0.001 else Vector3.UP
-	var side: Vector3 = up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.BACK).normalized()
-	tube.transform = Transform3D(Basis(side, up * length, side.cross(up)), (from + to) * 0.5)
-
-
 ## Where the last pose put every part, in this node's space, for a model to copy.
 ## Index 0 is the left side. sword has the blade along its x, its origin in the
 ## main hand and the point tip meters away.
@@ -292,6 +282,7 @@ func joints() -> Dictionary:
 			"trunk": hips * _spine.transform, "head": hips * _spine.transform * _head.transform,
 			"sword": _body.transform * _sword.transform, "tip": 0.1 + _blade.scale.x,
 			"off_hand": _body.transform * (_arms[0].transform * Vector3(0.0, 0.5, 0.0)),
+			"open": _open, "thrown": _throwing or not _thrown.is_empty(),
 			"legs": [], "knees": [knee(0), knee(1)], "ankles": [ankle(0), ankle(1)], "feet": []}
 	for i: int in 2:
 		out.legs.append(hips * _thighs[i].position)

@@ -74,11 +74,14 @@ func word(state: Dictionary, rules: Dictionary) -> int:
 static func _deflect(state: Dictionary, rules: Dictionary) -> int:
 	var attacker: Dictionary = state.fighters[0]
 	var left: int = _shot_arrives(state, rules)
-	if left < 0 and attacker.attack != "":
+	if attacker.attack != "":
 		var move: Dictionary = Attacks.move_of(attacker, rules)
 		# A shot is met where it has flown to, not as it is thrown.
 		if move.kind != "projectile":
-			left = int(move.start) - int(attacker.attack_tick)
+			# Whichever is due first: a shot far off hides no blow.
+			var blow: int = int(move.start) - int(attacker.attack_tick)
+			if blow >= 0 and (left < 0 or blow < left):
+				left = blow
 	if left < 2 or left > 5:
 		return 0
 	return Relative.to_screen(Relative.TOWARD | InputWord.GUARD, state.fighters[1], attacker,

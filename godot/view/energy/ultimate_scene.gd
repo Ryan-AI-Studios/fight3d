@@ -45,6 +45,12 @@ static func rules_index(state: Dictionary) -> int:
 	return int(state.fighters[striker(state)].who)
 
 
+## From the one who strikes to the one struck, even where the two coincide.
+static func way_of(spots: Array[Vector3]) -> Vector3:
+	var span: Vector3 = spots[1] - spots[0]
+	return span.normalized() if span.length() > 0.001 else Vector3.RIGHT
+
+
 ## Where the two stand: from the striker, to the other, and where he ends up.
 static func places(state: Dictionary, rules: Dictionary) -> Array[Vector3]:
 	var who: int = striker(state)
@@ -71,7 +77,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 		mouth: Vector3, along: Vector3) -> Dictionary:
 	var who: int = striker(state)
 	var spots: Array[Vector3] = places(state, rules)
-	var way: Vector3 = (spots[1] - spots[0]).normalized()
+	var way: Vector3 = way_of(spots)
 	var dash: float = smoothstep(float(DASH), float(ARRIVED), t)
 	var on: Vector3 = (spots[2] - spots[1]).normalized()
 	var yaw: float = atan2(-way.z, way.x)
@@ -151,7 +157,7 @@ static func _mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 static func camera(t: float, state: Dictionary, rules: Dictionary, height: float,
 		side: Vector3) -> Dictionary:
 	var spots: Array[Vector3] = places(state, rules)
-	var way: Vector3 = (spots[1] - spots[0]).normalized()
+	var way: Vector3 = way_of(spots)
 	var across := Vector3(-way.z, 0.0, way.x)
 	if across.dot(side) < 0.0:
 		across = -across

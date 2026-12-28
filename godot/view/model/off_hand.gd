@@ -18,6 +18,8 @@ var free: bool = false
 ## How far it is from the hilt while it holds, in meters.
 var gap: float = 0.0
 var _loose: float = 0.0
+## A throwing hand this far from the hilt is all its own.
+const THROWN_CLEAR: float = 0.25
 
 
 ## How far the fingers are open, from 0 (holding) to 1 (let go).
@@ -39,6 +41,8 @@ static func reaching(joints: Dictionary) -> bool:
 func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Basis, other: Basis,
 		behind: float, trunk: Basis, grip: Vector3, let_go: bool, may_move: bool, lying: float,
 		floor_at: float, step: float, length: float) -> Vector3:
+	if joints.get("thrown", false):
+		return _cast(arms, joints, palm, way, main, other, behind, trunk, grip, may_move, length)
 	var out: bool = reaching(joints)
 	var wants_free: bool = let_go or out
 	arms.aimed = way
@@ -66,3 +70,59 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 			break
 		to.y += 0.06
 	return grip
+
+
+# A throwing hand follows the stand-in's own path, which is whole from the hilt
+# and back to it: nothing is chosen on the way, so nothing can jump.
+func _cast(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Basis, other: Basis,
+		behind: float, trunk: Basis, grip: Vector3, may_move: bool, length: float) -> Vector3:
+	var sword: Transform3D = joints.sword
+	var hand: Vector3 = joints.off_hand
+	var end: Vector3 = sword.origin - sword.basis.x.normalized() * 0.25
+	var away: float = hand.distance_to(
+			Geometry3D.get_closest_point_to_segment(hand, end, sword.origin))
+	_loose = smoothstep(0.0, THROWN_CLEAR, away)
+	free = _loose > 0.0
+	arms.aimed = way
+	gap = 0.0
+	var held: Vector3 = hand
+	if _loose < 1.0:
+		grip = arms.hold(palm, way, main, other, behind, trunk, may_move, length)
+		gap = arms.gap
+		held = arms.rig.at("WeaponL")
+	if not free:
+		return grip
+	var chest: Basis = arms.rig.turned("UpperChest")
+	var to: Vector3 = held.lerp(hand, _loose)
+	for attempt: int in 4:
+		_place(arms, to, chest, float(joints.get("open", 0.0)) * _loose)
+	return grip
+
+
+# Puts the free hand's palm at a point. open turns it, from hanging off the arm
+# toward a palm that faces ahead with the fingers up.
+static func _place(arms: Arms, palm: Vector3, chest: Basis, open: float) -> void:
+	arms.place(0, palm, Basis.IDENTITY, chest)
+	if open <= 0.0:
+		return
+	var rig: RefCounted = arms.rig
+	var socket: Vector3 = rig.rest("WeaponL") - rig.rest("LeftHand")
+	var fingers: Vector3 = (rig.rest("LeftMiddleProximal") - rig.rest("LeftHand")).normalized()
+	var thumb: Vector3 = rig.rest("LeftThumbMetacarpal") - rig.rest("LeftHand")
+	# The palm's own way at rest: square to the fingers and the thumb's side.
+	var facing: Vector3 = fingers.cross(thumb).normalized()
+	if facing.dot(socket) < 0.0:
+		facing = -facing
+	var rest := _frame(fingers, facing)
+	var wanted := _frame(Vector3(0.15, 1.0, 0.0).normalized(), Vector3.RIGHT)
+	var turn: Basis = wanted * rest.inverse()
+	var hung: Quaternion = rig.turned("LeftHand").get_rotation_quaternion()
+	var by := Basis(hung.slerp(turn.get_rotation_quaternion(), open))
+	# The wrist goes where the turned hand's palm comes out at the point.
+	arms.place(0, palm - by * socket + chest * socket, Basis.IDENTITY, chest)
+	rig.turn("LeftHand", by)
+
+
+static func _frame(along: Vector3, facing: Vector3) -> Basis:
+	var z: Vector3 = (facing - along * facing.dot(along)).normalized()
+	return Basis(along, z.cross(along), z)

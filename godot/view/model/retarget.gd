@@ -85,7 +85,9 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 ## opponent's chest, which the attack is aimed by.
 func state(action: String, action_time: float, move: Dictionary, time: float,
 		attack_time: float = 0.0, chest: Vector3 = Vector3.INF) -> void:
-	lunge.at(move, attack_time, Vector3.INF if move.is_empty() or move.kind == "kick" \
+	# A kick steps into nothing, and neither does a throw.
+	lunge.at({} if move.has("cast") else move, attack_time,
+			Vector3.INF if move.is_empty() or move.has("cast") or move.kind == "kick" \
 			else AttackPose.contact(move, _height, chest), time)
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
@@ -251,7 +253,7 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 			head.get_rotation_quaternion(), 0.5)))
 	rig.turn("Head", head)
 	arms.close("Right", 1.0)
-	arms.close("Left", 1.0 - 0.65 * off_hand.loose())
+	arms.close("Left", 1.0 - (0.65 + 0.35 * float(joints.get("open", 0.0))) * off_hand.loose())
 
 
 # The edge leads the point's travel, and faces down when it rests.

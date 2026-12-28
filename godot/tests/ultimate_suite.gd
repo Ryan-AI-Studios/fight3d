@@ -116,7 +116,7 @@ func _traded(t: Check) -> void:
 				t.equal([k.state.scene_left, s.events("ultimate_end").size(), k.fighter(other).health],
 						[0, 1, 600], "the scene plays once and ends")
 				k.hold(0, 0, 30)
-				t.equal([k.state.phase, k.state.winner if health == 1 else -1],
+				t.equal([k.state.phase, k.state.winner],
 						["closing", other] if health == 1 else ["fight", -1], "and the match goes on")
 
 

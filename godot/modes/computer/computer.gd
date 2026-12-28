@@ -61,8 +61,9 @@ func word(state: Dictionary) -> int:
 	_defence.consider()
 	_energy.consider()
 	_defence.deflecting = false
+	_energy.deflecting = false
 	var relative: int = _decide()
-	if not _defence.deflecting:
+	if not _defence.deflecting and not _energy.deflecting:
 		relative = _throwing.unslipped(relative)
 	return Relative.to_screen(relative, mind.me, mind.sight.seen, state.view)
 
@@ -100,9 +101,12 @@ func _decide() -> int:
 		mind.hands.start(punish)
 		return mind.hands.next(me, mind.rules, mind.tick)
 	var shot: int = _energy.answer_shot()
-	if shot >= 0:
+	if shot > 0:
 		return shot
 	var guard: int = _defence.answer()
+	# Nothing is pressed while waiting to deflect, unless a blow comes first.
+	if guard < 0 and shot == 0:
+		return 0
 	if guard >= 0:
 		return guard
 	var throwing: int = _throwing.reach()

@@ -4,6 +4,7 @@ extends RefCounted
 
 const Flat := preload("res://view/energy/flat.gd")
 const Burst := preload("res://view/energy/burst.gd")
+const PalmGlow := preload("res://view/energy/palm_glow.gd")
 
 const FRAMES: int = 6
 
@@ -17,6 +18,9 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 	var burst := Burst.new()
 	effects.add_child(burst)
 	burst.show_at(at, Burst.RISE[0], Color.BLUE, false)
+	var palm := PalmGlow.new()
+	effects.add_child(palm)
+	palm.show_at(at, Color.BLUE)
 	for i: int in 2:
 		var model: Node3D = view.model(i)
 		if model != null:
@@ -25,7 +29,7 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 		effects.get("screen").call("hold_drain", 1.0 - frame * 0.1, Color.BLUE)
 		effects.call("advance", 1.0 / 60.0)
 		await effects.get_tree().process_frame
-		if not effects.is_inside_tree():
+		if not is_instance_valid(effects) or not effects.is_inside_tree():
 			return
 	effects.get("screen").call("hold_drain", 0.0, Color.BLUE)
 	effects.get("screen").call("clear")
@@ -35,3 +39,4 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 			model.energy(0.0)
 	flat.queue_free()
 	burst.queue_free()
+	palm.queue_free()

@@ -25,6 +25,8 @@ var _shot: int = 0
 var _announced: int = 0
 var _answer: String = ""
 var _side: int = 0
+## This tick's word is a deflect, to be pressed as it is.
+var deflecting: bool = false
 ## Some rounds it holds its segments back until the bar is full, for the Ultimate.
 var _saving: bool = false
 
@@ -52,6 +54,9 @@ func consider() -> void:
 	# A shot is decided on as its throw is seen, as a player would, or else when
 	# it shows.
 	var sight: Mind.Sight = _mind.sight
+	# A throw that was cut short never became the shot that was counted on.
+	if _shot > sight.shots and sight.shot.is_empty() and sight.seen.get("attack", "") == "":
+		_shot = sight.shots
 	if not _throwing().is_empty() and sight.serial != _announced:
 		_announced = sight.serial
 		# The shot it will become is this one.
@@ -98,6 +103,7 @@ func answer_shot() -> int:
 	if ticks > DEFLECT_LEAD or int(_mind.me.held) & Intent.TOWARD != 0:
 		return 0
 	_answer = "guard"
+	deflecting = true
 	return Relative.TOWARD | InputWord.GUARD
 
 

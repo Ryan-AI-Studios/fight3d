@@ -8,7 +8,7 @@ const SHADER := preload("res://view/effects/shaders/burst.gdshader")
 
 ## Ticks to brighten and then to fade, and how bright, as usual and reduced.
 const RISE: Array[float] = [3.0, 12.0]
-const FADE: float = 34.0
+const FADE: float = 33.0
 const PEAK: Array[float] = [1.0, 0.45]
 
 

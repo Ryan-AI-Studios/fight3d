@@ -17,7 +17,7 @@ void vertex() {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float angle = atan(p.y, p.x);
+	float angle = (length(p) > 0.0001 ? atan(p.y, p.x) : 0.0);
 	float left = max(1.0 - r, 0.0);
 	float glow = pow(left, 3.4);
 	float rays = pow(abs(cos(angle * 4.0 + 0.3)), 40.0) * left

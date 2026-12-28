@@ -24,6 +24,7 @@ func run(t: Check) -> void:
 	_beam(t, s, sounds)
 	_hit_out(t, s, sounds)
 	_wind(t, s, sounds)
+	_handed_on(t)
 	_scene(t, s, sounds)
 	t.equal(sounds.player.playing(), [] as Array[int], "without files nothing sounds, and no error")
 	(Engine.get_main_loop() as SceneTree).root.remove_child(sounds)
@@ -69,6 +70,22 @@ func _hit_out(t: Check, s: Kit, sounds: MatchSounds) -> void:
 	var energy := sounds._energy
 	s.k.state.fighters[0].attack = ""
 	t.ok(energy.stops(s.k.state, s.k.rules).has("energy_charge"), "a charge hit out of is cut off")
+
+
+# One charge ends on the tick the other begins: the old sound does not play on.
+func _handed_on(t: Check) -> void:
+	var s := Kit.new()
+	s.start(40000, 300, 300)
+	var energy := MatchSounds.new()._energy
+	s.k.state.fighters[0].attack = "Horizon"
+	s.k.state.fighters[0].attack_tick = 3
+	energy.stops(s.k.state, s.k.rules)
+	s.k.state.fighters[0].attack = ""
+	s.k.state.fighters[1].attack = "Horizon"
+	s.k.state.fighters[1].attack_tick = 1
+	t.ok(energy.stops(s.k.state, s.k.rules).has("energy_charge")
+			and energy.cues.any(func(cue: Array) -> bool: return cue[0] == "energy_charge"),
+			"a charge that takes over from another is heard alone")
 
 
 func _wind(t: Check, s: Kit, sounds: MatchSounds) -> void:

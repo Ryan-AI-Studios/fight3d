@@ -48,7 +48,7 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 		effects.stop_trails()
 	effects.screen.hold_drain(minf(t / DRAIN, clampf((total - t) / RETURN, 0.0, 1.0)), color)
 	var spots: Array[Vector3] = Scene.places(state, rules)
-	var way: Vector3 = (spots[1] - spots[0]).normalized()
+	var way: Vector3 = Scene.way_of(spots)
 	var height: float = float(rules.fighters[state.fighters[1 - who].who].height) / Units.METER
 	var chest: Vector3 = spots[1] + Vector3.UP * height * 0.66
 	if t >= Scene.LINES:

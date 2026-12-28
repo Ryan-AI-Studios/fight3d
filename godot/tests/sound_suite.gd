@@ -76,7 +76,8 @@ func _names(t: Check, rules: Dictionary) -> void:
 		for kind: String in ["swing", "hit"]:
 			var name: String = MatchSounds.name_of(_event(1, kind, 0, move.name), state, rules)
 			if name == "drawn_breath":
-				t.equal(move.name, "Drawn Breath", "only Drawn Breath swings with a sound of its own")
+				t.equal([kind, move.name], ["swing", "Drawn Breath"],
+						"only Drawn Breath swings with a sound of its own")
 				continue
 			t.equal(name, kind + "_" + weight, "%s of %s" % [kind, move.name])
 			if not seen.has(name):

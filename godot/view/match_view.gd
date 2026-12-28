@@ -167,7 +167,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 					else ViewMoves.for_body(move), float(newer.tick) + into,
 					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
-			_models[i].energy(lit[i])
+			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.sheathed)
 		debug.call("show_fighter", i, points[i], yaw, to)
@@ -201,6 +201,11 @@ func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -
 	shape.merge({"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
 			"lean": lerpf(from.lean, to.lean, blend)})
 	return shape
+
+
+## The drawn left palm in the world.
+func palm(i: int) -> Vector3:
+	return _models[i].palm() if _models[i] != null else _bodies[i].call("palm")
 
 
 func rules() -> Dictionary:

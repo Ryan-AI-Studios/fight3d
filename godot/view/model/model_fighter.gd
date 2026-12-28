@@ -104,10 +104,16 @@ func outline(on: bool) -> void:
 
 ## How strongly Energy shows, 0 to 1: the glow of cords, lining and blade, and
 ## the outline with it.
-func energy(amount: float) -> void:
-	for material: ShaderMaterial in _lit:
-		material.set_shader_parameter("energy", amount)
+## blade false leaves the sword dark, for a throw from the hand.
+func energy(amount: float, blade: bool = true) -> void:
+	for i: int in _lit.size():
+		_lit[i].set_shader_parameter("energy", amount if blade or i == 0 else 0.0)
 	outline(amount > 0.0)
+
+
+## The middle of the left palm in the world.
+func palm() -> Vector3:
+	return global_transform * rig.at("WeaponL")
 
 
 ## Where the scabbard opens, in this node's space: the point, and along the way
