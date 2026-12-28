@@ -12,6 +12,10 @@ const NAMES: Array[String] = ["itsuki", "shihou"]
 func _initialize() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var count: int = 200 if args.is_empty() else args[0].to_int()
+	if count < 2:
+		print("usage: measure_pairs.gd -- [matches, 2 or more] [easy, normal or hard]")
+		quit(1)
+		return
 	for level: String in (["easy", "normal", "hard"] if args.size() < 2 else [args[1]]):
 		var wins: Dictionary = {"itsuki": 0, "shihou": 0, "draw": 0}
 		var damage: Dictionary = {"itsuki": {}, "shihou": {}}
@@ -50,4 +54,4 @@ func _top(tally: Dictionary, count: int) -> String:
 	var names: Array = tally.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return tally[a] > tally[b])
 	return ", ".join(PackedStringArray(names.slice(0, count).map(
-			func(name: String) -> String: return "%s %.0f%%" % [name, 100.0 * tally[name] / total])))
+			func(name: String) -> String: return "%s %.0f%%" % [name, 100.0 * tally[name] / maxi(total, 1)])))

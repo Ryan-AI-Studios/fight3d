@@ -13,6 +13,7 @@ const Gait := preload("res://view/gait.gd")
 const Strike := preload("res://view/monkey/monkey_strike.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
 const Moves := preload("res://view/monkey/monkey_moves.gd")
+const Tail := preload("res://view/monkey/tail.gd")
 
 ## How far the weapon may be from the flash, in meters.
 const MEETS: float = 0.27
@@ -41,6 +42,7 @@ func _floor(t: Check, rules: Dictionary) -> void:
 		fighter.action = action
 		var lowest: float = INF
 		for tick: int in 60:
+			fighter.action_tick = tick
 			body.call("pose", fighter, rules, float(tick), 0.0, {})
 			lowest = minf(lowest, _lowest(body))
 		t.ok(lowest >= -0.001, "%s: nothing under the floor (%.3f)" % [action, lowest])
@@ -186,6 +188,15 @@ func _edges(t: Check) -> void:
 	var want: float = (mark - (blow.hand as Vector3)).normalized().y
 	t.ok(absf((blow.dir as Vector3).y - want) < 0.001,
 			"a level swing points as high as its mark (%.3f, not %.3f)" % [blow.dir.y, want])
+	var tail: Array[Vector3] = Tail.points(Vector3.ZERO, Basis.IDENTITY, Vector3.ZERO, 0.8, 8,
+			0.0, 0.035)
+	t.ok(tail[0].y >= 0.035, "a root down at the floor is drawn above it (%.3f)" % tail[0].y)
+	var scratch: Dictionary = rules.fighters[0].moves["Scratch"]
+	var clawed: Dictionary = Strike._landed(scratch, Moves.of(scratch), Vector3(1.6, 1.0, 0.0), 0.0)
+	var from := Vector3(0.1 + float(clawed.drive) + 0.42 * sin(float(clawed.lean)),
+			float(clawed.hip) + 0.43 * cos(float(clawed.lean)), -0.14)
+	var reached: float = from.distance_to(clawed.claw)
+	t.ok(reached <= Strike.CLAW, "the claw is within the arm's reach (%.2f m)" % reached)
 	var body: Node3D = Bodies.make("Shihou", 1.55, 0)
 	body.call("pose", Match.new_state(rules).fighters[0], rules, 0.0, 0.0, {})
 	body.position.y = 0.0

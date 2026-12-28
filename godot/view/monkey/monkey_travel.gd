@@ -18,10 +18,10 @@ const LOOSE: Array = [Vector2(1.3, -1.3), Vector2(0.5, -1.1)]
 const FLIGHTS: Dictionary = {
 	"Monkey Leap": {
 		"high": [[8, 0.0], [23, 0.7], [27, 0.62], [34, 0.0]],
-		"hip": [[1, 0.6], [5, 0.34], [8, 0.34], [13, 0.62], [30, 0.62], [34, 0.36], [37, 0.36], [99, 0.6]]},
+		"hip": [[1, 0.6], [5, 0.34], [8, 0.34], [13, 0.62], [30, 0.62], [34, 0.36], [37, 0.36], [46, 0.6]]},
 	"Mountain Fall": {
 		"high": [[10, 0.0], [22, 0.85], [31, 0.0]],
-		"hip": [[1, 0.6], [7, 0.38], [10, 0.38], [15, 0.64], [27, 0.62], [31, 0.32], [36, 0.32], [99, 0.6]]},
+		"hip": [[1, 0.6], [7, 0.38], [10, 0.38], [15, 0.64], [27, 0.62], [31, 0.32], [36, 0.32], [57, 0.6]]},
 }
 
 
@@ -145,7 +145,9 @@ static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Diction
 	var part: float = minf((tick - 2.0) / 11.0, 1.0)
 	var pose: Dictionary = reaching.duplicate()
 	var x: float = 0.15 + float(swung.get("drive", 0.0)) * 0.6 * part
-	_turned(pose, -TAU * part, x, BALL if part < 0.35 else LOOSE)
+	var opened: float = smoothstep(0.25, 0.55, part)
+	_turned(pose, -TAU * part, x, [(BALL[0] as Vector2).lerp(LOOSE[0], opened),
+			(BALL[1] as Vector2).lerp(LOOSE[1], opened)])
 	# Shortened as in the roll, by less: up to 21% about tick 7, none at 2 and 13.
 	pose.tuck = 0.6 * sin(PI * part)
 	pose.hip = 0.72
@@ -157,8 +159,10 @@ static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Diction
 
 # Out of the turn the staff and arms go over to the swing's.
 static func _between_turned(pose: Dictionary, to: Dictionary, part: float) -> Dictionary:
-	for key: String in ["grip", "grip2", "yaw", "twist"]:
+	for key: String in ["grip", "grip2", "yaw", "twist", "hip", "lean", "drive"]:
 		pose[key] = lerpf(pose.get(key, 0.0), to.get(key, 0.0), part)
+	pose.tail = (pose.tail as Vector3).lerp(to.tail, part)
+	pose.middle.x = lerpf(pose.middle.x, to.get("drive", 0.0), part)
 	pose.hand = (pose.hand as Vector3).lerp(to.hand, part)
 	var one: Vector3 = (pose.dir as Vector3).normalized()
 	var two: Vector3 = (to.dir as Vector3).normalized()
@@ -221,7 +225,8 @@ static func vault(time: float, move: Dictionary, ready: Dictionary,
 		pose.feet = feet
 	elif tick <= 18.0:
 		var part: float = (tick - 10.0) / 8.0
-		var last_step: Dictionary = run.merged({"feet": [Vector3(0.0, 0.031, -0.2),
+		# Where the stride ends, one foot still up.
+		var last_step: Dictionary = run.merged({"feet": [Vector3(0.0, 0.171, -0.2),
 				Vector3(0.0, 0.031, 0.2)]}, true)
 		pose = _between(last_step, over, pow(part, 1.2))
 	elif tick <= start:

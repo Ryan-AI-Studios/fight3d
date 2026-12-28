@@ -13,6 +13,7 @@ func run(t: Check) -> void:
 		var hits: Array = s.route(Easy, 15000)
 		t.equal([hits.size(), s.error], [3, ""], "the easy combo lands on " + other)
 		_least = 1
+		_routes.clear()
 		_search(t, k.rules.combat.combo_damage_limit)
 		t.ok(_routes.has(" > ".join(PackedStringArray(Easy))), "the search finds the easy combo too")
 		var strongest: Array = _routes.keys()

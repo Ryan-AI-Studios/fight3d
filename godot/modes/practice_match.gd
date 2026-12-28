@@ -106,12 +106,23 @@ func _notice_missing(who: int, pressed: int) -> void:
 	var kicking: bool = pressed & InputWord.KICK != 0
 	var fighter: Dictionary = session.state.fighters[who]
 	var lacks: Array = session.rules.fighters[fighter.who].get("not_yet", [])
-	# In the air the same press is the Air Kick.
-	var grounded: bool = not [Actions.TAKEOFF, Actions.AIR].has(fighter.action)
-	if kicking and grounded and recorder.state != Recorder.RECORDING and not _kicking and pressed & Relative.AWAY != 0 \
+	# Only the player's own press with nothing recording or playing, the last tick
+	# of a recording included; in the air the same press is the Air Kick.
+	var said: bool = recorder.state == Recorder.IDLE and not _recorded \
+			and not [Actions.TAKEOFF, Actions.AIR].has(fighter.action) and not _kick_follows(fighter)
+	if said and kicking and not _kicking and pressed & Relative.AWAY != 0 \
 			and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has("away K"):
 		_missing = 2.5
 	_kicking = kicking
+
+
+# Whether a kick pressed now is the next of the string, whatever is held.
+func _kick_follows(fighter: Dictionary) -> bool:
+	if fighter.attack == "":
+		return false
+	var moves: Dictionary = session.rules.fighters[fighter.who].moves
+	return moves[fighter.attack].follow.any(func(name: String) -> bool:
+		return int(moves[name].button) == InputWord.BUTTONS.find(InputWord.KICK))
 
 
 ## Both back to the middle, or against the wall the held direction points to.

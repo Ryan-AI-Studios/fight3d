@@ -4,6 +4,7 @@ extends "res://tests/moves_suite.gd"
 
 const InputWord := preload("res://sim/input_word.gd")
 const MoveLoader := preload("res://data/move_loader.gd")
+const Attacks := preload("res://sim/attacks.gd")
 const Computers := preload("res://tests/computer_kit.gd")
 const Practice := preload("res://modes/practice_match.gd")
 const Front := preload("res://modes/front.gd")
@@ -43,6 +44,7 @@ func run(t: Check) -> void:
 	body = OWN_BODY
 	super(t)
 	_not_yet(t)
+	_not_held_up(t)
 	_no_energy(t)
 	_says_so(t)
 	_names(t)
@@ -58,6 +60,21 @@ func _not_yet(t: Check) -> void:
 		k.hold(int(case[0]))
 		k.hold(0)
 		t.equal(k.fighter(0).attack, case[1], case[2])
+
+
+# A press that does nothing does not hold up another remembered with it.
+func _not_held_up(t: Check) -> void:
+	var k: Kit = s.k
+	k.reset()
+	var own: Dictionary = k.rules.fighters[0]
+	var lacked: Array = own.not_yet
+	own.not_yet = ["E"]
+	# Energy comes first in the order and was pressed last.
+	k.fighter(0).buffers[Attacks.PRIORITY[0]] = 2
+	k.fighter(0).buffers[InputWord.BUTTONS.find(InputWord.HORIZONTAL)] = 5
+	Attacks.try_start(k.fighter(0), k.fighter(1), k.rules, false)
+	t.equal(k.fighter(0).attack, "Lazy Swing", "the other press is taken at once")
+	own.not_yet = lacked
 
 
 # He has no Energy moves yet: with a full bar, Energy and the Ultimate do
@@ -77,7 +94,7 @@ func _no_energy(t: Check) -> void:
 	var match_kit := Computers.new(names)
 	var log: Array = []
 	match_kit.play(match_kit.computer("hard", 3, 0), match_kit.computer("hard", 4, 1), log)
-	t.ok(log.all(func(words: Array) -> bool:
+	t.ok(not log.is_empty() and log.all(func(words: Array) -> bool:
 		return int(words[0]) & (InputWord.ENERGY | InputWord.ULTIMATE) == 0),
 			"the computer never presses them for him")
 
@@ -102,6 +119,36 @@ func _says_so(t: Check) -> void:
 	practice.step([away | InputWord.KICK, 0])
 	t.equal([practice.session.state.fighters[0].attack, practice.status_text()], ["Air Kick", ""],
 			"nothing said of an Air Kick")
+	# In a string the press is the next of it, whatever is held.
+	practice.reset_positions()
+	for tick: int in 90:
+		practice.step([0, 0])
+	practice._missing = 0.0
+	practice.step([InputWord.KICK, 0])
+	practice.step([0, 0])
+	practice.step([away | InputWord.KICK, 0])
+	var said: String = practice.status_text()
+	for tick: int in 30:
+		if practice.session.state.fighters[0].attack != "Scratch Scratch":
+			practice.step([0, 0])
+	t.equal([practice.session.state.fighters[0].attack, said], ["Scratch Scratch", ""],
+			"nothing said of the second Scratch")
+	# What is pressed for a recording is not said once it is over.
+	for tick: int in 90:
+		practice.step([0, 0])
+	practice.recorder.state = Practice.Recorder.RECORDING
+	practice.step([away | InputWord.KICK, 0])
+	t.equal(practice._missing, 0.0, "nothing kept while recording")
+	practice.recorder.state = Practice.Recorder.PLAYING
+	practice._kicking = false
+	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.KICK)
+	t.equal(practice._missing, 0.0, "nothing kept while a recording plays")
+	practice.recorder.state = Practice.Recorder.IDLE
+	# The last tick of a full recording is recorded, though it has already stopped.
+	practice._kicking = false
+	practice._recorded = true
+	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.KICK)
+	t.equal(practice._missing, 0.0, "nor on the last tick of a recording")
 	tree.root.remove_child(practice)
 	practice.queue_free()
 

@@ -78,6 +78,9 @@ static func _swing_at(move: Dictionary, row: Dictionary, time: float,
 		pose.hip = float(pose.hip) - 0.03 * coil
 		return pose
 	var landed: Dictionary = _landed(move, row, target, 0.0)
+	# The swing begins from as deep as the coil went.
+	if swing > 0.0:
+		wound.hip = float(wound.hip) - 0.03
 	if time < start:
 		var part: float = clampf((time - swing) / maxf(start - swing, 1.0), 0.0, 1.0)
 		return _blend(wound, landed, pow(part, 1.35), row.swing)
@@ -170,12 +173,14 @@ static func _clawed(pose: Dictionary, target: Vector3, creep: float) -> Dictiona
 	var lean: float = pose.lean
 	var shoulder := Vector3(0.1 + 0.42 * sin(lean), float(pose.hip) + 0.43 * cos(lean), -0.14)
 	var step: float = clampf(shoulder.distance_to(target) - CLAW, 0.0, 0.6)
-	shoulder.x += step
+	pose.hand = (pose.hand as Vector3) + Vector3(step, float(pose.hip) - 0.6, 0.0)
+	_stepped(pose, step)
+	# From the shoulder as the step leaves it, so the arm can reach.
+	shoulder.x += float(pose.drive)
+	shoulder.y += float(pose.hip) + 0.43 * cos(lean) - shoulder.y
 	pose.claw = shoulder + (target - shoulder).limit_length(CLAW - 0.08) \
 			+ Vector3(0.0, -0.05, 0.04) * creep
 	pose.free = 1.0
-	pose.hand = (pose.hand as Vector3) + Vector3(step, float(pose.hip) - 0.6, 0.0)
-	_stepped(pose, step)
 	return pose
 
 

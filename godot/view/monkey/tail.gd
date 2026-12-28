@@ -10,9 +10,10 @@ extends RefCounted
 ## floor's height and thick how far the tail's middle stays above it.
 static func points(root: Vector3, hips: Basis, shape: Vector3, length: float, parts: int,
 		floor_at: float, thick: float) -> Array[Vector3]:
-	var result: Array[Vector3] = [root]
+	# A body rolling over brings the root down to the floor too.
+	var at := Vector3(root.x, maxf(root.y, floor_at + thick), root.z)
+	var result: Array[Vector3] = [at]
 	var step: float = length / float(parts)
-	var at: Vector3 = root
 	for i: int in parts:
 		var along: float = float(i + 1) / float(parts)
 		var rise: float = shape.x + shape.z * along

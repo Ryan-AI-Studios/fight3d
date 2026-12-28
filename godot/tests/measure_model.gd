@@ -131,6 +131,9 @@ func _sweep() -> void:
 func _play(play: Array, grips: Dictionary) -> void:
 	var kit: Kit = _strike.k
 	kit.reset()
+	# A wrist held past 70 in one play does not run on into the next.
+	_run_row = ["", ""]
+	_streak = [0, 0]
 	_strike.apart(int(play[1]))
 	if int(play[2]) > 0:
 		kit.state.fighters[1].health = play[2]

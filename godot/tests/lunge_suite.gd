@@ -43,9 +43,11 @@ func _lunge(t: Check) -> void:
 	for tick: int in 18:
 		lunge.at(thrust, float(tick), Vector3(-2.5, 1.0, 0.0), float(tick))
 	t.ok(lunge.hips == 0.0, "nothing lunges at one who is behind")
-	lunge.at({"name": "Storm Lunge", "start": 18, "live": 3, "total": 46}, 17.0, Vector3(2.5, 1.0, 0.0), 18.0)
+	lunge.at({"name": "Storm Lunge", "start": 18, "live": 3, "total": 46}, 17.0, Vector3(1.2, 1.0, 0.0), 18.0)
+	t.ok(lunge.one_handed, "Storm Lunge is thrust with one hand")
 	lunge.reset()
-	t.ok(not lunge.one_handed and lunge.hand_out(Vector3.ZERO, Vector3.RIGHT, 1.0) == 1.0,
+	t.ok(not lunge.one_handed and lunge.hips == 0.0
+			and lunge.hand_out(Vector3(0.4, 1.0, 0.0), Vector3.RIGHT, 1.0) == 1.0,
 			"a reset lunge keeps nothing of the last one")
 
 

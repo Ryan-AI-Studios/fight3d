@@ -5,6 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { install } from '../install-hooks.mjs';
 
 test('a push with art in any commit is refused, others go through', () => {
@@ -51,10 +52,46 @@ test('a push with art in any commit is refused, others go through', () => {
     chmodSync(stored, 0o644);
     writeFileSync(stored, half);
     // git would not send a broken file, so the hook is run by itself.
-    const run = spawnSync(process.execPath, [join(work, '.git', 'hooks', 'pre-push.mjs')], {cwd: work,
-      encoding: 'utf8', input: `refs/heads/broken ${git('rev-parse', 'HEAD').trim()} refs/heads/broken ${'0'.repeat(40)}\n`});
+    const hook = (...args) => spawnSync(process.execPath,
+      [...args, join(work, '.git', 'hooks', 'pre-push.mjs')], {cwd: work, encoding: 'utf8',
+        input: `refs/heads/broken ${git('rev-parse', 'HEAD').trim()} refs/heads/broken ${'0'.repeat(40)}\n`});
+    let run = hook();
     assert.match(run.stderr, /Push refused[\s\S]*b\.dat/);
     assert.equal(run.status, 1);
+
+    // One that cannot be read at all refuses too, and is named with the art.
+    writeFileSync(stored, 'not an object');
+    run = hook();
+    assert.match(run.stderr, /private art[\s\S]*b\.dat[\s\S]*could not be checked[\s\S]*a\.dat[\s\S]*--no-verify/);
+    assert.equal(run.status, 1);
+
+    // Faults that a repository cannot be made to have: a stand-in git has them.
+    git('switch', '-q', '-c', 'faults', 'main');
+    commit('plain.dat', 'nothing private');
+    const faulty = body => {
+      const file = join(folder, 'fault.mjs');
+      writeFileSync(file, `import child from 'node:child_process';
+        import { syncBuiltinESMExports } from 'node:module';
+        const { execFileSync, spawnSync } = child;
+        ${body}
+        syncBuiltinESMExports();`);
+      return hook('--import', pathToFileURL(file).href);
+    };
+    assert.equal(faulty('').status, 0, 'nothing wrong, nothing refused');
+    run = faulty(`child.execFileSync = (cmd, args, options) => {
+          if (args.includes('--batch')) throw new Error('fault');
+          return execFileSync(cmd, args, options);
+        };
+        child.spawnSync = (cmd, args, options) => args.includes('blob')
+          ? {stdout: Buffer.from('no')} : spawnSync(cmd, args, options);`);
+    assert.match(run.stderr, /could not be checked[\s\S]*plain\.dat/, 'cut short');
+    assert.equal(run.status, 1, 'cut short');
+    run = faulty(`child.execFileSync = (cmd, args, options) => {
+          if (args.includes('rev-list')) throw new Error('fault');
+          return execFileSync(cmd, args, options);
+        };`);
+    assert.match(run.stderr, /art check could not run: fault/);
+    assert.equal(run.status, 1, 'any fault');
   } finally {
     rmSync(folder, {recursive: true, force: true});
   }

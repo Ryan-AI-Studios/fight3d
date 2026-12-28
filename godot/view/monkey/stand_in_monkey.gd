@@ -110,6 +110,17 @@ func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) 
 	return off
 
 
+func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float,
+		walking: Dictionary = {}) -> void:
+	# The last frame of a move on the floor keeps its last pose: without one his
+	# legs would flick to another stance for that frame.
+	if fighter.attack != "":
+		var move: Dictionary = rules.fighters[fighter.who].moves[fighter.attack]
+		if move.direction != "air":
+			attack_time = minf(attack_time, float(move.total) - 0.01)
+	super(fighter, rules, action_time, attack_time, walking)
+
+
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	_by = "staff"
 	_rules = rules

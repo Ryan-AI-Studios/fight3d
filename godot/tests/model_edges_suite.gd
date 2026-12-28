@@ -32,6 +32,7 @@ func _lying(t: Check) -> void:
 	var again: Dictionary = joints.duplicate(true)
 	Lying.ease_in(first, 1.0)
 	Lying.ease_in(again, 1.0)
+	t.ok(first.ankles[0] != joints.ankles[0], "the foot is drawn in")
 	t.ok(first.ankles[0] == again.ankles[0] and joints.ankles[0] == Vector3(0.8, 0.05, 0.0),
 			"a tick drawn twice draws the foot no further")
 
@@ -48,7 +49,7 @@ func _cloth(t: Check) -> void:
 	for chain: Cloth.Chain in cloth.chains:
 		var root: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(chain.bones[0]).origin
 		apart = maxf(apart, chain.points[0].distance_to(root))
-	t.ok(apart < 0.001, "the cloth's root moves with the body between its steps")
+	t.ok(not cloth.chains.is_empty() and apart < 0.001, "the cloth's root moves with the body between its steps")
 	t.ok((Turns.swing(Vector3.DOWN, Vector3.UP) * Vector3.DOWN).is_equal_approx(Vector3.UP),
 			"a piece pointing exactly the wrong way is turned all the way round")
 	var out: Vector3 = Turns.drooped(Vector3.UP, Cloth.DROOP)
@@ -87,7 +88,8 @@ func _art(t: Check) -> void:
 	t.ok(Art.manifest("zz", FOLDER).is_empty(), "a missing texture leaves the stand-in")
 	for wrong: Array in [["parts", ["a.gdshader"]], ["materials", {"Cloth": "bad"}],
 			["materials", {"Cloth": {"shader": "a.gdshader", "textures": null}}],
-			["materials", {"Cloth": {"shader": 3}}]]:
+			["materials", {"Cloth": {"shader": 3}}],
+			["weapon", {}]]:
 		var broken: Dictionary = whole.duplicate(true)
 		broken.materials.Cloth.textures.base_tex = "a.gdshader"
 		broken[wrong[0]] = wrong[1]

@@ -33,16 +33,20 @@ static func manifest(name: String, root: String = ROOT) -> Dictionary:
 # Whether what _files reads is of the kind it expects.
 static func _shaped(found: Dictionary) -> bool:
 	for part: Variant in found.parts + [found.weapon, found.scabbard]:
-		if not (part is Dictionary and part.get("file", "") is String):
+		if not (part is Dictionary and _named(part.get("file"))):
 			return false
 	for spec: Variant in (found.materials as Dictionary).values():
-		if not (spec is Dictionary and spec.get("shader", "") is String
+		if not (spec is Dictionary and _named(spec.get("shader"))
 				and spec.get("textures", {}) is Dictionary):
 			return false
 		for file: Variant in (spec.get("textures", {}) as Dictionary).values():
-			if not file is String:
+			if not _named(file):
 				return false
 	return true
+
+
+static func _named(file: Variant) -> bool:
+	return file is String and file != ""
 
 
 # Every file a fighter's art needs.

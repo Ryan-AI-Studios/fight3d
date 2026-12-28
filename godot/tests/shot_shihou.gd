@@ -39,13 +39,17 @@ func _run() -> void:
 		elif arg.begins_with("--name="):
 			sheet = arg.get_slice("=", 1)
 		elif arg.begins_with("--moves="):
-			names = arg.get_slice("=", 1).split(",")
+			names = arg.get_slice("=", 1).split(",", false)
 	var rules: Dictionary = Loader.load_rules(["shihou", "itsuki"]).rules
 	var travel: bool = OS.get_cmdline_user_args().has("--travel")
 	if names.is_empty():
 		names = PackedStringArray(TRAVEL.keys() if travel else rules.fighters[0].moves.keys())
 	elif travel:
-		names = PackedStringArray(Array(names).filter(TRAVEL.has))
+		names = PackedStringArray(Array(names).filter(func(name: String) -> bool: return TRAVEL.has(name)))
+	if names.is_empty():
+		print("none of those moves has a strip with --travel")
+		quit(1)
+		return
 	DisplayServer.window_set_size(CELL)
 	root.content_scale_size = CELL
 	var camera: Camera3D = _stage()
