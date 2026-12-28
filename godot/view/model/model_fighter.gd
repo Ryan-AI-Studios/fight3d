@@ -19,7 +19,7 @@ var skeleton: Skeleton3D
 var cloth: Cloth
 var face: Face
 var _size: float = 1.0
-var _outlines: Array[ShaderMaterial] = []
+var _outlines: Array[Array] = []
 var _turns: Dictionary = {}
 
 
@@ -83,10 +83,9 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	face.show(Face.expression_of(fighter.action, move, attack_time), time)
 
 
-## How strong the outline is: Team.FAINT in play, Team.FULL while using Energy.
-func outline(strength: float) -> void:
-	for line: ShaderMaterial in _outlines:
-		line.set_shader_parameter("strength", strength)
+## Switches the outline, which shows only while the fighter uses Energy.
+func outline(on: bool) -> void:
+	Team.outline(_outlines, on)
 
 
 # After the frame's pose is set.

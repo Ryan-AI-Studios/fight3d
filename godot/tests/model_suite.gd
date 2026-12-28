@@ -135,15 +135,16 @@ func _face(t: Check) -> void:
 func _team(t: Check) -> void:
 	var cloth := ShaderMaterial.new()
 	var second := ShaderMaterial.new()
-	var lines: Array[ShaderMaterial] = Team.dress({"Cloth": cloth}, Color.BLUE, 0, false)
+	var lines: Array[Array] = Team.dress({"Cloth": cloth}, Color.BLUE, 0, false)
 	Team.dress({"Cloth": second}, Color.CYAN, 1, true)
 	t.equal(cloth.get_shader_parameter("team_color"), Color.BLUE, "the player's color is set")
 	t.ok(cloth.get_shader_parameter("cloth_tint_amount") == 0.0
 			and second.get_shader_parameter("cloth_tint_amount") > 0.5, "the second wears lighter cloth")
+	t.ok(cloth.next_pass == null, "no outline in normal play")
+	Team.outline(lines, true)
 	var mask := cloth.next_pass as ShaderMaterial
 	t.ok(mask.shader.code.contains("compare_always, 1;")
-			and lines[0].shader.code.contains("compare_not_equal, 1;")
-			and (second.next_pass as ShaderMaterial).shader.code.contains("compare_always, 2;"),
+			and (mask.next_pass as ShaderMaterial).shader.code.contains("compare_not_equal, 1;"),
 			"each outline keeps outside its own fighter only")
 
 

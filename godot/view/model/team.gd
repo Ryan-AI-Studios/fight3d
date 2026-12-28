@@ -5,24 +5,23 @@ extends RefCounted
 
 const OUTLINE := preload("res://view/model/outline.gdshader")
 const MASK := preload("res://view/model/outline_mask.gdshader")
-## The outline's strength in play, and while the fighter uses Energy.
-const FAINT: float = 0.35
-const FULL: float = 1.0
 ## Light of the player's color at glancing angles: on clothes, and on the sword.
 const EDGE: Dictionary = {"Cloth": 0.3, "Weapon": 0.04}
-## The least brightness of a blade, so both players' swords shine alike.
-const BLADE: float = 0.9
+## How much further the inside of cloth is lifted out of shadow, from 0 to 1.
+const INSIDE_LIGHT: float = 0.35
+## A blade's own light, the same for both players' swords.
+const BLADE: float = 0.7
 ## How far the second of two alike fighters' cloth turns ash grey.
-const TINT: float = 0.85
+const TINT: float = 0.7
 
 static var _made: Dictionary = {}
 
 
 ## materials are one fighter's own, by name. number is its player, from 0, and
-## tinted gives it the lighter cloth. Returns its outlines, to set their strength.
-static func dress(materials: Dictionary, color: Color, number: int,
-		tinted: bool) -> Array[ShaderMaterial]:
-	var lines: Array[ShaderMaterial] = []
+## tinted gives it the lighter cloth. Returns its outlines, which start off: each
+## is a material and the passes to hang on it.
+static func dress(materials: Dictionary, color: Color, number: int, tinted: bool) -> Array[Array]:
+	var lines: Array[Array] = []
 	for name: String in materials:
 		var material: ShaderMaterial = materials[name]
 		if EDGE.has(name):
@@ -31,21 +30,25 @@ static func dress(materials: Dictionary, color: Color, number: int,
 			material.set_shader_parameter("team_edge", EDGE[name])
 			material.set_shader_parameter("lining", color.darkened(0.55))
 			material.set_shader_parameter("energy_color", color)
-			material.set_shader_parameter("inside_light", 1.0)
+			material.set_shader_parameter("inside_light", INSIDE_LIGHT)
 			material.set_shader_parameter("blade_light", BLADE if name == "Weapon" else 0.0)
 			material.set_shader_parameter("cloth_tint_amount", TINT if tinted and name == "Cloth" else 0.0)
 		var mask: ShaderMaterial = _pass(MASK, number, material)
 		mask.render_priority = 1
-		material.next_pass = mask
 		# Hair is made of cards, which a swollen copy would outline one by one.
 		if name != "Hair":
 			var line: ShaderMaterial = _pass(OUTLINE, number, material)
 			line.render_priority = 2
 			line.set_shader_parameter("line", color)
-			line.set_shader_parameter("strength", FAINT)
 			mask.next_pass = line
-			lines.append(line)
+			lines.append([material, mask])
 	return lines
+
+
+## The outline is off in play; a fighter using Energy gets it.
+static func outline(lines: Array[Array], on: bool) -> void:
+	for pair: Array in lines:
+		(pair[0] as ShaderMaterial).next_pass = pair[1] if on else null
 
 
 static func _pass(source: Shader, number: int, of: ShaderMaterial) -> ShaderMaterial:

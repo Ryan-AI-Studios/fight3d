@@ -7,8 +7,7 @@ render_mode unshaded, cull_front, shadows_disabled, depth_draw_never, blend_mix,
 stencil_mode read, compare_not_equal, REF;
 
 uniform vec4 line : source_color = vec4(0.1, 0.24, 0.8, 1.0);
-// 0 to 1: faint in play, full while the fighter uses Energy.
-uniform float strength = 0.35;
+uniform float strength = 1.0;
 // Width in pixels on a 1080p screen.
 uniform float width = 1.8;
 // The least drawn width of the blade in pixels, on the sword only: as its own
