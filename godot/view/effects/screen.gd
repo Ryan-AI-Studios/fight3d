@@ -25,6 +25,9 @@ var _flash_age: float = FLASH_LIFE
 var _flash_peak: float = 0.0
 var _shake: float = 0.0
 var _clock: float = 0.0
+## Just asked for and not yet drawn: it does not age before its first frame.
+var _new_ripple: bool = false
+var _new_flash: bool = false
 
 
 func _init() -> void:
@@ -39,6 +42,7 @@ func ripple(at: Vector3, power: float) -> void:
 	_ripple_at = at
 	_ripple_age = 0.0
 	_ripple_power = power
+	_new_ripple = true
 
 
 ## A single tinted frame over the whole picture, if the budget allows it.
@@ -47,6 +51,7 @@ func flash(color: Color, strength: float) -> void:
 		return
 	_flash_age = 0.0
 	_flash_peak = strength
+	_new_flash = true
 	_material.set_shader_parameter("flash_color", color)
 
 
@@ -55,11 +60,15 @@ func shake(amount: float) -> void:
 		_shake = maxf(_shake, amount)
 
 
-## Ends a flash, ripple or shake that is already under way.
+## Ends a flash, ripple or shake that is already under way, at once: time may
+## be stopped, with nothing coming to redraw the picture.
 func calm() -> void:
 	_flash_age = FLASH_LIFE
 	_ripple_age = RIPPLE_LIFE
 	_shake = 0.0
+	_material.set_shader_parameter("flash", 0.0)
+	_material.set_shader_parameter("ripple_power", 0.0)
+	_node.visible = drain > 0.0
 
 
 ## True for a point the camera cannot see because it is behind it. There its
@@ -91,8 +100,10 @@ func clear() -> void:
 func advance(delta: float, camera: Camera3D) -> void:
 	_clock += delta
 	drain = move_toward(drain, 1.0 if _draining else 0.0, delta / (DRAIN_IN if _draining else DRAIN_OUT))
-	_ripple_age = minf(_ripple_age + delta, RIPPLE_LIFE)
-	_flash_age = minf(_flash_age + delta, FLASH_LIFE)
+	_ripple_age = minf(_ripple_age + (0.0 if _new_ripple else delta), RIPPLE_LIFE)
+	_flash_age = minf(_flash_age + (0.0 if _new_flash else delta), FLASH_LIFE)
+	_new_ripple = false
+	_new_flash = false
 	_shake = maxf(_shake - delta * 0.5, 0.0) * exp(-delta * 9.0)
 	var rippling: bool = _ripple_age < RIPPLE_LIFE
 	if camera != null and camera.is_inside_tree() and behind(camera.global_transform, _ripple_at):

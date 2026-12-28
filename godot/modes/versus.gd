@@ -5,6 +5,7 @@ extends Node3D
 const Loader := preload("res://data/loader.gd")
 const Session := preload("res://session/session.gd")
 const MatchView := preload("res://view/match_view.gd")
+const MatchEffects := preload("res://view/match_effects.gd")
 const Advantage := preload("res://view/advantage.gd")
 const Hud := preload("res://ui/fight_hud.gd")
 const PauseOverlay := preload("res://ui/pause_overlay.gd")
@@ -15,7 +16,7 @@ const InputWord := preload("res://sim/input_word.gd")
 
 const CONTROLS: PackedScene = preload("res://ui/controls_screen.tscn")
 const ControlsScreen := preload("res://ui/controls_screen.gd")
-const HELP: String = "Esc or Start: controls     F1: hitboxes and advantage"
+const HELP: String = "Esc or Start: controls   F1: hitboxes and advantage   F3: effect quality   F4: reduced flash"
 
 ## Given a player, returns an input word. Set for scripted runs; otherwise the
 ## players' own devices are read.
@@ -24,6 +25,7 @@ var session: Session
 var controls: ControlsScreen
 var hub_node: HubNode
 var view: MatchView
+var effects: MatchEffects
 var hud: Hud
 var pause: PauseOverlay
 var advantage := Advantage.new()
@@ -45,6 +47,10 @@ func _ready() -> void:
 	view = MatchView.new()
 	add_child(view)
 	view.build(loaded.rules)
+	effects = MatchEffects.new()
+	add_child(effects)
+	effects.build(view)
+	effects.warm_up()
 	hud = Hud.new()
 	add_child(hud)
 	hud.build(int(loaded.rules.movement.max_health),
@@ -85,7 +91,7 @@ func _physics_process(_delta: float) -> void:
 # The match waits behind the controls screen, for a lost controller, and for a
 # moment after its player is back.
 func _is_waiting() -> bool:
-	return session == null or controls != null or pause.waiting()
+	return session == null or effects.warming or controls != null or pause.waiting()
 
 
 ## Plays one tick with a word for each player.
@@ -93,8 +99,10 @@ func step(words: Array) -> void:
 	_older = session.state.duplicate(true)
 	session.advance(words)
 	view.observe(session.state)
-	# Effects and sounds will follow these events.
-	advantage.observe(session.take_confirmed(), session.state, session.rules)
+	# Sounds will follow these events too.
+	var events: Array = session.take_confirmed()
+	advantage.observe(events, session.state, session.rules)
+	effects.observe(events, session.state, session.rules)
 	hud.update(session.state)
 
 
@@ -112,12 +120,13 @@ func _words() -> Array:
 	return words
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if view == null:
 		return
 	# While waiting no newer state is coming, so the latest one is held.
 	view.draw_between(_older, session.state,
 			1.0 if _is_waiting() else Engine.get_physics_interpolation_fraction())
+	effects.frame(delta, _is_waiting(), session.state, session.rules)
 	var hub_router: Object = hub_node.hub.router
 	var notice: String = ""
 	pause.refresh(controls != null)

@@ -174,6 +174,15 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		_stretch(_arms[i], shoulder, grip)
 
 
+## The blade, a box one meter long before it is stretched.
+func blade() -> Node3D:
+	return _blade
+
+
+func kicking_foot() -> Node3D:
+	return _feet[1]
+
+
 ## Where a knee is, in this node's space.
 func knee(i: int) -> Vector3:
 	return (_body.transform * _hips.transform * _thighs[i].transform * _shins[i].transform).origin

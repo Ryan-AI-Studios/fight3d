@@ -38,6 +38,9 @@ func _reset(apart: float) -> void:
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	root.add_child(_scene)
 	_scene.set_physics_process(false)
+	# The match is covered until the effects are warmed up.
+	while _scene.effects.warming:
+		await process_frame
 	# Nothing written over the pictures.
 	for child: Node in _scene.get_children():
 		if child is CanvasLayer:

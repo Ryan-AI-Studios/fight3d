@@ -1,0 +1,125 @@
+# Turns one tick's simulation events into the events effects.play() takes. The
+# strength of a move and the style and color of a fighter are chosen here.
+extends RefCounted
+
+const Units := preload("res://view/units.gd")
+const Look := preload("res://view/effects/look.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
+const MatchView := preload("res://view/match_view.gd")
+
+## Itsuki is drawn in two blues so that two of him can be told apart.
+const STYLES: Dictionary = {"Itsuki": Look.Style.ANIME, "Shihou": Look.Style.DONGHUA}
+## Damage of the lightest move, which strength starts from.
+const LIGHTEST: float = 30.0
+## Meters from the middle of the one hit to where the blow meets them.
+const SURFACE: float = 0.22
+
+
+## How strong a blow looks, 0 to 1. Only damage the rules call heavy reaches
+## 0.6, where effects start to use their heavy look.
+static func strength(damage: int, rules: Dictionary) -> float:
+	var heavy: float = rules.combat.heavy_damage
+	if damage < int(heavy):
+		return clampf(remap(damage, LIGHTEST, heavy - 1.0, 0.1, 0.5), 0.05, 0.5)
+	return clampf(remap(damage, heavy, 100.0, 0.65, 1.0), 0.65, 1.0)
+
+
+## The sim's events are only read; new dictionaries are returned.
+static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
+	# One contact sends counter, hit and launch or knockdown together.
+	var countered: Array[int] = []
+	var thrown: Array[int] = []
+	for event: Dictionary in events:
+		if event.kind == "counter":
+			countered.append(event.who)
+		elif event.kind == "launch":
+			thrown.append(event.who)
+	var result: Array = []
+	for event: Dictionary in events:
+		var kind: String = event.kind
+		match kind:
+			"swing", "block", "counter":
+				result.append(_blow(event, state, rules))
+			"hit":
+				if not countered.has(event.who) and not thrown.has(event.who):
+					result.append(_blow(event, state, rules))
+			"launch":
+				var blow: Dictionary = _blow(event, state, rules)
+				blow.flash = not countered.has(event.who)
+				result.append(blow)
+			"knockdown":
+				result.append(_blow(event, state, rules))
+			"land", "dash":
+				result.append(_dust(event, state, rules))
+	return result
+
+
+static func style(who: int, state: Dictionary, rules: Dictionary) -> int:
+	return STYLES.get(rules.fighters[state.fighters[who].who].name, Look.Style.ANIME)
+
+
+static func color(who: int, state: Dictionary, rules: Dictionary) -> Color:
+	var fighter: String = rules.fighters[state.fighters[who].who].name
+	if fighter == "Itsuki":
+		return MatchView.COLORS[who]
+	return Look.SIGNATURES[style(who, state, rules)].lightened(0.25 * who)
+
+
+static func _base(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var who: int = event.who
+	return {"kind": event.kind, "id": event.id, "who": who, "style": style(who, state, rules),
+			"color": color(who, state, rules)}
+
+
+static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var who: int = event.who
+	var attacker: Dictionary = state.fighters[who]
+	var target: Dictionary = state.fighters[1 - who]
+	var move: Dictionary = rules.fighters[attacker.who].moves[event.move]
+	var height: float = float(rules.fighters[target.who].height) / Units.METER
+	var from: Vector3 = Units.point(attacker.x, attacker.y, attacker.z)
+	var stands: Vector3 = Units.point(target.x, target.y, target.z)
+	var forward := Vector3(stands.x - from.x, 0.0, stands.z - from.z)
+	forward = forward.normalized() if forward.length() > 0.001 else Vector3.RIGHT
+	var result: Dictionary = _base(event, state, rules)
+	result.move = event.move
+	result.strength = strength(event.strength, rules)
+	result.direction = travel(move, forward)
+	result.target = stands
+	if event.kind == "swing":
+		result.position = from + Vector3.UP * 1.1
+		result.duration = float(move.live) / 60.0
+		result.foot = move.kind == "kick"
+		return result
+	# The event's height is the target's middle; the blow lands where it aims.
+	var at: Vector3 = Units.point(event.x, event.y, event.z)
+	at.y += height * (float(AttackPose.AIM[move.height]) - 0.5)
+	result.position = at - forward * SURFACE
+	return result
+
+
+## The way a blow travels. forward is from the attacker to the one attacked.
+static func travel(move: Dictionary, forward: Vector3) -> Vector3:
+	# A horizontal cut comes round from the attacker's right.
+	var left := Vector3(forward.z, 0.0, -forward.x)
+	if move.on_hit == "launch":
+		return (forward * 0.5 + Vector3.UP).normalized()
+	match String(move.kind):
+		"horizontal":
+			return (forward + left * 0.6).normalized()
+		"vertical":
+			return (forward * 0.7 + Vector3.DOWN * 0.7).normalized()
+	if move.direction == "up":
+		return (forward + Vector3.UP * 0.6).normalized()
+	return forward
+
+
+static func _dust(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	result.position = Units.point(event.x, event.y, event.z)
+	var fighter: Dictionary = state.fighters[event.who]
+	# A jump lands lightly, a launched body hard, and a dash barely stirs.
+	var launched: bool = fighter.action == "lie"
+	result.strength = 0.0 if event.kind == "dash" else (0.7 if launched else 0.2)
+	result.kind = "land"
+	return result
