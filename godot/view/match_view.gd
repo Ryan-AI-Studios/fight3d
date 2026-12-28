@@ -143,7 +143,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var to: Dictionary = final.after.shown(newer.fighters[i], i)
 		var from: Dictionary = older.fighters[i]
 		var at: Vector3 = drawn[i].at
-		var yaw: float = drawn[i].yaw
+		var yaw: float = final.after.yaw(newer, _rules, i, drawn[i].yaw)
 		var body := Transform3D(Basis(Vector3.UP, yaw), at)
 		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body)
 		# What an attack in the air is aimed at: the opponent's chest.
@@ -161,6 +161,9 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			to = SceneView.idle(to, scene.pose[i])
 			move = {}
 			shape = {"over": scene.pose[i]}
+			# A stand-in has no scabbard: its blade is taken as put away.
+			if scene.get("stowed", [false, false])[i] and _models[i] == null:
+				scene.pose[i].length = 0.01
 			lit[i] = scene.get("glow", 1.0) if i == scene.who else 0.0
 		var there: bool = not (scene.get("gone", [false, false])[i] if not scene.is_empty() \
 				else final.after.gone(newer, _rules, i))
@@ -181,7 +184,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.sheathed)
-			elif final.after.at_ease(i):
+			elif final.after.at_ease(i) or not scene.is_empty() and scene.get("stowed", [false, false])[i]:
 				_models[i].sheathe(1.0)
 		debug.call("show_fighter", i, points[i], yaw, to)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)

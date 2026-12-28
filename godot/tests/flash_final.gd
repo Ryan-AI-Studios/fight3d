@@ -1,7 +1,8 @@
 # Counts flashing around the Final Stroke as flash_match.gd does, or times its
 # frames and counts the shaders built during it. Not a suite. It needs a window:
-#   --resolution 768x432 ... -- normal  (or reduced, low, moon, moonred)
-#   --resolution 1920x1080 ... -- perf
+#   --resolution 768x432 ... -- normal  (or reduced, low, moon, moonred, moonlow)
+#   --resolution 1920x1080 ... -- perf  (or moonperf)
+# The moon modes have the staff fighter win, the others the swordsman.
 extends SceneTree
 
 const FlashCount := preload("res://tests/flash_count.gd")
@@ -27,12 +28,12 @@ func _initialize() -> void:
 
 func _run(args: PackedStringArray) -> void:
 	_mode = args[0] if not args.is_empty() else ""
-	if not _mode in ["normal", "reduced", "low", "perf", "moon", "moonred"]:
-		printerr("Usage: ... -- normal, reduced, low or perf")
+	if not _mode in ["normal", "reduced", "low", "perf", "moon", "moonred", "moonlow", "moonperf"]:
+		printerr("Usage: ... -- normal, reduced, low, perf, moon, moonred, moonlow or moonperf")
 		quit(1)
 		return
 	await process_frame
-	if _mode == "perf":
+	if _mode.ends_with("perf"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
 		root.borderless = true
@@ -46,13 +47,13 @@ func _run(args: PackedStringArray) -> void:
 	# What is pressed once the winner can move: [case, winner, ticks into the
 	# scene at which Jump skips it, or -1 to leave it, or -2 for no stroke].
 	for case: Array in [["stroke, player 1", 0, -1], ["stroke, player 2", 1, -1],
-			["skipped at 1.5 s", 0, 90], ["skipped on his back", 0, 250], ["let pass", 0, -2]]:
+			["skipped at 1.5 s", 0, 90], ["skipped at 2.8 s", 0, 170],
+			["skipped on his back", 0, 250], ["let pass", 0, -2]]:
 		await _case(str(case[0]), int(case[1]), int(case[2]))
 	quit(1 if _failed else 0)
 
 
 func _case(label: String, winner: int, skip: int) -> void:
-	# "moon" and "moonred" have the staff fighter win, and the swordsman beaten.
 	var pair: Array = ["shihou", "itsuki"] if _mode.begins_with("moon") else ["itsuki", "shihou"]
 	if winner == 1:
 		pair.reverse()
@@ -71,7 +72,7 @@ func _case(label: String, winner: int, skip: int) -> void:
 	while _game.effects.warming:
 		await process_frame
 	_game.effects.effects.set_reduced_flash(_mode in ["reduced", "moonred"])
-	if _mode == "low":
+	if _mode.ends_with("low"):
 		_game.effects.set_quality(0)
 	for i: int in 100:
 		await _tick(false)
@@ -133,7 +134,7 @@ func _tick(measured: bool) -> void:
 	await RenderingServer.frame_post_draw
 	if not measured:
 		return
-	if _mode == "perf":
+	if _mode.ends_with("perf"):
 		_times.append((Time.get_ticks_usec() - started) / 1000.0)
 		_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
 		return
@@ -143,7 +144,7 @@ func _tick(measured: bool) -> void:
 
 
 func _report(label: String, built: int) -> void:
-	if _mode == "perf":
+	if _mode.ends_with("perf"):
 		var order: Array = range(_times.size())
 		order.sort_custom(func(a: int, b: int) -> bool: return _times[a] > _times[b])
 		var worst: Array = order.slice(0, 3).map(func(i: int) -> String: return "%.1f at %d" % [_times[i], i])

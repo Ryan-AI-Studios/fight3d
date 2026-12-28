@@ -17,6 +17,7 @@ func run(t: Check) -> void:
 	await _pairs(t, g)
 	await _skipped_and_rewound(t, g)
 	await _heard(t, g)
+	await _pictures(t, g)
 	g.end()
 	MatchView.models = models
 
@@ -95,3 +96,49 @@ func _heard(t: Check, g: Game) -> void:
 	t.equal(names, Moon.SOUNDS.map(func(entry: Array) -> String: return entry[1]),
 			"its own sounds in turn, and no thud afterwards")
 	await g.leave()
+
+
+# What is placed in each picture, checked by the sums, whichever of the two won.
+func _pictures(t: Check, g: Game) -> void:
+	for winner: int in 2:
+		var label: String = "player %d" % (winner + 1)
+		# Each may win; the second time the beaten one is a staff fighter too.
+		var pair: Array = ["shihou", "itsuki"] if winner == 0 else ["shihou", "shihou"]
+		_start(g, pair, winner)
+		var state: Dictionary = g.state().duplicate(true)
+		var rules: Dictionary = g.game.session.rules
+		var spots: Dictionary = Moon.places(state, rules)
+		var heights: Array[float] = [1.75, 1.75]
+		var across: int = 0
+		for tick: int in range(Moon.MOON, Moon.GROUND):
+			var staff: Array = Moon.staff(tick, state, rules, heights)
+			var middle: Vector2 = Moon.seen(Moon.moon(tick, spots), spots)
+			var radius: float = Moon.MOON_RADIUS * Moon.MOON_FAR / (Moon.MOON_FAR + Moon.MOON_BEHIND)
+			for i: int in 41:
+				var point: Vector3 = (staff[0] as Vector3).lerp(staff[1], i / 40.0)
+				# The tip itself is under the sitter, just inside the rim.
+				if Moon.seen(point, spots).distance_to(middle) < radius - Moon.SUNK - 0.05:
+					across += 1
+		t.equal(across, 0, label + ": the staff never crosses the moon's face")
+		var up: Dictionary = Moon.bodies(Moon.CLOUDS + 5, state, rules, heights, Vector3.ZERO,
+				Vector3.ZERO)
+		t.equal(up.stowed, [winner == 1, winner == 0],
+				label + ": the beaten one's sword is away by night")
+		t.equal(bool(up.pose[1 - winner].get("rides", false)), winner == 1,
+				label + ": a beaten staff fighter has no staff up there")
+		var knock: Dictionary = Moon.bodies(Moon.KNOCK, state, rules, heights, Vector3.ZERO,
+				Vector3.ZERO)
+		var hand: Vector3 = (knock.at[winner] as Vector3) \
+				+ Basis(Vector3.UP, knock.yaw[winner]) * (knock.pose[winner].hand as Vector3)
+		var off: Vector3 = hand - Moon.column(spots)
+		t.ok(absf(Vector2(off.x, off.z).length() - Moon.COLUMN_RADIUS) < 0.02,
+				label + ": the knuckles touch the stone, %.3f from its middle"
+				% Vector2(off.x, off.z).length())
+		t.ok((Moon.column(spots) - (spots.winner as Vector3)).dot(Moon.right(spots)) < -0.5,
+				label + ": the column stands to the left of him")
+		g.frames(360)
+		var body: Node3D = g.game.view.body(winner)
+		var ahead: Vector3 = -(g.game.view._camera as Camera3D).global_basis.z
+		t.ok(absf(body.global_basis.z.normalized().dot(ahead)) < 0.6,
+				label + ": afterwards the staff on his shoulders is not seen end on")
+		await g.leave()

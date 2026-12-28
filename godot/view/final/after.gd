@@ -90,6 +90,13 @@ func pose(shape: Dictionary, state: Dictionary, rules: Dictionary, i: int, blend
 		shape.over = calm
 
 
+## Which way this fighter is drawn facing, once it is over.
+func yaw(state: Dictionary, rules: Dictionary, i: int, facing: float) -> float:
+	if not at_ease(i):
+		return facing
+	return Looks.of(state, rules, winner).scene.ease_yaw(state, rules, winner, facing)
+
+
 ## Whether this fighter is to be left out: sent out of the arena by the scene.
 func gone(state: Dictionary, rules: Dictionary, i: int) -> bool:
 	return became == STRUCK and ended >= 0 and i != winner \

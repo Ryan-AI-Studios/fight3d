@@ -1,12 +1,12 @@
-# What is seen in the Final Stroke's held scene, Up You Go, worked out from how
-# far the scene has got. He slides his staff under the other's belt and it runs
-# up to the moon, which gets a new sitter; on the ground again he yawns, knocks
-# and has it back. Ticks below count from the scene's first.
+# Where the two bodies, the staff, the moon and the camera are in the Final
+# Stroke's held scene, Up You Go, worked out from how far the scene has got.
+# What is placed in a picture is placed by the camera's right, not by which of
+# the two won, so that each picture is the same for both. Ticks count from the
+# scene's first.
 extends RefCounted
 
 const Line := preload("res://view/final/final_scene.gd")
-const BodyPose := preload("res://view/body_pose.gd")
-const Strike := preload("res://view/monkey/monkey_strike.gd")
+const Poses := preload("res://view/final/moon_poses.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 
 const STEP_FROM: int = 6
@@ -17,13 +17,16 @@ const TAP: int = 66
 const LAUNCH: int = 75
 const CLOUDS: int = 100
 const MOON: int = 150
-const SET_DOWN: int = 178
+const SET_DOWN: int = 174
+const LOOKS_DOWN: int = 180
+const LOOKS_UP: int = 193
 const GROUND: int = 215
 const YAWN: int = 228
 const KNOCK: int = 252
-const SHRINK: int = 260
-const SHRUNK: int = 276
-const SHOULDERED: int = 286
+## The knock is answered by a short beat before the stone gives.
+const SHRINK: int = 266
+const SHRUNK: int = 281
+const SHOULDERED: int = 291
 ## The sky starts back before the scene ends, to have time to change slowly.
 const DAWN: int = 262
 const END: int = 300
@@ -34,33 +37,58 @@ const SOUNDS: Array = [[TAP, "up_you_go_tap"], [LAUNCH, "up_you_go_launch"],
 		[CLOUDS, "up_you_go_clouds"], [MOON, "up_you_go_moon"], [YAWN, "up_you_go_yawn"],
 		[KNOCK, "up_you_go_knock"], [SHRINK, "up_you_go_shrink"]]
 
-## Where the moon's picture is made, far over the arena, and the three still
-## pictures of the way up, above that.
+## Where the moon's picture is made, far over the arena, and the pictures of the
+## way up, above that.
 const SKY := Vector3(0.0, 200.0, 0.0)
 const WAY_UP := Vector3(0.0, 320.0, 0.0)
-const STILLS: int = 3
-const MOON_RADIUS: float = 4.6
-## The winner's distance from the other, and the staff's belt and top.
+const FOV: float = 35.0
+## The pictures of the way up: how far the camera is, and where in the frame the
+## staff's tip is, in halves of its width and height. Each smaller and higher.
+const STILL_FAR: Array[float] = [5.5, 11.0, 26.0]
+const STILL_AT: Array[Vector2] = [Vector2(0.02, -0.05), Vector2(-0.34, 0.2), Vector2(0.4, 0.42)]
+## The moon: its size, how far the camera is, where its middle is in the frame
+## in metres, how far behind the sitter, and the angle of the shoulder sat on.
+const MOON_RADIUS: float = 9.2
+const MOON_FAR: float = 22.0
+const MOON_AT := Vector2(5.0, -4.9)
+const MOON_BEHIND: float = 1.0
+const SHOULDER: float = 2.44
+const SUNK: float = 0.2
+## The way the staff comes up to it, clear of its face, and how far it draws
+## back from the sitter, to leave him alone up there.
+const RISING := Vector2(-0.72, -0.694)
+const LET_GO: float = 2.6
+
+## The winner's distance from the other, and how high the staff goes under.
 const REACH: float = 1.55
 const BELT: float = 0.55
-## Folded over the tip, the belt is about here above the feet.
-const HUNG: float = 0.42
 const TOP: float = 34.0
-## How far the column of stone stands behind the winner's shoulder.
-const COLUMN: float = 0.42
+## The column of stone: to the left of him in the picture and a little behind.
+const COLUMN := Vector2(0.78, 0.15)
+const COLUMN_RADIUS: float = 0.24
 
 
 ## final_scene.gd's places, with the winner a staff's length from the other.
-static func places(state: Dictionary, rules: Dictionary) -> Dictionary:
-	var out: Dictionary = Line.places(state, rules)
+static func places(state: Dictionary, rules: Dictionary, winner: int = -1) -> Dictionary:
+	var out: Dictionary = Line.places(state, rules, winner)
 	out.winner = (out.loser as Vector3) - (out.way as Vector3) * REACH
 	out.from = (out.winner as Vector3) - (out.way as Vector3) * 0.45
 	return out
 
 
+## The camera's right in every picture that looks from the side.
+static func right(spots: Dictionary) -> Vector3:
+	return (-(spots.side as Vector3)).cross(Vector3.UP).normalized()
+
+
+## The yaw of one facing that way.
+static func facing(way: Vector3) -> float:
+	return atan2(-way.z, way.x)
+
+
 ## The staff's ends in the arena while it is down here: the foot by his feet and
 ## the tip under the other's belt.
-static func _laid(spots: Dictionary, height: float) -> Array[Vector3]:
+static func laid(spots: Dictionary, height: float) -> Array[Vector3]:
 	var way: Vector3 = spots.way
 	var foot: Vector3 = (spots.winner as Vector3) + way * 0.2 + (spots.side as Vector3) * 0.14
 	var tip: Vector3 = (spots.loser as Vector3) - way * 0.12 + Vector3.UP * height * BELT
@@ -68,196 +96,136 @@ static func _laid(spots: Dictionary, height: float) -> Array[Vector3]:
 
 
 ## How high the staff's tip has run, from its start under the belt.
-static func _climb(t: float, from: float) -> float:
+static func climb(t: float, from: float) -> float:
 	var part: float = clampf((t - LAUNCH) / float(MOON - LAUNCH), 0.0, 1.0)
 	return from + (TOP - from) * (0.35 * part + 0.65 * part * part)
 
 
-## [from, to, radius] of the staff where it is drawn apart from his hands, or [].
-static func staff(t: float, state: Dictionary, rules: Dictionary,
-		heights: Array[float]) -> Array:
-	var spots: Dictionary = places(state, rules)
-	var loser: int = 1 - Line.striker(state)
-	var laid: Array[Vector3] = _laid(spots, heights[loser])
-	if t >= float(CLOUDS) and t < float(MOON):
-		var seen: Vector3 = _on_the_way(t)
-		return [seen + Vector3.DOWN * 20.0, seen, 0.045]
-	if t >= float(LAUNCH) and t < float(CLOUDS):
-		var up: float = _climb(t, laid[1].y)
-		var tip := Vector3(laid[1].x, up, laid[1].z)
-		return [laid[0], tip, 0.03]
-	if t >= float(MOON) and t < float(GROUND):
-		var seat: Vector3 = _seat(t, spots)
-		return [seat + Vector3.DOWN * 16.0 - (spots.way as Vector3) * 7.0,
-				seat + Vector3.DOWN * 0.05, 0.05]
-	if t >= float(GROUND) and t < float(SHRUNK):
-		var at: Vector3 = _column_at(spots)
-		var shrunk: float = smoothstep(float(SHRINK), float(SHRUNK), t)
-		return [at, at + Vector3.UP * lerpf(9.0, MonkeyPose.STAFF, shrunk),
-				lerpf(0.24, 0.024, shrunk)]
-	return []
-
-
-static func _column_at(spots: Dictionary) -> Vector3:
-	return (spots.winner as Vector3) - (spots.way as Vector3) * COLUMN \
-			- (spots.side as Vector3) * 0.15
-
-
-## Which of the still pictures of the way up is shown.
+## Which of the pictures of the way up is shown.
 static func still(t: float) -> int:
-	return clampi(int((t - CLOUDS) * STILLS / float(MOON - CLOUDS)), 0, STILLS - 1)
+	return clampi(int((t - CLOUDS) * STILL_FAR.size() / float(MOON - CLOUDS)), 0,
+			STILL_FAR.size() - 1)
 
 
-# The staff's tip in the picture on the way up: nearly still, as anything large
-# that moves would flash.
-static func _on_the_way(t: float) -> Vector3:
-	var part: float = fmod((t - CLOUDS) * STILLS / float(MOON - CLOUDS), 1.0)
-	return WAY_UP + Vector3.UP * (-0.4 + 0.8 * part)
+## The staff's tip on the way up: nearly still, as anything large that moves
+## would flash.
+static func on_the_way(t: float) -> Vector3:
+	var part: float = fmod((t - CLOUDS) * STILL_FAR.size() / float(MOON - CLOUDS), 1.0)
+	return WAY_UP + Vector3.UP * (-0.2 + 0.4 * part)
+
+
+## Half the frame's width and height, this far from the camera.
+static func half(far: float) -> Vector2:
+	var high: float = far * tan(deg_to_rad(FOV * 0.5))
+	return Vector2(high * 16.0 / 9.0, high)
+
+
+## The point a picture of the way up looks at, level.
+static func still_aim(index: int, spots: Dictionary) -> Vector3:
+	var frame: Vector2 = half(STILL_FAR[index]) * STILL_AT[index]
+	return WAY_UP - right(spots) * frame.x - Vector3.UP * frame.y
 
 
 ## Where the moon is, dipping under the new weight and coming partly back.
 static func moon(t: float, spots: Dictionary) -> Vector3:
 	var dip: float = smoothstep(float(SET_DOWN), float(SET_DOWN) + 8.0, t) * 0.45 \
 			- smoothstep(float(SET_DOWN) + 8.0, float(SET_DOWN) + 26.0, t) * 0.2
-	return SKY - (spots.side as Vector3) * 2.0 + Vector3.DOWN * (2.4 + dip)
+	return SKY + right(spots) * MOON_AT.x + Vector3.UP * (MOON_AT.y - dip) \
+			- (spots.side as Vector3) * MOON_BEHIND
 
 
-## Where the other sits: brought up by the tip, then on the moon's edge.
-static func _seat(t: float, spots: Dictionary) -> Vector3:
-	var at: Vector3 = moon(t, spots)
-	var edge: Vector3 = at - (spots.way as Vector3) * 1.3 \
-			+ Vector3.UP * sqrt(MOON_RADIUS * MOON_RADIUS - 1.3 * 1.3)
-	var come: float = smoothstep(float(MOON), float(SET_DOWN), t)
-	return edge + (Vector3.UP * 1.1 - (spots.way as Vector3) * 0.7) * (1.0 - come)
+## A point of the moon's picture as the camera sees it, in metres at its aim.
+static func seen(point: Vector3, spots: Dictionary) -> Vector2:
+	var from: Vector3 = point - SKY
+	var near: float = MOON_FAR / (MOON_FAR - from.dot(spots.side))
+	return Vector2(from.dot(right(spots)), from.y) * near
+
+
+## The shoulder of the moon sat on, on the camera's side of its card.
+static func seat(t: float, spots: Dictionary) -> Vector3:
+	var edge: Vector2 = seen(moon(t, spots), spots) \
+			+ Vector2.from_angle(SHOULDER) * (MOON_RADIUS - SUNK) * MOON_FAR / (MOON_FAR + MOON_BEHIND)
+	var come: float = 1.0 - smoothstep(float(MOON), float(SET_DOWN), t)
+	edge += RISING * 3.0 * come
+	return SKY + right(spots) * edge.x + Vector3.UP * edge.y
+
+
+## [from, to, radius] of the staff where it is drawn apart from his hands, or [].
+static func staff(t: float, state: Dictionary, rules: Dictionary,
+		heights: Array[float]) -> Array:
+	var spots: Dictionary = places(state, rules)
+	var down: Array[Vector3] = laid(spots, heights[1 - Line.striker(state)])
+	if t >= float(LAUNCH) and t < float(CLOUDS):
+		return [down[0], Vector3(down[1].x, climb(t, down[1].y), down[1].z), 0.03]
+	if t >= float(CLOUDS) and t < float(MOON):
+		var tip: Vector3 = on_the_way(t)
+		return [tip + Vector3.DOWN * 60.0, tip, 0.045]
+	if t >= float(MOON) and t < float(GROUND):
+		var at: Vector3 = seat(t, spots)
+		var way: Vector3 = right(spots) * RISING.x + Vector3.UP * RISING.y
+		var back: float = LET_GO * smoothstep(float(SET_DOWN) + 6.0, float(SET_DOWN) + 22.0, t)
+		return [at + way * 24.0, at + way * back, 0.06]
+	if t >= float(GROUND) and t < float(SHRUNK):
+		var shrunk: float = smoothstep(float(SHRINK), float(SHRUNK), t)
+		var foot: Vector3 = column(spots).lerp(column(spots, 0.5), shrunk)
+		return [foot, foot + Vector3.UP * lerpf(9.0, MonkeyPose.STAFF, shrunk),
+				lerpf(COLUMN_RADIUS, 0.024, shrunk)]
+	return []
+
+
+## Where the column stands, or a point this part of the way to it.
+static func column(spots: Dictionary, part: float = 1.0) -> Vector3:
+	return (spots.winner as Vector3) - (right(spots) * COLUMN.x
+			+ (spots.side as Vector3) * COLUMN.y) * part
 
 
 static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Array[float],
 		_mouth: Vector3, _along: Vector3) -> Dictionary:
 	var who: int = Line.striker(state)
+	var other: int = 1 - who
 	var spots: Dictionary = places(state, rules)
 	var way: Vector3 = spots.way
-	var side: Vector3 = spots.side
-	var yaw: float = atan2(-way.z, way.x)
+	var yaw: float = facing(way)
 	var at: Array[Vector3] = [spots.loser, spots.loser]
 	var turned: Array[float] = [yaw + PI, yaw + PI]
 	var pose: Array[Dictionary] = [{}, {}]
 	var face: Array[String] = ["pain", "pain"]
 	var gone: Array[bool] = [false, false]
+	var stowed: Array[bool] = [false, false]
+	var tall: float = heights[other]
+	var monkey: bool = str(rules.fighters[state.fighters[other].who].name) == "Shihou"
 	at[who] = (spots.from as Vector3).lerp(spots.winner,
 			smoothstep(float(STEP_FROM), float(UNDER_FROM), t))
 	turned[who] = yaw
-	face[who] = "shout" if t >= float(YAWN) and t < float(KNOCK) - 6.0 else "neutral"
-	pose[who] = _striker(t, heights[who], spots, heights[1 - who])
-	var other: int = 1 - who
-	pose[other] = BodyPose.of("stagger", 8.0 + sin(t * 0.09) * 3.0, rules, heights[other])
-	pose[other].merge({"lean": 0.25 + 0.1 * sin(t * TAU / 70.0), "hip": heights[other] * 0.42,
-			"slack": true}, true)
+	face[who] = "shout" if t >= float(YAWN) and t < float(KNOCK) - 8.0 else "neutral"
+	pose[who] = Poses.striker(t, heights[who], spots, tall)
+	pose[other] = Poses.swaying(t, rules, tall)
 	if t >= float(LAUNCH):
-		# Folded over the tip and carried.
-		var tip: float = _climb(t, heights[other] * BELT)
+		# Folded over the tip at the belt and carried.
 		var lift: float = smoothstep(float(LAUNCH), float(LAUNCH) + 5.0, t)
-		at[other] = (spots.loser as Vector3) \
-				+ Vector3.UP * (tip - heights[other] * lerpf(BELT, HUNG, lift))
-		pose[other].merge({"lean": lerpf(0.25, 2.1, lift),
-				"legs": [Vector2(-0.25, -0.2), Vector2(-0.45, -0.1)]}, true)
-		if t >= float(CLOUDS):
-			at[other] = _on_the_way(t) + Vector3.DOWN * heights[other] * HUNG
+		var tip: float = climb(t, tall * BELT)
+		at[other] = (spots.loser as Vector3) + Vector3.UP * (tip - tall * BELT)
+		pose[other].merge(Poses.folding(lift, tall), true)
+	if t >= float(CLOUDS):
+		stowed[other] = true
+		# Screen left, whichever way the two stood.
+		turned[other] = facing(-right(spots))
+		at[other] = on_the_way(t) + Vector3.DOWN * tall * BELT
+		pose[other] = Poses.hung(tall, monkey)
 	if t >= float(MOON):
-		# Set down gently on the edge.
-		at[other] = _seat(t, spots) + Vector3.DOWN * heights[other] * 0.14
-		turned[other] = atan2(side.z, -side.x) + 0.5
-		pose[other].merge({"lean": 0.35, "hip": heights[other] * 0.16,
-				"legs": [Vector2(1.35, -1.6), Vector2(1.2, -1.45)]}, true)
+		turned[other] = facing(-right(spots) * 0.8 + (spots.side as Vector3) * 0.6)
+		at[other] = seat(t, spots) + Vector3.DOWN * (tall * Poses.SEAT - 0.1)
+		var down: float = smoothstep(float(LOOKS_DOWN), float(LOOKS_DOWN) + 8.0, t)
+		var up: float = smoothstep(float(LOOKS_UP), float(LOOKS_UP) + 18.0, t)
+		pose[other] = Poses.sitting(tall, down, up, monkey)
 		face[other] = "neutral"
 	if t >= float(GROUND):
 		gone[other] = true
 		at[other] = spots.loser
 		at[who] = spots.winner
-		# Facing us.
-		turned[who] = atan2(-side.z, side.x)
+		turned[who] = facing(spots.side)
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "who": who, "glow": 0.0,
-			"final": true, "sheathed": 0.0, "gone": gone}
-
-
-## His own figures, as monkey_strike.gd has them.
-static func _figure(over: Dictionary) -> Dictionary:
-	return Strike._ready_pose().merged({"dir": Vector3.UP, "grip": 0.0, "grip2": 0.3, "free": 1.0,
-			"glance": 0.0, "drive": 0.0, "yaw": 0.0}, true).merged(over, true)
-
-
-static func _to(from: Dictionary, to: Dictionary, t: float, start: float, end: float) -> Dictionary:
-	return Strike._blend(from, to, smoothstep(start, end, t), "straight")
-
-
-static func _striker(t: float, height: float, spots: Dictionary, other: float) -> Dictionary:
-	var scale: float = height / MonkeyPose.TALL
-	var feet: Array = [Vector3(0.18, 0.031, -0.22), Vector3(-0.2, 0.031, 0.22)]
-	var strolling: Dictionary = _figure({"hand": Vector3(0.12, 0.8, 0.42), "claw": Vector3(0.0, 0.6, -0.34),
-			"hip": 0.6, "lean": 0.08, "tail": Vector3(-0.3, 0.3, 1.7), "feet": feet})
-	var sliding: Dictionary = strolling.merged({"claw": Vector3(0.22, 0.72, -0.2), "hip": 0.5,
-			"lean": 0.28}, true)
-	var tapping: Dictionary = sliding.merged({"claw": Vector3(0.5, 0.82, -0.02), "hip": 0.54}, true)
-	var watching: Dictionary = strolling.merged({"recline": 0.4, "lean": -0.12,
-			"claw": Vector3(0.28, 1.34, -0.14), "hip": 0.62}, true)
-	var leaning: Dictionary = _figure({"hand": Vector3(-0.2, 0.55, 0.3), "claw": Vector3(0.05, 0.6, -0.34),
-			"hip": 0.58, "lean": -0.14, "tilt": 0.1, "tail": Vector3(-0.2, 0.7, 1.6),
-			"feet": [Vector3(0.22, 0.031, -0.12), Vector3(-0.04, 0.031, 0.14)]})
-	var yawning: Dictionary = leaning.merged({"claw": Vector3(0.26, 1.28, -0.02), "recline": 0.4,
-			"hip": 0.62, "hand": Vector3(-0.1, 1.55, 0.3)}, true)
-	var knocking: Dictionary = leaning.merged({"claw": Vector3(-0.34, 0.95, -0.02), "yaw": 0.5,
-			"tilt": 0.04}, true)
-	# Across his shoulders, an arm hung over each end.
-	var shouldered: Dictionary = _figure({"hand": Vector3(-0.08, 1.2, 0.44),
-			"claw": Vector3(-0.08, 1.2, -0.44), "dir": Vector3(0.0, 0.0, 1.0), "grip": 0.44,
-			"grip2": -0.44, "free": 0.0, "hip": 0.62, "lean": 0.0, "tail": Vector3(-0.4, 0.5, 1.5),
-			"feet": feet})
-	var figure: Dictionary = strolling
-	if t >= float(UNDER_FROM):
-		figure = _to(strolling, sliding, t, UNDER_FROM, UNDER)
-	if t >= float(TAP) - 6.0:
-		figure = _to(sliding, tapping, t, TAP - 6.0, TAP)
-	if t >= float(TAP) + 2.0:
-		figure = _to(tapping, sliding, t, TAP + 2.0, TAP + 7.0)
-	if t >= float(LAUNCH):
-		figure = _to(sliding, watching, t, LAUNCH, LAUNCH + 16.0)
-	if t >= float(GROUND):
-		figure = _to(leaning, yawning, t, YAWN, YAWN + 12.0)
-	if t >= float(KNOCK) - 10.0:
-		# Twice with the knuckles.
-		figure = _to(yawning, knocking, t, KNOCK - 10.0, KNOCK - 3.0)
-		var rap: float = maxf(sin(clampf((t - KNOCK) / 8.0, 0.0, 1.0) * TAU * 2.0), 0.0)
-		figure.claw = (figure.claw as Vector3) + Vector3(0.08 * rap, 0.0, 0.0)
-	if t >= float(SHRUNK):
-		figure = _to(knocking, shouldered, t, SHRUNK, SHOULDERED)
-	# He looks up at the other, then at us.
-	if t < float(LAUNCH):
-		var up: float = smoothstep(float(UNDER), float(GLANCE), t) \
-				- smoothstep(float(GLANCE), float(GLANCE) + 6.0, t)
-		var across := Vector3(-(spots.way as Vector3).z, 0.0, (spots.way as Vector3).x)
-		var us: float = -signf((spots.side as Vector3).dot(across))
-		figure.recline = 0.3 * up
-		figure.glance = us * 0.9 * smoothstep(float(GLANCE), float(GLANCE) + 7.0, t)
-	var out: Dictionary = Strike._out(figure, height)
-	out.merge({"monkey": true, "tip": 0.0, "spin": 0.0, "lift": 0.0,
-			"rides": t >= float(LAUNCH) and t < float(SHRUNK)}, true)
-	if t >= float(UNDER_FROM) and t < float(LAUNCH):
-		# The staff from the floor to the other's belt, held where his hand meets it.
-		var laid: Array[Vector3] = _laid(spots, other)
-		var here: Vector3 = (spots.winner as Vector3)
-		var into := Basis(Vector3.UP, -atan2(-(spots.way as Vector3).z, (spots.way as Vector3).x))
-		var foot: Vector3 = into * (laid[0] - here)
-		var tip: Vector3 = into * (laid[1] - here)
-		var along: Vector3 = (tip - foot).normalized()
-		var come: float = smoothstep(float(UNDER_FROM), float(UNDER), t)
-		var held: Vector3 = foot + along * (tip.distance_to(foot) - MonkeyPose.HALF - 0.25)
-		out.hand = (out.hand as Vector3).lerp(held, come)
-		out.blade = (out.blade as Vector3).slerp(along, come)
-		out.grip = lerpf(out.get("grip", 0.0), -0.25, come)
-		out.length = MonkeyPose.HALF + 0.25
-	elif not out.rides:
-		out.length = MonkeyPose.HALF - float(figure.grip)
-	out.grip = out.get("grip", float(figure.grip) * scale)
-	return out
+			"final": true, "sheathed": 0.0, "gone": gone, "stowed": stowed}
 
 
 ## {"from", "to", "fov"}: still pictures joined by cuts. From the side up to the
@@ -267,21 +235,27 @@ static func shot(t: float, state: Dictionary, rules: Dictionary,
 	var spots: Dictionary = places(state, rules)
 	var side: Vector3 = spots.side
 	var middle: Vector3 = ((spots.winner as Vector3) + (spots.loser as Vector3)) * 0.5
-	var height: float = heights[Line.striker(state)]
 	if t < float(CLOUDS):
 		return {"from": middle + side * 4.3 + Vector3.UP * 1.0, "to": middle + Vector3.UP * 0.95,
-				"fov": 35.0}
+				"fov": FOV}
 	if t < float(MOON):
-		return {"from": WAY_UP + side * 9.0, "to": WAY_UP + Vector3.DOWN * 0.4, "fov": 35.0}
+		var aim: Vector3 = still_aim(still(t), spots)
+		return {"from": aim + side * STILL_FAR[still(t)], "to": aim, "fov": FOV}
 	if t < float(GROUND):
-		return {"from": SKY + side * 22.0, "to": SKY + Vector3.UP * 0.2, "fov": 35.0}
-	var his: Vector3 = spots.winner
-	return {"from": his + side * 3.9 + Vector3.UP * height * 0.7,
-			"to": his + Vector3.UP * height * 0.82, "fov": 35.0}
+		return {"from": SKY + side * MOON_FAR, "to": SKY, "fov": FOV}
+	var aim: Vector3 = column(spots, 0.3) \
+			+ Vector3.UP * heights[Line.striker(state)] * 0.76
+	return {"from": aim + side * 3.9 + Vector3.DOWN * 0.1, "to": aim, "fov": FOV}
+
+
+## Which way he faces once it is over: to us, so that the staff is seen.
+static func ease_yaw(state: Dictionary, rules: Dictionary, winner: int,
+		_facing: float) -> float:
+	return facing(places(state, rules, winner).side)
 
 
 ## How he stands once it is over: the staff across his shoulders.
 static func at_ease(height: float, _mouth: Vector3, _along: Vector3) -> Dictionary:
-	var still := {"way": Vector3.RIGHT, "side": Vector3.BACK, "winner": Vector3.ZERO,
+	var still_one := {"way": Vector3.RIGHT, "side": Vector3.BACK, "winner": Vector3.ZERO,
 			"loser": Vector3.RIGHT * REACH}
-	return _striker(float(END), height, still, height)
+	return Poses.striker(float(END), height, still_one, height)
