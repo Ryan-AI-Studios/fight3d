@@ -22,6 +22,8 @@ const BONES: Array = [
 	["Foot", "LowerLeg", 0.17, 0.08, -0.02],
 	["Ponytail1", "Head", 0.0, 1.72, -0.08], ["Ponytail2", "Ponytail1", 0.0, 1.58, -0.1],
 	["Ponytail3", "Ponytail2", 0.0, 1.44, -0.11],
+	["HakamaFront1", "UpperLeg", 0.1, 0.91, 0.08], ["HakamaFront2", "HakamaFront1", 0.11, 0.68, 0.09],
+	["HakamaFront3", "HakamaFront2", 0.13, 0.45, 0.09],
 ]
 
 
@@ -110,8 +112,8 @@ func run(t: Check) -> void:
 func _hair(t: Check, skeleton: Skeleton3D) -> void:
 	skeleton.reset_bone_poses()
 	var cloth := Cloth.new(skeleton)
-	t.equal(cloth.chains.size(), 1, "the swinging bones are found")
-	var chain: Cloth.Chain = cloth.chains[0]
+	t.equal(cloth.chains.size(), 3, "the swinging bones are found")
+	var chain: Cloth.Chain = cloth.chains.filter(func(c: Cloth.Chain) -> bool: return c.side == 0)[0]
 	var highest: float = -1.0
 	for frame: int in 120:
 		skeleton.position.x = sin(frame * 0.2) * 0.3
@@ -122,6 +124,19 @@ func _hair(t: Check, skeleton: Skeleton3D) -> void:
 	t.ok(chain.points[-1].distance_to(chain.points[0]) <= 0.14 + 0.14 + 0.13 + 0.001,
 			"it keeps its length through a long frame")
 	t.ok(chain.points[-1].y < chain.points[0].y and chain.points[-1].y > 0.0, "it hangs")
+	# A raised knee, swung about: the front hem still hangs under it.
+	var thigh: int = skeleton.find_bone("LeftUpperLeg")
+	skeleton.set_bone_pose_rotation(thigh, Quaternion(Vector3.RIGHT, -1.4))
+	var front: Cloth.Chain = cloth.chains.filter(func(c: Cloth.Chain) -> bool: return c.side > 0)[0]
+	var over: int = 0
+	for frame: int in 90:
+		skeleton.position.z = sin(frame * 0.3) * 0.3
+		cloth.update(1.0 / 60.0, -1.0)
+		var knee: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(front.knee).origin
+		over += 1 if frame > 10 and front.points[-1].y > knee.y else 0
+	t.equal(over, 0, "the front hem never flies above the knee")
+	skeleton.position = Vector3.ZERO
+	skeleton.reset_bone_poses()
 	skeleton.position.x = 20.0
 	cloth.update(1.0 / 60.0, 0.0)
 	t.ok(absf(chain.points[-1].x - 20.0) < 0.2, "put somewhere else, it starts again there")
@@ -134,7 +149,8 @@ static func _skeleton() -> Skeleton3D:
 	for side: String in ["", "Left", "Right"]:
 		for bone: Array in BONES:
 			var paired: bool = ["Shoulder", "UpperArm", "LowerArm", "Hand", "Weapon", "UpperLeg",
-					"LowerLeg", "Foot"].has(bone[0])
+					"LowerLeg", "Foot",
+					"HakamaFront1", "HakamaFront2", "HakamaFront3"].has(bone[0])
 			if paired == (side == ""):
 				continue
 			var name: String = side + bone[0] if bone[0] != "Weapon" else "Weapon" + side.left(1)

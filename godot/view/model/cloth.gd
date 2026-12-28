@@ -4,6 +4,16 @@ extends RefCounted
 
 ## How steeply hair and coat hang at the least: the drop per unit of length.
 const DROOP: float = 0.35
+## How much heavier the front of the trousers falls, and what it keeps of its speed.
+const HEAVY: float = 2.5
+const HEAVY_KEPT: float = 0.8
+## The front hem stays this far under the knee, and the cloth above it may rise
+## this far over it.
+const HEM_UNDER: float = 0.05
+const BILLOW: float = 0.12
+## The back hem stays this far off the floor and behind the knee's line.
+const HEM_CLEAR: float = 0.08
+const CALF: float = 0.04
 const STEP: float = 1.0 / 60.0
 ## A frame counts for no more than this, so a stall never flings anything.
 const LONGEST: float = 0.05
@@ -45,6 +55,9 @@ class Chain:
 	var carried: float
 	## Hair and coat trail the swing but never stand out level.
 	var hangs: bool
+	## Where on the knee a trouser leg's cloth belongs: 1 in front, its hem kept
+	## below the knee; -1 behind, kept off the floor and behind the calf.
+	var side: int = 0
 	var knee: int = -1
 	## [limb name, per point how near it may come]
 	var limbs: Array = []
@@ -80,6 +93,7 @@ func _add(side: String, kind: Array) -> void:
 	chain.stiffness = kind[2]
 	chain.carried = kind[6]
 	chain.hangs = String(kind[0]).begins_with("Coat") or kind[0] == "Ponytail"
+	chain.side = 1 if kind[0] == "HakamaFront" else (-1 if kind[0] == "HakamaBack" else 0)
 	if (kind[0] as String).begins_with("Hakama"):
 		chain.knee = skeleton.find_bone(side + "LowerLeg")
 	var names: Array = []
@@ -185,7 +199,9 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 	for k: int in chain.seg.size():
 		var from: Vector3 = chain.points[k]
 		var now: Vector3 = chain.points[k + 1]
-		var next: Vector3 = now + (now - chain.past[k + 1]) * KEPT + GRAVITY * STEP * STEP
+		# Heavy pleats: the front loses its swing sooner and drops faster.
+		var next: Vector3 = now + (now - chain.past[k + 1]) * (HEAVY_KEPT if chain.side > 0 else KEPT) \
+				+ GRAVITY * (HEAVY if chain.side > 0 else 1.0) * STEP * STEP
 		chain.past[k + 1] = now
 		var way: Vector3 = (folded if k >= 2 else basis) * chain.seg[k] * scale
 		next = next.lerp(from + way, chain.stiffness)
@@ -207,8 +223,42 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 			if out.y > -DROOP and flat.length() > 0.001:
 				flat = flat.normalized() * sqrt(1.0 - DROOP * DROOP)
 				next = from + Vector3(flat.x, -DROOP, flat.y) * length
+		if chain.side != 0 and chain.knee >= 0:
+			next = _keep(chain, to_world, k, from, next, length, floor_y)
 		next.y = maxf(next.y, floor_y + FLOOR)
 		chain.points[k + 1] = next
+
+
+# The front hem hangs below the knee and only the cloth above it billows; the
+# back one stays off the floor and behind the calf.
+func _keep(chain: Chain, to_world: Transform3D, k: int, from: Vector3, next: Vector3,
+		length: float, floor_y: float) -> Vector3:
+	var knee: Vector3 = to_world * skeleton.get_bone_global_pose(chain.knee).origin
+	if chain.side > 0:
+		var last: bool = k == chain.seg.size() - 1
+		var highest: float = knee.y - HEM_UNDER if last else knee.y + BILLOW
+		if next.y > highest:
+			return _at_height(from, next, length, highest)
+		return next
+	if next.y < floor_y + HEM_CLEAR:
+		next = _at_height(from, next, length, floor_y + HEM_CLEAR)
+	if k > 0 and next.y < knee.y:
+		# Behind is against the way the hips face.
+		var back: Vector3 = -(to_world.basis * skeleton.get_bone_global_pose(
+				maxi(skeleton.find_bone("Hips"), 0)).basis.z).normalized()
+		var short: float = CALF - (next - knee).dot(back)
+		if short > 0.0:
+			next = from + (next + back * short - from).normalized() * length
+	return next
+
+
+# next moved to a height, as far as a cloth of this length from from can reach.
+static func _at_height(from: Vector3, next: Vector3, length: float, height: float) -> Vector3:
+	var drop: float = clampf((height - from.y) / length, -1.0, 1.0)
+	var flat := Vector2(next.x - from.x, next.z - from.z)
+	flat = flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
+	flat *= sqrt(1.0 - drop * drop)
+	return from + Vector3(flat.x, drop, flat.y) * length
 
 
 func _turn(chain: Chain, to_world: Transform3D) -> void:
