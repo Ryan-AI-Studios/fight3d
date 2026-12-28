@@ -21,6 +21,7 @@ var _scene: Versus
 func run(t: Check) -> void:
 	_places(t)
 	_jade(t)
+	_framing(t)
 	var tree := Engine.get_main_loop() as SceneTree
 	var models: bool = MatchView.models
 	MatchView.models = false
@@ -47,6 +48,43 @@ func run(t: Check) -> void:
 	game.queue_free()
 	MatchView.models = models
 	await tree.process_frame
+
+
+# While he is up there, the top of him stays under the health bars, which end
+# about a ninth of the way down the picture, and the floor under the other stays
+# in it, for either player and at the wall.
+func _framing(t: Check) -> void:
+	for who: int in 2:
+		var names: Array[String] = ["itsuki", "itsuki"]
+		names[who] = "shihou"
+		var rules: Dictionary = Loader.load_rules(names).rules
+		var height: float = float(rules.fighters[who].height) / Units.METER
+		for places: Array in [[-9000, 9000], [-60000, 60000], [68000, 86000]]:
+			var state: Dictionary = Match.new_state(rules)
+			state.fighters[who].x = places[0]
+			state.fighters[1 - who].x = places[1]
+			state.scene_left = 300
+			state.scene_by[who] = 1
+			var least: float = 1.0
+			var most: float = 0.0
+			var heights: Array[float] = [height, height]
+			for tick: int in range(MountainScene.HOP, MountainScene.DOWN):
+				var shot: Dictionary = MountainScene.camera(tick, state, rules, height, Vector3.ZERO)
+				var head: Vector3 = MountainScene.bodies(tick, state, rules, heights,
+						Vector3.ZERO, Vector3.ZERO).at[who] + Vector3.UP * height
+				least = minf(least, _down_the_picture(shot, head))
+				most = maxf(most, _down_the_picture(shot, MountainScene.places(state, rules).to))
+			t.ok(least > 0.15, "player %d from %s: %.3f down the picture" % [who, places, least])
+			t.ok(most < 0.92, "player %d from %s: the floor %.3f down" % [who, places, most])
+
+
+# How far down the picture a point is seen, from 0 at the top to 1.
+func _down_the_picture(shot: Dictionary, point: Vector3) -> float:
+	var ahead: Vector3 = (shot.to - shot.from).normalized()
+	var up: Vector3 = ahead.cross(Vector3.UP).normalized().cross(ahead)
+	var toward: Vector3 = point - shot.from
+	var rise: float = toward.dot(up) / toward.dot(ahead) / tan(deg_to_rad(shot.fov) * 0.5)
+	return (1.0 - rise) * 0.5
 
 
 # The two this far apart along x, with full bars.

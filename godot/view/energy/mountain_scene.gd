@@ -173,13 +173,14 @@ static func camera(t: float, state: Dictionary, rules: Dictionary, height: float
 		var head: Vector3 = from + Vector3.UP * height * 0.72 + (spots.way as Vector3) * 0.3
 		return {"from": head + across * 3.0 + Vector3.UP * 0.15, "to": head, "fov": 36.0}
 	if t < float(WIDE):
-		var both: Vector3 = ((spots.plant as Vector3) + to) * 0.5 + Vector3.UP * 2.55
-		return {"from": both + across * 8.6, "to": both, "fov": 40.0}
+		var both: Vector3 = ((spots.plant as Vector3) + to) * 0.5 + Vector3.UP * 2.9
+		return {"from": both + across * 9.8, "to": both, "fov": 40.0}
 	var middle: Vector3 = (from + to) * 0.5
 	if t < float(DOWN):
-		var far: float = 7.7 + from.distance_to(to)
+		# Far enough to hold the floor and all of him under the health bars.
+		var far: float = 10.6 + from.distance_to(to)
 		return {"from": middle + across * far + Vector3.UP * 1.7,
-				"to": middle + Vector3.UP * 3.0, "fov": 44.0}
+				"to": middle + Vector3.UP * 3.2, "fov": 44.0}
 	var between: Vector3 = (to + (spots.head as Vector3) * CHEST + (spots.rest as Vector3)) * 0.5 \
 			+ Vector3.UP * 1.3
 	return {"from": between + across * 5.6 + Vector3.UP * 1.5, "to": between, "fov": 36.0}
