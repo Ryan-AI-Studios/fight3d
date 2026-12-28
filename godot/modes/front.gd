@@ -7,17 +7,19 @@ const MenuInput := preload("res://ui/menu_input.gd")
 const MatchMode := preload("res://modes/match_mode.gd")
 const ComputerMatch := preload("res://modes/computer_match.gd")
 const PracticeMatch := preload("res://modes/practice_match.gd")
+const LessonMatch := preload("res://modes/lesson_match.gd")
+const Steps := preload("res://modes/lessons/itsuki.gd")
+const Progress := preload("res://modes/lessons/progress.gd")
 const Levels := preload("res://modes/computer/levels.gd")
 const Styles := preload("res://ui/styles.gd")
 const Volume := preload("res://view/sound/volume.gd")
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
 
-const MODES: Array[String] = ["two", "computer", "practice"]
+const MODES: Array[String] = ["two", "computer", "practice", "lesson"]
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
 const SOUND_HELP: String = "Left and right to change the volume.  B or Backspace to go back."
-const VOLUMES: Dictionary = {"master": "All sound", "effects": "Effects"}
 const MAIN: Array = [["two", "Two Players"], ["computer", "Against the Computer"],
-	["practice", "Free Practice"], ["sound", "Sound"], ["quit", "Quit"]]
+	["practice", "Free Practice"], ["lessons", "Lessons"], ["sound", "Sound"], ["quit", "Quit"]]
 const PICK: Array = [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["back", "Back"]]
 
 var menu: ListMenu
@@ -25,8 +27,8 @@ var menu: ListMenu
 var running: MatchMode
 var _reader := MenuInput.new()
 var _layer: CanvasLayer
-var _picking: bool = false
-var _sounding: bool = false
+## Which screen the menu shows: "main", "computer", "sound" or "lessons".
+var _screen: String = "main"
 ## Where the volume is saved. Tests change it before adding the screen.
 var save_folder: String = "user://"
 var volume: Dictionary
@@ -57,20 +59,24 @@ func _ready() -> void:
 
 
 # A direct way into each mode, for tests and pictures:
-# -- --mode=two|computer|practice [--level=easy|normal|hard]
+# -- --mode=two|computer|practice|lesson [--level=easy|normal|hard] [--lesson=id]
 func _start_asked_for(args: PackedStringArray) -> void:
 	var mode: String = ""
 	var level: String = "normal"
+	var lesson: String = ""
 	for arg: String in args:
 		if arg.begins_with("--mode=") and MODES.has(arg.get_slice("=", 1)):
 			mode = arg.get_slice("=", 1)
 		elif arg.begins_with("--level=") and Levels.NAMES.has(arg.get_slice("=", 1)):
 			level = arg.get_slice("=", 1)
+		elif arg.begins_with("--lesson="):
+			lesson = arg.get_slice("=", 1)
 	if mode != "":
-		start(mode, level)
+		start(mode, lesson if mode == "lesson" else level)
 
 
 ## press is what chose the mode; in a one-player mode its device is player 1.
+## level is the computer's, or the Lesson's name.
 func start(mode: String, level: String = "normal", press: InputEvent = null) -> void:
 	if running != null:
 		return
@@ -80,6 +86,11 @@ func start(mode: String, level: String = "normal", press: InputEvent = null) -> 
 		running = against
 	elif mode == "practice":
 		running = PracticeMatch.new()
+	elif mode == "lesson":
+		var taught := LessonMatch.new()
+		if Steps.LESSONS.any(func(each: Dictionary) -> bool: return each.id == level):
+			taught.lesson_id = level
+		running = taught
 	else:
 		running = MatchMode.new()
 	running.left.connect(back)
@@ -92,50 +103,84 @@ func start(mode: String, level: String = "normal", press: InputEvent = null) -> 
 func back() -> void:
 	if running == null:
 		return
+	var played: String = (running as LessonMatch).lesson_id if running is LessonMatch else ""
 	remove_child(running)
 	running.queue_free()
 	running = null
 	_reader.held.clear()
 	_layer.visible = true
-	_show_main("computer" if _picking else menu.current())
+	# A Lesson is left for the list of Lessons, on the one just played.
+	if _screen == "lessons":
+		var chosen: String = played if played != "" else menu.current()
+		_show_lessons()
+		menu.point_at(chosen)
+	else:
+		_show_main(menu.current() if _screen == "main" else _screen)
 
 
 func _show_main(at: String) -> void:
-	_picking = false
-	_sounding = false
+	_screen = "main"
+	# A volume may have been changed in a match.
+	volume = Volume.read(save_folder)
 	menu.show_items("Fight3D", MAIN, HELP)
 	menu.point_at(at)
+
+
+func _show_lessons() -> void:
+	_screen = "lessons"
+	var done: Dictionary = Progress.read(save_folder)
+	var items: Array = []
+	for lesson: Dictionary in Steps.LESSONS:
+		items.append([lesson.id, "%s   %d of %d done" % [lesson.title,
+				Progress.count(lesson, done), lesson.steps.size()]])
+	items.append(["back", "Back"])
+	menu.show_items("Lessons: %s" % Steps.FIGHTER, items, HELP)
+	menu.point_at(items[0][0])
+
+
+func _show_sound() -> void:
+	_screen = "sound"
+	var items: Array = []
+	for name: String in Volume.NAMES:
+		items.append([name, Volume.text(name, volume)])
+	items.append(["back", "Back"])
+	menu.show_items("Sound", items, SOUND_HELP)
+	menu.point_at("master")
+
+
+func _back() -> void:
+	if _screen != "main":
+		_show_main(_screen)
 
 
 func choose(id: String, press: InputEvent = null) -> void:
 	if running != null:
 		return
-	if _sounding:
-		if id == "back":
-			_show_main("sound")
-		else:
-			_turn(id, 1)
-	elif id == "sound":
-		_sounding = true
-		var items: Array = []
-		for name: String in VOLUMES:
-			items.append([name, _volume_text(name)])
-		items.append(["back", "Back"])
-		menu.show_items("Sound", items, SOUND_HELP)
-		menu.point_at("master")
-	elif _picking:
-		if id == "back":
-			_show_main("computer")
-		else:
+	if id == "back":
+		_back()
+		return
+	match _screen:
+		"sound":
+			if Volume.NAMES.has(id):
+				_turn(id, 1)
+		"computer":
 			start("computer", id, press)
-	elif id == "computer":
-		_picking = true
-		menu.show_items("Against the Computer", PICK, HELP)
-		menu.point_at("normal")
-	elif id == "quit":
-		get_tree().quit()
-	else:
-		start(id, "normal", press)
+		"lessons":
+			start("lesson", id, press)
+		"main":
+			match id:
+				"computer":
+					_screen = "computer"
+					menu.show_items("Against the Computer", PICK, HELP)
+					menu.point_at("normal")
+				"lessons":
+					_show_lessons()
+				"sound":
+					_show_sound()
+				"quit":
+					get_tree().quit()
+				_:
+					start(id, "normal", press)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -151,26 +196,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		"down":
 			menu.move(1)
 		"left", "right":
-			if _sounding and VOLUMES.has(menu.current()):
+			if _screen == "sound" and Volume.NAMES.has(menu.current()):
 				_turn(menu.current(), 1 if command == "right" else -1, false)
 		"accept":
 			choose(menu.current(), event)
 		"back", "stop":
-			if _picking:
-				_show_main("computer")
-			elif _sounding:
-				_show_main("sound")
-
-
-func _volume_text(name: String) -> String:
-	return "%s: %d%%" % [VOLUMES[name], int(volume[name]) * 100 / Volume.STEPS]
+			_back()
 
 
 # One step louder or quieter. Choosing it goes round from full back to silent.
 func _turn(name: String, by: int, around: bool = true) -> void:
-	var value: int = int(volume[name]) + by
-	volume[name] = posmod(value, Volume.STEPS + 1) if around else clampi(value, 0, Volume.STEPS)
+	if not Volume.turn(volume, name, by, around):
+		return # already at that end: nothing to save or to hear
 	Volume.apply(volume)
 	Volume.save(save_folder, volume)
-	menu.set_text(name, _volume_text(name))
+	menu.set_text(name, Volume.text(name, volume))
 	sample.play("hit_light", 1, get_viewport().get_visible_rect().size * 0.5)
