@@ -43,10 +43,12 @@ func _cut_short(t: RefCounted) -> void:
 		trail.start(0, [inner, outer], Vector3.UP, Vector3.RIGHT, 0.5, 0, Color.BLUE, 1.0, 0.0)
 		for i: int in advanced:
 			trail.advance(0.02)
+		trail.seed_past([[0.02, Vector3.ZERO, Vector3.RIGHT], [0.04, Vector3.BACK, Vector3.ONE]])
 		trail.finish()
 		var kept: int = trail._count
 		outer.position = Vector3(0.0, 3.0, 0.0)
 		trail.hold()
+		t.ok(trail.node.visible, "its ribbon stands in the freeze, not only after it")
 		trail.advance(0.02)
 		t.equal(trail._count, kept, "cut short after %d frames, it takes no new place" % advanced)
 		trail.node.free()

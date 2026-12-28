@@ -95,10 +95,12 @@ func finish() -> void:
 ## In a hit's freeze the ribbon stands still. One just begun takes the pose the
 ## hit froze, so that there is something to show.
 func hold() -> void:
-	if not active or _done or _age > 0.0 or _blade_gone():
+	if not active or _age > 0.0 or _blade_gone():
 		return
 	_age = 0.001
-	_sample()
+	# A swing stopped as it began still shows, in the freeze, what it remembers.
+	if not _done:
+		_sample()
 	_draw(0.0, false)
 
 

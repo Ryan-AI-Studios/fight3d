@@ -11,9 +11,9 @@ func _run() -> void:
 		await _throw(case[0], case[1], case[2])
 	await _reset(1.5)
 	_play(V)
-	_play(0, 0, 11)
+	await _run_ticks(11)
 	_play(0, InputWord.GUARD | InputWord.LEFT)
-	_play(0, 0, 3)
+	await _run_ticks(3)
 	await _save("23-deflect-up")
 	for i: int in 3:
 		_play(0)

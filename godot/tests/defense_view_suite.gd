@@ -37,6 +37,8 @@ func _banner(t: Check) -> void:
 	t.equal(Hud.banner(state), "Player 2 takes the round", "who took it")
 	state.winner = 2
 	t.ok("Draw" in Hud.banner(state), "or both")
+	var level: Dictionary = {"phase": "over", "wins": [3, 3]}
+	t.equal(Hud.banner(level), "Draw\nJump to play again", "a level end names no winner")
 	state.phase = "over"
 	state.wins = [3, 1]
 	t.ok("Player 1 wins" in Hud.banner(state) and "Jump" in Hud.banner(state),
