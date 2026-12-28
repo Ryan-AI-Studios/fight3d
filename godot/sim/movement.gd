@@ -6,6 +6,7 @@ const Intent := preload("res://sim/intent.gd")
 const Actions := preload("res://sim/actions.gd")
 const Motion := preload("res://sim/motion.gd")
 const Dash := preload("res://sim/dash.gd")
+const Jump := preload("res://sim/jump.gd")
 
 
 ## Sets vx, vy and vz from the action. Positions are not changed here.
@@ -27,7 +28,7 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 		Actions.RUN:
 			distance = _run_speed(movement, held)
 		Actions.AIR:
-			height = jump_height(movement, tick)
+			height = Jump.height_on(fighter, movement, tick)
 			if tick > 1:
 				# The flight keeps the speed it took off with, apart from any push.
 				fighter.vx = fighter.leap_x
@@ -54,13 +55,6 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 		fighter.leap_x = velocity[0]
 		fighter.leap_z = velocity[1]
 	Motion.add_push(fighter)
-
-
-## Height on a tick of the flight, a parabola that reaches the peak exactly.
-static func jump_height(movement: Dictionary, tick: int) -> int:
-	var span: int = int(movement.air_ticks) + 1
-	var half: int = span >> 1
-	return Fx.div_round(int(movement.jump_peak) * tick * (span - tick), half * (span - half))
 
 
 static func angle_to(fighter: Dictionary, opponent: Dictionary) -> int:

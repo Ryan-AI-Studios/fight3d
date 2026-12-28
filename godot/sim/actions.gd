@@ -7,6 +7,7 @@ const Intent := preload("res://sim/intent.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Dash := preload("res://sim/dash.gd")
+const Jump := preload("res://sim/jump.gd")
 
 const IDLE: String = "idle"
 const STEP: String = "step"
@@ -89,18 +90,28 @@ static func _sequence(fighter: Dictionary, tick: int, length: int, next: String)
 	return _begin(fighter, next)
 
 
-# A jump goes on, with at most one attack in it, until it lands.
+# A jump goes on, with at most one attack in it, until it lands. A second jump,
+# where the rules have one, brings one more attack with it.
 static func _air(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> String:
 	var movement: Dictionary = rules.movement
-	if int(fighter.action_tick) >= int(movement.air_ticks):
+	var busy: bool = fighter.attack != "" \
+			and int(fighter.attack_tick) < int(Attacks.move_of(fighter, rules).total)
+	if Jump.is_over(fighter, movement):
 		# Landing in the middle of the attack costs longer. A button pressed on
 		# this tick stays remembered for the ground.
-		var busy: bool = fighter.attack != "" \
-				and int(fighter.attack_tick) < int(Attacks.move_of(fighter, rules).total)
 		var ticks: int = rules.combat.air_attack_land_ticks if busy else movement.land_ticks
 		Attacks.clear(fighter)
 		fighter.stun = ticks
 		return _begin(fighter, LAND)
+	# An attack under way is finished first; the press stays remembered.
+	if not busy and Jump.can_again(fighter, movement):
+		fighter.jump_buffer = 0
+		fighter.air_jumps = 1
+		fighter.hop_from = fighter.y
+		Attacks.clear(fighter)
+		var began: String = _begin(fighter, AIR)
+		Attacks.try_start(fighter, opponent, rules, true)
+		return began
 	if fighter.attack == "":
 		Attacks.try_start(fighter, opponent, rules, true)
 	else:
@@ -131,6 +142,7 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		return ""
 	if int(fighter.jump_buffer) > 0:
 		fighter.jump_buffer = 0
+		fighter.air_jumps = 0
 		return _begin(fighter, TAKEOFF)
 	if int(fighter.word) & InputWord.GUARD != 0:
 		return _keep(fighter, DUCK if held & Intent.DOWN != 0 else GUARD)

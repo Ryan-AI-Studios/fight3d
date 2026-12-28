@@ -50,6 +50,8 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"buffers": buffers,
 		"aimed": buffers.map(func(_count: int) -> int: return 0),
 		"jump_buffer": 0,
+		"air_jumps": 0,
+		"hop_from": 0,
 		"dash_left": 0,
 		"dash_press": 0,
 		"dash_wait": 0,

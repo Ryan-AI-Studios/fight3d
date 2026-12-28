@@ -7,6 +7,10 @@ const FIELD_OF_VIEW: float = 35.0
 const NEAREST: float = 6.5
 ## Room kept beside the fighters, in meters.
 const MARGIN: float = 2.6
+## A jump higher than this, in meters, moves the camera back this much for each
+## meter more, so that the jumper stays below the health bars.
+const HIGH: float = 1.1
+const BACK: float = 2.0
 
 
 func _init() -> void:
@@ -27,8 +31,11 @@ func place(first: Vector3, second: Vector3, view: float, size: Vector2) -> void:
 	var into_screen := Vector3(sin(angle), 0.0, -cos(angle))
 	var half_width: float = tan(deg_to_rad(fov) * 0.5) * size.x / size.y
 	var apart: float = Vector2(first.x - second.x, first.z - second.z).length()
+	var rise: float = maxf(first.y, second.y)
 	var distance: float = maxf(NEAREST, (apart + MARGIN) * 0.5 / half_width)
+	# Far enough back that a high jumper and the floor are both in the picture.
+	distance = maxf(distance, NEAREST + maxf(rise - HIGH, 0.0) * BACK)
 	var target: Vector3 = (first + second) * 0.5
-	target.y = 0.95 + maxf(first.y, second.y) * 0.5
+	target.y = 0.95 + rise * 0.5
 	position = target - into_screen * distance + Vector3.UP * (distance * 0.2)
 	look_at(target)

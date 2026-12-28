@@ -3,6 +3,7 @@
 extends Node3D
 
 const Loader := preload("res://data/loader.gd")
+const JumpTrial := preload("res://modes/jump_trial.gd")
 const Session := preload("res://session/session.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Advantage := preload("res://view/advantage.gd")
@@ -27,6 +28,7 @@ var view: MatchView
 var hud: Hud
 var pause: PauseOverlay
 var advantage := Advantage.new()
+var trial: JumpTrial
 var _older: Dictionary
 var _controls_layer: CanvasLayer
 ## Attack buttons per player that are ignored until let go, so that the press
@@ -40,6 +42,7 @@ func _ready() -> void:
 		push_error(loaded.error)
 		_fail(loaded.error)
 		return
+	trial = JumpTrial.new(loaded.rules.movement)
 	session = Session.new(loaded.rules)
 	_older = session.state.duplicate(true)
 	view = MatchView.new()
@@ -127,6 +130,7 @@ func _process(_delta: float) -> void:
 		lines.append("Press any button on each player's controller or keyboard to join.")
 		notice = "\n".join(lines)
 	hud.set_lines(HELP + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
+	hud.set_corner("F2: jump " + trial.name())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -137,10 +141,22 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key != null and key.pressed and not key.echo:
 		if key.physical_keycode == KEY_F1:
 			view.debug.visible = not view.debug.visible
+		elif key.physical_keycode == KEY_F2:
+			next_jump()
 		elif key.physical_keycode == KEY_ESCAPE:
 			open_controls()
 	elif button != null and button.pressed and button.button_index == JOY_BUTTON_START:
 		open_controls()
+
+
+## The next version of the jump, from a fresh start.
+func next_jump() -> void:
+	trial.next(session.rules.movement)
+	session = Session.new(session.rules)
+	_older = session.state.duplicate(true)
+	advantage = Advantage.new()
+	view.observe(session.state)
+	hud.update(session.state)
 
 
 func open_controls() -> void:

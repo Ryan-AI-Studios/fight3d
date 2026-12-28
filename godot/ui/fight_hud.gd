@@ -13,6 +13,7 @@ var _combos: Array[Label] = []
 var _lingers: Array[int] = [0, 0]
 var _clock: Label
 var _help: Label
+var _corner: Label
 var _notice: Label
 var _advantage: Label
 var _max_health: int = 1000
@@ -40,6 +41,9 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_advantage = _across(970.0, 30)
 	_help = _across(1020.0, 26)
+	_corner = _across(930.0, 34)
+	_corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_corner.offset_left = EDGE
 
 
 func _bar(parent: Control, at: Vector2, size: Vector2, color: Color) -> ColorRect:
@@ -79,6 +83,10 @@ func set_lines(help: String, notice: String, advantage: String) -> void:
 	_help.text = help
 	_notice.text = notice
 	_advantage.text = advantage
+
+
+func set_corner(text: String) -> void:
+	_corner.text = text
 
 
 ## Once per tick.

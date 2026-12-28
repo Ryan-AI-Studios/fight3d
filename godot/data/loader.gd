@@ -15,16 +15,21 @@ const MOVEMENT: Array[String] = [
 	"dash_decide_ticks", "dash_cap", "dash_restart_tick",
 	"dash_commit_ticks", "run_toward_speed", "run_side_speed", "run_away_speed", "turn_rate",
 	"view_turn_rate", "takeoff_ticks", "air_ticks", "land_ticks", "jump_peak",
-	"jump_toward_speed", "jump_away_speed", "button_buffer_ticks", "directional_window_ticks",
+	"jump_toward_speed", "jump_away_speed", "second_jump_peak", "button_buffer_ticks", "directional_window_ticks",
 	"sequence_window_ticks", "deflect_guard_ticks", "press_memory_ticks",
 ]
+
+
+## What another version of the jump sets, each in place of the field above.
+const JUMP: Array[String] = ["air_ticks", "jump_peak", "jump_toward_speed", "jump_away_speed",
+	"second_jump_peak"]
 
 
 ## Returns {"rules": ..., "error": ""}. names are files in the fighters folder.
 static func load_rules(names: Array[String] = ["itsuki", "itsuki"],
 		folder: String = "res://data") -> Dictionary:
 	var movement_schema: Dictionary = {"step_units": TYPE_ARRAY, "dash_open_units": TYPE_ARRAY,
-			"dash_weights": TYPE_ARRAY}
+			"dash_weights": TYPE_ARRAY, "jump_trial": TYPE_ARRAY}
 	for field: String in MOVEMENT:
 		movement_schema[field] = TYPE_INT
 	for name: String in names:
@@ -96,9 +101,18 @@ static func read_text(text: String, label: String, schema: Dictionary) -> Dictio
 static func check_rules(rules: Dictionary) -> String:
 	var movement: Dictionary = rules.movement
 	for field: String in MOVEMENT:
-		var least: int = 0 if field.ends_with("_speed") or field.ends_with("_percent") else 1
+		var least: int = 0 if field.ends_with("_speed") or field.ends_with("_percent") \
+				or field == "second_jump_peak" else 1
 		if int(movement[field]) < least:
 			return "movement: %s must be at least %d" % [field, least]
+	for version: Variant in movement.jump_trial:
+		if not version is Dictionary or typeof(version.get("name")) != TYPE_STRING \
+				or version.size() != JUMP.size() + 1:
+			return "movement: jump_trial must hold a name and %s" % ", ".join(JUMP)
+		for field: String in JUMP:
+			var least: int = 0 if field == "second_jump_peak" else 1
+			if typeof(version.get(field)) != TYPE_INT or int(version[field]) < least:
+				return "movement: jump_trial %s must be at least %d" % [field, least]
 	var table: String = check_movement(movement)
 	if table != "":
 		return table
