@@ -51,8 +51,13 @@ static func try_ultimate(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 	var book: Dictionary = rules.fighters[fighter.who].by_input
 	if int(fighter.buffers[ULTIMATE_BUTTON]) <= 0 or not book.has("U"):
 		return false
+	var age: int = fighter.buffers[ULTIMATE_BUTTON]
 	consume(fighter.buffers, ULTIMATE_BUTTON)
-	return _pay(fighter, opponent, rules, book["U"], true)
+	var began: bool = _pay(fighter, opponent, rules, book["U"], true)
+	# Refused, it still takes a Jump pressed with it or before, as it does buttons.
+	if not began and int(fighter.jump_buffer) <= age:
+		fighter.jump_buffer = 0
+	return began
 
 
 # The bar pays at the start of the move. A move it cannot afford only reports

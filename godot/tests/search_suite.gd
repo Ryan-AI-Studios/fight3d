@@ -41,6 +41,7 @@ func run(t: Check) -> void:
 
 func _search(t: Check, limit: int) -> void:
 	_limit = limit
+	_strays = []
 	_tried = 0
 	_capped = 0
 	_deepest = 0
@@ -125,8 +126,10 @@ func _children(node: Dictionary) -> Array:
 		return found
 	# Ticks left after the captured hit, which need not be the first live one.
 	var hit_tick: int = node.state.fighters[0].attack_tick
-	var busy: int = maxi(int(last.total) - hit_tick, 0)
-	var live: int = int(last.start) + int(last.live) - 1 - hit_tick
+	# A projectile may land after its thrower has recovered.
+	var recovered: bool = node.state.fighters[0].attack == ""
+	var busy: int = 0 if recovered else maxi(int(last.total) - hit_tick, 0)
+	var live: int = 0 if recovered else int(last.start) + int(last.live) - 1 - hit_tick
 	for name: String in s.moves:
 		var move: Dictionary = s.moves[name]
 		var follows: bool = (last.follow as Array).has(name)
@@ -159,6 +162,9 @@ func _children(node: Dictionary) -> Array:
 # free, or for a follow-up simply lets ticks pass, before pressing.
 func _press_after(name: String, delay: int) -> bool:
 	var f: Dictionary = k.fighter(0)
+	if f.attack == "":
+		k.hold(0, 0, delay)
+		return s.tap(name, 80)
 	var last: Dictionary = s.moves[f.attack]
 	if not (last.follow as Array).has(name):
 		# A follow-up on the same button would take the press, so hold back until
@@ -182,17 +188,33 @@ func _takes(last: Dictionary, name: String) -> bool:
 # Plays on until this move's hit, while the combo still holds. {} if it does not.
 func _until_hit(name: String, hits: int, route: Array) -> Dictionary:
 	var move: Dictionary = s.moves[name]
+	var thrown: bool = move.kind == "projectile"
 	# A projectile lands after its attack, and an Ultimate after its scene.
-	var apart: bool = move.kind == "projectile" or move.ultimate != 0
-	for i: int in 420 if apart else 90:
+	for i: int in 420 if thrown or move.ultimate != 0 else 90:
 		var target: Dictionary = k.fighter(1)
-		if target.combo_hits > hits and (apart or k.fighter(0).attack == name
-				and k.fighter(0).hit != 0):
+		if target.combo_hits > hits and _landed(name, thrown):
 			return {"state": k.state.duplicate(true), "damage": target.combo_damage,
 					"hits": target.combo_hits, "route": route}
 		# The combo broke, or the move ended without a hit.
+		var flying: bool = thrown and _at("projectile", name) >= 0 and not k.state.projectiles.is_empty()
 		if (hits > 0 and int(target.combo_hits) < hits) or (i > 2 and k.fighter(0).attack == ""
-				and k.fighter(0).queued == "" and k.state.projectiles.is_empty()):
+				and k.fighter(0).queued == "" and not flying):
 			return {}
 		k.hold(0)
 	return {}
+
+
+# Whether it was this move that hit, and for a projectile the one just thrown:
+# one still flying from earlier is not credited to a press that did nothing.
+func _landed(name: String, thrown: bool) -> bool:
+	var at: int = _at("hit", name)
+	return at >= 0 and (not thrown or _at("projectile", name) >= 0 and at > _at("projectile", name))
+
+
+# Where in the events player 1 last did this, or -1.
+func _at(kind: String, name: String) -> int:
+	for i: int in range(k.events.size() - 1, -1, -1):
+		var event: Dictionary = k.events[i]
+		if event.kind == kind and event.who == 0 and event.move == name:
+			return i
+	return -1

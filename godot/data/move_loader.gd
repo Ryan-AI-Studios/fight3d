@@ -103,6 +103,8 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	for field: String in ["rest", "damage", "travel_cm", "cost", "from_cm"]:
 		if int(data.get(field, 0)) < 0:
 			return {"error": "%s: %s must not be negative" % [at, field]}
+	if int(data.get("cost", 0)) > int(combat.energy_segments):
+		return {"error": at + ": it costs more than a full bar"}
 	if data.kind == "projectile" \
 			and (int(data.get("speed_cm_s", 0)) < 1 or int(data.get("flies_cm", 0)) < 1):
 		return {"error": at + ": a projectile needs a speed and a height to fly at"}

@@ -19,6 +19,7 @@ func run(t: Check) -> void:
 	_scene(t)
 	_limit(t)
 	_both(t)
+	_traded(t)
 	_ends_a_round(t)
 	_skipped(t)
 	_replayed(t)
@@ -89,6 +90,46 @@ func _both(t: Check) -> void:
 	k.hold(0, 0, 320)
 	t.equal([s.events("ultimate").size(), s.events("ultimate_end").size(), k.fighter(0).health,
 			k.fighter(1).health], [2, 1, 600, 600], "two on the same tick: one scene, both hit")
+
+
+# The strike lands on the very tick the other's cut, or shot, lands too.
+func _traded(t: Check) -> void:
+	for name: String in ["First Wind", "Loose Wind"]:
+		for player: int in 2:
+			var other: int = 1 - player
+			# How long after the Ultimate the other is pressed, for the two to meet.
+			var found: Array = range(-45, 15).filter(func(apart: int) -> bool:
+					_trade(name, player, apart, 1000)
+					var began: Array = s.events("ultimate")
+					var hits: Array = s.events("hit")
+					return began.size() == 1 and hits.size() == 1 and hits[0].tick == began[0].tick)
+			t.ok(not found.is_empty(), "%s can land on the strike's own tick (%d)" % [name, player])
+			if found.is_empty():
+				continue
+			# The striker's last health too.
+			for health: int in [1000, 1]:
+				_trade(name, player, found[0], health)
+				t.equal([s.events("hit").size(), s.events("ultimate").size(), k.state.scene_left,
+						int(k.fighter(player).health) < health], [1, 1, 300, true],
+						"%s and the strike both count (%d, %d)" % [name, player, health])
+				k.hold(0, 0, 300)
+				t.equal([k.state.scene_left, s.events("ultimate_end").size(), k.fighter(other).health],
+						[0, 1, 600], "the scene plays once and ends")
+				k.hold(0, 0, 30)
+				t.equal([k.state.phase, k.state.winner if health == 1 else -1],
+						["closing", other] if health == 1 else ["fight", -1], "and the match goes on")
+
+
+# Plays to the tick of the Ultimate's strike, which is pressed on the 46th.
+func _trade(name: String, player: int, apart: int, health: int) -> void:
+	s.start(20000, 300, 300)
+	k.fighter(player).health = health
+	for i: int in 61:
+		var words: Array = [0, 0]
+		words[player] = EnergyKit.U if i == 45 else 0
+		if i == 45 + apart:
+			words[1 - player] = EnergyKit.E if name == "Loose Wind" else InputWord.HORIZONTAL
+		k.hold(words[0], words[1])
 
 
 func _ends_a_round(t: Check) -> void:

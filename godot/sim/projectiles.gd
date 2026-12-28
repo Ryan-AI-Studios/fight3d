@@ -35,7 +35,7 @@ static func advance(state: Dictionary, rules: Dictionary, tick: int, events: Arr
 	remove(state, gone, tick, events)
 
 
-## Opposing shots that touch both vanish, as does one a live beam reaches.
+## Opposing shots that touch both vanish, as does one the other's live beam reaches.
 static func collide(state: Dictionary, rules: Dictionary, tick: int, events: Array) -> void:
 	var shots: Array = state.projectiles
 	var gone: Array[int] = []
@@ -44,14 +44,16 @@ static func collide(state: Dictionary, rules: Dictionary, tick: int, events: Arr
 			var near: int = _half(state, rules, shots[i]) + _half(state, rules, shots[j])
 			if int(shots[i].who) != int(shots[j].who) and _within(shots[i], shots[j], near):
 				gone.append_array([i, j])
-	for fighter: Dictionary in state.fighters:
+	for who: int in state.fighters.size():
+		var fighter: Dictionary = state.fighters[who]
 		if fighter.attack == "":
 			continue
 		var move: Dictionary = Attacks.move_of(fighter, rules)
 		if move.kind != "beam" or not Contact.is_live(fighter, rules):
 			continue
 		for i: int in shots.size():
-			if Shapes.touches(move.kind, move.reach, move.cover, fighter.facing,
+			# A fighter's own beam passes what it threw.
+			if int(shots[i].who) != who and Shapes.touches(move.kind, move.reach, move.cover, fighter.facing,
 					int(shots[i].x) - int(fighter.x), int(shots[i].z) - int(fighter.z),
 					_half(state, rules, shots[i]), move.from):
 				gone.append(i)

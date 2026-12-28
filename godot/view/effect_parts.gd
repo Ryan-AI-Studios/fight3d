@@ -68,6 +68,6 @@ static func land(effects: Effects, falling: Array, slam_wait: Array, i: int, fig
 			# Heavy, and on the floor where the body is.
 			var slam: Dictionary = slam_wait[i]
 			slam.strength = 1.0
-			slam.position = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.25
+			slam.position = Units.point(fighter.x, 0, fighter.z) + Vector3.UP * 0.25
 			effects.play(slam)
 			slam_wait[i] = null
