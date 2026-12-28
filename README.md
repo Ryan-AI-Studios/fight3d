@@ -6,6 +6,14 @@ This repository holds the game code and simple stand-in art. It is public so its
 
 **All rights reserved.** Public access grants no permission to use the code, characters or other material. See the [notice](LICENSE). Third-party tools keep their own licenses.
 
+## Play on Windows
+
+Run the setup line below once, then double-click `Play.cmd`.
+
+`Play-DirectInput.cmd` starts the game with the older Windows controller route, for that launch only. Use it when `Play.cmd` does not hear a controller at all.
+
+Controls opens with Escape or the controller's Menu button. Its Controller check shows the controller's name, route, triggers, sticks and buttons. Choose Test mode to press buttons without changing anything.
+
 ## Run the checks
 
 You need [Node](https://nodejs.org) 26 on Windows or Linux (x64). No packages are installed.

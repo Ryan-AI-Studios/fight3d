@@ -182,7 +182,9 @@ func _devices(t: Check) -> void:
 	t.equal(lost, [0, 1] as Array[int], "each loss reported")
 	hub.connection_changed(1, false)
 	_send(hub, [Events.key(KEY_UP, true)])
-	t.equal(hub.router.devices, [9, -1] as Array[int], "rejoin on the keyboard")
+	t.equal(hub.router.devices, [9, -2] as Array[int], "a movement key does not rejoin")
+	_send(hub, [Events.key(KEY_ENTER, true)])
+	t.equal(hub.router.devices, [9, -1] as Array[int], "rejoin on the keyboard with Enter")
 	_keyboard_join(t)
 	_focus(t)
 
