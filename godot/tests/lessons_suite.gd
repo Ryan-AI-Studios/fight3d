@@ -45,6 +45,13 @@ static func _steps() -> Array:
 	return result
 
 
+# A step by its id. A test of a step that is gone must fail, not pass empty.
+static func _step(t: Check, id: String) -> Dictionary:
+	var found: Array = _steps().filter(func(step: Dictionary) -> bool: return step.id == id)
+	t.equal(found.size(), 1, "there is a step " + id)
+	return found[0] if found.size() == 1 else _steps()[0]
+
+
 func _shape(t: Check) -> void:
 	t.equal(Steps.LESSONS.map(func(each: Dictionary) -> String: return each.title),
 			["Movement", "Offense", "Defense", "Juggling"], "the four Lessons")
@@ -135,39 +142,31 @@ func _mashed(t: Check, rules: Dictionary) -> void:
 
 # Two throws that meet break each other. That is not escaping one.
 func _clashing_throws(t: Check, rules: Dictionary) -> void:
-	for step: Dictionary in _steps():
-		if step.id != "escape":
-			continue
-		var same: Dictionary = step.duplicate()
-		same.show = step.dummy
-		t.ok(not _play(same, rules, Tracker.new(same, rules), Vector2i.ZERO).has("success"),
-				"throwing together with the dummy is no escape")
+	var same: Dictionary = _step(t, "escape").duplicate()
+	same.show = same.dummy
+	t.ok(not _play(same, rules, Tracker.new(same, rules), Vector2i.ZERO).has("success"),
+			"throwing together with the dummy is no escape")
 
 
 # A direction held until it is a run gets the running attack, and is told why.
 func _held_too_long(t: Check, rules: Dictionary) -> void:
 	for case: Array in [["thrust", "toward", "vertical", "running_both", "Storm Lunge"],
-			["low", "down", "horizontal", "running_both", "Passing Cut"], ["cut", "toward", "horizontal", "running", "Passing Cut"]]:
-		for step: Dictionary in _steps():
-			if step.id != case[0]:
-				continue
-			var held: Dictionary = step.duplicate()
-			held.gap = 40000
-			held.show = [["", 10], [case[1], 40], [case[1] + " " + case[2], 2], ["", 60]]
-			var tracker := Tracker.new(held, rules)
-			var said: Array = _play(held, rules, tracker, Vector2i.ZERO)
-			t.ok(not said.has("success"), "%s held too long does not pass" % case[0])
-			t.equal([said, tracker.came], [[case[3]], case[4]], case[0] + " is told once, by name")
+			["low", "down", "horizontal", "running_both", "Passing Cut"],
+			["cut", "toward", "horizontal", "running", "Passing Cut"]]:
+		var held: Dictionary = _step(t, case[0]).duplicate()
+		held.gap = 40000
+		held.show = [["", 10], [case[1], 40], [case[1] + " " + case[2], 2], ["", 60]]
+		var tracker := Tracker.new(held, rules)
+		var said: Array = _play(held, rules, tracker, Vector2i.ZERO)
+		t.equal([said, tracker.came], [[case[3]], case[4]], case[0] + " is told once, by name")
 
 
 # Holding down before the guard goes down with it still ducks.
 func _duck_after_circling(t: Check, rules: Dictionary) -> void:
-	for step: Dictionary in _steps():
-		if step.id == "duck":
-			var slow: Dictionary = step.duplicate()
-			slow.show = [["down", 40], ["down guard", 300]]
-			t.ok(_play(slow, rules, Tracker.new(slow, rules), Vector2i.ZERO).has("success"),
-					"down, then guard, ducks")
+	var slow: Dictionary = _step(t, "duck").duplicate()
+	slow.show = [["down", 40], ["down guard", 300]]
+	t.ok(_play(slow, rules, Tracker.new(slow, rules), Vector2i.ZERO).has("success"),
+			"down, then guard, ducks")
 
 
 func _buttons(t: Check) -> void:

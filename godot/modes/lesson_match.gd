@@ -120,8 +120,10 @@ func _observed(events: Array, words: Array) -> void:
 	match phase:
 		PLAY:
 			_judge(events, words[0])
-			_put_back()
-			_stay_down()
+			# Not on the tick the step ends: nobody jumps at "Step done!".
+			if phase == PLAY:
+				_put_back()
+				_stay_down()
 		WATCH:
 			_shown += 1
 			if _shown >= _show.size():
@@ -153,8 +155,7 @@ func _judge(events: Array, word: int) -> void:
 	elif result != "":
 		_misses += 1
 		if _misses == MISSES:
-			message = step_data().get("hints", {}).get(result, Words.HINTS[result]) \
-					.replace("{move}", tracker.came)
+			message = Words.hint(step_data(), result).replace("{move}", tracker.came)
 		elif _misses >= MISSES * 2:
 			watch()
 

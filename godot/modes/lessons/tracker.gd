@@ -152,8 +152,9 @@ func _combo_goal(events: Array, state: Dictionary, goal: Dictionary) -> String:
 	var victim: Dictionary = state.fighters[1]
 	for event: Dictionary in events:
 		# The wrong opener is named as soon as it is swung, hit or not.
+		# One swung just as a combo ran out is a late follow-up, told below.
 		if event.kind == "swing" and event.who == 0 and int(victim.combo_hits) == 0 \
-				and event.move != goal.moves[0]:
+				and _combo.is_empty() and event.move != goal.moves[0]:
 			_combo.clear()
 			return _other(event.move, goal.moves[0])
 		if event.kind == "hit" and event.who == 0:
@@ -163,12 +164,17 @@ func _combo_goal(events: Array, state: Dictionary, goal: Dictionary) -> String:
 			_combo.append(event.move)
 			var moves: Array = goal.moves
 			var wanted: int = goal.get("hits", moves.size())
+			# Once judged, right or wrong, nothing later in the same combo counts.
+			if _counted:
+				continue
 			if _combo.size() <= moves.size() and _combo[-1] != moves[_combo.size() - 1]:
+				_counted = true
 				result = _other(event.move, moves[_combo.size() - 1])
-			elif _combo.size() == wanted and not _counted:
+			elif _combo.size() == wanted:
 				_counted = true
 				result = "success"
 		elif event.kind == "block" and event.who == 0:
+			_counted = true
 			result = "guarded"
 	if result != "":
 		return result
@@ -251,12 +257,14 @@ func _punish(events: Array, state: Dictionary) -> String:
 		if event.kind == "block" and event.who == 1:
 			_blocked_at = _tick
 		elif event.kind == "hit" and event.who == 1:
+			_blocked_at = -1000
 			return "height" if _word & InputWord.GUARD != 0 else "late"
 		elif event.kind == "hit" and event.who == 0:
 			var after: bool = _tick - _blocked_at <= 60
 			_blocked_at = -1000
 			return "success" if after else "wrong"
 		elif event.kind == "block" and event.who == 0:
+			_blocked_at = -1000
 			return "late"
 	return ""
 
@@ -266,9 +274,13 @@ func _escape(events: Array) -> String:
 		# Two throws that meet also break, with a strength of 1: not this.
 		if event.kind == "escape" and event.who == 0 and int(event.strength) == 0:
 			return "success"
-		# A throw of the player's own, met or not: pressed before being grabbed.
+		# A strike instead of the throw is named. A throw of the player's own, met
+		# or not, was pressed before being grabbed.
 		if event.who == 0 and event.kind in ["swing", "hit", "escape"]:
-			return "early"
+			if not (_rules.fighters[0].moves as Dictionary).has(event.get("move", "")):
+				return "early"
+			if event.kind == "swing":
+				return _other(event.move, "Throw")
 		if event.kind == "hit" and event.who == 1:
 			return "early" if _tick - int(_pressed_at.get(InputWord.THROW, -1000)) < 60 else "late"
 	return ""

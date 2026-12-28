@@ -63,15 +63,16 @@ func _ready() -> void:
 func _start_asked_for(args: PackedStringArray) -> void:
 	var mode: String = ""
 	var level: String = "normal"
+	var lesson: String = ""
 	for arg: String in args:
 		if arg.begins_with("--mode=") and MODES.has(arg.get_slice("=", 1)):
 			mode = arg.get_slice("=", 1)
 		elif arg.begins_with("--level=") and Levels.NAMES.has(arg.get_slice("=", 1)):
 			level = arg.get_slice("=", 1)
 		elif arg.begins_with("--lesson="):
-			level = arg.get_slice("=", 1)
+			lesson = arg.get_slice("=", 1)
 	if mode != "":
-		start(mode, level)
+		start(mode, lesson if mode == "lesson" else level)
 
 
 ## press is what chose the mode; in a one-player mode its device is player 1.
@@ -102,6 +103,7 @@ func start(mode: String, level: String = "normal", press: InputEvent = null) -> 
 func back() -> void:
 	if running == null:
 		return
+	var played: String = (running as LessonMatch).lesson_id if running is LessonMatch else ""
 	remove_child(running)
 	running.queue_free()
 	running = null
@@ -109,7 +111,7 @@ func back() -> void:
 	_layer.visible = true
 	# A Lesson is left for the list of Lessons, on the one just played.
 	if _screen == "lessons":
-		var chosen: String = menu.current()
+		var chosen: String = played if played != "" else menu.current()
 		_show_lessons()
 		menu.point_at(chosen)
 	else:

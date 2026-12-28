@@ -4,6 +4,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Front := preload("res://modes/front.gd")
+const ComputerMatch := preload("res://modes/computer_match.gd")
 const LessonMatch := preload("res://modes/lesson_match.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
 const InputWord := preload("res://sim/input_word.gd")
@@ -35,9 +36,17 @@ func run(t: Check) -> void:
 	_finishing(t, game)
 	_rebinding(t, game)
 	_waiting_on_the_ground(t, game)
+	_still_at_the_end(t, game)
 	front.back()
+	t.equal(front.menu.current(), "defense", "the list points at the Lesson last played")
 	front.choose("offense")
 	t.equal((front.running as LessonMatch).lesson_id, "offense", "a Lesson opens again")
+	front.back()
+	front._start_asked_for(["--mode=lesson", "--lesson=juggling", "--level=hard"])
+	t.equal((front.running as LessonMatch).lesson_id, "juggling", "asked for by name, beside a level")
+	front.back()
+	front._start_asked_for(["--mode=computer", "--lesson=movement"])
+	t.equal((front.running as ComputerMatch).level, "normal", "a Lesson's name is no level")
 	tree.root.remove_child(front)
 	front.queue_free()
 	DirAccess.remove_absolute(Progress.path(FOLDER))
@@ -77,10 +86,12 @@ func _hint_and_watch(t: Check, game: LessonMatch) -> void:
 	for i: int in 2:
 		_miss(game)
 	t.equal(game.phase, LessonMatch.PLAY, "five do not show it yet")
-	_miss(game)
-	_steps(game, 1)
-	t.ok(game.phase != LessonMatch.PLAY, "six show it")
-	game.watch()
+	_steps(game, 2, InputWord.VERTICAL)
+	for i: int in 100:
+		if game.phase != LessonMatch.PLAY:
+			break
+		_steps(game, 1)
+	t.equal(game.phase, LessonMatch.WATCH, "six show it")
 	_steps(game, 30)
 	var swung: bool = game.session.state.fighters[0].attack != ""
 	t.ok(game.phase == LessonMatch.WATCH and swung, "their own fighter does the move")
@@ -110,16 +121,34 @@ func _rebinding(t: Check, game: LessonMatch) -> void:
 
 
 func _waiting_on_the_ground(t: Check, game: LessonMatch) -> void:
+	var tried: int = 0
 	for at: int in game.lesson.steps.size():
 		var step: Dictionary = game.lesson.steps[at]
 		if not step.get("lying", false):
 			continue
+		tried += 1
 		game.go_to(at)
 		_steps(game, 400)
 		t.equal(game.session.state.fighters[0].action, "lie", step.id + " waits for the player")
 		_steps(game, 2, InputWord.UP if step.id == "roll" else InputWord.GUARD)
 		_steps(game, 30, 0 if step.id == "roll" else InputWord.GUARD)
 		t.equal(game.tracker.done, 1, step.id + " can then be done")
+	t.equal(tried, 2, "both knocked-down steps were tried")
+
+
+# The last success ends the step where it stands, though the two have drifted and
+# a moment of nothing would otherwise put them back.
+func _still_at_the_end(t: Check, game: LessonMatch) -> void:
+	game.go_to(0)
+	_steps(game, 1)
+	var fighters: Array = game.session.state.fighters
+	fighters[0].x = -30000
+	fighters[1].x = 30000
+	game.tracker.done = int(game.step_data().times) - 1
+	game._rest = LessonMatch.REST - 1
+	game._observed([{"kind": "block", "who": 1, "move": game.step_data().goal.move}], [0, 0])
+	t.equal([game.phase, game.session.state.fighters[0].x], [LessonMatch.DONE, -30000],
+			"nobody jumps at Step done")
 
 
 func _finishing(t: Check, game: LessonMatch) -> void:

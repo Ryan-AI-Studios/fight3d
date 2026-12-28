@@ -179,6 +179,23 @@ func _leaving(t: Check) -> void:
 		t.ok(game.menu == null and game.controls != null, "lost, Start opens the controls")
 		game.close_controls()
 		game.hub_node.hub.router.lost[0] = false
+		# Lost, "Main menu" in the controls leaves at once: nothing could be asked.
+		if mode == "computer":
+			game.hub_node.hub.router.lost[0] = true
+			game.open_controls()
+			game.controls.model.activate("menu")
+			await _tree().process_frame
+			t.ok(front.running == null, "one player can leave with the controller lost")
+			front.start(mode, "easy", _key(KEY_ENTER))
+			game = front.running
+		else:
+			game.hub_node.hub.router.lost[1] = true
+			game.open_controls()
+			game.controls.model.activate("menu")
+			await _tree().process_frame
+			t.ok(front.running == null, "and two players with one lost")
+			front.start(mode, "easy", _key(KEY_ENTER))
+			game = front.running
 		game.open_controls()
 		game._on_chosen("first", 0)
 		game._on_chosen("first", 0)

@@ -21,6 +21,12 @@ const HINTS: Dictionary = {
 const NAMED: int = 2
 
 
+## What to say for a miss: the step's own words, or else the usual ones.
+static func hint(step: Dictionary, result: String) -> String:
+	var own: Dictionary = step.get("hints", {})
+	return own[result] if own.has(result) else HINTS.get(result, "")
+
+
 ## style names a controller's buttons: "xbox", "playstation" or "nintendo".
 static func button(action: String, hub: Hub, layout: String, style: String) -> String:
 	var bindings: Array = hub.profiles[0].layouts[layout].get(action, [])
