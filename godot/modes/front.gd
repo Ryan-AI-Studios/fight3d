@@ -9,11 +9,15 @@ const ComputerMatch := preload("res://modes/computer_match.gd")
 const PracticeMatch := preload("res://modes/practice_match.gd")
 const Levels := preload("res://modes/computer/levels.gd")
 const Styles := preload("res://ui/styles.gd")
+const Volume := preload("res://view/sound/volume.gd")
+const SoundPlayer := preload("res://view/sound/sound_player.gd")
 
 const MODES: Array[String] = ["two", "computer", "practice"]
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
+const SOUND_HELP: String = "Left and right to change the volume.  B or Backspace to go back."
+const VOLUMES: Dictionary = {"master": "All sound", "effects": "Effects"}
 const MAIN: Array = [["two", "Two Players"], ["computer", "Against the Computer"],
-	["practice", "Free Practice"], ["quit", "Quit"]]
+	["practice", "Free Practice"], ["sound", "Sound"], ["quit", "Quit"]]
 const PICK: Array = [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["back", "Back"]]
 
 var menu: ListMenu
@@ -22,6 +26,12 @@ var running: MatchMode
 var _reader := MenuInput.new()
 var _layer: CanvasLayer
 var _picking: bool = false
+var _sounding: bool = false
+## Where the volume is saved. Tests change it before adding the screen.
+var save_folder: String = "user://"
+var volume: Dictionary
+## Plays a blow when the volume changes, so that the change is heard.
+var sample: SoundPlayer
 
 
 func _ready() -> void:
@@ -36,6 +46,10 @@ func _ready() -> void:
 	_layer.add_child(menu)
 	menu.build()
 	menu.clicked.connect(choose)
+	volume = Volume.read(save_folder)
+	Volume.apply(volume)
+	sample = SoundPlayer.new()
+	add_child(sample)
 	_show_main("two")
 	# The verifier requires this line, so a scene that fails to load is noticed.
 	print("Main scene ready")
@@ -88,6 +102,7 @@ func back() -> void:
 
 func _show_main(at: String) -> void:
 	_picking = false
+	_sounding = false
 	menu.show_items("Fight3D", MAIN, HELP)
 	menu.point_at(at)
 
@@ -95,7 +110,20 @@ func _show_main(at: String) -> void:
 func choose(id: String, press: InputEvent = null) -> void:
 	if running != null:
 		return
-	if _picking:
+	if _sounding:
+		if id == "back":
+			_show_main("sound")
+		else:
+			_turn(id, 1)
+	elif id == "sound":
+		_sounding = true
+		var items: Array = []
+		for name: String in VOLUMES:
+			items.append([name, _volume_text(name)])
+		items.append(["back", "Back"])
+		menu.show_items("Sound", items, SOUND_HELP)
+		menu.point_at("master")
+	elif _picking:
 		if id == "back":
 			_show_main("computer")
 		else:
@@ -122,8 +150,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			menu.move(-1)
 		"down":
 			menu.move(1)
+		"left", "right":
+			if _sounding and VOLUMES.has(menu.current()):
+				_turn(menu.current(), 1 if command == "right" else -1, false)
 		"accept":
 			choose(menu.current(), event)
 		"back", "stop":
 			if _picking:
 				_show_main("computer")
+			elif _sounding:
+				_show_main("sound")
+
+
+func _volume_text(name: String) -> String:
+	return "%s: %d%%" % [VOLUMES[name], int(volume[name]) * 100 / Volume.STEPS]
+
+
+# One step louder or quieter. Choosing it goes round from full back to silent.
+func _turn(name: String, by: int, around: bool = true) -> void:
+	var value: int = int(volume[name]) + by
+	volume[name] = posmod(value, Volume.STEPS + 1) if around else clampi(value, 0, Volume.STEPS)
+	Volume.apply(volume)
+	Volume.save(save_folder, volume)
+	menu.set_text(name, _volume_text(name))
+	sample.play("hit_light", 1, get_viewport().get_visible_rect().size * 0.5)

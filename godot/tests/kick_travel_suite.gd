@@ -82,8 +82,9 @@ func _play(rules: Dictionary, name: String, distance: int, aside: int, held: int
 		# The end of the tick: body and pose are both where the state has them.
 		view.draw_between(older, state, 1.0)
 		var now: Vector3 = hips.global_position - body.position * travel
-		var out: bool = int(older.fighters[0].attack_tick) < int(move.start)
-		steps.append([before.distance_to(now), out, int(older.fighters[0].attack_tick)])
+		# Past the move's end the tick counter has started again: that is the way back.
+		var tick: int = int(older.fighters[0].attack_tick) if after == 0 else int(move.total) + after - 1
+		steps.append([before.distance_to(now), tick < int(move.start), tick])
 		before = now
 	for step: Array in steps:
 		var key: String = ("hit " if hit else "miss ") + ("out" if step[1] else "back")

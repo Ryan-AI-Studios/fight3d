@@ -30,11 +30,13 @@ func run(t: RefCounted) -> void:
 		var height: float = 0.0
 		var at: String = ""
 		for case: Dictionary in cases:
-			if not is_finite(case.placed) or case.placed > worst:
-				worst = case.placed
+			# What is no number counts as endlessly far, and stays.
+			var placed: float = case.placed if is_finite(case.placed) else INF
+			if placed > worst:
+				worst = placed
 				at = "%s, %s reach, live tick %d" % [case.target, case.reach, case.tick]
 			if case.target == "standing":
-				height = absf(case.height) if not is_finite(case.height) else maxf(height, absf(case.height))
+				height = maxf(height, absf(case.height) if is_finite(case.height) else INF)
 		t.ok(not cases.is_empty(), name + " can hit something")
 		t.ok(worst <= LIMIT, "%s: the flash is %.2f m from the weapon (%s)" % [name, worst, at])
 		t.ok(height <= HEIGHT_LIMIT, "%s: the flash is %.2f m off its height" % [name, height])

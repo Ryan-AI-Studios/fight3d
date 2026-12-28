@@ -16,3 +16,4 @@ steam_appid.txt
 *.fbx
 .DS_Store
 Thumbs.db
+/godot/art/
