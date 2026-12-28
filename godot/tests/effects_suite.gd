@@ -6,6 +6,7 @@ extends RefCounted
 const Effects := preload("res://view/effects/effects.gd")
 const Look := preload("res://view/effects/look.gd")
 const FlashBudget := preload("res://view/effects/flash_budget.gd")
+const LabFighter := preload("res://view/effects/lab_fighter.gd")
 
 const FOLDER: String = "res://view/effects/"
 
@@ -18,6 +19,8 @@ func run(t: RefCounted) -> void:
 	_reduced(t)
 	_trails(t)
 	_pools(t)
+	_ripples(t)
+	_fighters(t)
 
 
 func _files_load(t: RefCounted) -> void:
@@ -90,16 +93,6 @@ func _flashes(t: RefCounted) -> void:
 		seen += 1 if effects.screen.get("_flash_age") <= 1.0 / 60.0 + 0.001 else 0
 	t.ok(seen > 0 and seen <= 4, "a burst of events flashes at most twice a second, got %d" % seen)
 	effects.free()
-	var burst := Effects.new()
-	var white: int = 0
-	for tick: int in 60:
-		if tick % 6 == 0:
-			burst.play(_event(["hit", "launch", "deflect", "counter"][tick / 6 % 4]))
-			white += 1 if burst.hits.glare else 0
-		burst.advance(1.0 / 60.0)
-	t.equal(white, 2, "ten heavy contacts in a second give two white flashes")
-	t.ok(burst.play(_event("hit")), "the rest still show")
-	burst.free()
 
 
 func _reduced(t: RefCounted) -> void:
@@ -167,3 +160,33 @@ func _pools(t: RefCounted) -> void:
 		effects.advance(0.05)
 	t.equal(effects.layers.active_count(), 0, "every one-shot layer finishes")
 	effects.free()
+
+
+func _ripples(t: RefCounted) -> void:
+	for kind: String in ["hit", "block", "deflect", "knockdown", "land", "counter", "beam"]:
+		var effects := Effects.new()
+		effects.play(_event(kind, {"strength": 0.3, "duration": 0.1}))
+		for i: int in 20:
+			effects.advance(0.05)
+		t.equal(effects.screen.get("_ripple_power"), 0.0, "no ripple from a light " + kind)
+		effects.free()
+	var heavy := Effects.new()
+	heavy.play(_event("hit"))
+	t.ok(heavy.screen.get("_ripple_power") > 0.0, "a heavy hit ripples")
+	heavy.free()
+
+
+## The lab leans on the stand-in body, so this fails if that body changes shape.
+func _fighters(t: RefCounted) -> void:
+	for staff: bool in [false, true]:
+		var fighter := LabFighter.new()
+		fighter.build(1.75, staff)
+		for style: int in 3:
+			fighter.dress(style, Look.SIGNATURES[style])
+		var body: Object = fighter.get("_body")
+		t.ok(body.get("_elbows") is Array and body.get("_shoulders") is Array and body.get("_spine") is Node3D,
+				"the stand-in still has the joints the lab moves")
+		var guard: Vector3 = fighter.get("_wrist").rotation
+		fighter.pose(LabFighter.WINDUP + LabFighter.LIVE * 0.5)
+		t.ok(fighter.get("_wrist").rotation != guard, "a swing moves the weapon")
+		fighter.free()

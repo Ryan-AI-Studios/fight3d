@@ -13,7 +13,7 @@ uniform float age = 0.0;
 uniform float lift = 0.45;
 uniform float seed = 1.0;
 uniform float power = 1.0;
-// 0 keeps the middle in the signature color, for a hit that must not flash.
+// 0 keeps the middle in the signature color, for reduced flash.
 uniform float white = 1.0;
 uniform int shape = 0;
 

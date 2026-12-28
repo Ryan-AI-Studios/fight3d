@@ -11,6 +11,8 @@ const RECOVER: float = 0.4
 
 var height: float = 1.75
 var staff: bool = false
+## A level cut from the far side across to the near side, not an overhead one.
+var sweep: bool = false
 var style: int = 0
 var blade_inner: Node3D
 var blade_outer: Node3D
@@ -84,10 +86,10 @@ func _rod(at: Vector3, size: Vector3, color: Color, mark: float) -> void:
 func _collect(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh := (node as MeshInstance3D).mesh as PrimitiveMesh
-		var paint := mesh.material as StandardMaterial3D
-		var color: Color = paint.albedo_color
+		var paint := (mesh.material if mesh != null else null) as StandardMaterial3D
+		var color: Color = paint.albedo_color if paint != null else Color.WHITE
 		# The stand-in's body is white here, so it can take any clothing color.
-		var glows: float = 1.0 if paint.emission_enabled else 0.0
+		var glows: float = 1.0 if paint != null and paint.emission_enabled else 0.0
 		_parts.append(node)
 		_colors.append(color)
 		_marks.append(glows)
@@ -148,10 +150,20 @@ func pose(swing_time: float) -> void:
 			elbow = lerpf(0.2, elbow, t)
 			wrist = lerpf(-1.45, wrist, t)
 			lean = lerpf(0.34, lean, t)
+	var swinging: bool = swing_time >= 0.0 and swing_time < WINDUP + LIVE + RECOVER
+	var yaw: float = 0.0
+	if sweep and swinging:
+		# The arm stays level and turns about the upright axis instead.
+		var cut: float = clampf((swing_time - WINDUP) / LIVE, 0.0, 1.0)
+		yaw = lerpf(1.9, -1.6, 1.0 - pow(1.0 - cut, 2.0))
+		shoulder = 1.45
+		elbow = 0.1
+		wrist = -1.55
+		lean = 0.15
 	var shoulders: Variant = _body.get("_shoulders")
 	var spine: Variant = _body.get("_spine")
 	if shoulders is Array and shoulders.size() == 2:
-		(shoulders[1] as Node3D).rotation.z = shoulder
+		(shoulders[1] as Node3D).rotation = Vector3(0.0, yaw, shoulder)
 		(_hand()).rotation.z = elbow
 	if spine is Node3D:
 		(spine as Node3D).rotation.z = -lean

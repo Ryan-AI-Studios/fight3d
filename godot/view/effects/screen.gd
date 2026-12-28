@@ -41,13 +41,10 @@ func ripple(at: Vector3, power: float) -> void:
 	_ripple_power = power
 
 
-## Takes one of this second's bright flashes, if any is left.
-func bright() -> bool:
-	return not reduced and budget.take(_clock)
-
-
-## A single tinted frame over the whole picture. Ask bright() first.
+## A single tinted frame over the whole picture, if the budget allows it.
 func flash(color: Color, strength: float) -> void:
+	if reduced or not budget.take(_clock):
+		return
 	_flash_age = 0.0
 	_flash_peak = strength
 	_material.set_shader_parameter("flash_color", color)

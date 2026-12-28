@@ -28,7 +28,9 @@ func _run(args: PackedStringArray) -> void:
 	root.add_child(_lab)
 	current_scene = _lab
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
-	for i: int in 90:
+	while not _lab.warmed:
+		await process_frame
+	for i: int in 30:
 		await process_frame
 	print("adapter %s, viewport %s, window at %s" % [RenderingServer.get_video_adapter_name(), root.size,
 			DisplayServer.window_get_position()])

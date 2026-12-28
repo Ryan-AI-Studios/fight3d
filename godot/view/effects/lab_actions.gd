@@ -34,7 +34,8 @@ func event(kind: String, at: Vector3, direction: Vector3, strength: float, who: 
 	_effects.play(values)
 
 
-func swing(who: int) -> void:
+func swing(who: int, level: bool = false) -> void:
+	_fighters[who].sweep = level
 	_swinging[who] = 0.0
 	_sent[who] = false
 
@@ -46,6 +47,8 @@ func run(action: String) -> void:
 	match action:
 		"swing":
 			swing(0)
+		"sweep":
+			swing(0, true)
 		"light":
 			event("hit", contact, along, 0.3)
 		"heavy":

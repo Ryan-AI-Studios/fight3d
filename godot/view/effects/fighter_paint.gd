@@ -20,7 +20,7 @@ const LINES: Array = [
 static var _solids: Dictionary = {}
 
 
-static func make(style: int, base: Texture2D, packed: Texture2D, signature: Color) -> ShaderMaterial:
+static func make(style: int, base: Texture2D, map: Texture2D, signature: Color) -> ShaderMaterial:
 	var line := ShaderMaterial.new()
 	line.shader = OUTLINE
 	line.set_shader_parameter("width", LINES[style][0])
@@ -29,7 +29,8 @@ static func make(style: int, base: Texture2D, packed: Texture2D, signature: Colo
 	var result := ShaderMaterial.new()
 	result.shader = SHADERS[style]
 	result.set_shader_parameter("base_tex", base)
-	result.set_shader_parameter("packed_tex", packed)
+	# A model without a packed map gets the neutral one, not an all-black map.
+	result.set_shader_parameter("packed_tex", map if map != null else packed(0.0, 0.0))
 	result.set_shader_parameter("grain", Textures.noise())
 	result.set_shader_parameter("signature", signature)
 	result.next_pass = line
@@ -46,6 +47,6 @@ static func solid(color: Color, linear: bool = false) -> ImageTexture:
 	return _solids[key]
 
 
-## Packed map with no shadow bias and the given shine and energy marking.
+## Packed map (red 0.5 is no shadow bias) and the given shine and energy marking.
 static func packed(shine: float, glow: float) -> ImageTexture:
 	return solid(Color(0.5, shine, glow), true)

@@ -83,6 +83,9 @@ func _glow_check(lab: Lab, folder: String) -> void:
 		var style: int = round_index % 3
 		lab.set_style(style)
 		lab.step(1.0 / 60.0)
+		# Marked energy areas are meant to glow once lit, so they are off here.
+		for fighter: Node in lab.fighters:
+			fighter.call("set_energy", 0.0)
 		if round_index == 3:
 			lab.actions.run("heavy")
 			lab.step(0.05)
@@ -120,7 +123,7 @@ func _run(folder: String) -> void:
 	DisplayServer.window_set_position(Vector2i(-4000, -4000))
 	root.add_child(lab)
 	current_scene = lab
-	for i: int in 20:
+	while not lab.warmed:
 		await process_frame
 	var panel := MeshInstance3D.new()
 	panel.mesh = _panel(0.9, 1.1)

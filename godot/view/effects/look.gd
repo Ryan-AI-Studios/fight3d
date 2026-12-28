@@ -6,7 +6,7 @@ enum Style { ANIME, DONGHUA, MANHWA }
 enum Quality { LOW, MEDIUM, HIGH }
 
 const STYLE_NAMES: Array[String] = ["anime", "donghua", "manhwa"]
-## Cobalt and jade belong to the first two fighters; violet stands in for the third.
+## The default signature color of each style, used when an event names none.
 const SIGNATURES: Array[Color] = [Color(0.12, 0.36, 1.0), Color(0.04, 0.8, 0.52), Color(0.55, 0.2, 1.0)]
 ## Gold is only ever a successful Deflect. Red is kept for unblockable attacks.
 const DEFLECT_GOLD := Color(1.0, 0.68, 0.08)

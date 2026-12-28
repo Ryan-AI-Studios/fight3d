@@ -10,12 +10,12 @@ const LabActions := preload("res://view/effects/lab_actions.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 
 const HELP: String = "1 swing  2 light  3 heavy  4 block  5 counter  6 deflect  7 launch  8 knockdown  9 land\n" \
-		+ "0 charge  Q projectile  W beam  E aura  R ultimate  T worst moment\n" \
+		+ "0 charge  Q projectile  W beam  E aura  R ultimate  T worst moment  V level swing\n" \
 		+ "S style  Z/X/C quality  F reduced flash  G glow  P slow motion  Space clear"
 const KEYS: Dictionary = {KEY_1: "swing", KEY_2: "light", KEY_3: "heavy", KEY_4: "block",
 		KEY_5: "counter", KEY_6: "deflect", KEY_7: "launch", KEY_8: "knockdown", KEY_9: "land",
 		KEY_0: "charge", KEY_Q: "projectile", KEY_W: "beam", KEY_E: "aura", KEY_R: "ultimate",
-		KEY_T: "worst"}
+		KEY_T: "worst", KEY_V: "sweep"}
 
 ## Set false to step the scene by hand.
 var automatic: bool = true
@@ -25,6 +25,8 @@ var actions: LabActions
 var fighters: Array[LabFighter] = []
 var camera: Camera3D
 var style: int = 0
+## True once loading is over and the black cover is gone.
+var warmed: bool = false
 var _label: Label
 var _slow: bool = false
 var _times := PackedFloat32Array()
@@ -61,11 +63,11 @@ func _ready() -> void:
 	_times.resize(120)
 	frame_camera()
 	await _warm_up()
+	warmed = true
 	print("Effects lab ready")
 
 
-## Draws one of everything behind a dark frame, so no shader or buffer is first
-## used in the middle of a fight.
+## Warms the effects up behind a black frame.
 func _warm_up() -> void:
 	var was: bool = automatic
 	automatic = false
@@ -73,15 +75,7 @@ func _warm_up() -> void:
 	cover.color = Color.BLACK
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_label.get_parent().add_child(cover)
-	for round_style: int in 3:
-		set_style(round_style)
-		for action: String in LabActions.EVERYTHING:
-			actions.run(action)
-		for i: int in 3:
-			step(0.12)
-			await get_tree().process_frame
-	clear()
-	set_style(0)
+	await effects.warm_up(Vector3(0.0, 1.2, 0.0))
 	cover.queue_free()
 	automatic = was
 

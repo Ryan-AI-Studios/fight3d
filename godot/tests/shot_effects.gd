@@ -9,7 +9,7 @@ const Look := preload("res://view/effects/look.gd")
 const STEP: float = 1.0 / 60.0
 ## Ticks (sixtieths of a second) after the action at which to take a picture.
 const FRAMES: Dictionary = {
-	"idle": [2], "swing": [15, 17, 19, 21, 24], "light": [1, 3, 6], "heavy": [1, 4, 8, 14],
+	"idle": [2], "swing": [15, 17, 19, 21, 24], "sweep": [16, 18, 20, 23], "light": [1, 3, 6], "heavy": [1, 4, 8, 14],
 	"block": [1, 4, 8], "counter": [2, 5, 8, 13], "deflect": [2, 5, 11], "launch": [2, 6, 13],
 	"knockdown": [4, 14, 28], "land": [4, 12], "charge": [12, 30, 44], "projectile": [4, 14],
 	"beam": [20, 34, 37, 48, 66], "aura": [14, 30], "ultimate": [2, 8, 20, 60], "worst": [30, 36, 39, 46],
@@ -39,7 +39,7 @@ func _run(args: PackedStringArray) -> void:
 	DisplayServer.window_set_position(Vector2i(-4000, -4000))
 	root.add_child(lab)
 	current_scene = lab
-	for i: int in 20:
+	while not lab.warmed:
 		await process_frame
 	var styles: PackedStringArray = args[1].split(",") if args.size() > 1 else Look.STYLE_NAMES
 	var names: Array = Array(args[2].split(",")) if args.size() > 2 else FRAMES.keys()

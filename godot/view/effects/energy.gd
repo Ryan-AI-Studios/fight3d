@@ -46,6 +46,11 @@ func _set_values(slot: Dictionary, values: Dictionary) -> void:
 		material.set_shader_parameter(key, values[key])
 
 
+## Called every frame, so it takes single values and builds nothing.
+func _param(slot: Dictionary, key: StringName, value: Variant) -> void:
+	(slot.material as ShaderMaterial).set_shader_parameter(key, value)
+
+
 func _show(slot: Dictionary, on: bool) -> void:
 	(slot.node as MeshInstance3D).visible = on
 
@@ -84,7 +89,7 @@ func aim_projectiles(camera: Camera3D) -> void:
 	for slot: Dictionary in _orbs:
 		if slot.active:
 			var toward: Vector3 = camera.global_basis.inverse() * (slot.velocity as Vector3)
-			_set_values(slot, {"turn": atan2(toward.y, toward.x)})
+			_param(slot, &"turn", atan2(toward.y, toward.x))
 
 
 ## charge alone when fire is false; otherwise the charge leads into the beam.
@@ -137,12 +142,14 @@ func advance(delta: float) -> void:
 			var node: Node3D = slot.node
 			node.position += (slot.velocity as Vector3) * delta
 			var left: float = float(slot.life) - float(slot.age)
-			_set_values(slot, {"clock": _clock, "strength": clampf(left / 0.12, 0.0, 1.0)})
+			_param(slot, &"clock", _clock)
+			_param(slot, &"strength", clampf(left / 0.12, 0.0, 1.0))
 	for slot: Dictionary in _auras:
 		if _tick(slot, delta):
 			var into: float = clampf(float(slot.age) / 0.14, 0.0, 1.0)
 			var out: float = clampf((float(slot.life) - float(slot.age)) / 0.3, 0.0, 1.0)
-			_set_values(slot, {"clock": _clock, "strength": into * out})
+			_param(slot, &"clock", _clock)
+			_param(slot, &"strength", into * out)
 	for slot: Dictionary in _beams:
 		if _tick(slot, delta):
 			_advance_beam(slot)
@@ -171,8 +178,10 @@ func _advance_beam(slot: Dictionary) -> void:
 		# Charging: streaks fall into a ball that swells and then tightens.
 		var t: float = clampf(age / charge, 0.0, 1.0)
 		var size: float = 0.35 + 1.25 * t - 0.45 * smoothstep(0.82, 1.0, t)
-		_set_values(slot.muzzle, {"clock": _clock, "size": Vector2.ONE * size * 1.5, "gather": 1.0 - t * 0.4,
-				"strength": clampf(t * 4.0, 0.0, 1.0)})
+		_param(slot.muzzle, &"clock", _clock)
+		_param(slot.muzzle, &"size", Vector2.ONE * size * 1.5)
+		_param(slot.muzzle, &"gather", 1.0 - t * 0.4)
+		_param(slot.muzzle, &"strength", clampf(t * 4.0, 0.0, 1.0))
 		return
 	if not slot.fired:
 		slot.fired = true
@@ -185,13 +194,19 @@ func _advance_beam(slot: Dictionary) -> void:
 	var width: float = (0.3 + 0.24 * exp(-since * 16.0)) * clampf(left / 0.16, 0.0, 1.0)
 	width *= lerpf(0.75, 1.2, s.strength)
 	var end: Vector3 = s.at + s.direction * reach
-	_set_values(slot, {"from_point": s.at, "to_point": end, "width": width, "clock": _clock})
+	_param(slot, &"from_point", s.at)
+	_param(slot, &"to_point", end)
+	_param(slot, &"width", width)
+	_param(slot, &"clock", _clock)
 	_show(slot, true)
-	_set_values(slot.muzzle, {"clock": _clock, "size": Vector2.ONE * width * 3.0, "gather": 0.0,
-			"strength": 1.0})
+	_param(slot.muzzle, &"clock", _clock)
+	_param(slot.muzzle, &"size", Vector2.ONE * width * 3.0)
+	_param(slot.muzzle, &"gather", 0.0)
+	_param(slot.muzzle, &"strength", 1.0)
 	(slot.head.node as Node3D).position = end
-	_set_values(slot.head, {"clock": _clock + 3.1, "size": Vector2.ONE * width * 2.4,
-			"strength": clampf(left / 0.16, 0.0, 1.0)})
+	_param(slot.head, &"clock", _clock + 3.1)
+	_param(slot.head, &"size", Vector2.ONE * width * 2.4)
+	_param(slot.head, &"strength", clampf(left / 0.16, 0.0, 1.0))
 	_show(slot.head, true)
 
 

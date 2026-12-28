@@ -13,16 +13,13 @@ const Hits := preload("res://view/effects/hits.gd")
 const Trail := preload("res://view/effects/trail.gd")
 const Energy := preload("res://view/effects/energy.gd")
 const ScreenPass := preload("res://view/effects/screen.gd")
+const WarmUp := preload("res://view/effects/warm_up.gd")
 
 const TRAILS: int = 6
 const REMEMBERED: int = 256
 const KINDS: Array[String] = ["swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
 		"land", "projectile", "beam", "ultimate_start", "ultimate_end", "charge", "aura_start",
 		"aura_end"]
-
-## Contacts big enough to count as a brightness flash. Only so many a second
-## may be white; the rest keep their shape in the signature color.
-const BRIGHT: Array[String] = ["counter", "deflect", "launch", "ultimate_start"]
 
 ## Set false to drive advance() yourself, as the tests and pictures do.
 var automatic: bool = true
@@ -82,10 +79,8 @@ func play(event: Dictionary) -> bool:
 		return false
 	var camera: Camera3D = _camera()
 	hits.lean = _screen_angle(camera, s.direction)
-	var big: bool = BRIGHT.has(s.kind) or (s.kind == "hit" and s.strength >= 0.6)
-	_glare(not big or screen.bright())
-	if s.kind == "hit" and not big:
-		hits.glare = not reduced_flash
+	hits.right = camera.global_basis.x if camera != null else Vector3.RIGHT
+	_set_heat()
 	match s.kind:
 		"swing":
 			_swing(s)
@@ -97,12 +92,10 @@ func play(event: Dictionary) -> bool:
 			hits.block(s)
 		"counter":
 			hits.counter(s)
-			_heavy(s, 1.0, 0.055)
-			if hits.glare:
-				screen.flash(Color(0.01, 0.01, 0.03), 0.55)
+			_heavy(s, 1.0 if s.strength >= 0.6 else 0.0, 0.055)
+			screen.flash(Color(0.01, 0.01, 0.03), 0.55)
 		"deflect":
 			hits.deflect(s)
-			screen.ripple(s.at, 0.8)
 			screen.shake(0.025)
 		"launch":
 			hits.launch(s)
@@ -129,14 +122,17 @@ func play(event: Dictionary) -> bool:
 	return true
 
 
-## Sets how bright the next layers are.
-func _glare(allowed: bool) -> void:
-	hits.glare = allowed and not reduced_flash
-	hits.heat = 1.0 if hits.glare else (0.35 if reduced_flash else 0.1)
+## Reduced flash keeps every shape but leaves the middle in the signature color.
+## Contacts themselves are not rationed: they are too small on screen to count
+## as flashes. Only the full-picture ones are.
+func _set_heat() -> void:
+	hits.glare = not reduced_flash
+	hits.heat = 0.35 if reduced_flash else 1.0
 
 
 func _heavy(s: Spec, ripple: float, shake: float) -> void:
-	screen.ripple(s.at, ripple)
+	if ripple > 0.0:
+		screen.ripple(s.at, ripple)
 	screen.shake(shake)
 
 
@@ -150,18 +146,17 @@ func _swing(s: Spec) -> void:
 
 func _beam_fired(s: Spec) -> void:
 	hits.lean = _screen_angle(_camera(), s.direction)
-	_glare(screen.bright())
+	_set_heat()
 	layers.spawn("ring", s.at, 0.3, 0.0, {"color": s.color, "size": Vector2.ONE * 2.2,
 			"thickness": 0.07, "style": s.style, "flat_ground": false, "seed": 0.4, "power": hits.heat,
 			"turn": 0.0})
 	layers.flare(s.at, s.color, 2.6, 0.5)
-	_heavy(s, 0.8, 0.045)
+	screen.shake(0.045)
 
 
 func _ultimate(s: Spec) -> void:
 	screen.set_drain(true, s.color)
-	if hits.glare:
-		screen.flash(Color(0.0, 0.0, 0.01), 0.8)
+	screen.flash(Color(0.0, 0.0, 0.01), 0.8)
 	var chest: Vector3 = s.at
 	# All of this stands behind the fighter: the start of an attack stays visible.
 	layers.spawn("back_flash", chest, 0.6, 0.05, {"color": s.color, "size": Vector2.ONE * 4.2,
@@ -196,6 +191,13 @@ func _screen_angle(camera: Camera3D, direction: Vector3) -> float:
 	if camera != null:
 		local = camera.global_basis.inverse() * direction
 	return atan2(local.y, local.x) if Vector2(local.x, local.y).length() > 0.05 else 0.0
+
+
+## Await this once while loading, with the screen covered and a camera looking
+## at the point given.
+func warm_up(at: Vector3) -> void:
+	await WarmUp.run(self, at)
+	screen.budget = ScreenPass.FlashBudget.new()
 
 
 func shake_offset() -> Vector2:

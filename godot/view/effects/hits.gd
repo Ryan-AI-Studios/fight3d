@@ -10,8 +10,10 @@ var layers: Layers
 var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
 var heat: float = 1.0
-## False when this contact may not flash white.
+## False with reduced flash: no white middle.
 var glare: bool = true
+## Screen right in the world, for layers placed side by side.
+var right: Vector3 = Vector3.RIGHT
 ## Screen angle of the event's direction, set before each play.
 var lean: float = 0.0
 var _seed: float = 0.0
@@ -119,7 +121,7 @@ func launch(s: Spec) -> void:
 	_flash(s, 2.0, 0.3, s.color, 0.0, lean)
 	for i: int in 4:
 		var side: float = (i - 1.5) * 0.24
-		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + Vector3(side, 0.0, 0.0),
+		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + right * side,
 				0.3, 0.02 * i, {"color": s.color, "size": Vector2(2.3 - absf(side), 0.11),
 				"turn": PI * 0.5 - side * 0.35, "bend": 0.0, "power": heat, "ink": [1.0, 0.0, 1.0][s.style]})
 	_sparks(s, s.color, 0.55, 1.8, PI * 0.5, 0.2, 0.9)
