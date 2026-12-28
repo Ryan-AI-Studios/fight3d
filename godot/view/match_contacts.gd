@@ -56,7 +56,9 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 				blow.flash = not countered.has(event.who)
 				result.append(blow)
 			"knockdown":
-				result.append(_blow(event, state, rules))
+				# One a scene has already laid down has nothing left to fall.
+				if state.fighters[1 - int(event.who)].action != "lie":
+					result.append(_blow(event, state, rules))
 			"land", "dash":
 				result.append(_dust(event, state, rules))
 			"beam":

@@ -1,7 +1,7 @@
 # Itsuki against Shihou, both played by the computer at one level, half the
 # rounds from each side. Prints who won and which moves did the damage. Not a
 # suite. Run: Godot --headless --path godot --script res://tests/measure_pairs.gd
-# -- [rounds] [level]
+# -- [rounds] [level] [start of Shihou's Ultimate, to try another]
 extends SceneTree
 
 const Kit := preload("res://tests/computer_kit.gd")
@@ -24,6 +24,11 @@ func _initialize() -> void:
 		for side: int in 2:
 			var names: Array[String] = [NAMES[side], NAMES[1 - side]]
 			var kit := Kit.new(names)
+			if args.size() > 2:
+				var move: Dictionary = kit.rules.fighters[names.find("shihou")].moves[
+						"Five Finger Mountain"]
+				move.total = int(move.total) + args[2].to_int() - int(move.start)
+				move.start = args[2].to_int()
 			kit.series(level, level, count / 2, 1000 + side * 7000)
 			wins[names[0]] += kit.wins[0]
 			wins[names[1]] += kit.wins[1]

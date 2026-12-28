@@ -1,6 +1,5 @@
-# Shihou has no Energy, no Ultimate, no Lessons and no sword. In every mode his
-# Energy and Ultimate buttons do nothing and nothing of Itsuki's is offered or
-# drawn on him, while Itsuki's own still work against him.
+# Shihou has no Lessons and no sword. In every mode each side's Energy and
+# Ultimate buttons work, and nothing of a sword's is drawn on him.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -59,12 +58,10 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 	game.set_physics_process(false)
 	var where: String = "%s against %s, %s" % [pair[0], pair[1], mode]
 	for i: int in 2:
-		t.equal(game.hud.energy_bar_shown(i), pair[i] == "itsuki",
-				"%s: side %d has an Energy bar only with a use for it" % [where, i])
+		t.ok(game.hud.energy_bar_shown(i), "%s: side %d has an Energy bar" % [where, i])
 	game.session.rules.combat.endless = 1
 	var half: int = 6000
-	var did: Dictionary = {}
-	var seen: Array = [0, 0]
+	var did: Array = [{}, {}]
 	var scenes: int = 0
 	var word: Array[int] = [0]
 	game.input_source = func(_player: int) -> int: return word[0]
@@ -91,34 +88,22 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 				state = game.session.state
 				scenes += int(int(state.scene_left) > 0)
 				for i: int in 2:
-					var fighter: Dictionary = state.fighters[i]
-					if pair[i] == "itsuki":
-						if fighter.attack != "":
-							did[fighter.attack] = true
-						continue
-					var moves: Dictionary = game.session.rules.fighters[i].moves
-					var energy: bool = fighter.attack != "" and (int(moves[fighter.attack].energy) != 0
-							or int(moves[fighter.attack].ultimate) != 0)
-					# Only his own presses count: the computer may strike as it likes.
-					if (energy or int(state.scene_by[i]) != 0
-							or state.projectiles.any(func(shot: Dictionary) -> bool: return int(shot.who) == i)
-							or (fighter.attack != "" and (i == 0 or mode == "two"))):
-						seen[i] += 1
+					if state.fighters[i].attack != "":
+						did[i][state.fighters[i].attack] = true
 				# Done when what was pressed for is over; the computer goes on.
 				if tick > 40 and int(state.scene_left) == 0 and state.projectiles.is_empty() \
 						and state.fighters[0].attack == "" \
 						and (mode != "two" or state.fighters[1].attack == ""):
 					break
-	t.equal(seen, [0, 0], "%s: Shihou's Energy and Ultimate buttons do nothing" % where)
-	# Itsuki on a side that is pressed for still has both.
-	if pair[0] == "itsuki" or (pair[1] == "itsuki" and mode == "two"):
-		var moves: Dictionary = game.session.rules.fighters[pair.find("itsuki")].moves
-		t.ok(did.keys().any(func(name: String) -> bool: return int(moves[name].ultimate) != 0)
-				and did.keys().any(func(name: String) -> bool: return int(moves[name].energy) != 0),
-				"%s: Itsuki's still work, got %s" % [where, did.keys()])
-	# Against the computer it may be blocked.
-	if pair.has("itsuki") and (pair[0] == "itsuki" and mode != "computer" or mode == "two"):
-		t.ok(scenes > 0, "%s: Itsuki's Ultimate lands on Shihou and its scene is played" % where)
+	# The computer presses as it likes, so only the pressed sides are asked.
+	for i: int in 2 if mode == "two" else 1:
+		var moves: Dictionary = game.session.rules.fighters[i].moves
+		var names: Array = did[i].keys()
+		t.ok(names.any(func(name: String) -> bool: return int(moves[name].ultimate) != 0)
+				and names.any(func(name: String) -> bool: return int(moves[name].energy) != 0),
+				"%s: side %d's Energy and Ultimate work, got %s" % [where, i, names])
+	if mode == "two":
+		t.ok(scenes > 0, "%s: an Ultimate lands and its scene is played" % where)
 	await _done(front)
 
 
