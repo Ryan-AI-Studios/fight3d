@@ -39,6 +39,7 @@ var _offered_at: int = -1
 var _was_playing: bool = false
 var _closing_from: int = -1
 var _dusted: bool = false
+var _backed: bool = false
 var _warming: bool = false
 
 
@@ -77,6 +78,7 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 		_closing_from = -1
 		_was_playing = false
 		_dusted = false
+		_backed = false
 	_values = {"dim": 0.0, "cut": 0.0, "open": 0.0, "spread": 0.0, "cover": 0.0, "frozen": 0.0}
 	_backdrop.visible = false
 	ring.visible = false
@@ -146,10 +148,14 @@ func _scene(view: Node3D, state: Dictionary, t: float) -> void:
 		return
 	_values.cut = 0.0
 	_values.cover = 1.0 - smoothstep(float(Scene.TURN), float(Scene.TURN) + 14.0, t)
-	var camera: Camera3D = view.camera()
-	var spots: Dictionary = Scene.places(state, view.rules(), camera.position)
+	var spots: Dictionary = Scene.places(state, view.rules())
 	var side: Vector3 = spots.side
-	_backdrop.position = (spots.winner as Vector3) - side * Scene.BEHIND + Vector3.UP * 1.5
+	_backdrop.position = -side * Scene.BEHIND + Vector3.UP * 1.5
+	# He has been moved under the ink: hair and coat must not swing from it.
+	var model: Node3D = view.model(Scene.striker(state))
+	if not _backed and model != null:
+		_backed = true
+		model.get("cloth").call("reset")
 	_backdrop.basis = Basis.looking_at(-side, Vector3.UP)
 	_backdrop.visible = true
 

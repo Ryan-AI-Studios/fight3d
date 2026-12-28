@@ -25,9 +25,8 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 		var found: Array[Vector3] = model.sheath_mouth()
 		mouth = found[0]
 		along = found[1]
-	var eye: Vector3 = view.camera().position
 	if Final.playing(state):
-		return Final.bodies(Final.time(state, rules, blend), state, rules, heights, mouth, along, eye)
+		return Final.bodies(Final.time(state, rules, blend), state, rules, heights, mouth, along)
 	var out: Dictionary = Scene.bodies(Scene.time(state, rules, blend), state, rules, heights,
 			mouth, along)
 	out.who = who
@@ -49,7 +48,7 @@ static func aim(camera: Camera3D, scene: Dictionary, state: Dictionary, rules: D
 		camera.fov = camera.FIELD_OF_VIEW
 		return
 	if scene.has("final"):
-		var spots: Dictionary = Final.places(state, rules, camera.position)
+		var spots: Dictionary = Final.places(state, rules)
 		var view_of: Dictionary = Final.camera(Final.time(state, rules, blend), spots)
 		camera.fov = view_of.fov
 		camera.position = view_of.from

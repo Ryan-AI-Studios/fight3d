@@ -18,7 +18,9 @@ const CUT_TO: int = 114
 ## pours.
 const TEAR: int = 132
 const INK: int = 170
-## The ink covers everything, and behind it he is seen from the back.
+## The ink covers everything, and behind it he is seen from the back, in the
+## middle of the arena: there is no picture left to say where he was, and no wall
+## comes between him and what he stands before.
 const TURN: int = 207
 const SHEATHE: int = 232
 const CLICK: int = 285
@@ -42,10 +44,11 @@ static func time(state: Dictionary, rules: Dictionary, blend: float) -> float:
 	return maxf(float(length - int(state.scene_left)) - 1.0 + blend, 0.0)
 
 
-## {"winner", "loser", "from", "side", "way"}: where he ends up, where the other
-## stands, where he steps from, the way from him to the other and the way from
-## the two to the camera. eye is where the camera is now.
-static func places(state: Dictionary, rules: Dictionary, eye: Vector3) -> Dictionary:
+## {"winner", "loser", "from", "side", "way", "middle"}: where he ends up, where
+## the other stands, where he steps from, the way from him to the other, the way
+## from the two to the camera and the point between them. The side is the fight
+## camera's, told by the state and so the same on every frame.
+static func places(state: Dictionary, rules: Dictionary) -> Dictionary:
 	var who: int = striker(state)
 	var mine: Dictionary = state.fighters[who]
 	var theirs: Dictionary = state.fighters[1 - who]
@@ -59,7 +62,8 @@ static func places(state: Dictionary, rules: Dictionary, eye: Vector3) -> Dictio
 	if middle.length() > limit:
 		middle = middle.normalized() * limit
 	var side := Vector3(-way.z, 0.0, way.x)
-	if side.dot(eye - middle) < 0.0:
+	var angle: float = Units.radians(state.view)
+	if side.dot(Vector3(-sin(angle), 0.0, cos(angle))) < 0.0:
 		side = -side
 	return {"winner": middle - way * APART, "loser": middle + way * APART,
 			"from": middle - way * (APART + 0.5), "way": way, "side": side, "middle": middle}
@@ -67,9 +71,9 @@ static func places(state: Dictionary, rules: Dictionary, eye: Vector3) -> Dictio
 
 ## As ultimate_scene.gd's bodies, with "glow" for how much Energy shows.
 static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Array[float],
-		mouth: Vector3, along: Vector3, eye: Vector3) -> Dictionary:
+		mouth: Vector3, along: Vector3) -> Dictionary:
 	var who: int = striker(state)
-	var spots: Dictionary = places(state, rules, eye)
+	var spots: Dictionary = places(state, rules)
 	var way: Vector3 = spots.way
 	var side: Vector3 = spots.side
 	var yaw: float = atan2(-way.z, way.x)
@@ -82,7 +86,8 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	face[who] = "angry" if t >= float(RAISE) and t < float(CUT_TO) else "neutral"
 	if t >= float(TURN):
 		turned[who] = atan2(side.z, -side.x)
-		at[1 - who] = (spots.winner as Vector3) - side * (BEHIND + 2.0)
+		at[who] = Vector3.ZERO
+		at[1 - who] = -side * (BEHIND + 2.0)
 	pose[who] = _striking(t, heights[who], mouth, along)
 	pose[1 - who] = BodyPose.of("stagger", 8.0, rules, heights[1 - who])
 	pose[1 - who].merge({"lean": 0.25, "hip": heights[1 - who] * 0.42}, true)
@@ -128,7 +133,7 @@ static func camera(t: float, spots: Dictionary) -> Dictionary:
 		var middle: Vector3 = spots.middle
 		return {"from": middle + side * near + Vector3.UP * 1.2, "to": middle + Vector3.UP * 1.12,
 				"fov": 35.0}
-	var his: Vector3 = spots.winner
+	var his := Vector3.ZERO
 	var back: float = lerpf(2.9, 3.2, clampf((t - TURN) / 60.0, 0.0, 1.0))
 	return {"from": his + side * back + Vector3.UP * 1.25, "to": his + Vector3.UP * 0.95, "fov": 35.0}
 
