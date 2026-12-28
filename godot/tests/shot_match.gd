@@ -28,7 +28,7 @@ const SCENES: Dictionary = {
 	"knockdown": [1.7, D | V, 0, "knockdown", 0],
 	"sweep": [1.8, D | H, 0, "swing", 0],
 	"kick": [1.5, K, 0, "swing", 0],
-	"landing": [3.0, G | U, 0, "land", 0],
+	"landing": [3.0, InputWord.JUMP, 0, "land", 0],
 }
 
 var _scene: Node

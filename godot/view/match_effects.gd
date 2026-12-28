@@ -11,12 +11,14 @@ const Look := preload("res://view/effects/look.gd")
 
 ## One long frame moves the effects no further than this.
 const LONGEST_STEP: float = 0.05
-## The drawn swing begins this many ticks before the first live one.
+## Ticks before the first live one from which the weapon's places are kept. A
+## sword is still swinging then; a kick's leg has to travel from further back.
 const LEAD: int = 3
+const KICK_LEAD: int = 6
 ## Ticks before a fall ends at which the body reaches the floor.
 const FLOOR_EARLY: int = 5
-## Blade places kept from before the swing was reported.
-const KEPT: int = 8
+## Seconds of places kept: as much as a trail shows, at any frame rate.
+const KEPT_SECONDS: float = 0.1
 ## Seconds a line about a changed setting stays on screen.
 const MESSAGE_TIME: float = 2.0
 const QUALITY_NAMES: Array[String] = ["low", "medium", "high"]
@@ -55,7 +57,10 @@ func build(view: Node3D) -> void:
 		# Children of the blade, so they follow its drawn length.
 		_blades.append([_marker(blade, Vector3(-0.45, 0.0, 0.0)), _marker(blade, Vector3(0.5, 0.0, 0.0))])
 		var foot: Node3D = view.body(i).kicking_foot()
-		_feet.append([_marker(foot, Vector3(-0.02, -0.07, 0.0)), _marker(foot, Vector3(0.14, 0.13, 0.0))])
+		# From a little up the shin to the toes: short and narrow, and a leg
+		# swinging in any direction sweeps one of the two across the other.
+		_feet.append([_marker(foot.get_parent(), foot.position + Vector3(0.0, 0.18, 0.0)),
+				_marker(foot, Vector3(0.16, -0.02, 0.0))])
 	_message = _message_label()
 
 
@@ -209,13 +214,14 @@ func _remember(state: Dictionary, rules: Dictionary) -> void:
 		if fighter.attack == "":
 			_past[i].clear()
 			continue
-		var start: int = Attacks.move_of(fighter, rules).start
-		if int(fighter.attack_tick) < start - LEAD or int(fighter.attack_tick) > start:
+		var move: Dictionary = Attacks.move_of(fighter, rules)
+		var lead: int = KICK_LEAD if move.kind == "kick" else LEAD
+		if int(fighter.attack_tick) < int(move.start) - lead or int(fighter.attack_tick) > int(move.start):
 			_past[i].clear()
 			continue
 		_past[i].append([_clock, _feet[i][0].global_position, _feet[i][1].global_position,
 				_blades[i][0].global_position, _blades[i][1].global_position])
-		if _past[i].size() > KEPT:
+		while _clock - float(_past[i][0][0]) > KEPT_SECONDS:
 			_past[i].pop_front()
 
 

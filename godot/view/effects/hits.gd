@@ -6,6 +6,9 @@ const Look := preload("res://view/effects/look.gd")
 const Spec := preload("res://view/effects/spec.gd")
 const Layers := preload("res://view/effects/layers.gd")
 
+## Meters the standing dust is set back, so that a body in it stays in front.
+const BEHIND: float = 0.5
+
 var layers: Layers
 var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
@@ -182,7 +185,7 @@ func _dust(at: Vector3, size: float, life: float) -> void:
 	var tall: float = size * 0.34
 	layers.spawn("ring", at + Vector3(0.0, tall * 0.5, 0.0), life, 0.0, {"color": Color(0.6, 0.54, 0.48),
 			"size": Vector2(size * 1.05, tall), "style": 4, "flat_ground": false, "seed": _next_seed(),
-			"power": 0.0, "turn": 0.0, "thickness": 0.1})
+			"power": 0.0, "turn": 0.0, "thickness": 0.1, "lift": -BEHIND})
 
 
 func knockdown(s: Spec) -> void:
