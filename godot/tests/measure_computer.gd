@@ -17,6 +17,10 @@ func _initialize() -> void:
 			_against_scripts(level)
 		quit()
 		return
+	if count < 2:
+		printerr("Rounds must be at least 2.")
+		quit(1)
+		return
 	var use: Dictionary = {}
 	for a: int in 3:
 		for b: int in range(a, 3):
@@ -41,6 +45,12 @@ func _initialize() -> void:
 				var taken: int = guarded + one.landed[1 - int(side[2])] + two.landed[1 - int(side[4])]
 				print("  %s blocks %d of %d attacks that reach it (%d%%)" % [side[0], guarded, taken,
 						guarded * 100 / maxi(taken, 1)])
+				var mine: int = side[2]
+				var theirs: int = side[4]
+				print("  %s reaches to throw %d, grabs %d, breaks %d; Deflects %d, worked %d" % [side[0],
+						one.reached[mine] + two.reached[theirs], one.grabbed[mine] + two.grabbed[theirs],
+						one.escaped[mine] + two.escaped[theirs], one.deflects[mine] + two.deflects[theirs],
+						one.deflected[mine] + two.deflected[theirs]])
 				print("  %s dashes clear of %d downward swings" % [side[0],
 						one.dodged[side[2]] + two.dodged[side[4]]])
 				var tally: Dictionary = use.get_or_add(side[0], {})

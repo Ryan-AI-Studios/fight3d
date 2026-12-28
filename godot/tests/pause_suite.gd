@@ -34,6 +34,8 @@ func _key(code: Key, pressed: bool = true) -> InputEventKey:
 func _match() -> Versus:
 	var scene := Versus.new()
 	scene._ready()
+	# Past the opening, so that presses count.
+	scene.session.state.phase = "fight"
 	return scene
 
 

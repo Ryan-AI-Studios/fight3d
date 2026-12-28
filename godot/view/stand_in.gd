@@ -6,6 +6,8 @@ const Shapes := preload("res://view/shapes.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const GaitDash := preload("res://view/gait_dash.gd")
 const BodyPose := preload("res://view/body_pose.gd")
+const DefensePose := preload("res://view/defense_pose.gd")
+const Throws := preload("res://sim/throws.gd")
 const Units := preload("res://view/units.gd")
 const LegIk := preload("res://view/leg_ik.gd")
 
@@ -25,6 +27,9 @@ var _arms: Array[MeshInstance3D] = []
 var _sword: Node3D
 var _blade: MeshInstance3D
 var _trunk: float = 0.0
+## The hand and blade of the last cut drawn, for knocking it back from there.
+var _swung: Array = []
+var _off_hand := Vector3.ZERO
 
 
 func build(height: float, color: Color) -> void:
@@ -83,12 +88,15 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
 	if walking.has("feet"):
 		shape.merge(walking, true)
-		if float(walking.get("drag", 0.0)) > 0.0:
-			GaitDash.trail_sword(shape, walking.way, walking.drag, _height)
+	# The one answer to a follow-up is a Deflect made from the stagger.
+	if int(fighter.counter_tick) > 0 \
+			and int(fighter.counter_tick) <= int(rules.combat.deflect_answer_ticks):
+		DefensePose.up(shape, _height)
 	# A finished air attack goes back to the jump's own pose.
 	if not move.is_empty() and attack_time < float(move.total):
 		var chest: Vector3 = walking.get("chest", Vector3.INF)
-		if move.kind == "kick" and move.direction == "up" and chest != Vector3.INF:
+		if move.kind == "kick" and move.height == "mid" and move.direction == "up" \
+				and chest != Vector3.INF:
 			# Aimed from where the kick hits, up off the floor, not from where the
 			# body is drawn just now.
 			chest.y += position.y - float(rules.combat.up_height) / Units.METER
@@ -101,6 +109,8 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 			elif attack_time < float(move.start) - 1.0:
 				base = walking.get("entry", {})
 		shape.merge(AttackPose.at(move, attack_time, _height, base, chest), true)
+		if move.kind != "kick":
+			_swung = [shape.hand, (shape.blade as Vector3).normalized()]
 		var rise: float = 0.0
 		if move.direction == "up":
 			rise = AttackPose.hop(move, rules, attack_time)
@@ -114,6 +124,18 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	# A roll turns toward the side the fighter is moving to.
 	var facing: float = Units.radians(fighter.facing)
 	var sideways: float = cos(facing) * float(fighter.vz) - sin(facing) * float(fighter.vx)
+	# What is left of a dash's lean and sword, over whatever pose this is.
+	if not walking.has("feet"):
+		shape.tilt = float(shape.get("tilt", 0.0)) + float(walking.get("tilt", 0.0))
+	GaitDash.trail_sword(shape, walking.get("drag", Vector3.ZERO), _height)
+	if fighter.action == "stagger" and int(fighter.parried) != 0:
+		DefensePose.knocked(shape, _swung, action_time)
+	elif fighter.action != "attack":
+		_swung = []
+	if fighter.action in [Throws.HOLD, Throws.TOSS]:
+		DefensePose.grip(shape, walking.get("chest", Vector3.INF), _height)
+	if walking.has("flip"):
+		shape.merge(walking.flip, true)
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
 
 
@@ -122,6 +144,10 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	# spin turns a lying body about its own length.
 	_body.basis = Basis(Vector3.RIGHT, float(shape.spin) * spin_side) * Basis(Vector3.BACK, tip)
 	_body.position = Vector3(sin(tip) * _height * 0.4, float(shape.lift), 0.0)
+	# A thrown body turns about its own middle.
+	if shape.has("turn"):
+		_body.basis = Basis(Vector3.BACK, float(shape.turn))
+		_body.position = (shape.middle as Vector3) - _body.basis * Vector3(0.0, _height * 0.5, 0.0)
 	# The trunk's turn is the hips' and its own, so it leans the way its chest
 	# faces; tilt and recline are the body's, whichever way it faces.
 	var twist: float = shape.get("twist", 0.0)
@@ -150,7 +176,7 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		_feet[i].rotation = Vector3(0.0, 0.0, -(bend.x + bend.y))
 		# A bent stance that would sink a foot stands on the floor instead.
 		var at: Vector3 = ankle(i)
-		if is_zero_approx(float(shape.tip)) and at.y < ANKLE - position.y:
+		if is_zero_approx(float(shape.tip)) and not shape.has("turn") and at.y < ANKLE - position.y:
 			at.y = ANKLE - position.y
 			_reach(i, at, _knee_way(i, at, 0.0))
 	var hand: Vector3 = shape.hand
@@ -171,7 +197,21 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		# The free hand may leave the hilt, to steady a low kick.
 		if i == 0:
 			grip = grip.lerp(shape.get("off_hand", grip), shape.get("balance", 0.0))
+			_off_hand = grip
 		_stretch(_arms[i], shoulder, grip)
+
+
+## The pelvis, the top of the chest and the head, in this node's space.
+func trunk_points() -> Array[Vector3]:
+	var hips: Transform3D = _body.transform * _hips.transform
+	var spine: Transform3D = hips * _spine.transform
+	return [hips.origin, spine * Vector3(0.0, _height * 0.33, 0.0),
+			spine * Vector3(0.0, _height * 0.455, 0.0)]
+
+
+## Where the free hand is, in the body's space.
+func off_hand() -> Vector3:
+	return _off_hand
 
 
 ## The blade, a box one meter long before it is stretched.

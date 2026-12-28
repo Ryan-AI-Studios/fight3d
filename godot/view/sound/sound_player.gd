@@ -13,6 +13,12 @@ const LEAN: float = 0.5
 ## A 2D voice in the middle reaches each speaker this far under its file, as
 ## measured, so this gives it back.
 const GAIN: float = 5.6
+## The sound that must stand out. Rather than being louder, everything else is
+## this many decibels quieter while it starts, then comes back.
+const OVER_ALL: String = "deflect"
+const DUCK_DB: float = 10.0
+const DUCK_HOLD: float = 0.35
+const DUCK_BACK: float = 0.25
 ## Tones that would sound wrong pitched.
 const FIXED: Array[String] = ["deflect", "round_opens", "round_won", "match_won"]
 
@@ -22,6 +28,8 @@ var streams: Dictionary = {}
 var _voices: Array[AudioStreamPlayer2D] = []
 var _priorities: Array[int] = []
 var _started: Array[int] = []
+var _names: Array[String] = []
+var _ducked: float = 0.0
 var _last: Dictionary = {}
 var _count: int = 0
 var _random := RandomNumberGenerator.new()
@@ -32,7 +40,6 @@ func _ready() -> void:
 	for i: int in VOICES:
 		var voice := AudioStreamPlayer2D.new()
 		voice.bus = Volume.BUS
-		voice.volume_db = GAIN
 		# No fading with distance: the place on screen only leans it left or right.
 		voice.attenuation = 0.0
 		voice.max_distance = 1000000.0
@@ -40,6 +47,7 @@ func _ready() -> void:
 		add_child(voice)
 		_voices.append(voice)
 		_priorities.append(0)
+		_names.append("")
 		_started.append(0)
 
 
@@ -64,6 +72,10 @@ func play(name: String, priority: int, at: Vector2) -> bool:
 	voice.stream = found[pick(name, found.size())]
 	voice.pitch_scale = 1.0 if FIXED.has(name) else 1.0 + _random.randf_range(-PITCH, PITCH)
 	voice.position = at
+	_names[chosen] = name
+	if name == OVER_ALL:
+		_ducked = DUCK_HOLD + DUCK_BACK
+	_set_levels()
 	voice.play()
 	_count += 1
 	_started[chosen] = _count
@@ -93,7 +105,25 @@ func playing() -> Array[int]:
 	return result
 
 
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+## Lets the others come back after the sound over them all.
+func advance(delta: float) -> void:
+	if _ducked > 0.0:
+		_ducked = maxf(_ducked - delta, 0.0)
+		_set_levels()
+
+
+func _set_levels() -> void:
+	var down: float = DUCK_DB * clampf(_ducked / DUCK_BACK, 0.0, 1.0)
+	for i: int in _voices.size():
+		_voices[i].volume_db = GAIN - (0.0 if _names[i] == OVER_ALL else down)
+
+
 func stop_all() -> void:
+	_ducked = 0.0
 	for voice: AudioStreamPlayer2D in _voices:
 		voice.stop()
 

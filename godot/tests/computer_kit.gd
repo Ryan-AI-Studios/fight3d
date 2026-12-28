@@ -12,6 +12,12 @@ var rules: Dictionary
 var used: Array[Dictionary] = [{}, {}]
 var landed: Array[int] = [0, 0]
 var blocked: Array[int] = [0, 0]
+## Per side: throws reached, grabs, throws broken, Deflects tried and worked.
+var reached: Array[int] = [0, 0]
+var grabbed: Array[int] = [0, 0]
+var escaped: Array[int] = [0, 0]
+var deflects: Array[int] = [0, 0]
+var deflected: Array[int] = [0, 0]
 var wins: Array[int] = [0, 0]
 var draws: int = 0
 var rounds: int = 0
@@ -57,6 +63,16 @@ func play(first: Callable, second: Callable, log: Array = []) -> Dictionary:
 				landed[event.who] += 1
 				quiet = maxi(quiet, int(state.tick) - last_hit)
 				last_hit = state.tick
+			elif event.kind == "throw":
+				reached[event.who] += 1
+			elif event.kind == "grab":
+				grabbed[event.who] += 1
+			elif event.kind == "escape" and event.strength == 0:
+				escaped[event.who] += 1
+			elif event.kind == "deflect":
+				deflects[event.who] += 1
+			elif event.kind == "deflected":
+				deflected[event.who] += 1
 			elif event.kind == "block":
 				blocked[1 - int(event.who)] += 1
 		for i: int in 2:

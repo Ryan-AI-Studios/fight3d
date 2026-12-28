@@ -11,6 +11,7 @@ const Strike := preload("res://tests/strike_kit.gd")
 const Match := preload("res://sim/match.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const StateHash := preload("res://session/state_hash.gd")
+const Replay := preload("res://session/replay.gd")
 
 const L: int = InputWord.LEFT
 const R: int = InputWord.RIGHT
@@ -28,6 +29,7 @@ func run(t: Check) -> void:
 	_recording(t, game)
 	_reset(t, game)
 	_health(t, game)
+	_recorded_defense(t, game)
 	_menu(t, game)
 	tree.root.remove_child(game)
 	game.queue_free()
@@ -133,7 +135,67 @@ func _health(t: Check, game: PracticeMatch) -> void:
 	t.equal(game.session.state.clock, clock, "the clock stands still")
 	game.session.state.fighters[1].health = 0
 	_play(game, 0, 120)
-	t.ok(game.banner.text == "" and game.session.state.fighters[1].health == 1000, "no knockouts")
+	t.ok(game.hud.banner_text() == "" and game.session.state.fighters[1].health == 1000
+			and game.session.state.phase == "fight", "no knockouts")
+	_replayed(t, game)
+
+
+# A practice match replays exactly, through no health and health coming back.
+func _replayed(t: Check, game: PracticeMatch) -> void:
+	game.reset_positions()
+	var start: Dictionary = game.session.state.duplicate(true)
+	start.fighters[0].x = -7000
+	start.fighters[1].x = 7000
+	start.fighters[1].health = 40
+	game.restart(start)
+	var from: Dictionary = game.session.start
+	var rules: Dictionary = game.session.rules
+	var down: bool = false
+	for i: int in 400:
+		_screen = H if i < 2 else 0
+		game.step(game._words())
+		down = down or game.session.state.fighters[1].health == 0
+	_screen = 0
+	t.ok(down and game.session.state.fighters[1].health == 1000, "down to nothing and back")
+	var replayed: Dictionary = Replay.play(rules, from, game.session.confirmed_inputs)
+	t.equal(StateHash.of(replayed), StateHash.of(game.session.state), "its words replay practice")
+	t.equal(rules.combat.endless, 1, "by a setting of the rules")
+
+
+# A Throw and a Deflect are recorded and played like any input.
+func _recorded_defense(t: Check, game: PracticeMatch) -> void:
+	game.reset_positions()
+	game.toggle_record()
+	_play(game, InputWord.THROW, 2)
+	_play(game, 0, 60)
+	_play(game, InputWord.GUARD | L, 2)
+	_play(game, 0, 40)
+	game.toggle_record()
+	game.reset_positions()
+	game.recorder.play(false)
+	var actions: Array = _watch(game, 104).map(func(s: Array) -> String: return s[0])
+	t.ok(actions.has("throw") and actions.has("deflect"), "the dummy throws and Deflects as recorded")
+	# The last tick of a full recording is the dummy's in the input list too.
+	game.reset_positions()
+	game.toggle_record()
+	_play(game, 0, 599)
+	_play(game, H, 1)
+	t.ok(game.recorder.state == Recorder.IDLE and game.recorder.frames.back() == H
+			and game.input_log.text().begins_with(" 1   H"), "the last tick is logged")
+
+
+func _dummy_defense(t: Check, rules: Dictionary) -> void:
+	var strike := Strike.new()
+	var dummy := Dummy.new()
+	for case: Array in [["deflect", H, "deflected"], ["break", InputWord.THROW, "escape"],
+			["stand", InputWord.THROW, "grab"]]:
+		dummy.use(case[0], rules)
+		strike.k.reset()
+		strike.apart(12000)
+		for i: int in 60:
+			strike.k.hold(case[1] if i == 0 else 0, dummy.word(strike.k.state, rules))
+		var kinds: Array = strike.k.events.map(func(e: Dictionary) -> String: return e.kind)
+		t.ok(kinds.has(case[2]), "a %s dummy gives %s" % [case[0], case[2]])
 
 
 func _menu(t: Check, game: PracticeMatch) -> void:
@@ -185,10 +247,13 @@ func _dummies(t: Check) -> void:
 	var rules: Dictionary = strike.k.rules
 	var grounded: Array = rules.fighters[0].by_input.values().filter(
 			func(name: String) -> bool: return strike.moves[name].direction != "air")
-	var met: Array = _meet("block", grounded, rules)
-	t.ok(met.size() >= 15 and not met.has("hit"), "a blocking dummy blocks every move: %s" % [met])
+	_dummy_defense(t, rules)
+	var unmet: Array = grounded.filter(func(name: String) -> bool:
+			var met_by: Array = _meet("block", [name], rules)
+			return met_by.is_empty() or met_by.has("hit"))
+	t.ok(grounded.size() >= 15 and unmet.is_empty(), "a blocking dummy blocks every move: %s" % [unmet])
 	t.ok(_meet("stand", ["First Wind"], rules) == ["hit"], "a standing one does not")
-	met = _meet("after_hit", ["Straight Cut"], rules)
+	var met: Array = _meet("after_hit", ["Straight Cut"], rules)
 	t.equal(met, ["hit"], "the first hit lands on a dummy that waits for one")
 	var dummy := Dummy.new()
 	dummy.use("after_hit", rules)
@@ -202,15 +267,24 @@ func _dummies(t: Check) -> void:
 			return e.kind in ["hit", "block"]).map(func(e: Dictionary) -> String: return e.kind)
 	t.ok(kinds.size() > 1 and kinds[0] == "hit" and kinds[1] == "block",
 			"then it blocks: %s" % [kinds])
+	var went: Array[int] = []
 	for case: Array in [["duck", "duck"], ["jump", "air"], ["step_up", "step"], ["step_down", "step"]]:
 		dummy.use(case[0], rules)
 		strike.k.reset()
 		var seen: bool = false
+		var from: int = strike.k.fighter(1).z
+		var sideways: int = 0
 		for i: int in 120:
 			strike.k.hold(0, dummy.word(strike.k.state, rules))
 			var action: String = strike.k.fighter(1).action
 			seen = seen or action == case[1] or (case[1] == "step" and action == "dash")
+			# Which way the first sidestep took it.
+			if sideways == 0 and i < 45:
+				sideways = signi(int(strike.k.fighter(1).z) - from)
 		t.ok(seen, "the dummy can %s" % case[0])
+		if case[1] == "step":
+			went.append(sideways)
+	t.ok(went[0] != 0 and went[0] == -went[1], "up and down go opposite ways: %s" % [went])
 	t.equal(Dummy.KINDS.size(), Dummy.TITLES.size(), "each habit has a name")
 	t.equal(InputLog.describe(R | H), "toward + H", "inputs are written in words")
 

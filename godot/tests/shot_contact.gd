@@ -58,6 +58,9 @@ func _play(name: String) -> Array[Image]:
 		await process_frame
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	root.add_child(_scene)
+	# Straight into a fight that never ends, so that no round gets in the way.
+	_scene.session.state.phase = "fight"
+	_scene.session.rules.combat.endless = 1
 	_scene.set_physics_process(false)
 	while _scene.effects.warming:
 		await process_frame

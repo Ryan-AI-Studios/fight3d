@@ -47,19 +47,22 @@ static func load_profile(folder: String, slot: int) -> Dictionary:
 	return {"profile": Profile.new(slot), "message": note}
 
 
-# The shared keyboard inputs of the other player, as saved or else as Standard
-# would have them.
+# The shared keyboard inputs of the other player: as saved if the file is one
+# that would be accepted, and else as Standard would have them. A file from
+# before Jump holds no Jump key yet, so only its other keys count.
 static func _other_keys(folder: String, slot: int) -> Array:
 	var file_path: String = path(folder, slot)
 	if FileAccess.file_exists(file_path):
 		var file: FileAccess = FileAccess.open(file_path, FileAccess.READ)
 		if file != null and file.get_length() <= MAX_BYTES:
 			var parser := JSON.new()
-			if parser.parse(file.get_buffer(file.get_length()).get_string_from_ascii()) == OK \
-					and parser.data is Dictionary and parser.data.get("layouts") is Dictionary \
-					and parser.data.layouts.get("kb_shared") is Dictionary:
-				return Upgrade.inputs(parser.data.layouts.kb_shared)
-	return Upgrade.inputs(Profile.new(slot).layouts.kb_shared, "jump")
+			if parser.parse(file.get_buffer(file.get_length()).get_string_from_ascii()) == OK:
+				var other := Profile.new(slot)
+				var upgraded: Dictionary = Upgrade.add_jump(parser.data, slot)
+				if other.from_data(upgraded.data):
+					return Upgrade.inputs(other.layouts.kb_shared,
+							"" if upgraded.message == "" else "jump")
+	return Upgrade.inputs(Profile.new(slot).layouts.kb_shared)
 
 
 # Writes a temporary file first, so a crash cannot leave half a save.

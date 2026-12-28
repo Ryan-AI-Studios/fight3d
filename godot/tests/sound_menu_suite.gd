@@ -65,24 +65,36 @@ func _menu(t: Check) -> void:
 	Volume.apply({"master": 10, "effects": 10})
 
 
-# The match itself hands on its events and asks for its own cues.
+# The match itself hands its events on, the rounds' among them.
 func _modes(t: Check) -> void:
 	var front := Front.new()
 	front.save_folder = FOLDER
 	Sound._root().add_child(front)
 	front.start("two")
 	var game: Node = front.running
-	game.step([0, 0])
-	game.sounds.frame(false, null)
-	t.equal(game.sounds.played, ["round_opens"] as Array[String], "a round opens")
-	game.session.state.fighters[1].health = 0
-	game.step([0, 0])
-	game.sounds.frame(false, null)
-	t.equal(game.sounds.played, ["round_won"] as Array[String], "and is won")
-	for i: int in game.ROUND_END:
+	var heard: Array[String] = []
+	var step := func() -> void:
 		game.step([0, 0])
-	game.sounds.frame(false, null)
-	t.equal(game.sounds.played, ["round_opens"] as Array[String], "the next one opens")
+		game.sounds.frame(false, null)
+		heard.append_array(game.sounds.played)
+		game.sounds.played.clear()
+	for i: int in int(game.session.rules.combat.round_open_ticks):
+		step.call()
+	t.equal(heard, ["round_opens"] as Array[String], "a round opens")
+	heard.clear()
+	game.session.state.fighters[1].health = 0
+	step.call()
+	t.equal(heard, ["round_won"] as Array[String], "and is won")
+	heard.clear()
+	for i: int in int(game.session.rules.combat.round_close_ticks) \
+			+ int(game.session.rules.combat.round_open_ticks):
+		step.call()
+	t.equal(heard, ["round_opens"] as Array[String], "the next one opens")
+	heard.clear()
+	game.session.state.wins = [int(game.session.rules.combat.rounds_to_win) - 1, 0]
+	game.session.state.fighters[1].health = 0
+	step.call()
+	t.equal(heard, ["match_won"] as Array[String], "and the last one wins the match")
 	Sound._done(front)
 
 

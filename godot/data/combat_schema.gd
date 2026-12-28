@@ -10,12 +10,20 @@ const WHOLE: Array[String] = [
 	"launch_speed", "gravity", "air_hit_speed", "air_hit_speed_step", "air_hit_gravity",
 	"air_drift", "body_low", "body_high", "body_high_launcher", "low_clear_height", "fall_ticks",
 	"lie_ticks", "roll_ticks", "roll_distance", "rise_ticks", "air_attack_land_ticks",
+	"throw_start", "throw_live", "throw_rest", "throw_reach", "throw_width", "throw_damage",
+	"throw_escape_ticks", "throw_apart", "throw_recover_ticks", "throw_broke_ticks",
+	"throw_safe_ticks", "deflect_first", "deflect_last", "deflect_rest", "deflect_stagger",
+	"deflect_answer_ticks", "freeze_deflect", "round_open_ticks", "round_close_ticks",
+	"rounds_to_win",
+	"endless", "endless_refill_ticks",
 ]
 ## Used as a divisor or as the length of an action, so never zero.
 const AT_LEAST_ONE: Array[String] = [
 	"push_ticks", "far_push_ticks", "run_past_ticks", "combo_hit_limit", "gravity", "air_hit_gravity",
 	"fall_ticks",
 	"lie_ticks", "roll_ticks", "rise_ticks", "air_attack_land_ticks",
+	"throw_start", "throw_live", "throw_recover_ticks", "throw_broke_ticks", "deflect_first",
+	"deflect_stagger", "round_open_ticks", "round_close_ticks", "rounds_to_win",
 ]
 
 
@@ -31,6 +39,8 @@ static func check(combat: Dictionary) -> String:
 		var least: int = 1 if AT_LEAST_ONE.has(field) else 0
 		if int(combat[field]) < least:
 			return "combat: %s must be at least %d" % [field, least]
+	if int(combat.deflect_last) < int(combat.deflect_first):
+		return "combat: deflect_last must not come before deflect_first"
 	var percent: Array = combat.combo_percent
 	if percent.size() != int(combat.combo_hit_limit):
 		return "combat: combo_percent needs one entry per hit of a combo"

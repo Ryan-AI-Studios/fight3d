@@ -4,6 +4,7 @@ extends RefCounted
 
 const InputWord := preload("res://sim/input_word.gd")
 const Intent := preload("res://sim/intent.gd")
+const Attacks := preload("res://sim/attacks.gd")
 
 const STAGGER: String = "stagger"
 const BLOCKSTUN: String = "blockstun"
@@ -12,6 +13,17 @@ const FALL: String = "fall"
 const LIE: String = "lie"
 const ROLL: String = "roll"
 const RISE: String = "rise"
+
+
+## Ends an attack, and what a Deflect or a throw left behind, as something new
+## takes the fighter over.
+static func clear(fighter: Dictionary) -> void:
+	Attacks.clear(fighter)
+	fighter.pass_ticks = 0
+	fighter.parried = 0
+	fighter.answer = 0
+	fighter.counter_tick = 0
+	fighter.riposte = 0
 
 
 static func is_reaction(action: String) -> bool:
@@ -30,7 +42,16 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 	var tick: int = fighter.action_tick
 	match String(fighter.action):
 		STAGGER, BLOCKSTUN:
-			return _until(fighter, int(fighter.stun), "free")
+			if int(fighter.counter_tick) > 0:
+				fighter.counter_tick = int(fighter.counter_tick) + 1
+			# One deflected out of the air is not free before landing.
+			if int(fighter.parried) != 0 and int(fighter.y) > 0 \
+					and int(fighter.action_tick) >= int(fighter.stun):
+				return ""
+			var next: String = _until(fighter, int(fighter.stun), "free")
+			if next == "free":
+				clear(fighter)
+			return next
 		LAUNCHED:
 			# It lands once it is on the ground and no longer rising.
 			if int(fighter.y) == 0 and int(fighter.rise) < 0:
@@ -40,6 +61,8 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 		FALL:
 			return _until(fighter, int(combat.fall_ticks), LIE)
 		LIE:
+			if int(fighter.health) <= 0 and int(combat.endless) == 0:
+				return ""
 			var held: int = int(fighter.held) & (Intent.UP | Intent.DOWN)
 			if held != 0:
 				fighter.move = held
@@ -50,7 +73,10 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 		ROLL:
 			return _until(fighter, int(combat.roll_ticks), RISE)
 		RISE:
-			return _until(fighter, int(combat.rise_ticks), "free")
+			var up: String = _until(fighter, int(combat.rise_ticks), "free")
+			if up == "free":
+				fighter.throw_safe = int(combat.throw_safe_ticks) + 1
+			return up
 	return "free"
 
 

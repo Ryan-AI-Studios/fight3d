@@ -11,10 +11,12 @@ const Levels := preload("res://modes/computer/levels.gd")
 const Mind := preload("res://modes/computer/mind.gd")
 const Defence := preload("res://modes/computer/defence.gd")
 const Neutral := preload("res://modes/computer/neutral.gd")
+const Throwing := preload("res://modes/computer/throwing.gd")
 
 var mind: Mind
 var _defence: Defence
 var _neutral: Neutral
+var _throwing: Throwing
 var _staggered: bool = false
 ## The name of its own attack on the last tick, to notice a new one.
 var _attack: String = ""
@@ -31,6 +33,7 @@ func _init(rules: Dictionary, level: String, seed_value: int, who: int) -> void:
 	mind = Mind.new(rules, Levels.of(level), seed_value, who)
 	_defence = Defence.new(mind)
 	_neutral = Neutral.new(mind, _defence)
+	_throwing = Throwing.new(mind)
 
 
 ## Call when a new round begins.
@@ -38,6 +41,8 @@ func reset() -> void:
 	mind.reset()
 	_defence.reset()
 	_neutral.reset()
+	_throwing.reset()
+	_staggered = false
 	_attack = ""
 	_follow = ""
 	_air_button = 0
@@ -50,7 +55,10 @@ func reset() -> void:
 func word(state: Dictionary) -> int:
 	mind.look(state)
 	_defence.consider()
+	_defence.deflecting = false
 	var relative: int = _decide()
+	if not _defence.deflecting:
+		relative = _throwing.unslipped(relative)
 	return Relative.to_screen(relative, mind.me, mind.sight.seen, state.view)
 
 
@@ -60,6 +68,10 @@ func _decide() -> int:
 	if Reactions.is_down(me.action):
 		return _on_the_floor()
 	_down_after = 0
+	# Held, nothing else can be done but to break it.
+	var broken: int = _throwing.escape()
+	if broken != 0:
+		return broken
 	if me.action == Reactions.STAGGER:
 		_staggered = true
 	elif _staggered and mind.can_act():
@@ -85,6 +97,9 @@ func _decide() -> int:
 	var guard: int = _defence.answer()
 	if guard >= 0:
 		return guard
+	var throwing: int = _throwing.reach()
+	if throwing >= 0:
+		return throwing
 	if _jumps():
 		return Relative.TOWARD | InputWord.JUMP
 	return _neutral.word()

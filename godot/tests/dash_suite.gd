@@ -48,7 +48,7 @@ func _sum(values: Array[int], count: int) -> int:
 
 
 func _tap(t: Check) -> void:
-	var moved: Array[int] = _moved(1, 20)
+	var moved: Array[int] = _moved(1, 19)
 	t.equal(k.fighter(0).action, "idle", "a dash is over after 18 ticks")
 	t.ok(absi(_sum(moved, 18) - 14000) <= 10 and moved[18] == 0, "it covers 140 cm, %d" % _sum(moved, 18))
 	t.ok(absi(moved[0] - 850) <= 1, "the body moves on the first tick")
@@ -128,8 +128,13 @@ func _out_of_it(t: Check) -> void:
 	k.hold(0, 0, 4)
 	t.equal([k.fighter(0).action, k.fighter(0).attack], ["attack", "Heaven Splitter"],
 			"Vertical beats Kick, and any attack beats Jump, aimed as the tap was")
-	k.hold(0, 0, 60)
-	t.equal(k.fighter(0).action, "idle", "and the others do not follow")
+	var seen: Array = []
+	for i: int in 60:
+		k.hold(0)
+		var doing: String = "%s %s" % [k.fighter(0).action, k.fighter(0).attack]
+		if seen.is_empty() or seen[-1] != doing:
+			seen.append(doing)
+	t.equal(seen, ["attack Heaven Splitter", "idle "], "and the others do not follow")
 	# Nothing protects a dash: caught in one, a fighter fares as in a step.
 	var fared: Array = []
 	for word: int in [Kit.U, Kit.L]:

@@ -4,17 +4,24 @@ extends RefCounted
 
 const InputWord := preload("res://sim/input_word.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Intent := preload("res://sim/intent.gd")
+const Relative := preload("res://modes/relative_words.gd")
 const Mind := preload("res://modes/computer/mind.gd")
 const Choices := preload("res://modes/computer/choices.gd")
 
 const GUARD: int = InputWord.GUARD
 const DUCKING: int = InputWord.GUARD | InputWord.DOWN
+## Ticks before the hit that a Deflect is pressed, at the most.
+const DEFLECT_LEAD: int = 6
 
 var _mind: Mind
 var _serial: int = 0
 var _defend: bool = false
 var _low: bool = false
 var _sidestep: int = 0
+var _deflect: bool = false
+## Set on the tick a Deflect is pressed on purpose.
+var deflecting: bool = false
 var _stepped: bool = false
 ## Until this tick nothing is pressed, or a tap would turn into circling.
 var _still_until: int = 0
@@ -35,10 +42,20 @@ func _init(mind: Mind) -> void:
 
 func reset() -> void:
 	_serial = 0
-	_guard_until = 0
-	_blocked_serial = 0
-	_known.clear()
+	_defend = false
+	_low = false
+	_sidestep = 0
+	_deflect = false
+	deflecting = false
+	_stepped = false
 	_still_until = 0
+	_punish = false
+	_learned = false
+	_known.clear()
+	_notice_at = 0
+	_guard_until = 0
+	_guard = GUARD
+	_blocked_serial = 0
 
 
 ## Call once in every tick. Each new attack seen is decided on once.
@@ -70,6 +87,7 @@ func consider() -> void:
 	if dice.chance(level.sidestep_percent):
 		_sidestep = InputWord.UP if dice.chance(50) else InputWord.DOWN
 	_punish = dice.chance(level.punish_percent)
+	_deflect = int(level.deflect_percent) > 0 and dice.chance(level.deflect_percent)
 	_notice_at = _mind.tick + (0 if _learned else dice.below(int(level.slow_ticks) + 1))
 
 
@@ -91,6 +109,7 @@ func _in_reach(move: Dictionary) -> bool:
 
 ## A word against what is coming, or -1 when there is nothing to answer.
 func answer() -> int:
+	deflecting = false
 	if _mind.tick <= _still_until:
 		return 0
 	var move: Dictionary = _attack()
@@ -114,6 +133,15 @@ func _word_for(id: String, move: Dictionary) -> int:
 		_stepped = true
 		_still_until = _mind.tick + 8
 		return word
+	if id == "deflect" and _deflect and not _stepped:
+		# Waits with toward let go, so that it counts as a new press. A Guard
+		# already held may stay: the new toward beside it is still a Deflect.
+		if int(move.start) - _along() > DEFLECT_LEAD or int(_mind.me.held) & Intent.TOWARD != 0:
+			return 0
+		_deflect = false
+		deflecting = true
+		_still_until = _mind.tick + 1
+		return Relative.TOWARD | GUARD
 	if id == "guard" and _defend and not _stepped:
 		_guard = DUCKING if _low else GUARD
 		_guard_until = _mind.tick + int(move.start) + int(move.live) - _along() + 2

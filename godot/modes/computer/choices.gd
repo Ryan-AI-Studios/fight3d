@@ -4,16 +4,17 @@ extends RefCounted
 
 ## Answers to an attack seen coming, in the order tried. against: the kinds of
 ## attack it works on. ticks: how long before the hit it must still be; a dash
-## is clear of a downward swing in about six. A Deflect
-## becomes a row here, with its word in defence.gd.
+## is clear of a downward swing in about six, and a Deflect has to be up a tick
+## before the hit.
 const DEFENCE: Array[Dictionary] = [
 	{"id": "sidestep", "against": ["vertical"], "ticks": 6},
+	{"id": "deflect", "against": ["horizontal", "vertical", "kick"], "ticks": 2},
 	{"id": "guard", "against": ["horizontal", "vertical", "kick"], "ticks": 0},
 ]
 
 ## How much more or less an attack is wanted, in percent, by what the opponent is
 ## seen doing. Looked up by the move's kind, then its height, then "other". A
-## throw becomes a kind named here, mostly against a standing guard.
+## throw is no move of the list: throwing.gd decides on it.
 const AGAINST: Dictionary = {
 	"": {},
 	"stand": {"low": 500},

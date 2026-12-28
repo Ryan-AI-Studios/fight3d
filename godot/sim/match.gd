@@ -5,6 +5,9 @@ extends RefCounted
 const Fx := preload("res://sim/fx.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Intent := preload("res://sim/intent.gd")
+const Rounds := preload("res://sim/rounds.gd")
+const Throws := preload("res://sim/throws.gd")
+const Deflect := preload("res://sim/deflect.gd")
 const History := preload("res://sim/history.gd")
 const Actions := preload("res://sim/actions.gd")
 const Movement := preload("res://sim/movement.gd")
@@ -21,6 +24,8 @@ static func new_state(rules: Dictionary) -> Dictionary:
 	return {
 		"tick": 0,
 		"clock": int(rules.movement.round_ticks),
+		"phase": Rounds.FIGHT, "phase_ticks": 0, "round": 1, "wins": [0, 0],
+		"winner": Rounds.NOBODY, "last_inputs": [0, 0],
 		"view": 0,
 		"view_turn": 0,
 		"freeze": 0,
@@ -59,7 +64,18 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"push_left": 0, "push_ticks": 0, "push_dir": 0, "pass_ticks": 0,
 		"rise": 0, "gravity": 0, "air_hits": 0,
 		"leap_x": 0, "leap_z": 0,
+		"throw_press": 0, "throw_away": 0, "throw_safe": 0, "deflect_wait": 0,
+		"parried": 0, "answer": 0, "counter_tick": 0, "riposte": 0, "calm": 0,
 	}
+
+
+## A match as it starts: the first round opening. new_state is already fighting,
+## which is what most tests want.
+static func opening_state(rules: Dictionary) -> Dictionary:
+	var state: Dictionary = new_state(rules)
+	state.phase = Rounds.OPENING
+	state.phase_ticks = rules.combat.round_open_ticks
+	return state
 
 
 ## inputs holds one input word per player. Returns this tick's events.
@@ -69,11 +85,14 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 	var fighters: Array = state.fighters
 	var frozen: bool = int(state.freeze) > 0
 
+	# Only while a round is fought does anything the players hold count.
+	var fighting: bool = Rounds.is_fighting(state)
 	# 1. Read both inputs into intents.
 	var reads: Array = []
 	for i: int in 2:
 		var fighter: Dictionary = fighters[i]
-		var read: Dictionary = Intent.read(fighter, fighters[1 - i], state.view, inputs[i])
+		var read: Dictionary = Intent.read(fighter, fighters[1 - i], state.view,
+				inputs[i] if fighting else 0)
 		History.record(fighter, rules, tick, read.pressed)
 		Actions.buffer(fighter, rules, read, tick)
 		reads.append(read)
@@ -86,23 +105,30 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 			var began: String = Actions.choose(fighters[i], fighters[1 - i], rules, reads[i])
 			if began != "":
 				Events.emit(events, tick, began, i, Events.place(fighters[i]))
+			if Deflect.missed(fighters[i], rules.combat):
+				Events.emit(events, tick, "deflect_failed", i, Events.place(fighters[i]))
+		Throws.settle(state, rules, fighting, tick, events)
 		_move(state, rules)
 		_swings(state, rules, tick, events)
 		# 4. Projectiles arrive with Energy attacks.
 		# 5. Find every contact for both fighters from the same positions.
 		var contacts: Array = []
-		for i: int in 2:
+		var grabbed: Array[bool] = [false, false]
+		for i: int in 2 if fighting else 0:
 			var contact: Dictionary = Contact.find(state, rules, i)
 			if not contact.is_empty():
 				contacts.append(contact)
+			grabbed[i] = Throws.grabs(state, rules, i)
 		# 6. Resolve them together.
 		Results.apply(state, rules, contacts, tick, events)
+		Throws.apply(state, rules, grabbed, contacts, tick, events)
 		# 7. Timers, the view angle and match flow.
 		for fighter: Dictionary in fighters:
 			Actions.age_buffers(fighter, rules)
-		state.clock = maxi(int(state.clock) - 1, 0)
+		state.clock = maxi(int(state.clock) - int(fighting and int(rules.combat.endless) == 0), 0)
 		ViewAngle.follow(state, rules.movement.view_turn_rate)
 	state.tick = tick
+	Rounds.advance(state, rules, inputs, _fighter, tick, events)
 	return events
 
 

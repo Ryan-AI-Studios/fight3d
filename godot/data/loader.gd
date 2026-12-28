@@ -134,6 +134,8 @@ static func check_movement(movement: Dictionary) -> String:
 				return "movement: %s must hold whole numbers above zero" % name
 	if (movement.dash_open_units as Array).size() <= int(movement.dash_decide_ticks):
 		return "movement: dash_open_units must outlast dash_decide_ticks"
+	if int(movement.dash_commit_ticks) > (movement.dash_weights as Array).size():
+		return "movement: dash_commit_ticks must not outlast the dash"
 	if (movement.dash_weights as Array).size() <= int(movement.dash_decide_ticks) \
 			or int(movement.dash_restart_tick) > (movement.dash_weights as Array).size():
 		return "movement: dash_weights must outlast the deciding and hold the restart"

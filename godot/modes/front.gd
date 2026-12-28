@@ -97,7 +97,7 @@ func back() -> void:
 	running = null
 	_reader.held.clear()
 	_layer.visible = true
-	_show_main(menu.current())
+	_show_main("computer" if _picking else menu.current())
 
 
 func _show_main(at: String) -> void:

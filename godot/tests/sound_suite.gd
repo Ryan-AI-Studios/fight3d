@@ -6,6 +6,7 @@ const MatchSounds := preload("res://view/sound/match_sounds.gd")
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
 const Loader := preload("res://data/loader.gd")
 const Match := preload("res://sim/match.gd")
+const InputWord := preload("res://sim/input_word.gd")
 const BusyMatch := preload("res://tests/busy_match.gd")
 const Check := preload("res://tests/check.gd")
 
@@ -19,6 +20,9 @@ func run(t: Check) -> void:
 	_match(t, rules)
 	_knockdown(t, rules)
 	_busy(t, rules)
+	_throw(t, rules)
+	_closing(t, rules)
+	_duck(t)
 
 
 static func _root() -> Window:
@@ -166,10 +170,6 @@ func _match(t: Check, rules: Dictionary) -> void:
 	sounds.frame(false, null)
 	t.ok(not sounds.played.has("block") or sounds.player.playing().is_empty(),
 			"and what waited is gone")
-	sounds.cue("round_won")
-	sounds.observe([], _state(rules, 40), rules)
-	sounds.frame(false, null)
-	t.equal(sounds.played, ["round_won"] as Array[String], "the match's own cue does not go stale")
 	_done(sounds)
 
 
@@ -223,3 +223,71 @@ func _busy(t: Check, rules: Dictionary) -> void:
 		t.ok(counts.get(name, 0) > 0, "a busy match has %s (%s)" % [name, counts])
 	_done(sounds)
 	_done(silent)
+
+
+# A real throw: the grab is soft, and the strong sound waits for the body to meet
+# the floor, on the tick the slam is drawn.
+func _throw(t: Check, rules: Dictionary) -> void:
+	var sounds: MatchSounds = _sounds()
+	var state: Dictionary = Match.new_state(rules)
+	state.fighters[0].x = -5000
+	state.fighters[1].x = 5000
+	var heard: Dictionary = {}
+	var slam: int = -1
+	var thrown: int = -1
+	for tick: int in range(1, 100):
+		var events: Array = Match.advance(state, rules, [InputWord.THROW if tick == 1 else 0, 0])
+		for event: Dictionary in events:
+			if event.kind == "hit" and event.move == "Throw":
+				thrown = tick
+		if thrown > 0 and slam < 0 and (state.fighters[1].action != "fall" or int(
+				state.fighters[1].action_tick) >= int(rules.combat.fall_ticks) - MatchSounds.FLOOR_EARLY):
+			slam = tick
+		sounds.observe(events, state, rules)
+		sounds.frame(false, null)
+		for name: String in sounds.played:
+			heard[name] = heard.get(name, []) + [tick]
+		sounds.played.clear()
+	t.ok(heard.has("grab") and thrown > 0, "a throw is made (%s)" % heard)
+	t.ok(slam > thrown, "the body lands later than the grab ends")
+	t.equal(heard.get("throw_land", []), [slam], "the strong sound is on the landing")
+	t.ok(not heard.has("knockdown"), "and there is only the one")
+	_done(sounds)
+
+
+func _closing(t: Check, rules: Dictionary) -> void:
+	var sounds: MatchSounds = _sounds()
+	var state: Dictionary = _state(rules)
+	var moves: Array = rules.fighters[0].moves.values()
+	for phase: String in ["closing", "over"]:
+		state.phase = phase
+		for move: Dictionary in moves:
+			sounds.observe([_event(state.tick * 256, "swing", 0, move.name, state.tick)], state, rules)
+			sounds.frame(false, null)
+			t.equal(sounds.played, [] as Array[String], "no swing while %s: %s" % [phase, move.name])
+			state.tick += 1
+	sounds.observe([_event(1, "land", 0, "", state.tick)], state, rules)
+	sounds.frame(false, null)
+	t.equal(sounds.played, ["land"] as Array[String], "other things are still heard")
+	_done(sounds)
+
+
+func _duck(t: Check) -> void:
+	var player := SoundPlayer.new()
+	_root().add_child(player)
+	for name: String in ["hit_heavy", "deflect"]:
+		player.streams[name] = [_stream()]
+	var first := player.get_child(0) as AudioStreamPlayer2D
+	var second := player.get_child(1) as AudioStreamPlayer2D
+	var third := player.get_child(2) as AudioStreamPlayer2D
+	player.play("hit_heavy", 6, Vector2.ZERO)
+	t.ok(is_equal_approx(first.volume_db, SoundPlayer.GAIN), "full at first")
+	player.play("deflect", 7, Vector2.ZERO)
+	t.ok(is_equal_approx(second.volume_db, SoundPlayer.GAIN), "a Deflect is no louder than the rest")
+	t.ok(is_equal_approx(first.volume_db, SoundPlayer.GAIN - SoundPlayer.DUCK_DB), "what sounds is lowered")
+	player.play("hit_heavy", 6, Vector2.ZERO)
+	t.ok(is_equal_approx(third.volume_db, first.volume_db), "and what starts under it")
+	player.advance(SoundPlayer.DUCK_HOLD + SoundPlayer.DUCK_BACK)
+	t.ok(is_equal_approx(first.volume_db, SoundPlayer.GAIN), "then they come back")
+	t.ok(is_equal_approx(third.volume_db, SoundPlayer.GAIN), "all of them")
+	_done(player)

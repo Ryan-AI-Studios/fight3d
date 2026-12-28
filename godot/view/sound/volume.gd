@@ -5,8 +5,9 @@ const STEPS: int = 10
 const BUS: String = "Effects"
 const NAMES: Array[String] = ["master", "effects"]
 const MAX_BYTES: int = 4096
-## Decibels nothing goes over, however many sounds meet.
-const CEILING: float = -2.0
+## No sample goes over this, however many sounds meet. Under the true peak of
+## -1.5 that is wanted, as the wave rises higher between samples.
+const CEILING: float = -3.0
 
 
 static func path(folder: String) -> String:

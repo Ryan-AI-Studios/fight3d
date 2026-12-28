@@ -5,6 +5,7 @@ extends Node
 
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Rounds := preload("res://sim/rounds.gd")
 const Units := preload("res://view/units.gd")
 
 ## Ticks a sound may be late and still be worth playing.
@@ -20,7 +21,7 @@ const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_hea
 	"block": 4, "hit_light": 5, "hit_kick": 5, "hit_heavy": 6, "counter": 6,
 	"throw_land": 6, "deflect": 7, "round_opens": 8, "round_won": 8, "match_won": 8}
 ## The sound of each event that needs nothing but its kind. Deflect, the throws
-## and the rounds are not in the rules yet: these are their names when they are.
+## and the rounds are named differently by the rules than by the files.
 const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash",
 	"deflected": "deflect", "deflect_failed": "deflect_missed", "grab": "grab",
 	"escape": "escape", "round_start": "round_opens"}
@@ -32,9 +33,10 @@ const HITS: Array[String] = ["hit_light", "hit_kick", "hit_heavy"]
 var player: SoundPlayer
 ## The names played by the last drawn frame, for tests.
 var played: Array[String] = []
-## [name, tick, place in the world]; a tick of -1 never goes stale.
+## [name, tick, place in the world].
 var _waiting: Array = []
-var _falling: Array[bool] = [false, false]
+## Per fighter: what will be heard when the falling body lands, or "".
+var _falling: Array[String] = ["", ""]
 ## Ids of events already taken, as a replayed tick repeats them.
 var _heard: Dictionary = {}
 var _tick: int = 0
@@ -59,20 +61,27 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_heard.erase(id)
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
-		if _falling[i] and (fighter.action != Reactions.FALL
+		if _falling[i] != "" and (fighter.action != Reactions.FALL
 				or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - FLOOR_EARLY):
-			_falling[i] = false
-			_waiting.append(["knockdown", _tick, Units.point(fighter.x, 0, fighter.z)])
+			_waiting.append([_falling[i], _tick, Units.point(fighter.x, 0, fighter.z)])
+			_falling[i] = ""
 	for event: Dictionary in events:
 		if _heard.has(event.id):
 			continue
 		_heard[event.id] = _tick
 		if event.kind == "knockdown":
-			# Heard when the body lands, not when the blow meets it.
-			_falling[1 - int(event.who)] = true
+			# Heard when the body lands, not when the blow meets it. A throw's
+			# slam, told just before, is already waiting.
+			var fallen: int = 1 - int(event.who)
+			if _falling[fallen] == "":
+				_falling[fallen] = "knockdown"
 			continue
 		var name: String = name_of(event, state, rules)
-		if name != "":
+		if name == "throw_land":
+			_falling[1 - int(event.who)] = name
+		elif name.begins_with("swing") and state.phase in [Rounds.CLOSING, Rounds.OVER]:
+			continue # the round is decided: what is still swung makes no sound
+		elif name != "":
 			_waiting.append([name, int(event.tick), Units.point(event.x, event.y, event.z)])
 
 
@@ -100,11 +109,6 @@ static func name_of(event: Dictionary, state: Dictionary, rules: Dictionary) -> 
 	return kind + ("_heavy" if heavy else "_light")
 
 
-## A sound the match itself asks for, such as a round opening.
-func cue(name: String) -> void:
-	_waiting.append([name, -1, Vector3.ZERO])
-
-
 ## Once for each drawn frame. waiting is true while the match stands still for a
 ## menu or a lost controller. camera places each sound left or right.
 func frame(waiting: bool, camera: Camera3D) -> void:
@@ -129,7 +133,7 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 		played.append(name)
 		var at := Vector2.ZERO
 		if camera != null:
-			# The match's own sounds come from the middle.
+			# The rounds' sounds come from the middle.
 			var place: Vector3 = due[name]
 			at = camera.get_viewport().get_visible_rect().size * 0.5 if place == Vector3.ZERO \
 					else camera.unproject_position(place)
@@ -139,9 +143,9 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 ## A restart or rematch: nothing of the last fight is heard.
 func clear() -> void:
 	_waiting.clear()
-	_falling = [false, false]
+	_falling = ["", ""]
 	player.stop_all()
 
 
 func _fresh(entry: Array) -> bool:
-	return int(entry[1]) < 0 or _tick - int(entry[1]) <= STALE
+	return _tick - int(entry[1]) <= STALE

@@ -20,6 +20,7 @@ func run(t: Check) -> void:
 	_damaged(t)
 	_from_before_jump(t)
 	_two_old_saves(t)
+	_others_keys(t)
 	_nothing_lost(t)
 	_user_folder(t)
 	Events.clean_folder("store")
@@ -119,7 +120,15 @@ func _two_old_saves(t: Check) -> void:
 		own["kb_shared"]["guard"] = [[Presets.build("standard", slot)["kb_shared"]["jump"][0][0]]]
 		_write(JSON.stringify({"version": 1, "preset": "standard", "layouts": own}), slot)
 		DirAccess.remove_absolute(Store.path(_folder, slot) + ".before-jump")
-	var both: Array = [Store.load_profile(_folder, 0).profile, Store.load_profile(_folder, 1).profile]
+	var both: Array = []
+	for slot: int in 2:
+		var loaded: Dictionary = Store.load_profile(_folder, slot)
+		var shared: Dictionary = loaded.profile.layouts["kb_shared"]
+		t.ok((loaded.message as String).contains("Jump button"), "player %d is upgraded" % (slot + 1))
+		t.equal([shared["jump"].size(), shared["guard"]],
+				[1, [[Presets.build("standard", slot)["kb_shared"]["jump"][0][0]]]],
+				"with a Jump key, and the key it had taken kept")
+		both.append(loaded.profile)
 	var first: Array = Upgrade.inputs(both[0].layouts["kb_shared"])
 	for id: String in Upgrade.inputs(both[1].layouts["kb_shared"]):
 		t.ok(not first.has(id), "the two players share no key, %s" % id)
@@ -141,6 +150,21 @@ func _two_old_saves(t: Check) -> void:
 	var hub := Hub.new(Events.clean_folder("store"))
 	hub.profiles[0].layouts["pad"]["jump"] = []
 	t.ok(hub.jump_keys().begins_with("P1 none"), hub.jump_keys())
+
+
+# The other player's Jump key is theirs too, saved or not, and a file that
+# would be refused says nothing about what they hold.
+func _others_keys(t: Check) -> void:
+	var theirs: String = Presets.build("standard", 1)["kb_shared"]["jump"][0][0]
+	DirAccess.remove_absolute(Store.path(_folder, 1))
+	t.ok(Store._other_keys(_folder, 1).has(theirs), "their Standard Jump key is taken")
+	var bad: Dictionary = Profile.new(1).to_data()
+	bad["layouts"]["kb_shared"]["guard"] = [["key:%d" % KEY_F9]]
+	bad["preset"] = "none"
+	_write(JSON.stringify(bad), 1)
+	var taken: Array = Store._other_keys(_folder, 1)
+	t.ok(taken.has(theirs) and not taken.has("key:%d" % KEY_F9), "a refused file is not believed")
+	DirAccess.remove_absolute(Store.path(_folder, 1))
 
 
 # The old save is left alone when no copy of it can be made.
