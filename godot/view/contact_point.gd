@@ -13,6 +13,9 @@ const SAMPLES: int = 40
 
 ## The part that strikes, as pairs of points in the match view's space.
 static func weapon(body: Node3D, move: Dictionary) -> Array:
+	# A body that strikes with more than a blade or a foot says so itself.
+	if body.has_method("strikers"):
+		return body.call("strikers", move)
 	if move.kind != "kick":
 		var blade: Node3D = body.call("blade")
 		return [[_out(body, blade, Vector3(-0.5, 0.0, 0.0)), _out(body, blade, Vector3(0.5, 0.0, 0.0))]]

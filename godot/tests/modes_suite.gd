@@ -55,6 +55,15 @@ func _first_screen(t: Check) -> void:
 	front._unhandled_input(Events.button(JOY_BUTTON_A, true))
 	front._unhandled_input(Events.button(JOY_BUTTON_DPAD_DOWN, true))
 	front._unhandled_input(Events.button(JOY_BUTTON_A, true, 3))
+	t.ok(front.running == null and front.menu.current() == "itsuki", "then whose fighter")
+	front._unhandled_input(_key(KEY_ESCAPE))
+	t.equal(front.menu.current(), "hard", "Back from the first list is the level again")
+	front._unhandled_input(Events.button(JOY_BUTTON_A, true, 3))
+	front._unhandled_input(Events.button(JOY_BUTTON_A, true, 3))
+	front._unhandled_input(_key(KEY_ESCAPE))
+	t.equal(front.fighters.side, 0, "Back from the second list is the first")
+	front._unhandled_input(Events.button(JOY_BUTTON_A, true, 3))
+	front._unhandled_input(Events.button(JOY_BUTTON_A, true, 3))
 	var game := front.running as ComputerMatch
 	t.ok(game != null and game.level == "hard", "a controller can choose it all")
 	if game != null:
@@ -69,11 +78,16 @@ func _first_screen(t: Check) -> void:
 	for button: Node in front.menu._buttons:
 		if button.text == "Free Practice":
 			button.pressed.emit()
-	t.equal(front.menu.current(), "practice", "a click moves the cursor there")
-	front.back()
-	t.ok(front.running == null, "back on the first screen")
+	t.equal(front.fighters.mode, "practice", "a click chooses the mode")
+	front._unhandled_input(_key(KEY_ESCAPE))
+	t.equal(front.menu.current(), "practice", "and Back returns to it on the first screen")
 	front.choose("practice")
+	front.choose("shihou")
+	front.choose("itsuki")
 	var practice := front.running as PracticeMatch
+	if practice != null:
+		t.equal([practice.session.rules.fighters[0].name, practice.session.rules.fighters[1].name],
+				["Shihou", "Itsuki"], "with the two fighters chosen")
 	t.ok(practice != null and practice._is_waiting(), "started without a press, it waits for one")
 	if practice != null:
 		practice.hub_node.hub.handle(_key(KEY_J))

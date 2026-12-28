@@ -21,8 +21,8 @@ var _seed: int = 20261227
 var _held: Array[int] = [0, 0]
 
 
-func _init() -> void:
-	rules = Loader.load_rules().rules
+func _init(names: Array[String] = ["itsuki", "itsuki"]) -> void:
+	rules = Loader.load_rules(names).rules
 	reset()
 
 

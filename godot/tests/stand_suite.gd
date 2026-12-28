@@ -11,7 +11,6 @@ const MatchView := preload("res://view/match_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const Mix := preload("res://view/pose_mix.gd")
 const Units := preload("res://view/units.gd")
-const Shapes := preload("res://view/shapes.gd")
 
 ## How far under the floor a part may reach, in meters.
 const SINK: float = 0.05
@@ -219,7 +218,7 @@ func _blade(t: Check) -> void:
 func _arms(t: Check) -> void:
 	var tube := MeshInstance3D.new()
 	for gap: Vector3 in [Vector3.ZERO, Vector3(0.0, 0.00001, 0.0), Vector3(0.004, 0.0, 0.0)]:
-		Shapes.stretch(tube, Vector3.ONE, Vector3.ONE + gap)
+		StandIn._stretch(tube, Vector3.ONE, Vector3.ONE + gap)
 		var basis: Basis = tube.transform.basis
 		t.ok(is_equal_approx(basis.x.length(), 1.0) and is_equal_approx(basis.z.length(), 1.0)
 				and basis.y.length() > 0.009, "an arm with no span keeps its shape: %s" % gap)

@@ -195,10 +195,16 @@ func combo_text(player: int) -> String:
 
 ## How full each of a bar's three segments is drawn, 0 to 1, from the screen
 ## edge's side.
-## For a mode in which Energy cannot be used.
-func hide_energy() -> void:
-	for bar: Bars in _energy:
-		bar.visible = false
+## For a mode in which Energy cannot be used, or one player whose fighter has no
+## use for it.
+func hide_energy(player: int = -1) -> void:
+	for i: int in 2:
+		if player in [-1, i]:
+			_energy[i].visible = false
+
+
+func energy_bar_shown(player: int) -> bool:
+	return _energy[player].visible
 
 
 func energy_shown(player: int) -> Array:
