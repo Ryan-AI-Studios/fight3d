@@ -28,14 +28,11 @@ static func weapon(body: Node3D, move: Dictionary) -> Array:
 
 ## The drawn body as [from, to, how far out counts] parts.
 static func skeleton(body: Node3D) -> Array:
-	var foot: Node3D = body.call("kicking_foot")
-	var hips: Node3D = foot.get_parent().get_parent().get_parent()
-	var spine: Node3D = hips.get_child(0)
-	var height: float = body.get("_height")
-	var pelvis: Vector3 = _out(body, hips, Vector3.ZERO)
-	var chest: Vector3 = _out(body, spine, Vector3(0.0, height * 0.33, 0.0))
-	var head: Vector3 = _out(body, spine, Vector3(0.0, height * 0.455, 0.0))
-	var parts: Array = [[pelvis, chest, TRUNK], [chest, head, HEAD]]
+	var trunk: Array[Vector3] = []
+	for point: Vector3 in body.call("trunk_points"):
+		trunk.append(body.transform * point)
+	var pelvis: Vector3 = trunk[0]
+	var parts: Array = [[pelvis, trunk[1], TRUNK], [trunk[1], trunk[2], HEAD]]
 	for i: int in 2:
 		var knee: Vector3 = body.transform * (body.call("knee", i) as Vector3)
 		var ankle: Vector3 = body.transform * (body.call("ankle", i) as Vector3)

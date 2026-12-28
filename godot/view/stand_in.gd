@@ -201,6 +201,14 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		_stretch(_arms[i], shoulder, grip)
 
 
+## The pelvis, the top of the chest and the head, in this node's space.
+func trunk_points() -> Array[Vector3]:
+	var hips: Transform3D = _body.transform * _hips.transform
+	var spine: Transform3D = hips * _spine.transform
+	return [hips.origin, spine * Vector3(0.0, _height * 0.33, 0.0),
+			spine * Vector3(0.0, _height * 0.455, 0.0)]
+
+
 ## Where the free hand is, in the body's space.
 func off_hand() -> Vector3:
 	return _off_hand
