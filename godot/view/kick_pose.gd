@@ -1,6 +1,6 @@
 # Kicks, one outline for each kind: chambered in the wind-up, then struck. Feet
-# are places in the body's space, which the legs reach for, so the foot is at
-# the height the move is called. See attack_pose.gd for the other keys.
+# are places in the body's space, which the legs reach for, so each kick
+# reaches the level its name says. See attack_pose.gd for the other keys.
 #
 # feet and knees: where each ankle goes and which way its knee points.
 # twist turns the hips, tilt leans the trunk sideways, drive moves the hips
@@ -85,7 +85,7 @@ static func _heel(ready: Dictionary) -> Array:
 	return [wound, struck, struck]
 
 
-# The back turns to the opponent first, then the heel goes back to the head.
+# Turned away to begin with, before the heel travels up and behind.
 static func _back_heel(ready: Dictionary) -> Array:
 	var away := Vector3(-1.0, 0.0, 0.0)
 	var wound: Dictionary = _make(ready, {"hip": 0.8, "lean": 0.2, "twist": 2.7,
@@ -117,8 +117,9 @@ static func _sweep(ready: Dictionary) -> Array:
 	for angle: float in [2.2, 0.45, -0.35]:
 		poses.append(_make(ready, {"sweep": angle, "hip": 0.4, "lean": 0.8, "yaw": 0.9, "balance": 1.0,
 				"off_hand": Vector3(0.22, 0.12, -0.42),
-				"feet": [Vector3(-0.05, 0.031, -0.2), _on_arc(angle)],
-				"knees": [Vector3(1.0, 0.5, -0.5), Vector3.UP], "hand": Vector3(-0.2, 0.62, 0.35),
+				# The sitting leg's foot is ahead of the hip and its knee stands up.
+				"feet": [Vector3(0.36, 0.031, -0.22), _on_arc(angle)],
+				"knees": [Vector3.UP, Vector3.UP], "hand": Vector3(-0.2, 0.62, 0.35),
 				"blade": Vector3(-0.8, 0.3, 0.4)}))
 	return poses
 

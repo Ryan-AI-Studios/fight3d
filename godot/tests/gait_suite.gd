@@ -11,6 +11,10 @@ const Units := preload("res://view/units.gd")
 const SLIDE: float = 0.05
 ## A sole this close to the floor counts as planted.
 const DOWN_AT: float = 0.045
+## The furthest a foot may go in one tick while settling after a run.
+const STEP_BACK: float = 0.17
+## The least share of running ticks with a foot on the floor.
+const GROUNDED: float = 0.4
 ## Draws between two ticks, as a faster screen does.
 const BLENDS: Array[float] = [0.0, 0.5, 1.0]
 
@@ -64,8 +68,12 @@ func _walk(word: int, ticks: int, skip: int) -> Dictionary:
 	var last: int = -1
 	var x: int = 0
 	var z: int = 0
+	var grounded: int = 0
 	for i: int in ticks:
-		for feet: Array in _tick(word):
+		var drawn: Array = _tick(word)
+		if i >= skip:
+			grounded += int(minf(drawn[2][0].y, drawn[2][1].y) <= DOWN_AT)
+		for feet: Array in drawn:
 			for foot: int in 2:
 				var at: Vector3 = feet[foot]
 				if at.y > DOWN_AT:
@@ -88,11 +96,11 @@ func _walk(word: int, ticks: int, skip: int) -> Dictionary:
 			z = k.fighter(0).z
 	var steps: float = (plants - 1) * 60.0 / maxf(last - first, 1.0)
 	var speed: float = covered * 60.0 / maxf(ticks - skip - 1, 1.0)
-	return {"steps": steps, "slide": worst, "speed": speed}
+	return {"steps": steps, "slide": worst, "speed": speed,
+			"down": float(grounded) / (ticks - skip)}
 
 
 func _cadence(t: Check) -> void:
-	var movement: Dictionary = k.rules.movement
 	# [name, word, distance apart, ticks, fewest and most steps a second]
 	var rows: Array = [
 			["toward", Kit.R, 160000, 100, 3.0, 3.4],
@@ -106,17 +114,18 @@ func _cadence(t: Check) -> void:
 		_start(row[2])
 		var walked: Dictionary = _walk(row[1], row[3], 30)
 		found[row[0]] = walked
-		print("Gait %s: %.2f steps a second at %.2f m/s, slide %.3f m" % [row[0], walked.steps,
-				walked.speed, walked.slide])
+		print("Gait %s: %.2f steps a second at %.2f m/s, slide %.3f m, a foot down %.0f%%" % [row[0],
+				walked.steps, walked.speed, walked.slide, walked.down * 100.0])
+		t.ok(walked.down >= GROUNDED, "%s: a foot is down %.0f%% of the time" % [row[0],
+				walked.down * 100.0])
 		t.ok(walked.steps >= row[4] and walked.steps <= row[5],
 				"%s: %.2f steps a second" % [row[0], walked.steps])
 		t.ok(walked.slide <= SLIDE, "%s: a planted foot slides %.3f m" % [row[0], walked.slide])
 	t.ok(found["away"].steps < found["toward"].steps
 			and found["to one side"].steps < found["toward"].steps, "slower travel steps less often")
-	t.ok(int(movement.run_toward_speed) > 0, "speeds come from the data")
 
 
-# One gather and one wide step: each foot lands once, and nothing slides.
+# A single sidestep: two footfalls, the leading one wide, and no sliding.
 func _sidestep(t: Check) -> void:
 	for case: Array in [[Kit.U, "one side"], [Kit.D, "the other"], [Kit.R, "forward"], [Kit.L, "back"]]:
 		_start()
@@ -138,20 +147,40 @@ func _sidestep(t: Check) -> void:
 					else:
 						worst = maxf(worst, Vector2(at.x - anchor[foot].x, at.z - anchor[foot].z).length())
 		t.equal([lifted, down], [[1, 1], [true, true]], "a step %s is two footfalls" % case[1])
+		print("Gait sidestep %s: slide %.3f m" % [case[1], worst])
 		t.ok(worst <= SLIDE, "a step %s slides %.3f m" % [case[1], worst])
 
 
 func _starting_and_stopping(t: Check) -> void:
 	_start(100000)
 	var last: Array = _tick(0)[2]
+	var at: int = k.fighter(0).x
 	var worst: float = 0.0
+	var slide: float = 0.0
+	var anchor: Array = [null, null]
+	var pace: float = float(k.rules.movement.run_toward_speed) / Units.METER
 	for i: int in 70:
-		var feet: Array = _tick(Kit.R if i < 40 else 0)[2]
-		var body_moved: float = 867.0 / Units.METER
+		var drawn: Array = _tick(Kit.R if i < 40 else 0)
+		var body_moved: float = absf(int(k.fighter(0).x) - at) / Units.METER
+		at = k.fighter(0).x
+		for feet: Array in drawn:
+			for foot: int in 2:
+				var spot: Vector3 = feet[foot]
+				if spot.y > DOWN_AT:
+					anchor[foot] = null
+				elif anchor[foot] == null:
+					anchor[foot] = spot
+				else:
+					slide = maxf(slide, Vector2(spot.x - anchor[foot].x, spot.z - anchor[foot].z).length())
+		# Once stopped, a foot goes back to its place no faster than a stroll.
 		for foot: int in 2:
-			worst = maxf(worst, (feet[foot] as Vector3).distance_to(last[foot]) - body_moved)
-		last = feet
-	t.ok(worst < 0.3, "no foot snaps starting or stopping, at most %.2f m past the body in a tick" % worst)
+			if i >= 40 and body_moved < pace * 0.5:
+				worst = maxf(worst, (drawn[2][foot] as Vector3).distance_to(last[foot]))
+		last = drawn[2]
+	print("Gait starting and stopping: slide %.3f m, a foot moves at most %.3f m a tick stopping" % [
+			slide, worst])
+	t.ok(slide <= SLIDE, "starting and stopping slides %.3f m" % slide)
+	t.ok(worst > 0.0 and worst < STEP_BACK, "no foot snaps into the stance, %.3f m in a tick" % worst)
 	t.ok(last[0].y <= DOWN_AT and last[1].y <= DOWN_AT, "and both feet end on the floor")
 
 
@@ -166,7 +195,7 @@ func _memory(t: Check) -> void:
 	var body: Node3D = _view._bodies[0]
 	var first: Array = [body.ankle(0), body.ankle(1)]
 	_view.draw_between(older, k.state, 0.5)
-	t.equal([body.ankle(0), body.ankle(1)], first, "a paused match draws the same feet")
+	t.equal([body.ankle(0), body.ankle(1)], first, "drawing a held state again leaves the feet where they were")
 	var later: Dictionary = k.state.duplicate(true)
 	later.tick = int(later.tick) + 100
 	later.fighters[0].x = int(later.fighters[0].x) + 30000

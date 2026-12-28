@@ -97,8 +97,9 @@ func _strip(name: String, word: int, apart: float, warm: int, every: int, from: 
 
 
 # The wind-up and the hit of one kick, seen by the match camera.
-func _kick(pieces: Array, name: String, before: Array, press: int) -> void:
-	await _reset(1.9)
+func _kick(pieces: Array, name: String, before: Array, press: int,
+		apart: float = 1.9) -> void:
+	await _reset(apart)
 	for part: Array in before:
 		_play(part[0], part[1])
 	_play(press)
@@ -116,7 +117,7 @@ func _run() -> void:
 	await process_frame
 	var side := Vector3(0.0, 0.4, 6.0)
 	var front := Vector3(6.0, 0.9, 0.0)
-	await _strip("run-toward", R, 16.0, 30, 3, side)
+	await _strip("run-toward", R, 16.0, 30, 5, side)
 	await _reset(4.0)
 	await _strip("sidestep", U, 4.0, 1, 2, front)
 	await _strip("run-sideways", U, 6.0, 30, 3, front)
@@ -128,8 +129,16 @@ func _run() -> void:
 	await _save("kicks-high-mid-low", high, 4)
 	var rest: Array = []
 	await _kick(rest, "Flying Knee", [], U | K)
-	await _kick(rest, "Slide", [[R, 24]], R | K)
+	await _kick(rest, "Slide", [[R, 24]], R | K, 7.0)
 	await _kick(rest, "Air Kick", [[G | U, 1], [G, 6]], K)
 	await _save("kicks-others", rest, 2)
+	# A rising cut in mid swing, and a low vertical at the end of its swing.
+	var blades: Array = []
+	for case: Array in [[L | InputWord.VERTICAL, 20], [D | InputWord.VERTICAL, 27]]:
+		await _reset(2.6)
+		_play(case[0])
+		_play(0, case[1] - 1)
+		blades.append(await _take(Vector3.ZERO))
+	await _save("blades-near-the-floor", blades, 2)
 	print("Shot failures: %d" % _failures)
 	quit(1 if _failures > 0 else 0)

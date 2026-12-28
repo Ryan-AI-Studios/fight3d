@@ -1,4 +1,4 @@
-# Kicks on the drawn body: the striking foot is at the height the move is
+# Kicks on the drawn body: the striking foot reaches the level the rules give
 # called, no knee reaches the floor and the three heights look apart before
 # they strike.
 extends RefCounted
@@ -55,6 +55,9 @@ func _heights(t: Check, move: Dictionary) -> void:
 		# A flying knee strikes with the knee, the rest with the foot.
 		var point: Vector3 = _body.knee(1) if move.name == "Flying Knee" else _body.ankle(1)
 		strikes.append(up + point.y)
+		if move.direction == "down":
+			var sit: float = _body.knee(0).y - _body._hips.position.y
+			t.ok(sit > -0.02, "%s sits with its knee up at hip height, %.2f m from it" % [move.name, sit])
 		if move.direction in ["down", "run"]:
 			var hip: Vector3 = (_body._body.transform * _body._hips.transform
 					* _body._thighs[1].transform).origin
@@ -68,7 +71,7 @@ func _heights(t: Check, move: Dictionary) -> void:
 	t.ok(lowest_knee > KNEE, "%s keeps both knees off the floor, %.2f m" % [move.name, lowest_knee])
 
 
-# A low kick ducks under highs, so while the rules say so the head is well
+# While the rules count a low kick as ducking, its drawn head is well
 # under where high attacks are aimed.
 func _ducks(t: Check) -> void:
 	for name: String in ["Ankle Tap", "Slide"]:

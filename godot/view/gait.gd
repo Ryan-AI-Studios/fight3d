@@ -1,6 +1,6 @@
-# Where one fighter's feet are while standing, stepping and running. The stride
-# comes from the ground covered between states, never from a clock, and a
-# planted foot keeps its place in the world. It reads states and writes nothing.
+# Where one fighter's feet are while standing, stepping and running. The legs go
+# round by how far the body has come between states, and a planted foot keeps its
+# place in the world. It reads states and writes nothing.
 #
 # It remembers the last two ticks. The same tick seen again changes nothing, and
 # any tick but the next one starts over from the state given.
@@ -17,11 +17,11 @@ const HIP_SIDE: float = 0.105
 ## The ready stance: forward and sideways of each foot from the body.
 const REST: Array[Vector2] = [Vector2(0.06, -HIP_SIDE), Vector2(-0.18, HIP_SIDE)]
 const STAND_HIP: float = 0.7875
-const RUN_HIP: float = 0.76
+const RUN_HIP: float = 0.74
 const STAND_LEAN: float = 0.08
 ## Ground a foot covers while planted, and the furthest it may trail its hip.
-const CONTACT: float = 0.54
-const REACH: float = 0.37
+const CONTACT: float = 0.74
+const REACH: float = 0.40
 ## Steps a second while running: this many, and more with speed in m/s.
 const CADENCE: float = 1.2
 const CADENCE_PER_SPEED: float = 0.385
@@ -84,7 +84,7 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 	if result.running:
 		var way: Vector3 = moved / distance
 		_run(result, last, body, way, distance)
-		hip = RUN_HIP + 0.025 * absf(sin(TAU * float(result.phase)))
+		hip = RUN_HIP + 0.035 * _flight(result.phase, distance)
 		var forward: float = way.dot(body.ahead)
 		lean = 0.16 * forward if forward > 0.0 else 0.08 * forward
 	elif result.stepping:
@@ -93,7 +93,7 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		lean = STAND_LEAN + 0.06 * (moved / distance).dot(body.ahead)
 	else:
 		_settle(result, body)
-	# The body sinks, rises and tips over a few ticks, never at once.
+	# Hip height and lean ease towards their aim instead of jumping there.
 	result.hip = move_toward(float(last.hip), hip, 0.02)
 	result.lean = move_toward(float(last.lean), lean, 0.035)
 	return result
@@ -163,14 +163,22 @@ static func _run(result: Dictionary, last: Dictionary, body: Dictionary, way: Ve
 			result.feet[i] = foot
 
 
+# 0 while a foot is down, rising to 1 halfway through the time neither is.
+static func _flight(phase: float, distance: float) -> float:
+	var speed: float = distance * 60.0
+	var down: float = minf(CONTACT * (CADENCE + CADENCE_PER_SPEED * speed) / speed, 0.9)
+	var within: float = fposmod(phase * 2.0, 1.0)
+	return sin(PI * (within - down) / (1.0 - down)) if within > down else 0.0
+
+
 # Height through a swing, 0 to 1 and back: off the floor at once, so that a sole
 # is never seen dragging along it.
 static func _arc(part: float) -> float:
 	return pow(maxf(sin(PI * part), 0.0), 0.5)
 
 
-# A sidestep is one wide step by the leading foot and one gather by the other,
-# both to where the ready stance will be when the step ends.
+# In a sidestep the leading foot goes out wide and the other follows it in,
+# each to its place in the ready stance where the step will end.
 static func _step(result: Dictionary, fighter: Dictionary, rules: Dictionary, body: Dictionary,
 		way: Vector3, begins: bool) -> void:
 	var tick: int = fighter.action_tick
