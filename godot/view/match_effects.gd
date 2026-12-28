@@ -20,8 +20,6 @@ const LONGEST_STEP: float = 0.05
 ## sword is still swinging then; a kick's leg has to travel from further back.
 const LEAD: int = 3
 const KICK_LEAD: int = 6
-## Ticks before a fall ends at which the body reaches the floor.
-const FLOOR_EARLY: int = 5
 ## Seconds of places kept: as much as a trail shows, at any frame rate.
 const KEPT_SECONDS: float = 0.1
 ## Seconds a line about a changed setting stays on screen.
@@ -174,8 +172,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			effects.end_swing(attacker)
 			_swinging[attacker] = ""
 			# Nor may one of its swings still waiting start afterwards.
-			_landing = _landing.filter(func(blow: Array) -> bool:
-				return blow[0].kind != "swing" or blow[0].who != attacker)
+			_landing = _landing.filter(func(b: Array) -> bool: return b[0].kind != "swing" or b[0].who != attacker)
 
 
 func _show(event: Dictionary) -> void:
@@ -219,28 +216,7 @@ func _weapon_markers(who: int, move: String) -> Array:
 
 
 func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
-	if _falling[i] == null and _slam[i] == null:
-		return
-	var down: bool = fighter.action != Reactions.FALL
-	var tick: int = fighter.action_tick
-	if down or tick >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
-		if _falling[i] != null:
-			# Where the body comes down, not where the blow met it.
-			var dust: Dictionary = _falling[i]
-			dust.position = Units.point(fighter.x, 0, fighter.z)
-			dust.target = dust.position
-			effects.play(dust)
-			_falling[i] = null
-	# A thrown body is drawn in flight for the whole fall, so its slam waits for
-	# the end of it.
-	if down or tick >= int(rules.combat.fall_ticks) - 1:
-		if _slam[i] != null:
-			# Heavy, and on the floor where the body is.
-			var slam: Dictionary = _slam[i]
-			slam.strength = 1.0
-			slam.position = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.25
-			effects.play(slam)
-			_slam[i] = null
+	Parts.land(effects, _falling, _slam, i, fighter, rules)
 
 
 ## Once for each drawn frame, after the bodies are posed. waiting is true while

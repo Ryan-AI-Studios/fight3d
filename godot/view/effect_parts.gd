@@ -1,6 +1,13 @@
 # Small nodes the match's effects are built from.
 extends RefCounted
 
+const Effects := preload("res://view/effects/effects.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const Units := preload("res://view/units.gd")
+
+## Ticks before a fall ends at which the body reaches the floor.
+const FLOOR_EARLY: int = 5
+
 
 ## A point fixed to a part of a body, for a trail to follow.
 static func marker(parent: Node3D, at: Vector3) -> Node3D:
@@ -37,3 +44,30 @@ static func message_label(owner: Node) -> Label:
 	label.add_theme_constant_override("outline_size", 8)
 	layer.add_child(label)
 	return label
+
+
+## Plays the dust of a fall, and a throw's slam, once the body is down. falling
+## and slam hold each fighter's waiting event, or null.
+static func land(effects: Effects, falling: Array, slam_wait: Array, i: int, fighter: Dictionary,
+		rules: Dictionary) -> void:
+	if falling[i] == null and slam_wait[i] == null:
+		return
+	var tick: int = fighter.action_tick if fighter.action == Reactions.FALL else int(rules.combat.fall_ticks)
+	if tick >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
+		if falling[i] != null:
+			# Where the body comes down, not where the blow met it.
+			var dust: Dictionary = falling[i]
+			dust.position = Units.point(fighter.x, 0, fighter.z)
+			dust.target = dust.position
+			effects.play(dust)
+			falling[i] = null
+	# A thrown body is drawn in flight for the whole fall, so its slam waits for
+	# the end of it.
+	if tick >= int(rules.combat.fall_ticks) - 1:
+		if slam_wait[i] != null:
+			# Heavy, and on the floor where the body is.
+			var slam: Dictionary = slam_wait[i]
+			slam.strength = 1.0
+			slam.position = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP * 0.25
+			effects.play(slam)
+			slam_wait[i] = null
