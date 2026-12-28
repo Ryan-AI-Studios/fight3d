@@ -64,6 +64,8 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 	# Long notes break onto more lines instead of running off the screen.
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_advantage = _across(970.0, 30)
+	# Several lines of move names build upward, above the help line.
+	_advantage.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help = _across(1020.0, 26)
 
 
@@ -129,6 +131,9 @@ func clear() -> void:
 func set_lines(help: String, notice: String, advantage: String) -> void:
 	_help.text = help
 	_notice.text = notice
+	var size: int = 22 if "\n" in advantage else 30
+	if _advantage.get_theme_font_size("font_size") != size:
+		_advantage.add_theme_font_size_override("font_size", size)
 	_advantage.text = advantage
 
 

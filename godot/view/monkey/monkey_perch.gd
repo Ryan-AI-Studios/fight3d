@@ -227,7 +227,9 @@ static func knocked(shape: Dictionary, time: float, floored: float, height: floa
 	shape.off_hand = (shape.get("off_hand", shape.hand) as Vector3).lerp(claw, rowing)
 	shape.balance = lerpf(float(shape.get("balance", 0.0)), 1.0, rowing)
 	shape.lean = float(shape.lean) - 0.25 * rowing
-	var planted: float = 1.0 - smoothstep(2.0, 6.0, time)
+	# Through the freeze, when the time is under one tick, it still stands upright.
+	var struck: float = maxf(time - 1.0, 0.0)
+	var planted: float = 1.0 - smoothstep(1.0, 5.0, struck)
 	if planted > 0.0:
 		shape.planted_staff = planted
-		shape.planted_lean = 0.25 * time
+		shape.planted_lean = 0.25 * struck

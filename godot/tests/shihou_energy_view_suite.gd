@@ -45,7 +45,10 @@ func run(t: Check) -> void:
 	game.set_physics_process(false)
 	var line: String = game.advantage_line()
 	for part: String in ["Spat Pebble: Energy", "Jade Pillar: toward Energy",
-			"Five Finger Mountain: Ultimate"]:
+			"Five Finger Mountain: Ultimate", "Stone Rhythm: toward Vertical Vertical",
+			"Root and Branch: down-toward Vertical", "False Step: down-toward Kick",
+			"Long Staff: hold", "Perch: away Kick", "Circling Kick: Horizontal",
+			"Felled Tree: Vertical", "Dive Kick: Kick"]:
 		t.ok(line.contains(part), "practice names %s: %s" % [part, line])
 	tree.root.remove_child(game)
 	game.queue_free()

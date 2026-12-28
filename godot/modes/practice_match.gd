@@ -8,6 +8,7 @@ const Recorder := preload("res://modes/practice/recorder.gd")
 const Actions := preload("res://sim/actions.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
 const InputLog := preload("res://modes/practice/input_log.gd")
+const MoveNames := preload("res://modes/practice/move_names.gd")
 const Overlay := preload("res://ui/practice_overlay.gd")
 
 const RESET_KEY: int = KEY_1
@@ -238,15 +239,10 @@ func help_line() -> String:
 	return HELP_KEYS
 
 
-## Where a match shows who recovers first, the player's Energy moves are named.
+## Where a match shows who recovers first, the player's special moves are
+## named.
 func advantage_line() -> String:
-	var mine: Dictionary = session.rules.fighters[session.state.fighters[0].who]
-	var named: PackedStringArray = []
-	for move: Dictionary in mine.moves.values():
-		if int(move.energy) != 0 or int(move.ultimate) != 0:
-			named.append("%s: %s" % [move.name,
-					String(move.input).replace("E", "Energy").replace("U", "Ultimate")])
-	return "     ".join(named)
+	return MoveNames.line(session.rules.fighters[session.state.fighters[0].who])
 
 
 func _process(delta: float) -> void:

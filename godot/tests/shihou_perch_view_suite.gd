@@ -9,6 +9,8 @@ const Loader := preload("res://data/loader.gd")
 const Match := preload("res://sim/match.gd")
 const Bodies := preload("res://view/bodies.gd")
 const Contacts := preload("res://view/match_contacts.gd")
+const MatchView := preload("res://view/match_view.gd")
+const MatchSounds := preload("res://view/sound/match_sounds.gd")
 
 const PARTS: Array[String] = ["hips", "right foot", "left foot", "right hand", "left hand"]
 ## The most a part may go in a tick outside a strike, in meters.
@@ -28,6 +30,10 @@ func run(t: Check) -> void:
 	_hold(t)
 	_fall(t)
 	_flash(t)
+	_long(t)
+	_sounds(t)
+	_mirror(t)
+	_heads(t)
 	_body.free()
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
@@ -114,6 +120,19 @@ func _fall(t: Check) -> void:
 		_body.call("pose", fighter, _rules, float(tick), 0.0, {})
 		lofts.append(float((_body.call("joints") as Dictionary).get("lofted", 0.0)))
 	t.ok(lofts[0] >= 1.7, "struck, he is still up there: %.2f m" % lofts[0])
+	for part: float in [0.0, 0.5, 0.99]:
+		var struck: Dictionary = _fighter()
+		struck.merge({"action": "fall", "off_perch": 40}, true)
+		_body.call("pose", struck, _rules, part, 0.0, {})
+		var joints: Dictionary = _body.call("joints")
+		var half: float = float(joints.tip) + (joints.grips as Vector2).x
+		var staff: Transform3D = joints.staff
+		var top: Vector3 = staff * Vector3(half, 0.0, 0.0)
+		if (staff * Vector3(-half, 0.0, 0.0)).y > top.y:
+			top = staff * Vector3(-half, 0.0, 0.0)
+		for foot: Vector3 in joints.ankles:
+			t.ok(Vector2(foot.x - top.x, foot.z - top.z).length() <= 0.25 and foot.y >= top.y - 0.05
+					and foot.y <= top.y + 0.2, "frozen at %.2f, his foot %v is on the tip %v" % [part, foot, top])
 	var landed: int = int(_rules.combat.fall_ticks) - 5
 	t.ok(lofts[landed] <= 0.01 and lofts[-1] <= 0.01, "and down by the time the floor is heard")
 	var steepest: float = 0.0
@@ -139,5 +158,90 @@ func _flash(t: Check) -> void:
 					"y": 7750, "z": 0, "strength": 50, "move": move.name}
 			var flash: Dictionary = Contacts.read([event], state, rules)[0]
 			var at: Vector3 = flash.position
+			t.ok(move.height != "low" or at.y <= 0.7, "%s lands low: %.2f m" % [move.name, at.y])
 			t.ok(flash.get("on_staff", false) and Vector2(at.x, at.z).length() <= 0.05
 					and at.y > 0.1 and at.y <= 1.71, "%s's %s flashes on the staff at %v" % [who, move.name, at])
+
+
+# Felled Tree, from the seat to its end, keeps his head under the health bars.
+func _heads(t: Check) -> void:
+	var view := MatchView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	view.build(_rules)
+	var state: Dictionary = Match.new_state(_rules)
+	state.fighters[0].x = -10000
+	state.fighters[1].x = 10000
+	state.fighters[0].merge({"action": "perch", "action_tick": 40, "perch": 40}, true)
+	for tick: int in 60:
+		state.tick = tick
+		view.observe(state)
+		view.draw_between(state, state, 1.0)
+	var highest: float = 1.0
+	var at: int = 0
+	for tick: int in range(1, int(_rules.fighters[0].moves["Felled Tree"].total) + 1):
+		var older: Dictionary = state.duplicate(true)
+		state.tick += 1
+		state.fighters[0].merge({"action": "attack", "attack": "Felled Tree", "attack_tick": tick,
+				"action_tick": tick, "perch": 40 + tick}, true)
+		view.observe(state)
+		view.draw_between(older, state, 1.0)
+		var head: Transform3D = (view.body(0).call("joints") as Dictionary).head
+		var crown: Vector3 = view.body(0).transform * head.origin + Vector3.UP * 0.2
+		var camera: Camera3D = view.camera()
+		var toward: Vector3 = camera.transform.affine_inverse() * crown
+		var down: float = (1.0 + toward.y / toward.z / tan(deg_to_rad(camera.fov) * 0.5)) * 0.5
+		if down < highest:
+			highest = down
+			at = tick
+	# The bars and the names under them end about a tenth down.
+	t.ok(highest > 0.1, "his head stays under the bars: %.3f down the picture at tick %d" % [highest, at])
+	view.free()
+
+
+# Without the art the staff still grows at both ends, from the same grip.
+func _long(t: Check) -> void:
+	var move: Dictionary = _rules.fighters[0].moves["Lazy Swing"]
+	var halves: Array[float] = []
+	for long: int in 2:
+		var tick: int = 22 + long * int(_rules.fighters[0].long_staff.start_ticks)
+		var fighter: Dictionary = _attacking("Lazy Swing", tick, 0)
+		fighter.long = long
+		_body.call("pose", fighter, _rules, float(tick), float(tick) - 1.0,
+				{"chest": Vector3(1.5, 1.2, 0.0)})
+		var joints: Dictionary = _body.call("joints")
+		halves.append(float(joints.tip) + (joints.grips as Vector2).x)
+	t.ok(move.has("long") and halves[1] >= halves[0] + 0.3,
+			"the stand-in's staff grows: half %.2f against %.2f m" % [halves[1], halves[0]])
+
+
+# Each of what he does with the staff asks for its own sound.
+func _sounds(t: Check) -> void:
+	var state: Dictionary = Match.new_state(_rules)
+	for pair: Array in [["perch", "staff_climb"], ["hop_off", "staff_hop"],
+			["false_step", "false_step"], ["staff_grow", "staff_grow"],
+			["knocked_off", "staff_knocked"]]:
+		var name: String = MatchSounds.name_of({"kind": pair[0], "who": 0}, state, _rules)
+		t.ok(name == pair[1] and MatchSounds.PRIORITY.has(name), "%s sounds as %s" % [pair[0], name])
+
+
+# In a mirror match one staff grows and the other does not.
+func _mirror(t: Check) -> void:
+	var names: Array[String] = ["shihou", "shihou"]
+	var rules: Dictionary = Loader.load_rules(names).rules
+	var view := MatchView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	view.build(rules)
+	if view.model(0) != null:
+		var state: Dictionary = Match.new_state(rules)
+		state.fighters[0].merge({"action": "attack", "attack": "Lazy Swing", "attack_tick": 30,
+				"action_tick": 30, "long": 1}, true)
+		for i: int in 2:
+			view.body(i).call("pose", state.fighters[i], rules, float(state.fighters[i].action_tick),
+					0.0, {"chest": Vector3(1.5, 1.2, 0.0)})
+		var grew: Array[float] = []
+		for i: int in 2:
+			var paint := view.model(i).staff.material_override as ShaderMaterial
+			var out: Variant = paint.get_shader_parameter("grow_down")
+			grew.append(0.0 if out == null else float(out))
+		t.ok(grew[0] > 0.3 and grew[1] == 0.0, "only the drawn-out staff grows: %s" % str(grew))
+	view.free()
