@@ -5,6 +5,7 @@ extends "res://tests/moves_suite.gd"
 const InputWord := preload("res://sim/input_word.gd")
 const Computers := preload("res://tests/computer_kit.gd")
 const Practice := preload("res://modes/practice_match.gd")
+const Front := preload("res://modes/front.gd")
 
 ## The page's table: name, start, block, hit.
 const OWN: Array = [
@@ -43,6 +44,7 @@ func run(t: Check) -> void:
 	_not_yet(t)
 	_no_energy(t)
 	_says_so(t)
+	_lessons(t)
 
 
 # Away and Kick is Perch, which is not in the game: it must not become a Scratch.
@@ -91,3 +93,19 @@ func _says_so(t: Check) -> void:
 			"Free Practice says why nothing happened")
 	tree.root.remove_child(practice)
 	practice.queue_free()
+
+
+# Lessons are Itsuki's alone so far: picking Shihou does not carry into them.
+func _lessons(t: Check) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var front := Front.new()
+	front.save_folder = "user://tests/shihou_lessons"
+	tree.root.add_child(front)
+	front.fighters.chosen.assign(["shihou", "shihou"])
+	front.choose("lessons")
+	t.ok(front.menu._note.text.contains("Shihou has no Lessons yet"), "the list says so")
+	front.start("lesson", "movement")
+	t.equal(Array(front.running.fighters), ["itsuki", "itsuki"], "and they are played with Itsuki")
+	front.back()
+	tree.root.remove_child(front)
+	front.queue_free()

@@ -28,8 +28,8 @@ func build() -> void:
 
 
 ## items holds [id, text] pairs.
-func show_items(items: Array) -> void:
-	list.show_items("", items, NOTE)
+func show_items(items: Array, note: String = NOTE) -> void:
+	list.show_items("", items, note)
 
 
 func _unhandled_input(event: InputEvent) -> void:

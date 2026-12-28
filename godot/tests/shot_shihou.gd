@@ -1,5 +1,6 @@
 # Strips of Shihou's stand-in attacking Itsuki's, one row a move, seven frames
-# from gathering to recovering. --front looks at him from where the opponent
+# from gathering to recovering. --travel is nine
+# frames of the moves in TRAVEL instead. --front looks at him from where the opponent
 # stands. Not a suite. Needs a window.
 # Run: Godot --path godot --script res://tests/shot_shihou.gd --
 #      --out=folder --name=sheet [--moves=Lazy Swing,Pole Drop] [--front]
@@ -12,6 +13,15 @@ const Units := preload("res://view/units.gd")
 const MatchView := preload("res://view/match_view.gd")
 
 const CELL := Vector2i(420, 340)
+## With --travel: nine ticks of each move that carries the body; 0 is the last.
+const TRAVEL: Dictionary = {
+	"Shoulder Roll": [1, 5, 8, 11, 14, 17, 20, 22, 0],
+	"Tumbling Swing": [1, 3, 5, 8, 11, 13, 16, 20, 0],
+	"Vaulting Kick": [1, 7, 10, 14, 18, 22, 27, 36, 0],
+	"Monkey Leap": [1, 8, 13, 18, 23, 27, 31, 34, 0],
+	"Mountain Fall": [1, 10, 16, 22, 26, 29, 30, 32, 0],
+	"Millwheel": [1, 6, 9, 12, 15, 18, 19, 20, 0],
+}
 
 
 func _initialize() -> void:
@@ -47,7 +57,8 @@ func _run() -> void:
 		root.add_child(body)
 		bodies.append(body)
 	bodies[1].visible = not front
-	var page := Image.create_empty(CELL.x * 7, CELL.y * names.size(), false, Image.FORMAT_RGBA8)
+	var travel: bool = OS.get_cmdline_user_args().has("--travel")
+	var page := Image.create_empty(CELL.x * (9 if travel else 7), CELL.y * names.size(), false, Image.FORMAT_RGBA8)
 	for row: int in names.size():
 		var move: Dictionary = rules.fighters[0].moves[names[row]]
 		var start: int = move.start
@@ -56,6 +67,9 @@ func _run() -> void:
 		var frames: Array = [["gathering", maxi(start / 2, 1)], ["drawn back", maxi(start - 5, 1)],
 				["swinging", maxi(start - 3, 1)], ["about to hit", maxi(start - 1, 1)], ["hit", start],
 				["carried on", end + 4], ["recovering", end + int(move.rest) * 7 / 10]]
+		if travel:
+			frames = TRAVEL[names[row]].map(func(tick: int) -> Array:
+				return ["at", tick if tick > 0 else int(move.total) - 1])
 		for n: int in frames.size():
 			label.text = "%s%s: %s, tick %d" % [names[row],
 					" (%s)" % move.height if n == 0 else "", frames[n][0], frames[n][1]]

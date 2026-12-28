@@ -1,0 +1,176 @@
+# A Lesson as it is played: the hint, the demonstration and the signal after it,
+# skipping, progress and the screens around it.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Front := preload("res://modes/front.gd")
+const ComputerMatch := preload("res://modes/computer_match.gd")
+const LessonMatch := preload("res://modes/lesson_match.gd")
+const Progress := preload("res://modes/lessons/progress.gd")
+const InputWord := preload("res://sim/input_word.gd")
+
+const FOLDER: String = "user://lessons_mode_suite"
+
+var _word: int = 0
+
+
+func run(t: Check) -> void:
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	DirAccess.remove_absolute(Progress.path(FOLDER))
+	var tree := Engine.get_main_loop() as SceneTree
+	var front := Front.new()
+	front.save_folder = FOLDER
+	tree.root.add_child(front)
+	front.choose("lessons")
+	t.equal(front.menu.text_of("offense"), "Offense   0 of 7 done", "the list of Lessons")
+	front.choose("back")
+	t.equal(front.menu.current(), "lessons", "and back")
+	front.choose("lessons")
+	front.choose("offense")
+	var game := front.running as LessonMatch
+	game.hub_node.hub.folder = FOLDER
+	game.input_source = func(player: int) -> int: return _word if player == 0 else 0
+	game.go_to(0)
+	_no_energy(t, game)
+	_hint_and_watch(t, game)
+	_finishing(t, game)
+	_rebinding(t, game)
+	_waiting_on_the_ground(t, game)
+	_still_at_the_end(t, game)
+	front.back()
+	t.equal(front.menu.current(), "defense", "the list points at the Lesson last played")
+	front.choose("offense")
+	t.equal((front.running as LessonMatch).lesson_id, "offense", "a Lesson opens again")
+	front.back()
+	front._start_asked_for(["--mode=lesson", "--lesson=juggling", "--level=hard"])
+	t.equal((front.running as LessonMatch).lesson_id, "juggling", "asked for by name, beside a level")
+	front.back()
+	front._start_asked_for(["--mode=computer", "--lesson=movement"])
+	t.equal((front.running as ComputerMatch).level, "normal", "a Lesson's name is no level")
+	tree.root.remove_child(front)
+	front.queue_free()
+	DirAccess.remove_absolute(Progress.path(FOLDER))
+
+
+func _steps(game: LessonMatch, count: int, word: int = 0) -> void:
+	_word = word
+	for i: int in count:
+		game.step(game._words())
+	_word = 0
+
+
+# Energy and Ultimate wait for their own Lesson, and so does their bar.
+func _no_energy(t: Check, game: LessonMatch) -> void:
+	var fighter: Dictionary = game.session.state.fighters[0]
+	_steps(game, 20, InputWord.ENERGY)
+	_steps(game, 20, InputWord.ULTIMATE)
+	var now: Dictionary = game.session.state.fighters[0]
+	t.equal([now.attack, now.energy, now.denied], ["", fighter.energy, 0], "they do nothing")
+	t.ok(game.hud._energy.all(func(bar: Control) -> bool: return not bar.visible), "no bar")
+
+
+# A miss: a straight cut where a wide one is asked for.
+func _miss(game: LessonMatch) -> void:
+	_steps(game, 2, InputWord.VERTICAL)
+	_steps(game, 100)
+
+
+func _hint_and_watch(t: Check, game: LessonMatch) -> void:
+	for i: int in 2:
+		_miss(game)
+	t.equal(game.message, "", "two misses say nothing")
+	_miss(game)
+	t.equal(game.message, "That was Straight Cut. Check the buttons above.", "three say why")
+	game._process(0.0)
+	t.equal(game.panel.say.text, game.message, "on screen")
+	for i: int in 2:
+		_miss(game)
+	t.equal(game.phase, LessonMatch.PLAY, "five do not show it yet")
+	_steps(game, 2, InputWord.VERTICAL)
+	for i: int in 100:
+		if game.phase != LessonMatch.PLAY:
+			break
+		_steps(game, 1)
+	t.equal(game.phase, LessonMatch.WATCH, "six show it")
+	_steps(game, 30)
+	var swung: bool = game.session.state.fighters[0].attack != ""
+	t.ok(game.phase == LessonMatch.WATCH and swung, "their own fighter does the move")
+	_steps(game, 1, InputWord.VERTICAL)
+	t.equal([game.phase, game.message], [LessonMatch.READY, "Your turn!"], "an attack button skips")
+	_steps(game, 1, InputWord.VERTICAL)
+	t.equal(game.session.state.fighters[0].attack, "", "and that press attacks nothing")
+	_steps(game, LessonMatch.READY_TICKS)
+	t.equal([game.phase, game.tracker.done], [LessonMatch.PLAY, 0], "then it is the player's turn")
+	game.watch()
+	_steps(game, game._show.size())
+	t.equal(game.phase, LessonMatch.READY, "watched to the end, the signal comes too")
+	t.equal(game.tracker.done, 0, "what was shown does not count")
+	_steps(game, LessonMatch.READY_TICKS)
+
+
+# Changing the controls changes what the Lesson shows.
+func _rebinding(t: Check, game: LessonMatch) -> void:
+	game.go_to(0)
+	game._process(0.0)
+	var before: String = game.panel.task.text
+	for layout: String in game.hub_node.hub.profiles[0].layouts:
+		game.hub_node.hub.profiles[0].assign(layout, "guard", ["key:80"] if layout != "pad" \
+				else ["btn:7"], false, false)
+	game._process(0.0)
+	t.ok(game.panel.task.text != before, "the new button is shown: " + game.panel.task.text)
+
+
+func _waiting_on_the_ground(t: Check, game: LessonMatch) -> void:
+	var tried: int = 0
+	for at: int in game.lesson.steps.size():
+		var step: Dictionary = game.lesson.steps[at]
+		if not step.get("lying", false):
+			continue
+		tried += 1
+		game.go_to(at)
+		_steps(game, 400)
+		t.equal(game.session.state.fighters[0].action, "lie", step.id + " waits for the player")
+		_steps(game, 2, InputWord.UP if step.id == "roll" else InputWord.GUARD)
+		_steps(game, 30, 0 if step.id == "roll" else InputWord.GUARD)
+		t.equal(game.tracker.done, 1, step.id + " can then be done")
+	t.equal(tried, 2, "both knocked-down steps were tried")
+
+
+# The last success ends the step where it stands, though the two have drifted and
+# a moment of nothing would otherwise put them back.
+func _still_at_the_end(t: Check, game: LessonMatch) -> void:
+	game.go_to(0)
+	_steps(game, 1)
+	var fighters: Array = game.session.state.fighters
+	fighters[0].x = -30000
+	fighters[1].x = 30000
+	game.tracker.done = int(game.step_data().times) - 1
+	game._rest = LessonMatch.REST - 1
+	game._observed([{"kind": "block", "who": 1, "move": game.step_data().goal.move}], [0, 0])
+	t.equal([game.phase, game.session.state.fighters[0].x], [LessonMatch.DONE, -30000],
+			"nobody jumps at Step done")
+
+
+func _finishing(t: Check, game: LessonMatch) -> void:
+	for i: int in 3:
+		_steps(game, 2, InputWord.HORIZONTAL)
+		_steps(game, 100)
+	t.ok(Progress.read(FOLDER).has("offense/cut"), "a finished step is remembered")
+	_steps(game, LessonMatch.DONE_TICKS)
+	t.equal(game.at, 1, "and the next one comes")
+	game.open_controls()
+	t.equal(game.menu.list.current(), "resume", "the lesson menu starts at Resume")
+	game._on_chosen("skip", 0)
+	t.equal(game.at, 2, "a step can be skipped")
+	game.open_controls()
+	game._on_chosen("previous", 0)
+	t.equal(game.at, 1, "and gone back to")
+	game.go_to(game.lesson.steps.size() - 1)
+	game.open_controls()
+	game._on_chosen("skip", 0)
+	t.equal(game.phase, LessonMatch.FINISHED, "after the last step it is finished")
+	game.menu.dismissed.emit()
+	t.ok(game.menu != null, "the finished screen stays")
+	t.equal(game.menu.list.current(), "onward", "offering the next Lesson")
+	game._on_chosen("onward", 0)
+	t.equal([game.lesson_id, game.at, game.phase], ["defense", 0, LessonMatch.PLAY], "which begins")

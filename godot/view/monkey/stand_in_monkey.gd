@@ -26,6 +26,7 @@ var _tail_points: Array[Vector3] = []
 var _striker_root: Node3D
 var _striker: Node3D
 var _by: String = "staff"
+var _rules: Dictionary
 ## The staff's middle and both hands' places on it, as last posed.
 var _middle := Vector3.ZERO
 var _grips := Vector2.ZERO
@@ -111,16 +112,21 @@ func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) 
 
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 	_by = "staff"
+	_rules = rules
 	return MonkeyPose.of(action, time, rules, _height)
 
 
 func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
 	_by = MonkeyStrike.by(move)
+	# His hands aim from where the flight will have the body.
+	if Travel.FLIGHTS.has(move.name) and chest != Vector3.INF:
+		chest.y -= Travel.offset(move, _rules, time)
 	return MonkeyStrike.at(move, time, _height, base, chest)
 
 
 func _hold(shape: Dictionary) -> void:
+	_head.scale = Vector3.ONE
 	if shape.get("grounded", false):
 		_ground(shape)
 	var along: Vector3 = (shape.blade as Vector3).normalized()
@@ -174,6 +180,10 @@ func _hold(shape: Dictionary) -> void:
 # Turning over, he rides on whatever of him is lowest, hop above the floor. A
 # staff that lies beside him is then set where the pose has it over the floor.
 func _ground(shape: Dictionary) -> void:
+	# A back rounded into a ball is shorter from hips to neck.
+	var short: float = 1.0 - 0.35 * float(shape.get("tuck", 0.0))
+	_spine.basis = _spine.basis * Basis.from_scale(Vector3(1.0, short, 1.0))
+	_head.scale = Vector3(1.0, 1.0 / short, 1.0)
 	var trunk: Transform3D = _body.transform * _hips.transform * _spine.transform
 	var head: float = _height * 0.075
 	var low: float = (trunk * _head.position).y - head

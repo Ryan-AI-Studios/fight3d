@@ -8,7 +8,9 @@ const Units := preload("res://view/units.gd")
 
 const HALF: float = 0.9
 ## Legs drawn up, as thigh and shin angles: tight, and looser.
-const BALL: Array = [Vector2(1.9, -2.5), Vector2(1.7, -2.4)]
+const BALL: Array = [Vector2(2.1, -2.5), Vector2(1.9, -2.4)]
+## Sitting on his heels, on the way into the ball and out of it.
+const SQUAT: Array = [Vector2(1.5, -2.2), Vector2(1.2, -2.2)]
 const LOOSE: Array = [Vector2(1.3, -1.3), Vector2(0.5, -1.1)]
 
 ## For each move that leaves the floor: how high he is drawn and how low his
@@ -91,19 +93,29 @@ static func shoulder(time: float, move: Dictionary, ready: Dictionary,
 		var part: float = (tick - 5.0) / 12.0
 		var pose: Dictionary = crouch.duplicate()
 		var x: float = reach * 0.78 * part
-		_turned(pose, -TAU * part, x, BALL)
-		pose.hip = 0.66
-		pose.lean = 1.25
+		var curled: float = minf(smoothstep(0.0, 0.3, part), smoothstep(0.0, 0.3, 1.0 - part))
+		_turned(pose, -TAU * part, x, [(SQUAT[0] as Vector2).lerp(BALL[0], curled),
+				(SQUAT[1] as Vector2).lerp(BALL[1], curled)])
+		pose.drive = -0.12 * curled
+		pose.hip = lerpf(0.66, 0.9, curled)
+		pose.lean = lerpf(1.2, 1.95, curled)
+		# The stand-in's torso is rigid, so it is shortened to roll round: by up to
+		# 35% of hips to neck (stand_in_monkey.gd), easing in over ticks 6 to 8,
+		# in full from 9 to 13 and out over 14 to 16. A real spine cannot get
+		# shorter: a finished model should round its back here instead.
+		pose.tuck = curled
+		# Over the one shoulder.
+		pose.tilt = 0.3 * curled
 		# Alongside him and level, not turning with him.
 		pose.world_staff = [Vector3(x - 0.25, 0.42, 0.34), Vector3(1.0, 0.0, 0.0)]
 		return pose
 	var out: Dictionary = crouch.merged({"drive": reach * 0.82, "hip": 0.4,
 			"hand": Vector3(reach - 0.55, 0.55, 0.36),
-			"feet": [Vector3(reach * 0.82 + 0.25, 0.031, -0.2), Vector3(reach * 0.82 - 0.35, 0.031, 0.22)]},
+			"feet": [Vector3(reach * 0.82 + 0.14, 0.031, -0.2), Vector3(reach * 0.82 - 0.22, 0.031, 0.22)]},
 			true)
-	var drive: float = target.x - 0.36
+	var drive: float = target.x - 0.22
 	var hit: Dictionary = out.merged({"drive": drive, "hip": clampf(target.y - 0.34, 0.45, 0.78),
-			"lean": 1.0, "yaw": -0.5, "glance": 0.2, "hand": Vector3(drive - 0.4, 0.75, 0.38),
+			"lean": 0.95, "yaw": -0.2, "glance": 0.2, "hand": Vector3(drive - 0.4, 0.75, 0.38),
 			"feet": [Vector3(drive + 0.12, 0.031, -0.2), Vector3(drive - 0.55, 0.031, 0.24)]}, true)
 	if tick <= float(move.start):
 		return _between(out, hit, pow((tick - 17.0) / maxf(float(move.start) - 17.0, 1.0), 1.3))
@@ -133,6 +145,8 @@ static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Diction
 	var pose: Dictionary = reaching.duplicate()
 	var x: float = 0.15 + float(swung.get("drive", 0.0)) * 0.6 * part
 	_turned(pose, -TAU * part, x, BALL if part < 0.35 else LOOSE)
+	# Shortened as in the roll, by less: up to 21% about tick 7, none at 2 and 13.
+	pose.tuck = 0.6 * sin(PI * part)
 	pose.hip = 0.72
 	pose.lean = lerpf(0.9, 0.3, part)
 	# He flies over, clear of the floor at the middle of the turn.
@@ -157,8 +171,8 @@ static func wheel(time: float, pose: Dictionary) -> Dictionary:
 	var tick: float = time + 1.0
 	if tick <= 3.0 or tick >= 20.0:
 		return pose
-	var held: float = minf(clampf((tick - 3.0) / 3.0, 0.0, 1.0), clampf((20.0 - tick) / 2.0, 0.0, 1.0))
-	var round_to: float = TAU * clampf((tick - 6.0) / 12.0, 0.0, 1.0)
+	var held: float = minf(clampf((tick - 3.0) / 3.0, 0.0, 1.0), clampf((20.0 - tick) / 5.0, 0.0, 1.0))
+	var round_to: float = TAU * clampf((tick - 5.0) / 10.0, 0.0, 1.0)
 	var spun: Dictionary = pose.duplicate()
 	var middle := Vector3(0.55, 1.0, 0.04)
 	spun.dir = Vector3(0.0, sin(round_to), cos(round_to))
@@ -182,12 +196,16 @@ static func vault(time: float, move: Dictionary, ready: Dictionary,
 			"grip": -0.35, "grip2": -0.7, "free": 0.0, "tail": Vector3(0.2, 0.0, 0.8)}, true)
 	var drive: float = target.x - 0.6
 	var high: float = clampf(target.y + 0.35, 1.0, 1.5)
+	# His hands go with him.
 	var over: Dictionary = run.merged({"drive": drive * 0.55, "hip": high, "lean": -0.2,
+			"hand": Vector3(drive * 0.55 + 0.15, high + 0.3, 0.2),
 			"feet": [Vector3(drive * 0.55 + 0.15, high - 0.4, -0.14),
 			Vector3(drive * 0.55 - 0.05, high - 0.5, 0.14)]}, true)
 	var struck: Dictionary = run.merged({"drive": drive, "hip": target.y + 0.06, "lean": -0.85,
+			"hand": Vector3(drive - 0.2, target.y + 0.35, 0.3),
 			"feet": [target + Vector3(-0.05, 0.02, -0.1), target + Vector3(-0.05, -0.02, 0.1)]}, true)
 	var landed: Dictionary = run.merged({"drive": drive * 0.8, "hip": 0.34, "lean": 0.5,
+			"hand": Vector3(drive * 0.8 + 0.1, 0.8, 0.25),
 			"feet": [Vector3(drive * 0.8 + 0.3, 0.031, -0.22), Vector3(drive * 0.8 - 0.3, 0.031, 0.22)]},
 			true)
 	var pose: Dictionary

@@ -4,6 +4,7 @@ extends RefCounted
 const STEPS: int = 10
 const BUS: String = "Effects"
 const NAMES: Array[String] = ["master", "effects"]
+const TITLES: Dictionary = {"master": "All sound", "effects": "Effects"}
 const MAX_BYTES: int = 4096
 ## No sample goes over this, however many sounds meet. Under the true peak of
 ## -1.5 that is wanted, as the wave rises higher between samples.
@@ -27,8 +28,9 @@ static func read(folder: String) -> Dictionary:
 		return result
 	for name: String in NAMES:
 		var value: Variant = (parser.data as Dictionary).get(name)
-		if value is float:
-			result[name] = clampi(int(value), 0, STEPS)
+		# Clamped before it is made whole: a huge number would wrap round to silence.
+		if value is float and is_finite(value):
+			result[name] = int(clampf(value, 0.0, STEPS))
 	return result
 
 
@@ -37,6 +39,20 @@ static func save(folder: String, volume: Dictionary) -> bool:
 	if file == null:
 		return false
 	return file.store_string(JSON.stringify(volume))
+
+
+static func text(name: String, volume: Dictionary) -> String:
+	return "%s: %d%%" % [TITLES[name], int(volume[name]) * 100 / STEPS]
+
+
+## One step louder or quieter; around goes from full back to silent. False when
+## it was already at that end.
+static func turn(volume: Dictionary, name: String, by: int, around: bool) -> bool:
+	var value: int = int(volume[name]) + by
+	var next: int = posmod(value, STEPS + 1) if around else clampi(value, 0, STEPS)
+	var changed: bool = next != int(volume[name])
+	volume[name] = next
+	return changed
 
 
 static func apply(volume: Dictionary) -> void:

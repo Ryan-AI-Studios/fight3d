@@ -116,7 +116,8 @@ func _speeds(t: Check, rules: Dictionary) -> void:
 			var most: Dictionary = measure.speeds(0, name, spot[0], spot[1])
 			var where: String = "%s aimed at %d, %d" % [name, spot[0], spot[1]]
 			if move.kind == "kick":
-				t.ok(most.hips <= Picture.HIPS, "%s: the hips move %.2f m in a tick" % [where, most.hips])
+				# A body going over carries its hips as far as the flying knee does.
+				t.ok(most.hips <= (Picture.KNEE_HIPS if name == "Shoulder Roll" else Picture.HIPS), "%s: the hips move %.2f m in a tick" % [where, most.hips])
 				t.ok(most.foot <= Picture.FOOT, "%s: the foot moves %.2f m in a tick" % [where, most.foot])
 			else:
 				t.ok(most.blade < Picture.BLADE, "%s: the staff turns %.0f degrees in a tick" % [where, most.blade])

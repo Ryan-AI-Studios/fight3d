@@ -19,7 +19,7 @@ const InputWord := preload("res://sim/input_word.gd")
 
 const CONTROLS: PackedScene = preload("res://ui/controls_screen.tscn")
 const ControlsScreen := preload("res://ui/controls_screen.gd")
-const HELP: String = "Esc or Start: controls   F1: hitboxes and advantage   F3: effect quality   F4: reduced flash"
+const HELP: String = "Esc or Start: menu   F1: hitboxes and advantage   F3: effect quality   F4: reduced flash"
 
 ## Given a player, returns an input word. Set for scripted runs; otherwise the
 ## players' own devices are read.
@@ -125,6 +125,12 @@ func step(words: Array) -> void:
 	effects.observe(events, session.state, session.rules)
 	sounds.observe(events, session.state, session.rules)
 	hud.update(session.state, events)
+	_observed(events, words)
+
+
+# A mode that follows what happens reads it here.
+func _observed(_events: Array, _words_of_tick: Array) -> void:
+	pass
 
 
 func _words() -> Array:
@@ -174,7 +180,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		open_controls()
 
 
+## What Escape or Start opens. A mode with a menu of its own shows that first.
 func open_controls() -> void:
+	show_controls()
+
+
+func show_controls() -> void:
 	if controls != null or session == null:
 		return
 	# The screen feeds the hub itself while it is open.
