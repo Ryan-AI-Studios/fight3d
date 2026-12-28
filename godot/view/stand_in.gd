@@ -83,8 +83,6 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	var shape: Dictionary = BodyPose.of(fighter.action, action_time, rules, _height)
 	if walking.has("feet"):
 		shape.merge(walking, true)
-		if float(walking.get("drag", 0.0)) > 0.0:
-			GaitDash.trail_sword(shape, walking.way, walking.drag, _height)
 	# A finished air attack goes back to the jump's own pose.
 	if not move.is_empty() and attack_time < float(move.total):
 		var chest: Vector3 = walking.get("chest", Vector3.INF)
@@ -115,6 +113,10 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	# A roll turns toward the side the fighter is moving to.
 	var facing: float = Units.radians(fighter.facing)
 	var sideways: float = cos(facing) * float(fighter.vz) - sin(facing) * float(fighter.vx)
+	# What is left of a dash's lean and sword, over whatever pose this is.
+	if not walking.has("feet"):
+		shape.tilt = float(shape.get("tilt", 0.0)) + float(walking.get("tilt", 0.0))
+	GaitDash.trail_sword(shape, walking.get("drag", Vector3.ZERO), _height)
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
 
 
