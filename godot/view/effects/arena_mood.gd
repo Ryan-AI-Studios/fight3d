@@ -148,6 +148,20 @@ func hush(on: bool) -> void:
 	_stone.set_shader_parameter("bare", 1.0 if on else 0.0)
 
 
+## Medium smooths edges its own way, and would build its pipelines at the first
+## press of F3 in a match: a few frames of it while loading build them.
+func warm_up() -> void:
+	if not is_inside_tree():
+		return
+	var viewport: Viewport = get_viewport()
+	var tree: SceneTree = get_tree()
+	var chosen: Viewport.MSAA = viewport.msaa_3d
+	viewport.msaa_3d = SMOOTHING[Look.Quality.MEDIUM]
+	for frame: int in 3:
+		await tree.process_frame
+	viewport.msaa_3d = chosen
+
+
 func set_quality(level: int) -> void:
 	if is_inside_tree():
 		get_viewport().msaa_3d = SMOOTHING[level]
