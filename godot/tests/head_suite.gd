@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
+const Team := preload("res://view/model/team.gd")
 const Face := preload("res://view/model/face.gd")
 const Gaze := preload("res://view/model/gaze.gd")
 const Cloth := preload("res://view/model/cloth.gd")
@@ -27,6 +28,7 @@ func run(t: Check) -> void:
 	_moments(t)
 	_eyes(t)
 	_locks(t)
+	_unlined(t)
 	_missing(t)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
@@ -216,6 +218,17 @@ func _locks(t: Check) -> void:
 	t.ok((skeleton.get_bone_pose_rotation(2) * Vector3.DOWN).distance_to(Vector3.DOWN) < 0.02,
 			"a jump starts the lock again as modelled")
 	skeleton.free()
+
+
+# A mesh of hair cards has no line drawn round it, and keeps its mark.
+func _unlined(t: Check) -> void:
+	var fur := ShaderMaterial.new()
+	var lines: Array[Array] = Team.dress({"HeadFur": fur}, Color.RED, 0, false)
+	var hair: ShaderMaterial = Team.unlined(lines, fur)
+	Team.outline(lines, true)
+	t.ok(hair != fur and hair.next_pass == lines[1][1], "hair is drawn with its own material")
+	t.ok((hair.next_pass as ShaderMaterial).next_pass == null, "marked, with no line round it")
+	t.ok((fur.next_pass as ShaderMaterial).next_pass != null, "and the rest keeps its line")
 
 
 func _missing(t: Check) -> void:

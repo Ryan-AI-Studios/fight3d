@@ -68,7 +68,15 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		for mesh: MeshInstance3D in meshes:
 			_paint(mesh, materials)
 			mesh.visible = not (part.get("hide", []) as Array).has(String(mesh.name))
-			if not art.get("meshes", {}).get(String(mesh.name), {}).get("shadow", true):
+			var how: Dictionary = art.get("meshes", {}).get(String(mesh.name), {})
+			if not how.get("line", true):
+				for surface: int in mesh.mesh.get_surface_count():
+					var of: ShaderMaterial = mesh.get_surface_override_material(surface)
+					var own: ShaderMaterial = Team.unlined(_outlines, of)
+					mesh.set_surface_override_material(surface, own)
+					if _jade.has(of):
+						_jade.append(own)
+			if not how.get("shadow", true):
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				# Its own material, so that no outline swells every tuft.
 				for surface: int in mesh.mesh.get_surface_count():

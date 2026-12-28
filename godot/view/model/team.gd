@@ -58,6 +58,19 @@ static func dress(materials: Dictionary, color: Color, number: int, tinted: bool
 	return lines
 
 
+## A copy of a material for a mesh of hair cards, which the outline would draw
+## card by card. It still marks its pixels, so no other part's line crosses it.
+static func unlined(lines: Array[Array], material: ShaderMaterial) -> ShaderMaterial:
+	var copy: ShaderMaterial = material.duplicate()
+	for pair: Array in lines:
+		if pair[0] == material:
+			var mask: ShaderMaterial = (pair[1] as ShaderMaterial).duplicate()
+			mask.next_pass = null
+			lines.append([copy, mask])
+			break
+	return copy
+
+
 ## The outline is off in play; a fighter using Energy gets it.
 static func outline(lines: Array[Array], on: bool) -> void:
 	for pair: Array in lines:

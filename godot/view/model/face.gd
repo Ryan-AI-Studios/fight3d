@@ -23,7 +23,7 @@ const EXPRESSIONS: Dictionary = {
 const INSTEAD: Dictionary = {"shock": "pain"}
 ## A move this damaging, or one that knocks down or launches, is shouted.
 const HEAVY_DAMAGE: int = 75
-## Moves that mock: landing one draws a grin.
+## Moves that mock: landing one draws a grin. Named here, as no move data marks a taunt.
 const TAUNTS: Array[String] = ["Scratch", "Scratch Scratch", "Tail Feint"]
 ## Ticks from one expression to the next, between blinks and of one blink.
 const CHANGE: float = 4.0
