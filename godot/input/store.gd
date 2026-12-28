@@ -22,15 +22,17 @@ static func load_profile(folder: String, slot: int) -> Dictionary:
 		# JSON.new().parse reports bad text without printing an engine error.
 		var parser := JSON.new()
 		if parser.parse(file.get_buffer(file.get_length()).get_string_from_ascii()) == OK:
-			var upgraded: Dictionary = Upgrade.add_jump(parser.data, slot)
+			var upgraded: Dictionary = Upgrade.add_jump(parser.data, slot, _other_keys(folder, 1 - slot))
 			if profile.from_data(upgraded.data):
 				# Saved at once, so that the player is told only this once.
 				if upgraded.message != "":
 					file.close()
-					# An older copy of the game cannot read the new file.
-					if not FileAccess.file_exists(file_path + ".before-jump"):
-						DirAccess.copy_absolute(file_path, file_path + ".before-jump")
-					save_profile(folder, profile)
+					# An older copy of the game cannot read the new file, so it is
+					# only replaced once the old one is safe.
+					var old: String = file_path + ".before-jump"
+					if FileAccess.file_exists(old) or (not DirAccess.dir_exists_absolute(old)
+							and DirAccess.copy_absolute(file_path, old) == OK):
+						save_profile(folder, profile)
 				return {"profile": profile, "message": upgraded.message}
 	if file != null:
 		file.close()
@@ -43,6 +45,21 @@ static func load_profile(folder: String, slot: int) -> Dictionary:
 	if moved:
 		note += " The old file was kept as %s." % kept.get_file()
 	return {"profile": Profile.new(slot), "message": note}
+
+
+# The shared keyboard inputs of the other player, as saved or else as Standard
+# would have them.
+static func _other_keys(folder: String, slot: int) -> Array:
+	var file_path: String = path(folder, slot)
+	if FileAccess.file_exists(file_path):
+		var file: FileAccess = FileAccess.open(file_path, FileAccess.READ)
+		if file != null and file.get_length() <= MAX_BYTES:
+			var parser := JSON.new()
+			if parser.parse(file.get_buffer(file.get_length()).get_string_from_ascii()) == OK \
+					and parser.data is Dictionary and parser.data.get("layouts") is Dictionary \
+					and parser.data.layouts.get("kb_shared") is Dictionary:
+				return Upgrade.inputs(parser.data.layouts.kb_shared)
+	return Upgrade.inputs(Profile.new(slot).layouts.kb_shared, "jump")
 
 
 # Writes a temporary file first, so a crash cannot leave half a save.

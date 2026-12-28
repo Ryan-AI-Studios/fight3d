@@ -129,18 +129,26 @@ func _presses(t: Check) -> void:
 func _jump(t: Check) -> void:
 	var scene := _match()
 	_send(scene, KEY_SPACE, true)
-	_ticks(scene, 30)
-	t.equal(scene.session.state.fighters[0].action, "idle", "joining with Jump does not jump")
+	t.equal(_doing(scene, 30), ["idle"], "joining with Jump does not jump")
 	scene.open_controls()
 	scene.close_controls()
-	_ticks(scene, 30)
-	t.equal(scene.session.state.fighters[0].action, "idle", "nor does holding it out of the controls")
+	t.equal(_doing(scene, 30), ["idle"], "nor does holding it out of the controls")
 	_send(scene, KEY_SPACE, false)
 	_ticks(scene, 1)
 	_send(scene, KEY_SPACE, true)
 	_ticks(scene, 1)
 	t.equal(scene.session.state.fighters[0].action, "takeoff", "the next press does")
 	scene.free()
+
+
+# Every different thing player 1 does over these ticks.
+func _doing(scene: Versus, ticks: int) -> Array:
+	var seen: Array = []
+	for i: int in ticks:
+		_ticks(scene, 1)
+		if not seen.has(scene.session.state.fighters[0].action):
+			seen.append(scene.session.state.fighters[0].action)
+	return seen
 
 
 # The screen leaves the tree when it closes, which a scene outside one cannot show.

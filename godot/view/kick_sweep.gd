@@ -47,9 +47,11 @@ static func track(ready: Dictionary, swing: float, start: float, end: float,
 			"lean": 0.5, "drive": 0.0, "sway": 0.0, "kneeup": 0.5, "hand": ready.hand,
 			"blade": ready.blade, "feet": [Vector3(0.18, 0.031, -0.16), Vector3(0.0, 0.1, 0.07)]})
 	var first: float = minf(2.0, swing * 0.3)
-	var second: float = maxf(minf(swing - 2.0, 7.0), first + 0.5)
-	return [[0.0, ready], [first, turned], [second, folded], [swing, wound], [swing + 1.5, led],
-			[start - 1.0, low], [start, struck], [end, done], [end + rest * 0.2, on],
+	var second: float = minf(maxf(minf(swing - 2.0, 7.0), first + 0.5), lerpf(first, swing, 0.8))
+	# Kept in order however short the wind-up.
+	var gap: float = maxf(start - swing, 0.0)
+	return [[0.0, ready], [first, turned], [second, folded], [swing, wound], [swing + minf(1.5, gap * 0.35), led],
+			[start - minf(1.0, gap * 0.25), low], [start, struck], [end, done], [end + rest * 0.2, on],
 			[end + rest * 0.42, drawn], [end + rest * 0.65, tucked], [end + rest, ready]]
 
 

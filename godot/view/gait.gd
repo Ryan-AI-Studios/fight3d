@@ -9,6 +9,8 @@ extends RefCounted
 const Units := preload("res://view/units.gd")
 const Movement := preload("res://sim/movement.gd")
 const Actions := preload("res://sim/actions.gd")
+const Dash := preload("res://sim/dash.gd")
+const GaitDash := preload("res://view/gait_dash.gd")
 
 ## Meters. An ankle is this high when its sole is on the floor.
 const ANKLE: float = 0.031
@@ -58,7 +60,7 @@ func record(tick: int) -> Dictionary:
 
 static func is_walking(fighter: Dictionary) -> bool:
 	return fighter.attack == "" and int(fighter.y) == 0 \
-			and fighter.action in [Actions.IDLE, Actions.STEP, Actions.RUN, Actions.GUARD]
+			and fighter.action in [Actions.IDLE, Actions.STEP, Actions.DASH, Actions.RUN, Actions.GUARD]
 
 
 static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick: int) -> Dictionary:
@@ -82,19 +84,33 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		result.merge({"feet": [_rest(body, 0), _rest(body, 1)], "planted": [true, true],
 				"hip": last.get("low", STAND_HIP), "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
 				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0],
-				"settling": [false, false]})
+				"settling": [false, false], "dashing": false, "way": Vector3.ZERO, "ahead_by": 0.0, "tilt": 0.0, "drag": 0.0})
 		return result
 	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going", "settling"]:
 		result[key] = (last[key] as Array).duplicate()
 	result.phase = last.phase
+	result.merge({"way": last.way, "ahead_by": last.ahead_by})
 	var moved: Vector3 = at - (last.at as Vector3)
 	var distance: float = moved.length()
 	var action: String = fighter.action
-	result.stepping = action == Actions.STEP and distance > 0.0005
+	result.dashing = action == Actions.DASH or (action == Actions.STEP and Dash.plain(fighter.move))
+	result.stepping = action == Actions.STEP and not result.dashing and distance > 0.0005
 	var hip: float = STAND_HIP
 	var lean: float = STAND_LEAN
 	result.running = action == Actions.RUN and distance > 0.005
-	if result.running:
+	var tilt: float = 0.0
+	var drag: float = 0.0
+	if result.dashing:
+		if distance > 0.002:
+			result.way = moved / distance
+		var begins: bool = not last.dashing or (action == Actions.STEP and int(fighter.action_tick) == 1)
+		GaitDash.step(result, begins, fighter, [_rest(body, 0), _rest(body, 1)], distance)
+		var carried: Vector3 = GaitDash.carry(fighter, rules.movement,
+				(result.way as Vector3).dot(body.side), RUN_HIP)
+		hip = carried.x
+		tilt = carried.y
+		drag = carried.z
+	elif result.running:
 		var way: Vector3 = moved / distance
 		_run(result, last, body, way, distance)
 		hip = RUN_HIP + 0.035 * _flight(result.phase, distance)
@@ -106,8 +122,10 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		lean = STAND_LEAN + 0.06 * (moved / distance).dot(body.ahead)
 	else:
 		_settle(result, body)
-	# Hip height and lean ease towards their aim instead of jumping there.
-	result.hip = move_toward(float(last.hip), hip, 0.02)
+	# These ease towards their aim instead of jumping there.
+	result.hip = move_toward(float(last.hip), hip, 0.045 if result.dashing else 0.02)
+	result.tilt = move_toward(float(last.tilt), tilt, 0.08)
+	result.drag = move_toward(float(last.drag), drag, 0.25)
 	result.lean = move_toward(float(last.lean), lean, 0.035)
 	return result
 
@@ -231,7 +249,7 @@ static func _step(result: Dictionary, fighter: Dictionary, rules: Dictionary, bo
 		var lands: int = LEAD_LANDS if i == lead else units.size() - 1
 		if result.planted[i]:
 			var waits: bool = i != lead and tick < lands and _trail(body, i, result.feet[i]) > REACH
-			if waits or (i != lead and tick == LEAD_LANDS and result.going[i] == 0):
+			if waits or (i != lead and tick >= LEAD_LANDS and result.going[i] == 0):
 				_lift(result, body, i, float(tick - 1))
 		if not result.planted[i] and int(result.going[i]) == DROPPING:
 			var down: float = clampf((tick - float(result.lift_at[i])) / DROP_TICKS, 0.0, 1.0)
