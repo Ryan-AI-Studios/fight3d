@@ -10,6 +10,8 @@ var direction: Vector3 = Vector3.RIGHT
 var strength: float = 0.5
 var style: int = 0
 var color: Color
+## The second color of a meeting of two.
+var other: Color = Color.WHITE
 var who: int = 0
 var duration: float = -1.0
 var length: float = 8.0
@@ -34,6 +36,8 @@ static func read(event: Dictionary) -> RefCounted:
 	spec.style = Look.style_of(event.get("style", 0))
 	var color: Variant = event.get("color")
 	spec.color = color if color is Color else Look.SIGNATURES[spec.style]
+	var second: Variant = event.get("other")
+	spec.other = second if second is Color else spec.color
 	spec.who = int(_number(event.get("who"), 0.0))
 	spec.duration = _number(event.get("duration"), -1.0)
 	spec.length = maxf(_number(event.get("length"), 8.0), 0.1)

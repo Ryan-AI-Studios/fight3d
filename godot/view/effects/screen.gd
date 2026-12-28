@@ -15,6 +15,8 @@ var reduced: bool = false
 var ripple_allowed: bool = true
 var budget := FlashBudget.new()
 var drain: float = 0.0
+## True while someone sets the drain himself.
+var held: bool = false
 var _node: MeshInstance3D
 var _material: ShaderMaterial
 var _draining: bool = false
@@ -88,7 +90,17 @@ func set_drain(on: bool, keep: Color) -> void:
 		_material.set_shader_parameter("keep", keep)
 
 
+## Sets the drain outright, for a scene that keeps its own time.
+func hold_drain(amount: float, keep: Color) -> void:
+	_draining = amount > 0.0
+	held = amount > 0.0
+	drain = amount
+	if amount > 0.0:
+		_material.set_shader_parameter("keep", keep)
+
+
 func clear() -> void:
+	held = false
 	_draining = false
 	drain = 0.0
 	_ripple_age = RIPPLE_LIFE
@@ -99,7 +111,8 @@ func clear() -> void:
 
 func advance(delta: float, camera: Camera3D) -> void:
 	_clock += delta
-	drain = move_toward(drain, 1.0 if _draining else 0.0, delta / (DRAIN_IN if _draining else DRAIN_OUT))
+	if not (_draining and drain > 0.0 and held):
+		drain = move_toward(drain, 1.0 if _draining else 0.0, delta / (DRAIN_IN if _draining else DRAIN_OUT))
 	_ripple_age = minf(_ripple_age + (0.0 if _new_ripple else delta), RIPPLE_LIFE)
 	_flash_age = minf(_flash_age + (0.0 if _new_flash else delta), FLASH_LIFE)
 	_new_ripple = false

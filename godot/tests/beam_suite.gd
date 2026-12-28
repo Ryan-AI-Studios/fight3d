@@ -110,6 +110,8 @@ func _clash(t: Check) -> void:
 	s.start(60000)
 	k.hold(s.word("Horizon", 0), s.word("Horizon", 1))
 	k.hold(0, 0, 70)
+	var met: Array = s.events("beam_clash")
+	t.equal(met.map(func(e: Dictionary) -> Array: return [e.x, e.z]), [[0, 0]], "they meet midway")
 	t.equal([s.events("beam").size(), s.events("beam_clash").size(), s.events("hit").size(),
 			k.fighter(0).health, k.fighter(1).health], [2, 1, 0, 1000, 1000],
 			"opposing beams both go out")
@@ -121,9 +123,23 @@ func _shots(t: Check) -> void:
 		s.press("Loose Wind", player)
 		k.hold(0, 0, 9)
 		s.press("Horizon", 1 - player)
-		k.hold(0, 0, 37)
+		k.hold(0, 0, 36)
 		t.equal([s.events("projectile").size(), k.state.projectiles.size(),
-				s.events("projectile_gone").size()], [1, 0, 1], "a beam destroys a projectile")
+				s.events("beam").size()], [1, 1, 0], "still flying as the beam is about to fire")
+		k.hold(0)
+		var gone: Array = s.events("projectile_gone")
+		t.equal([s.events("beam").size(), k.state.projectiles.size(), gone.size()], [1, 0, 1],
+				"a beam destroys a projectile")
+		t.equal(gone.map(func(e: Dictionary) -> int: return e.tick),
+				s.events("beam").map(func(e: Dictionary) -> int: return e.tick), "on the tick it fires")
+		# Its own beam passes what it threw.
+		s.start(150000)
+		s.press("Loose Wind", player)
+		k.hold(0, 0, 58)
+		s.press("Horizon", player)
+		k.hold(0, 0, 37)
+		t.equal([s.events("beam").size(), k.state.projectiles.size()], [1, 1],
+				"its own shot flies on (%d)" % player)
 
 
 func _ends_a_round(t: Check) -> void:

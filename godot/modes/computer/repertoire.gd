@@ -7,6 +7,9 @@ const Choices := preload("res://modes/computer/choices.gd")
 var moves: Dictionary
 var opening: Array[Dictionary] = []
 var air: Array[Dictionary] = []
+## The moves of Energy and the Ultimate, and what a punish may spend on them.
+var energy: Array[Dictionary] = []
+var bar: int = -1
 var _radius: int
 var _used: Array[String] = []
 
@@ -16,8 +19,8 @@ func _init(rules: Dictionary, who: int) -> void:
 	_radius = rules.movement.body_radius
 	for name: String in rules.fighters[who].by_input.values():
 		var move: Dictionary = moves[name]
-		# It does not use Energy yet.
 		if move.energy != 0 or move.ultimate != 0:
+			energy.append(move)
 			continue
 		(air if move.direction == "air" else opening).append(move)
 
@@ -71,7 +74,9 @@ func choose(dice: Dice, distance: int, guard: String, careful: bool,
 func answer(dice: Dice, distance: int, ticks: int, running: bool) -> Dictionary:
 	var best: Dictionary = {}
 	var score: int = -1
-	for move: Dictionary in opening:
+	var usable: Array[Dictionary] = opening + energy.filter(func(move: Dictionary) -> bool:
+			return int(move.cost) > 0 and int(move.cost) <= bar)
+	for move: Dictionary in usable:
 		if int(move.start) > ticks or span(move) < distance + 500 \
 				or (move.direction == "run" and not running):
 			continue

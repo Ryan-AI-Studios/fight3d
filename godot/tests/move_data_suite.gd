@@ -51,6 +51,7 @@ func _refusals(t: Check) -> void:
 			[[_move({"start": 0})], "start must be at least 1"],
 			[[_move({"live": 0})], "live must be at least 1"],
 			[[_move({"rest": -1})], "rest must not be negative"],
+			[[_move({"cost": 4})], "costs more than a full bar"],
 			[[_move({"on_block": -30})], "block advantage leaves no stun"],
 			[[_move({"on_hit": -30})], "hit advantage leaves no stun"],
 			[[_move({"on_hit": "explode"})], "on_hit must be"],

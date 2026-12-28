@@ -86,6 +86,10 @@ static func _height_allows(target: Dictionary, rules: Dictionary, move: Dictiona
 			return false
 		if move.height == "high" and is_ducking(target, rules):
 			return false
+		# A jump goes over a projectile from this height. No duck gets under one.
+		var cleared: int = move.get("cleared", 0)
+		if cleared > 0 and feet >= cleared:
+			return false
 		if feet <= 0:
 			return true
 	var middle: int = feet + (int(rules.fighters[target.who].height) >> 1)

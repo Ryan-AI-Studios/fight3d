@@ -67,6 +67,11 @@ func _ready() -> void:
 			[loaded.rules.fighters[0].name, loaded.rules.fighters[1].name],
 			[Bodies.shade(loaded.rules.fighters[0].name, 0),
 			Bodies.shade(loaded.rules.fighters[1].name, 1)])
+	# A bar that fills with nothing to spend it on would offer what is not there.
+	for i: int in 2:
+		if not loaded.rules.fighters[i].moves.values().any(func(move: Dictionary) -> bool:
+				return int(move.energy) != 0 or int(move.ultimate) != 0):
+			hud.hide_energy(i)
 	hub_node = HubNode.new()
 	hub_node.hub = Hub.new()
 	add_child(hub_node)

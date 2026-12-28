@@ -20,6 +20,11 @@ var began: int = 0
 var hurt_at: int = 0
 ## The tick since which it has been seen to guard or duck, or -1.
 var guarding_from: int = -1
+## The opponent's projectile as last seen, or {}, the tick it was seen on and how
+## many have been seen.
+var shot: Dictionary = {}
+var shot_tick: int = 0
+var shots: int = 0
 
 var _waiting: Array[Dictionary] = []
 
@@ -34,6 +39,10 @@ func observe(state: Dictionary, opponent: int) -> void:
 	var snapshot: Dictionary = {"tick": state.tick}
 	for key: String in VISIBLE:
 		snapshot[key] = state.fighters[opponent][key]
+	snapshot.shot = {}
+	for flying: Dictionary in state.projectiles:
+		if int(flying.who) == opponent:
+			snapshot.shot = {"x": flying.x, "z": flying.z, "vx": flying.vx, "vz": flying.vz}
 	_waiting.append(snapshot)
 	if seen.is_empty():
 		_see(snapshot)
@@ -52,6 +61,10 @@ func _see(next: Dictionary) -> void:
 		began = int(next.tick) - int(next.attack_tick)
 	if not seen.is_empty() and int(next.health) < int(seen.health):
 		hurt_at = next.tick
+	if not (next.shot as Dictionary).is_empty() and shot.is_empty():
+		shots += 1
+	shot = next.shot
+	shot_tick = next.tick
 	if not GUARDING.has(next.action):
 		guarding_from = -1
 	elif guarding_from < 0:

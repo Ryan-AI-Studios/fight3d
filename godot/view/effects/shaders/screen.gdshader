@@ -49,7 +49,12 @@ void fragment() {
 		same *= smoothstep(0.35, 0.6, chroma);
 		// Grey is pushed toward ink: darker shadows, a little paper in the lights.
 		float ink = mix(grey * 0.45, grey * 1.05, smoothstep(0.02, 0.35, grey));
-		vec3 drained = mix(vec3(ink) * vec3(0.96, 0.98, 1.04), c * 1.25, same);
+		// Blue and white: cold navy in the dark, pale blue-white in the light,
+		// with a trace of what is warm, so that skin stays skin.
+		vec3 toned = mix(vec3(0.004, 0.016, 0.07), vec3(0.74, 0.86, 1.0), clamp(ink / 0.82, 0.0, 1.0));
+		float warm = smoothstep(0.03, 0.3, (c.r - c.b) / max(c.r, 0.001));
+		toned = mix(toned, c * vec3(1.15, 1.0, 0.92), warm * 0.55);
+		vec3 drained = mix(toned, c * 1.25, same);
 		vec2 v = uv - vec2(0.5);
 		drained *= 1.0 - smoothstep(0.25, 0.75, length(v)) * 0.7;
 		c = mix(c, drained, drain);

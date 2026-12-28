@@ -10,6 +10,15 @@ const BodyPose := preload("res://view/body_pose.gd")
 const DefensePose := preload("res://view/defense_pose.gd")
 const Throws := preload("res://sim/throws.gd")
 const Units := preload("res://view/units.gd")
+const Cast := preload("res://view/cast_pose.gd")
+const Recover := preload("res://view/recover_pose.gd")
+
+var _open: float = 0.0
+## What was last drawn of a throw, for easing out of it when a blow lands.
+var _thrown: Dictionary = {}
+## For easing out of held poses.
+var _held: Dictionary = {}
+var _throwing: bool = false
 
 func build(height: float, color: Color) -> void:
 	_height = height
@@ -110,12 +119,27 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		_swung = []
 	if fighter.action in [Throws.HOLD, Throws.TOSS]:
 		DefensePose.grip(shape, walking.get("chest", Vector3.INF), _height)
-	if walking.has("flip"):
-		shape.merge(walking.flip, true)
+	_ease(shape, fighter, rules, action_time, move if attack_time < float(move.get("total", 0)) else {})
+	if walking.has("over"):
+		_over(shape, walking.over, rules)
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
 
 
-# The four a fighter of another build and weapon makes its own, with _hold.
+# The six a fighter of another build and weapon makes its own, with _hold.
+# A sword's way out of a held pose and of a throw. move is the attack still being
+# made, or {}.
+func _ease(shape: Dictionary, fighter: Dictionary, rules: Dictionary, action_time: float,
+		move: Dictionary) -> void:
+	Recover.ease(shape, fighter, rules, action_time, _height, _held)
+	_throwing = move.has("cast")
+	Cast.settle(shape, _thrown, move, fighter.action, action_time)
+
+
+# What a scene or a throw lays over the pose.
+func _over(shape: Dictionary, over: Dictionary, _rules: Dictionary) -> void:
+	shape.merge(over, true)
+
+
 # An up move leaves the floor. Returns how much higher it is drawn for that.
 func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) -> float:
 	var rise: float = AttackPose.hop(move, rules, time)
@@ -204,7 +228,13 @@ func _hold(shape: Dictionary) -> void:
 		if i == 0:
 			grip = grip.lerp(shape.get("off_hand", grip), shape.get("balance", 0.0))
 			_off_hand = grip
+			_open = shape.get("palm_open", 0.0)
 		_stretch(_arms[i], shoulder, grip)
+
+
+## The free hand in the world.
+func palm() -> Vector3:
+	return global_transform * (_body.transform * _off_hand)
 
 
 ## The pelvis, the top of the chest and the head, in this node's space.
@@ -248,6 +278,7 @@ func joints() -> Dictionary:
 			"trunk": hips * _spine.transform, "head": hips * _spine.transform * _head.transform,
 			"sword": _body.transform * _sword.transform, "tip": 0.1 + _blade.scale.x,
 			"off_hand": _body.transform * (_arms[0].transform * Vector3(0.0, 0.5, 0.0)),
+			"open": _open, "thrown": _throwing or not _thrown.is_empty(),
 			"legs": [], "knees": [knee(0), knee(1)], "ankles": [ankle(0), ankle(1)], "feet": []}
 	for i: int in 2:
 		out.legs.append(hips * _thighs[i].position)

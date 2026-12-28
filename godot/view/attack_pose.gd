@@ -9,6 +9,7 @@ const Units := preload("res://view/units.gd")
 const KickPose := preload("res://view/kick_pose.gd")
 const Thrust := preload("res://view/thrust_pose.gd")
 const Mix := preload("res://view/pose_mix.gd")
+const Cast := preload("res://view/cast_pose.gd")
 
 ## How high each attack height is aimed, as a fraction of standing height.
 const AIM: Dictionary = {"high": 0.84, "mid": 0.58, "low": 0.2}
@@ -42,6 +43,8 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary = 
 		chest: Vector3 = Vector3.INF) -> Dictionary:
 	if move.kind == "kick":
 		return KickPose.at(move, time, height, guard(height), base, chest)
+	if move.has("cast"):
+		return Cast.at(move, time, height, guard(height))
 	return _cut(move, time, height, chest)
 
 

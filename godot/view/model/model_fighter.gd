@@ -25,6 +25,10 @@ var _joints: Dictionary = {}
 var skeleton: Skeleton3D
 var cloth: Cloth
 var face: Face
+## An expression to show in place of what the state calls for, or "".
+var face_wanted: String = ""
+var _lit: Array[ShaderMaterial] = []
+var _sheath: MeshInstance3D
 var _size: float = 1.0
 var _outlines: Array[Array] = []
 var _turns: Dictionary = {}
@@ -35,6 +39,8 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		tinted: bool = false) -> void:
 	var materials: Dictionary = Art.materials(art)
 	_outlines = Team.dress(materials, color, number, tinted)
+	_lit.assign([materials.get("Cloth"), materials.get("Weapon")].filter(
+			func(m: Variant) -> bool: return m != null))
 	_size = height / float(art.height)
 	_turns = art.get("scabbard", {}).get("turns_yxz", {})
 	# What this fighter's art asks for over the game's own settings.
@@ -96,6 +102,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		sheath.material_override = materials.Weapon
 		sheath.basis = Art.basis(art.scabbard.held)
 		at.add_child(sheath)
+		_sheath = sheath
 	if skeleton.find_bone("Tail1") >= 0:
 		tail = Tail.new(rig)
 	_light(self)
@@ -114,7 +121,8 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 		staff.transform = (retarget as StaffPose).staff
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
-	face.show(Face.expression_of(fighter.action, move, attack_time), time)
+	face.show(face_wanted if face_wanted != "" \
+			else Face.expression_of(fighter.action, move, attack_time), time)
 
 
 ## What swings after the pose: the tail, then the cloth, then the sash's long end
@@ -137,6 +145,45 @@ func reset() -> void:
 ## Switches the outline, which shows only while the fighter uses Energy.
 func outline(on: bool) -> void:
 	Team.outline(_outlines, on)
+
+
+## How strongly Energy shows, 0 to 1: the glow of cords, lining and blade, and
+## the outline with it.
+## blade false leaves the sword dark, for a throw from the hand.
+func energy(amount: float, blade: bool = true) -> void:
+	for i: int in _lit.size():
+		_lit[i].set_shader_parameter("energy", amount if blade or i == 0 else 0.0)
+	outline(amount > 0.0)
+
+
+## The middle of the left palm in the world.
+func palm() -> Vector3:
+	return global_transform * rig.at("WeaponL")
+
+
+## Where the scabbard opens, in this node's space: the point, and along the way
+## out of it. Call after follow().
+func sheath_mouth() -> Array[Vector3]:
+	var opening: Transform3D = _scabbard()
+	return [opening.origin, opening.basis.z]
+
+
+## Takes the sword out of the hand and slides it home, part 0 to 1. Call after
+## follow(), which lays it in the hand again.
+func sheathe(part: float) -> void:
+	if part <= 0.0 or weapon == null:
+		return
+	var home: Transform3D = _scabbard()
+	home.origin += home.basis.z * 0.75 * (1.0 - part)
+	weapon.transform = weapon.transform.interpolate_with(home, clampf(part * 5.0, 0.0, 1.0))
+
+
+# The scabbard's mouth as the bones are now, in this node's space.
+func _scabbard() -> Transform3D:
+	var bone: int = skeleton.find_bone("Scabbard")
+	var to_skeleton: Transform3D = global_transform.affine_inverse() * skeleton.global_transform
+	return (to_skeleton * skeleton.get_bone_global_pose(maxi(bone, 0)) \
+			* _sheath.transform).orthonormalized()
 
 
 # After the frame's pose is set.
