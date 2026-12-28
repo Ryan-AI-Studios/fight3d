@@ -47,7 +47,9 @@ static func expression_of(action: String, move: Dictionary, attack_time: float) 
 			return "pain"
 		"lie", "roll", "rise":
 			return "dazed"
-		"blockstun":
+		"held", "broke":
+			return "pain"
+		"blockstun", "throw", "holding", "toss", "deflect":
 			return "angry"
 	if move.is_empty():
 		return "neutral"

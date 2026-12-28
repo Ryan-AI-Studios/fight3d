@@ -124,6 +124,8 @@ func _face(t: Check) -> void:
 	t.equal(Face.expression_of("attack", cut, 11.0), "angry", "angry in an attack")
 	cut.on_hit = "knockdown"
 	t.equal(Face.expression_of("attack", cut, 11.0), "shout", "a shout in a heavy one")
+	t.equal(Face.expression_of("held", {}, 0.0), "pain", "pain when held")
+	t.equal(Face.expression_of("holding", {}, 0.0), "angry", "angry when holding")
 	var face := Face.new()
 	face.show("angry", 100.0)
 	face.show("pain", 100.4)

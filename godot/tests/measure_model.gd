@@ -32,8 +32,8 @@ const PASSING: int = 4
 
 var _view: MatchView
 ## The hand and forearm on the tick before, in the same move or state.
-var _last: Array = []
-var _last_name: String = ""
+var _last: Array = [[], []]
+var _last_name: Array[String] = ["", ""]
 ## Per row: ticks with the wrist past 70 degrees, past 80, and the longest run past
 ## 70 now and at worst.
 var _bent: Dictionary = {}
@@ -78,6 +78,7 @@ func _run() -> void:
 	var grips: Dictionary = {}
 	for play: Array in PLAYS:
 		_play(play, grips)
+	_sweep()
 	print("holding hand to the held one's chest or neck, cm at most: ", grips)
 	print("centimeters. short: the point from where it should reach, on live ticks and at worst."
 			+ " floor: bone below it. joint: knee or elbow folded backward, degrees")
@@ -103,6 +104,27 @@ func _run() -> void:
 	quit(1 if breaches > 0 else 0)
 
 
+# The worst wrist of each standing move at other distances, between ticks too.
+# It is reported, and does not fail the run.
+func _sweep() -> void:
+	print("wrist past 80 off the measured distance, degrees (distance in 1/10000 m):")
+	for apart: int in [12000, 14000, 18000, 21000]:
+		for name: String in _strike.moves:
+			var move: Dictionary = _strike.moves[name]
+			if move.kind == "kick" or move.string > 1 or move.direction in ["air", "run"]:
+				continue
+			_strike.begin(name, apart)
+			var most: float = 0.0
+			for tick: int in int(move.total):
+				var older: Dictionary = _strike.k.state.duplicate(true)
+				_strike.k.hold(0, 0)
+				for blend: float in [0.5, 1.0]:
+					_view.draw_between(older, _strike.k.state, blend)
+					most = maxf(most, Wrist.bend(_view.model(0).retarget.rig))
+			if most > 80.0:
+				print("  %d %s %.0f" % [apart, name, most])
+
+
 func _play(play: Array, grips: Dictionary) -> void:
 	var kit: Kit = _strike.k
 	kit.reset()
@@ -118,7 +140,8 @@ func _play(play: Array, grips: Dictionary) -> void:
 		for who: int in 2:
 			var action: String = kit.fighter(who).action
 			_measure("%s: %s" % [play[0], action], false, who)
-			if action in ["holding", "toss"]:
+			# Past the ticks in which the two are still closing up.
+			if action == "holding" and int(kit.fighter(who).action_tick) > 4 or action == "toss":
 				var key: String = "%s: %s" % [play[0], action]
 				grips[key] = maxf(grips.get(key, 0.0), _grip(who) * 100.0)
 
@@ -143,11 +166,13 @@ func _measure(name: String, live: bool, who: int = 0) -> void:
 	# How far the hand or the forearm turned in one tick.
 	var now: Array = [rig.turned("RightHand").get_rotation_quaternion(),
 			(rig.at("RightHand") - rig.at("RightLowerArm")).normalized()]
-	if name + str(who) == _last_name:
-		found[7] = rad_to_deg(maxf((now[0] as Quaternion).angle_to(_last[0]),
-				(now[1] as Vector3).angle_to(_last[1])))
-	_last = now
-	_last_name = name + str(who)
+	# By the exchange, not the state, so a snap between two states shows.
+	var line: String = name.get_slice(":", 0)
+	if line == _last_name[who]:
+		found[7] = rad_to_deg(maxf((now[0] as Quaternion).angle_to(_last[who][0]),
+				(now[1] as Vector3).angle_to(_last[who][1])))
+	_last[who] = now
+	_last_name[who] = line
 	var past: Array = _bent.get_or_add(name, [0, 0, 0, 0])
 	past[0] += 1 if found[6] > 70.0 else 0
 	past[1] += 1 if found[6] > 80.0 else 0

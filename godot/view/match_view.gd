@@ -93,6 +93,9 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	if newer.phase == "opening" and older.phase != "opening":
 		older = newer
 		_gaits = [Gait.new(), Gait.new()]
+		for model: ModelFighter in _models:
+			if model != null:
+				model.reset()
 	observe(older)
 	observe(newer)
 	for i: int in 2:

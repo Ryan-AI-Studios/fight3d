@@ -83,6 +83,12 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	face.show(Face.expression_of(fighter.action, move, attack_time), time)
 
 
+## Forgets how the last round left the hands and the cloth.
+func reset() -> void:
+	retarget.reset()
+	cloth.reset()
+
+
 ## Switches the outline, which shows only while the fighter uses Energy.
 func outline(on: bool) -> void:
 	Team.outline(_outlines, on)
