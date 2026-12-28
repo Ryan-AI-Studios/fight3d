@@ -72,6 +72,7 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 			result.entry = _local(last)
 		elif last.has("entry"):
 			result.entry = last.entry
+		GaitDash.let_go(result, last)
 		if fighter.action == Actions.LAND:
 			result.low = RUN_HIP - 0.09
 		return result
@@ -84,7 +85,7 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		result.merge({"feet": [_rest(body, 0), _rest(body, 1)], "planted": [true, true],
 				"hip": last.get("low", STAND_HIP), "lean": STAND_LEAN, "running": false, "stepping": false, "phase": 0.0,
 				"lift_from": [Vector3.ZERO, Vector3.ZERO], "lift_rel": [Vector3.ZERO, Vector3.ZERO], "lift_at": [0.0, 0.0], "going": [0, 0],
-				"settling": [false, false], "dashing": false, "way": Vector3.ZERO, "lead": 0, "ahead_by": 0.0, "tilt": 0.0, "drag": 0.0})
+				"settling": [false, false], "dashing": false, "way": Vector3.ZERO, "lead": 0, "ahead_by": 0.0, "tilt": 0.0, "drag": Vector3.ZERO})
 		return result
 	for key: String in ["feet", "planted", "lift_from", "lift_rel", "lift_at", "going", "settling"]:
 		result[key] = (last[key] as Array).duplicate()
@@ -121,10 +122,11 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		lean = STAND_LEAN + 0.06 * (moved / distance).dot(body.ahead)
 	else:
 		_settle(result, body)
-	# These ease towards their aim instead of jumping there.
 	result.hip = move_toward(float(last.hip), hip, 0.045 if result.dashing else 0.02)
 	result.tilt = move_toward(float(last.tilt), tilt, 0.08)
-	result.drag = move_toward(float(last.drag), drag, 0.25)
+	# The sword is dragged toward one side, so turning round passes through rest.
+	var swept: Vector3 = (result.way as Vector3) * drag
+	result.drag = (last.get("drag", Vector3.ZERO) as Vector3).move_toward(swept, 0.3)
 	result.lean = move_toward(float(last.lean), lean, 0.035)
 	return result
 

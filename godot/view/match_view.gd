@@ -82,21 +82,24 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 # The gait between the two states, with its feet brought into the body's space.
 func _walking(i: int, older: int, newer: int, blend: float, body: Transform3D) -> Dictionary:
 	var to: Dictionary = _gaits[i].record(newer)
-	if not to.has("feet"):
-		return {"entry": to.entry} if to.has("entry") else {}
 	var from: Dictionary = _gaits[i].record(older)
+	var shape: Dictionary = {}
+	# The trunk's lean and the sword outlast the walking they came from.
+	var drag: Vector3 = (from.get("drag", Vector3.ZERO) as Vector3).lerp(
+			to.get("drag", Vector3.ZERO), blend)
+	if to.has("tilt"):
+		shape.tilt = lerpf(from.get("tilt", 0.0), to.tilt, blend)
+		shape.drag = body.basis.inverse() * drag
+	if not to.has("feet"):
+		if to.has("entry"):
+			shape.entry = to.entry
+		return shape
 	if not from.has("feet"):
 		from = to
 	var feet: Array[Vector3] = []
 	for foot: int in 2:
 		var at: Vector3 = (from.feet[foot] as Vector3).lerp(to.feet[foot], blend)
 		feet.append(body.affine_inverse() * at)
-	# The direction outlasts the dash while the sword eases back.
-	var way: Vector3 = to.get("way", Vector3.ZERO)
-	if way.is_zero_approx():
-		way = from.get("way", Vector3.ZERO)
-	return {"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
-			"lean": lerpf(from.lean, to.lean, blend),
-			"tilt": lerpf(from.get("tilt", 0.0), to.get("tilt", 0.0), blend),
-			"drag": lerpf(from.get("drag", 0.0), to.get("drag", 0.0), blend),
-			"way": body.basis.inverse() * way}
+	shape.merge({"feet": feet, "hip": lerpf(from.hip, to.hip, blend),
+			"lean": lerpf(from.lean, to.lean, blend)})
+	return shape

@@ -100,10 +100,21 @@ static func carry(fighter: Dictionary, movement: Dictionary, side: float,
 			0.0 if tick > LEAD_LANDS + 2 else 1.0)
 
 
-## Holds the sword out behind a movement. way is its direction as the body sees
-## it, drag how far the sword has been let go, 0 to 1.
-static func trail_sword(shape: Dictionary, way: Vector3, drag: float, height: float) -> void:
+## Whatever a dash is left by takes the trunk's lean and the sword from where
+## they were, over a few ticks, instead of from upright at once.
+static func let_go(result: Dictionary, last: Dictionary) -> void:
+	result.tilt = move_toward(float(last.get("tilt", 0.0)), 0.0, 0.08)
+	result.drag = (last.get("drag", Vector3.ZERO) as Vector3).move_toward(Vector3.ZERO, 0.2)
+
+
+## Holds the sword out behind a movement. drag is its direction as the body sees
+## it, as long as the sword has been let go, up to 1.
+static func trail_sword(shape: Dictionary, drag: Vector3, height: float) -> void:
+	var amount: float = minf(drag.length(), 1.0)
+	if amount <= 0.001:
+		return
+	var way: Vector3 = drag.normalized()
 	var hand: Vector3 = Vector3(0.16, height * 0.46, 0.0) - way * 0.28
 	var blade: Vector3 = Vector3(0.15, -0.12, 0.0) - way
-	shape.hand = (shape.hand as Vector3).lerp(hand, drag)
-	shape.blade = (shape.blade as Vector3).normalized().slerp(blade.normalized(), drag)
+	shape.hand = (shape.hand as Vector3).lerp(hand, amount)
+	shape.blade = (shape.blade as Vector3).normalized().slerp(blade.normalized(), amount)
