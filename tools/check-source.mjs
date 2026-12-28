@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 export const MAX_LINES = 300;
 const SIM = 'godot/sim/';
+// Models, textures and the folders they are copied into never go into this repository.
+const ART_FOLDER = /^godot\/(?:art|private)\//i;
+const ART_TYPE = /\.(?:glb|gltf|bin|obj|fbx|blend\d*|png|jpe?g|webp|tga|exr|hdr|bmp|ktx2?|dds)$/i;
 
 export const SECRET = new RegExp([
   '-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----', 'gh[pousr]_[A-Za-z0-9]{20,}', 'github_pat_[A-Za-z0-9_]{30,}',
@@ -67,7 +70,9 @@ export function lineCount(source) {
 export function checkFiles(files) {
   const errors = [];
   for (const [path, source] of files) {
-    if (/\.(?:glb|fbx|blend\d*)$/i.test(path)) errors.push(`${path}: private art type must not be committed`);
+    if (ART_FOLDER.test(path) || ART_TYPE.test(path) || source.startsWith('glTF')) {
+      errors.push(`${path}: private art must not be committed`);
+    }
     if (SECRET.test(source)) errors.push(`${path}: looks like a token or private key`);
     if (/\.(?:gd|mjs)$/.test(path) && lineCount(source) > MAX_LINES) {
       errors.push(`${path}: ${lineCount(source)} lines; split by responsibility below ${MAX_LINES}`);
