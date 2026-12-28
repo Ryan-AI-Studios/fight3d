@@ -5,7 +5,6 @@ extends RefCounted
 const InputWord := preload("res://sim/input_word.gd")
 const Mind := preload("res://modes/computer/mind.gd")
 const Defence := preload("res://modes/computer/defence.gd")
-const Specials := preload("res://modes/computer/specials.gd")
 const Relative := preload("res://modes/relative_words.gd")
 
 enum Idle {CIRCLE_UP, CIRCLE_DOWN, BACK, CLOSE, STAND, GUARD, DUCK}
@@ -77,12 +76,6 @@ func word() -> int:
 
 
 func _engage(bored: bool) -> int:
-	var special: int = Specials.throw_word(_mind)
-	if special >= 0:
-		return special
-	special = Specials.energy_word(_mind)
-	if special >= 0:
-		return special
 	_engaged += 1
 	if _move.is_empty() or _engaged > 150:
 		_engaged = 0

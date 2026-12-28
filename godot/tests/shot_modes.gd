@@ -89,6 +89,8 @@ func _run() -> void:
 	_expect(against != null and against.level == "normal", "Enter starts a match at Normal")
 	if against != null:
 		against.hub_node.hub.set_focus(true)
+		while against.effects.warming:
+			await _frames(1)
 		await _frames(100)
 		await _key(KEY_J, 2)
 		# Walk in and cut now and then while the computer fights.
@@ -113,6 +115,8 @@ func _run() -> void:
 	_front.choose("practice")
 	var practice := _front.running as PracticeMatch
 	await _frames(5)
+	while practice.effects.warming:
+		await _frames(1)
 	await _key(KEY_J)
 	await _button(JOY_BUTTON_START)
 	_expect(practice.menu != null, "Start opens the practice menu")

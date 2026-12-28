@@ -2,6 +2,7 @@
 extends RefCounted
 
 const Dice := preload("res://modes/computer/dice.gd")
+const Choices := preload("res://modes/computer/choices.gd")
 
 var moves: Dictionary
 var opening: Array[Dictionary] = []
@@ -50,12 +51,7 @@ func choose(dice: Dice, distance: int, guard: String, careful: bool,
 			weight += 10
 		if int(move.start) > 22:
 			weight = weight * 2 / 3
-		if guard == "break":
-			weight = weight * 20 if move.height == "low" else 1
-		elif guard == "stand" and move.height == "low":
-			weight *= 5
-		elif guard == "duck":
-			weight = 0 if move.height == "high" else weight * (4 if move.height == "mid" else 1)
+		weight = weight * Choices.wanted(guard, move) / 100
 		if careful and int(move.block_stun) - (int(move.live) - 1 + int(move.rest)) >= -10:
 			weight *= 2
 		if move.direction == "run":

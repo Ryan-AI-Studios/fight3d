@@ -5,7 +5,7 @@ extends RefCounted
 const InputWord := preload("res://sim/input_word.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Mind := preload("res://modes/computer/mind.gd")
-const Specials := preload("res://modes/computer/specials.gd")
+const Choices := preload("res://modes/computer/choices.gd")
 
 const GUARD: int = InputWord.GUARD
 const DUCKING: int = InputWord.GUARD | InputWord.DOWN
@@ -15,6 +15,7 @@ var _serial: int = 0
 var _defend: bool = false
 var _low: bool = false
 var _sidestep: int = 0
+var _stepped: bool = false
 var _punish: bool = false
 var _learned: bool = false
 ## Attacks seen so often that they are known, and whether that was taken in.
@@ -61,7 +62,8 @@ func consider() -> void:
 	else:
 		_low = (move.height == "low") == right
 	_sidestep = 0
-	if move.kind == "vertical" and dice.chance(level.sidestep_percent):
+	_stepped = false
+	if dice.chance(level.sidestep_percent):
 		_sidestep = InputWord.UP if dice.chance(50) else InputWord.DOWN
 	_punish = dice.chance(level.punish_percent)
 	_notice_at = _mind.tick + (0 if _learned else dice.below(int(level.slow_ticks) + 1))
@@ -87,20 +89,27 @@ func _in_reach(move: Dictionary) -> bool:
 func answer() -> int:
 	var move: Dictionary = _attack()
 	if not move.is_empty() and _along() < int(move.start) + int(move.live) and _in_reach(move):
-		var special: int = Specials.deflect_word(_mind)
-		if special >= 0:
-			return special
-		if _sidestep != 0 and int(move.start) - _along() >= 9:
-			var word: int = _sidestep
-			# One tick of up or down is a step, then nothing to do but watch.
-			_sidestep = 0
-			_defend = false
-			return word
-		if _defend:
-			_guard = DUCKING if _low else GUARD
-			_guard_until = _mind.tick + int(move.start) + int(move.live) - _along() + 2
-			return _guard
+		for choice: Dictionary in Choices.DEFENCE:
+			if (choice.against as Array).has(move.kind) and int(move.start) - _along() >= choice.ticks:
+				var word: int = _word_for(choice.id, move)
+				if word >= 0:
+					return word
 	if _mind.tick < _guard_until:
+		return _guard
+	return -1
+
+
+# The word for one row of the defence table, or -1 when it was not chosen.
+func _word_for(id: String, move: Dictionary) -> int:
+	if id == "sidestep" and _sidestep != 0:
+		var word: int = _sidestep
+		# One tick of up or down is a dash, then nothing to do but watch.
+		_sidestep = 0
+		_stepped = true
+		return word
+	if id == "guard" and _defend and not _stepped:
+		_guard = DUCKING if _low else GUARD
+		_guard_until = _mind.tick + int(move.start) + int(move.live) - _along() + 2
 		return _guard
 	return -1
 

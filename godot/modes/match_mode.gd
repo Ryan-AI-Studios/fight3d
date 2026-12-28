@@ -111,6 +111,7 @@ func restart(fresh: Dictionary) -> void:
 	_older = session.state.duplicate(true)
 	advantage = Advantage.new()
 	view.observe(session.state)
+	effects.clear()
 	hud.clear()
 	hud.update(session.state)
 
