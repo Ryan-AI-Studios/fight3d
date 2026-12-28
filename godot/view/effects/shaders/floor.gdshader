@@ -21,6 +21,9 @@ void fragment() {
 	float speck = texture(noise, world.xz * 1.6).b;
 	vec3 color = mix(vec3(0.075, 0.075, 0.085), vec3(0.135, 0.128, 0.122), smoothstep(0.3, 0.7, wide * 0.65 + fine * 0.35));
 	color *= 0.92 + speck * 0.16;
+	// Flatter than bare stone: the light below would draw the blotches so hard that
+	// they flicker past as the camera moves.
+	color = mix(vec3(0.105, 0.1015, 0.1035), color, mix(0.45, 1.0, bare));
 	float r = length(world.xz) / radius;
 	float worn = smoothstep(0.35, 0.65, fine);
 	float ring = (1.0 - smoothstep(0.003, 0.006, abs(r - 0.33))) + (1.0 - smoothstep(0.004, 0.008, abs(r - 0.7)));
