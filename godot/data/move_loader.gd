@@ -10,9 +10,10 @@ const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind":
 	"reach_cm": TYPE_INT, "cover": TYPE_INT, "damage": TYPE_INT, "on_block": TYPE_INT,
 	"on_hit": TYPE_NIL} # TYPE_NIL: a number of ticks, or one of the words
 ## cost is in segments of the bar. A projectile and a beam give their whole width
-## as cover, and a projectile its speed; a beam begins from_cm in front.
+## as cover, and a projectile its speed and how high the feet must be to pass over
+## it; a beam begins from_cm in front.
 const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost": TYPE_INT,
-	"speed_cm_s": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT}
+	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT}
 
 const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
 const HEIGHTS: Array[String] = ["high", "mid", "low"]
@@ -28,7 +29,9 @@ const PUSH_ADVANTAGE: int = 4
 
 ## Returns {"moves": {name: move}, "by_input": {input: name}, "easy_combo": [...],
 ## "final_ticks": how long the fighter's Final Stroke is held, 0 for none,
-## "error": ""}. combat is the loaded combat.json.
+## "error": ""}. combat is the loaded combat.json. A file may also list not_yet:
+## inputs whose move is not in the game, so that they do nothing rather than give
+## the plain attack. It is returned only if the file has it.
 static func load_file(path: String, combat: Dictionary) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return _refuse(path + ": file not found")
@@ -45,7 +48,7 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 			and (typeof(scene) != TYPE_INT or int(scene) < 1):
 		return _refuse(label + ": final_scene_ticks must be at least 1")
 	if typeof(data) != TYPE_DICTIONARY \
-			or data.size() != 2 + int(data.has("final_scene_ticks")) \
+			or data.size() != 2 + int(data.has("final_scene_ticks")) + int(data.has("not_yet")) \
 			or typeof(data.get("moves")) != TYPE_ARRAY or typeof(data.get("easy_combo")) != TYPE_ARRAY:
 		return _refuse(label + ": expected exactly the lists moves and easy_combo")
 	var moves: Dictionary = {}
@@ -70,8 +73,27 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 			error = "%s: easy_combo names no move %s" % [label, name]
 	if error != "":
 		return _refuse(error)
-	return {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo,
+	var result: Dictionary = {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo,
 			"final_ticks": int(scene), "error": ""}
+	if data.has("not_yet"):
+		if typeof(data.not_yet) != TYPE_ARRAY or not _unused(data.not_yet, inputs):
+			return _refuse(label + ": not_yet must list, once each, inputs that no move uses")
+		result.not_yet = data.not_yet
+	return result
+
+
+# Whether each is one button, with or without a direction, that no move has.
+static func _unused(list: Array, inputs: Dictionary) -> bool:
+	var seen: Array = []
+	for input: Variant in list:
+		if typeof(input) != TYPE_STRING or inputs.has(input) or seen.has(input):
+			return false
+		seen.append(input)
+		var words: PackedStringArray = (input as String).split(" ")
+		if words.size() > 2 or (words.size() == 2 and not DIRECTIONS.has(words[0])) \
+				or not ["H", "V", "K"].has(words[-1] if words.size() > 0 else ""):
+			return false
+	return true
 
 
 static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictionary:
@@ -109,8 +131,11 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	for field: String in ["rest", "damage", "travel_cm", "cost", "from_cm"]:
 		if int(data.get(field, 0)) < 0:
 			return {"error": "%s: %s must not be negative" % [at, field]}
-	if data.kind == "projectile" and int(data.get("speed_cm_s", 0)) < 1:
-		return {"error": at + ": a projectile needs a speed"}
+	if int(data.get("cost", 0)) > int(combat.energy_segments):
+		return {"error": at + ": it costs more than a full bar"}
+	if data.kind == "projectile" \
+			and (int(data.get("speed_cm_s", 0)) < 1 or int(data.get("cleared_cm", 0)) < 1):
+		return {"error": at + ": a projectile needs a speed and a height that clears it"}
 	if words[words.size() - 1] == "U" and int(data.get("scene_ticks", 0)) < 1:
 		return {"error": at + ": an Ultimate needs the length of its scene"}
 	if data.kind == "horizontal" and int(data.cover) > 180:
@@ -150,6 +175,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		"energy": int(button == ENERGY_BUTTON), "ultimate": int(button == ULTIMATE_BUTTON),
 		"cost": int(data.get("cost", 0)) * int(combat.energy_segment),
 		"speed": Fx.div_round(int(data.get("speed_cm_s", 0)) * 100, 60),
+		"cleared": int(data.get("cleared_cm", 0)) * 100,
 		"from": int(data.get("from_cm", 0)) * 100, "scene": int(data.get("scene_ticks", 0)),
 		"kind": data.kind, "height": data.height, "start": data.start, "live": data.live,
 		"rest": data.rest, "total": int(data.start) + extra, "reach": int(data.reach_cm) * 100,

@@ -86,6 +86,7 @@ func _computer(t: Check) -> void:
 	var soonest: int = 1000
 	for level: String in ["easy", "normal", "hard"]:
 		var count: int = 0
+		var spent: int = 0
 		var kit := _offer()
 		var computer := Computer.new(kit.rules, level, 1, 1)
 		for trial: int in 40:
@@ -100,14 +101,23 @@ func _computer(t: Check) -> void:
 			while kit.state.phase == Rounds.FINISH and (kit.state.fighters[1].attack != ""
 					or int(kit.state.freeze) > 0):
 				kit.tick(1, computer.word(kit.state))
+			# A full bar tempts it: a beam or a shot would pass through, and cost.
+			var full: int = int(kit.rules.combat.energy_segment) * int(kit.rules.combat.energy_segments)
+			kit.state.fighters[1].energy = full
+			var said: int = 0
 			var ticks: int = 0
 			while kit.state.phase == Rounds.FINISH and int(kit.state.scene_left) == 0 and ticks < 400:
-				kit.tick(1, computer.word(kit.state))
+				var word: int = computer.word(kit.state)
+				said |= word
+				kit.tick(1, word)
 				ticks += 1
+			spent += int(int(kit.state.fighters[1].energy) != full or said & InputWord.ULTIMATE != 0
+					or not kit.state.projectiles.is_empty())
 			if int(kit.state.scene_left) > 0:
 				count += 1
 				soonest = mini(soonest, ticks)
 		taken[level] = count
+		t.equal(spent, 0, level + ": no Energy move in the offer, with the bar full")
 	t.ok(taken.hard >= 36, "Hard nearly always: %d of 40" % taken.hard)
 	t.ok(taken.easy <= 12, "Easy seldom: %d of 40" % taken.easy)
 	t.ok(taken.normal > taken.easy and taken.normal < taken.hard, "Normal between: %d" % taken.normal)

@@ -13,11 +13,13 @@ const Defence := preload("res://modes/computer/defence.gd")
 const Neutral := preload("res://modes/computer/neutral.gd")
 const Throwing := preload("res://modes/computer/throwing.gd")
 const Finishing := preload("res://modes/computer/finishing.gd")
+const EnergyUse := preload("res://modes/computer/energy_use.gd")
 
 var mind: Mind
 var _defence: Defence
 var _neutral: Neutral
 var _throwing: Throwing
+var _energy: EnergyUse
 var _staggered: bool = false
 ## The name of its own attack on the last tick, to notice a new one.
 var _attack: String = ""
@@ -37,6 +39,7 @@ func _init(rules: Dictionary, level: String, seed_value: int, who: int) -> void:
 	_neutral = Neutral.new(mind, _defence)
 	_throwing = Throwing.new(mind)
 	_finishing = Finishing.new(mind)
+	_energy = EnergyUse.new(mind)
 
 
 ## Call when a new round begins.
@@ -46,6 +49,7 @@ func reset() -> void:
 	_neutral.reset()
 	_throwing.reset()
 	_finishing.reset()
+	_energy.reset()
 	_staggered = false
 	_attack = ""
 	_follow = ""
@@ -65,9 +69,11 @@ func word(state: Dictionary) -> int:
 	if mind.me.action == Reactions.DAZED:
 		return 0
 	_defence.consider()
+	_energy.consider()
 	_defence.deflecting = false
+	_energy.deflecting = false
 	var relative: int = _decide()
-	if not _defence.deflecting:
+	if not _defence.deflecting and not _energy.deflecting:
 		relative = _throwing.unslipped(relative)
 	return Relative.to_screen(relative, mind.me, mind.sight.seen, state.view)
 
@@ -104,12 +110,22 @@ func _decide() -> int:
 	if not punish.is_empty():
 		mind.hands.start(punish)
 		return mind.hands.next(me, mind.rules, mind.tick)
+	var shot: int = _energy.answer_shot()
+	if shot > 0:
+		return shot
 	var guard: int = _defence.answer()
+	# Nothing is pressed while waiting to deflect, unless a blow comes first.
+	if guard < 0 and shot == 0:
+		return 0
 	if guard >= 0:
 		return guard
 	var throwing: int = _throwing.reach()
 	if throwing >= 0:
 		return throwing
+	var spend: Dictionary = _energy.choose()
+	if not spend.is_empty():
+		mind.hands.start(spend)
+		return mind.hands.next(me, mind.rules, mind.tick)
 	if _jumps():
 		return Relative.TOWARD | InputWord.JUMP
 	return _neutral.word()

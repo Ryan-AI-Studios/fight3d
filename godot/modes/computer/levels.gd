@@ -8,7 +8,8 @@ const NAMES: Array[String] = ["easy", "normal", "hard"]
 const FIELDS: Array[String] = ["reaction_ticks", "slow_ticks", "defend_percent",
 	"right_guard_percent", "sidestep_percent", "punish_percent", "habit_percent",
 	"learn_percent", "chain_percent", "jump_percent", "wait_min", "wait_max", "careful_percent",
-	"throw_percent", "break_percent", "deflect_percent", "final_percent", "final_wait"]
+	"throw_percent", "break_percent", "deflect_percent", "energy_percent", "final_percent",
+	"final_wait"]
 
 
 ## Returns {"levels": {name: {field: int}}, "error": ""}.

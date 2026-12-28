@@ -227,10 +227,11 @@ func _meet(kind: String, names: Array, rules: Dictionary) -> Array:
 	dummy.use(kind, rules)
 	var met: Array = []
 	var strike := Strike.new()
+	strike.moves = strike.k.rules.fighters[0].moves
 	for name: String in names:
-		var move: Dictionary = strike.moves[name]
 		strike.k.reset()
-		if move.direction == "run":
+		strike.k.fighter(0).energy = 300
+		if strike.moves[name].direction == "run":
 			strike.k.hold(R, 0, 20)
 		strike.apart(14000)
 		strike.k.hold(strike.press(name), dummy.word(strike.k.state, rules))
@@ -245,8 +246,7 @@ func _meet(kind: String, names: Array, rules: Dictionary) -> Array:
 func _dummies(t: Check) -> void:
 	var strike := Strike.new()
 	var rules: Dictionary = strike.k.rules
-	var grounded: Array = rules.fighters[0].by_input.values().filter(
-			func(name: String) -> bool: return strike.moves.get(name, {}).get("direction", "air") != "air")
+	var grounded: Array = rules.fighters[0].by_input.values().filter(func(n: String) -> bool: return rules.fighters[0].moves[n].direction != "air")
 	_dummy_defense(t, rules)
 	var unmet: Array = grounded.filter(func(name: String) -> bool:
 			var met_by: Array = _meet("block", [name], rules)

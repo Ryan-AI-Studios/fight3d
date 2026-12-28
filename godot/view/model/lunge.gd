@@ -53,6 +53,8 @@ func reset() -> void:
 	lifts = [0.0, 0.0]
 	_turn = 0.0
 	_asked = 0.0
+	_contact = Vector3.INF
+	one_handed = false
 	_clock = -1.0
 	_front = -1
 
@@ -69,7 +71,8 @@ func at(move: Dictionary, time: float, contact: Vector3, clock: float) -> void:
 	one_handed = false
 	if contact != Vector3.INF:
 		var start: float = float(move.start) - 1.0
-		var ahead: float = Vector2(contact.x, contact.z).length()
+		# Nothing steps forward at one who is behind.
+		var ahead: float = Vector2(contact.x, contact.z).length() if contact.x > 0.0 else 0.0
 		# Until the first live tick the step follows the opponent, who may be run
 		# up to; after it, one knocked away drags nobody after.
 		if time <= start:

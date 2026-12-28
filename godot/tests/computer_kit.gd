@@ -19,6 +19,8 @@ var escaped: Array[int] = [0, 0]
 var deflects: Array[int] = [0, 0]
 var deflected: Array[int] = [0, 0]
 var wins: Array[int] = [0, 0]
+## Per side: health taken from the other, by the move that took it.
+var damage: Array[Dictionary] = [{}, {}]
 var draws: int = 0
 var rounds: int = 0
 ## Per side: downward swings at it that ended without contact while it dashed.
@@ -56,7 +58,9 @@ func play(first: Callable, second: Callable, log: Array = []) -> Dictionary:
 		log.append(words)
 		var was: Array = [[state.fighters[0].x, state.fighters[0].z],
 				[state.fighters[1].x, state.fighters[1].z]]
+		var health: Array = [state.fighters[0].health, state.fighters[1].health]
 		var events: Array = Match.advance(state, rules, words)
+		_tally_damage(state, health, events)
 		ticks += 1
 		for event: Dictionary in events:
 			if event.kind == "hit":
@@ -103,6 +107,21 @@ func play(first: Callable, second: Callable, log: Array = []) -> Dictionary:
 	else:
 		wins[0 if lead > 0 else 1] += 1
 	return state
+
+
+func _tally_damage(state: Dictionary, health: Array, events: Array) -> void:
+	for i: int in 2:
+		var lost: int = int(health[i]) - int(state.fighters[i].health)
+		if lost <= 0:
+			continue
+		for event: Dictionary in events:
+			# A hit names who landed it, a block who blocked it.
+			var by_other: bool = event.who == 1 - i if event.kind == "hit" \
+					else event.who == i and event.kind == "block"
+			if by_other and event.move != "":
+				var by: Dictionary = damage[1 - i]
+				by[event.move] = int(by.get(event.move, 0)) + lost
+				break
 
 
 ## Rounds between two levels, each round seeded differently.

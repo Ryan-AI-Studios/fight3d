@@ -5,7 +5,7 @@ extends RefCounted
 const Match := preload("res://sim/match.gd")
 const Contact := preload("res://sim/contact.gd")
 const Loader := preload("res://data/loader.gd")
-const StandIn := preload("res://view/stand_in.gd")
+const Bodies := preload("res://view/bodies.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const ContactPoint := preload("res://view/contact_point.gd")
@@ -17,6 +17,9 @@ const REACHES: Array[String] = ["close", "middle", "full"]
 const AIRBORNE: int = 6000
 
 var rules: Dictionary
+## True to hit the other fighter of the two in the rules, not one like itself,
+## and from a little to each side as well.
+var cross: bool = false
 # For each fighter in the rules, one body to attack and one to be hit.
 var _bodies: Array = []
 
@@ -26,8 +29,7 @@ func _init(loaded: Dictionary = {}) -> void:
 	for fighter: Dictionary in rules.fighters:
 		var pair: Array[Node3D] = []
 		for i: int in 2:
-			var body := StandIn.new()
-			body.build(float(fighter.height) / Units.METER, Color.WHITE)
+			var body: Node3D = Bodies.make(fighter.name, float(fighter.height) / Units.METER, i)
 			pair.append(body)
 		_bodies.append(pair)
 
@@ -67,11 +69,22 @@ func measure(who: int, name: String) -> Array:
 		var close: int = 2 * int(rules.movement.body_radius)
 		var distances: Array[int] = [mini(close, full), (mini(close, full) + full) / 2, full]
 		for i: int in 3:
-			for tick: int in int(move.live):
-				var result: Dictionary = _case(who, move, target, distances[i], tick)
-				result.merge({"target": target, "reach": REACHES[i], "tick": tick})
-				cases.append(result)
+			for side: int in ([-1, 0, 1] if cross else [0]):
+				var aside: int = side * _aside(move, distances[i])
+				for tick: int in int(move.live):
+					var result: Dictionary = _case(who, move, target, distances[i], tick, aside)
+					if side != 0 and not result.hit:
+						continue
+					result.merge({"target": target, "reach": REACHES[i], "tick": tick, "side": side})
+					cases.append(result)
 	return cases
+
+
+# Half as far to the side as the move still covers.
+func _aside(move: Dictionary, distance: int) -> int:
+	if move.kind == "horizontal":
+		return roundi(sin(Units.radians(float(move.cover)) * 0.5) * distance)
+	return int(move.cover) / 2 + 1500
 
 
 ## The same hit on an opponent drawn already reacting, as the frame of a hit
@@ -146,8 +159,7 @@ func speeds(who: int, name: String, x: int, z: int) -> Dictionary:
 		var chest := Vector3(float(x) / Units.METER, MatchView.CHEST * _height(state.fighters[1])
 				- body.position.y, float(z) / Units.METER)
 		body.call("pose", fighter, rules, float(tick), float(tick), {"chest": chest})
-		var foot: Node3D = body.call("kicking_foot")
-		var hips: Node3D = foot.get_parent().get_parent().get_parent()
+		var hips: Node3D = body.get("_hips")
 		var now: Array = [body.call("blade_direction"), ContactPoint._out(body, hips, Vector3.ZERO),
 				body.call("ankle", 1)]
 		if not before.is_empty():
@@ -177,7 +189,7 @@ func _state(who: int, move: Dictionary, target: String, distance: int, tick: int
 	var attacker: Dictionary = state.fighters[0]
 	var other: Dictionary = state.fighters[1]
 	attacker.who = who
-	other.who = who
+	other.who = 1 - who if cross else who
 	attacker.x = 0
 	other.x = distance
 	attacker.z = 0
@@ -253,6 +265,6 @@ func _case(who: int, move: Dictionary, target: String, distance: int, tick: int,
 		for i: int in ContactPoint.SAMPLES + 1:
 			gap = minf(gap, ContactPoint.outside(
 					(part[0] as Vector3).lerp(part[1], float(i) / ContactPoint.SAMPLES), skeleton))
-	return {"chest": seen, "flash": flash, "fixed": ContactPoint.apart(aim, weapon), "placed": ContactPoint.apart(flash, weapon),
+	return {"chest": seen, "flash": flash, "aim": aim, "fixed": ContactPoint.apart(aim, weapon), "placed": ContactPoint.apart(flash, weapon),
 			"gap": maxf(gap, 0.0), "height": flash.y - aim.y,
 			"hit": not Contact.find(state, rules, 0).is_empty()}

@@ -123,6 +123,13 @@ func _set_levels() -> void:
 		_voices[i].volume_db = GAIN - (0.0 if _names[i] == OVER_ALL else down)
 
 
+## Cuts off a sound that has lost its reason.
+func stop(name: String) -> void:
+	for i: int in _voices.size():
+		if _names[i] == name:
+			_voices[i].stop()
+
+
 func stop_all() -> void:
 	_ducked = 0.0
 	for voice: AudioStreamPlayer2D in _voices:

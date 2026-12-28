@@ -14,6 +14,7 @@ const Levels := preload("res://modes/computer/levels.gd")
 const Styles := preload("res://ui/styles.gd")
 const Volume := preload("res://view/sound/volume.gd")
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
+const FighterPick := preload("res://ui/fighter_pick.gd")
 
 const MODES: Array[String] = ["two", "computer", "practice", "lesson"]
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
@@ -27,7 +28,9 @@ var menu: ListMenu
 var running: MatchMode
 var _reader := MenuInput.new()
 var _layer: CanvasLayer
-## Which screen the menu shows: "main", "computer", "sound" or "lessons".
+var fighters := FighterPick.new()
+## Which screen the menu shows: "main", "computer", "sound" or "lessons". The
+## lists of fighters are shown over "main" or "computer".
 var _screen: String = "main"
 ## Where the volume is saved. Tests change it before adding the screen.
 var save_folder: String = "user://"
@@ -59,7 +62,8 @@ func _ready() -> void:
 
 
 # A direct way into each mode, for tests and pictures:
-# -- --mode=two|computer|practice|lesson [--level=easy|normal|hard] [--lesson=id]
+# -- --mode=two|computer|practice|lesson [--level=easy|normal|hard]
+# [--fighters=itsuki,shihou] [--lesson=id]
 func _start_asked_for(args: PackedStringArray) -> void:
 	var mode: String = ""
 	var level: String = "normal"
@@ -69,6 +73,11 @@ func _start_asked_for(args: PackedStringArray) -> void:
 			mode = arg.get_slice("=", 1)
 		elif arg.begins_with("--level=") and Levels.NAMES.has(arg.get_slice("=", 1)):
 			level = arg.get_slice("=", 1)
+		elif arg.begins_with("--fighters="):
+			var named: PackedStringArray = arg.get_slice("=", 1).split(",")
+			var known: Array = FighterPick.NAMES.map(func(item: Array) -> String: return item[0])
+			if named.size() == 2 and known.has(named[0]) and known.has(named[1]):
+				fighters.chosen.assign(named)
 		elif arg.begins_with("--lesson="):
 			lesson = arg.get_slice("=", 1)
 	if mode != "":
@@ -93,6 +102,9 @@ func start(mode: String, level: String = "normal", press: InputEvent = null) -> 
 		running = taught
 	else:
 		running = MatchMode.new()
+	# Only Itsuki has Lessons so far, whoever was picked last.
+	if mode != "lesson":
+		running.fighters.assign(fighters.chosen)
 	running.left.connect(back)
 	_layer.visible = false
 	add_child(running)
@@ -109,11 +121,15 @@ func back() -> void:
 	running = null
 	_reader.held.clear()
 	_layer.visible = true
+	var left: String = fighters.mode
+	fighters.mode = ""
 	# A Lesson is left for the list of Lessons, on the one just played.
 	if played != "":
 		var chosen: String = played if played != "" else menu.current()
 		_show_lessons()
 		menu.point_at(chosen)
+	elif left != "":
+		_show_main(left)
 	else:
 		_show_main(menu.current() if _screen == "main" else _screen)
 
@@ -134,7 +150,8 @@ func _show_lessons() -> void:
 		items.append([lesson.id, "%s   %d of %d done" % [lesson.title,
 				Progress.count(lesson, done), lesson.steps.size()]])
 	items.append(["back", "Back"])
-	menu.show_items("Lessons: %s" % Steps.FIGHTER, items, HELP)
+	menu.show_items("Lessons: %s" % Steps.FIGHTER, items,
+			"Shihou has no Lessons yet: they are played with Itsuki.\n" + HELP)
 	menu.point_at(items[0][0])
 
 
@@ -156,6 +173,14 @@ func _back() -> void:
 func choose(id: String, press: InputEvent = null) -> void:
 	if running != null:
 		return
+	if fighters.picking():
+		if id == "back":
+			_fighter_back()
+		elif fighters.choose(id):
+			start(fighters.mode, fighters.level, press)
+		else:
+			_show_fighters()
+		return
 	if id == "back":
 		_back()
 		return
@@ -164,15 +189,13 @@ func choose(id: String, press: InputEvent = null) -> void:
 			if Volume.NAMES.has(id):
 				_turn(id, 1)
 		"computer":
-			start("computer", id, press)
+			_pick_fighters("computer", id)
 		"lessons":
 			start("lesson", id, press)
 		"main":
 			match id:
 				"computer":
-					_screen = "computer"
-					menu.show_items("Against the Computer", PICK, HELP)
-					menu.point_at("normal")
+					_show_levels("normal")
 				"lessons":
 					_show_lessons()
 				"sound":
@@ -180,7 +203,33 @@ func choose(id: String, press: InputEvent = null) -> void:
 				"quit":
 					get_tree().quit()
 				_:
-					start(id, "normal", press)
+					_pick_fighters(id, "normal")
+
+
+func _show_levels(at: String) -> void:
+	_screen = "computer"
+	menu.show_items("Against the Computer", PICK, HELP)
+	menu.point_at(at)
+
+
+func _pick_fighters(mode: String, level: String) -> void:
+	fighters.begin(mode, level)
+	_show_fighters()
+
+
+func _show_fighters() -> void:
+	menu.show_items(fighters.title(), fighters.items(), HELP)
+	menu.point_at(fighters.chosen[fighters.side])
+
+
+func _fighter_back() -> void:
+	var mode: String = fighters.mode
+	if fighters.back():
+		_show_fighters()
+	elif mode == "computer":
+		_show_levels(fighters.level)
+	else:
+		_show_main(mode)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -201,7 +250,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		"accept":
 			choose(menu.current(), event)
 		"back", "stop":
-			_back()
+			if fighters.picking():
+				_fighter_back()
+			else:
+				_back()
 
 
 # One step louder or quieter. Choosing it goes round from full back to silent.

@@ -97,20 +97,31 @@ func _drawn_breath(t: Check) -> void:
 	# The Energy combo of the fighter's page connects.
 	s.start(15000, 100)
 	s.press("Drawn Breath")
+	# The combo's length as each hit lands: a combo that dropped starts at 1 again.
+	var counted: Array[int] = []
 	for button: int in [InputWord.HORIZONTAL, InputWord.HORIZONTAL, InputWord.VERTICAL]:
 		for i: int in 80:
 			var f: Dictionary = k.fighter(0)
 			var before: String = f.queued if f.queued != "" else f.attack
 			k.hold(button if i % 2 == 0 else 0)
+			_count(counted)
 			var now: String = f.queued if f.queued != "" else f.attack
 			if now != before and now != "":
 				break
-	k.hold(0, 0, 90)
+	for i: int in 90:
+		k.hold(0)
+		_count(counted)
+	t.equal(counted, [1, 2, 3, 4], "in one combo that never drops")
 	var hits: Array = s.events("hit")
 	var dealt: int = 1000 - int(k.fighter(1).health)
 	print("Energy combo: %d hits, %d damage" % [hits.size(), dealt])
 	t.equal(hits.map(func(e: Dictionary) -> String: return e.move),
 			["Drawn Breath", "First Wind", "Second Wind", "Falling Leaf"], "the launch leads into the string")
+
+
+func _count(counted: Array[int]) -> void:
+	if s.events("hit").size() > counted.size():
+		counted.append(int(k.fighter(1).combo_hits))
 
 
 func _chip(t: Check) -> void:
@@ -162,6 +173,8 @@ func _carry(t: Check) -> void:
 		k.hold(0)
 		if over == 1:
 			k.hold(InputWord.JUMP)
+		t.equal([k.state.phase, k.state.round], [["opening", 2], ["opening", 1]][over],
+				"and the next round has started")
 		t.equal(_bars(), [[270, 30], [100, 100]][over],
 				["the bar carries into the next round", "a new match starts it again"][over])
 	# Free Practice has no rounds, and fills it again with the health.

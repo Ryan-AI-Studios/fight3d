@@ -126,6 +126,11 @@ func answer() -> int:
 
 # The word for one row of the defence table, or -1 when it was not chosen.
 func _word_for(id: String, move: Dictionary) -> int:
+	if id == "leave_lane" and _sidestep != 0:
+		# A step before the aim locks is followed: stands and watches until then.
+		if _along() <= int(move.start) - int(_mind.rules.combat.beam_lock_ticks):
+			return 0
+		id = "sidestep"
 	if id == "sidestep" and _sidestep != 0:
 		var word: int = _sidestep
 		# One tick of up or down is a dash, then nothing to do but watch.
