@@ -213,7 +213,8 @@ static func knocked(shape: Dictionary, time: float, floored: float, height: floa
 	# Struck, he is still squatting where he sat; the legs open as he drops.
 	var squatting: float = 1.0 - smoothstep(2.0, 8.0, time)
 	if squatting > 0.0:
-		shape.hip = lerpf(float(shape.hip), 0.36 * scale, squatting)
+		shape.hip = lerpf(float(shape.hip), 0.3 * scale, squatting)
+		shape.lean = lerpf(float(shape.lean), 0.55, squatting)
 		var spread := Vector3(0.0, 0.0, 0.14 + 0.16 * (1.0 - squatting)) * scale
 		var soles := Vector3(0.02 * scale, up + 0.031 * scale, 0.0)
 		shape.feet = [soles - spread, soles + spread]
