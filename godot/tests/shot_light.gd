@@ -13,7 +13,7 @@ const InputWord := preload("res://sim/input_word.gd")
 ## Ticks after the press at which the sword arc and the beam are pictured.
 const ARC_TICKS: Array[int] = [13, 15, 17, 19]
 const ULTIMATE_TICKS: Array[int] = [30, 90, 150, 210]
-const OFFER_TICKS: Array[int] = [80]
+const OFFER_TICKS: Array[int] = [80, 200, 290, 380]
 const BEAM_TICKS: Array[int] = [36, 40, 44]
 ## Which surfaces the mask paints: a fighter's fur or robe, and the rest of him.
 const MASKED: Array = [["Cloth", Color(1, 0, 1), Color(1, 0, 0)], ["Fur", Color(0, 1, 0), Color(0, 1, 1)]]
@@ -62,7 +62,8 @@ func _run() -> void:
 	await _effect("arc", InputWord.HORIZONTAL, ARC_TICKS)
 	await _effect("beam", InputWord.RIGHT | InputWord.ENERGY, BEAM_TICKS)
 	await _effect("ultimate", InputWord.ULTIMATE, ULTIMATE_TICKS, 1.8)
-	# A last clean blow at match point, to see the offer of the Final Stroke.
+	# A last clean blow at match point, to see the offer of the Final Stroke, and
+	# the stroke itself.
 	await _effect("offer", InputWord.HORIZONTAL, OFFER_TICKS, 1.4, true)
 	quit()
 
@@ -152,7 +153,12 @@ func _effect(name: String, word: int, ticks: Array[int], apart: float = 3.2,
 	var older: Dictionary = game.session.state.duplicate(true)
 	# Stood a while first, so that hair and cloth have settled.
 	for tick: int in range(-30, int(ticks.back()) + 1):
-		game.step([word if tick == 1 else 0, 0])
+		var pressed: int = word if tick == 1 else 0
+		if match_point and tick in [90, 91]:
+			pressed = InputWord.DOWN
+		elif match_point and tick in [93, 94, 95]:
+			pressed = InputWord.RIGHT | InputWord.ENERGY
+		game.step([pressed, 0])
 		var state: Dictionary = game.session.state
 		game.view.draw_between(older, state, 1.0)
 		for i: int in 2:
