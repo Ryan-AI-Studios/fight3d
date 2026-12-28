@@ -5,17 +5,21 @@ const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const Weapon := preload("res://view/model/weapon.gd")
+const Helpers := preload("res://view/model/helpers.gd")
+const Scabbard := preload("res://view/model/scabbard.gd")
 
 var rig: Rig
 var retarget: Retarget
 var weapon: Weapon
 var skeleton: Skeleton3D
 var _size: float = 1.0
+var _turns: Dictionary = {}
 
 
 func build(art: Dictionary, height: float) -> void:
 	var materials: Dictionary = Art.materials(art)
 	_size = height / float(art.height)
+	_turns = art.scabbard.get("turns_yxz", {})
 	var holder := Node3D.new()
 	holder.transform = Transform3D(Rig.QUARTER.scaled(Vector3.ONE * _size), Vector3.ZERO)
 	add_child(holder)
@@ -53,8 +57,11 @@ func build(art: Dictionary, height: float) -> void:
 
 
 ## Takes the stand-in's last pose. Set this node where the stand-in is first.
-func follow(joints: Dictionary) -> void:
-	retarget.apply(joints, -position.y)
+## move is the attack being made, or {}.
+func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary) -> void:
+	retarget.apply(joints, -position.y, not move.is_empty() and move.kind == "kick")
+	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
+	Helpers.drive(skeleton)
 	weapon.lie(retarget.grip, retarget.point, retarget.edge)
 
 

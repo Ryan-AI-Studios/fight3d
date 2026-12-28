@@ -1,11 +1,21 @@
-# How far a finished model strays from its stand-in, move by move. Needs the
-# private art: godot --headless --path godot --script res://tests/measure_model.gd
+# How far a finished model strays from its stand-in, move by move and state by
+# state. Needs the private art:
+# godot --headless --path godot --script res://tests/measure_model.gd
 extends SceneTree
 
 const Strike := preload("res://tests/strike_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 
-var _worst: Dictionary = {}
+## States that need no move, and how many ticks of each are posed.
+const STATES: Array = [["guard", 12], ["duck", 12], ["blockstun", 12], ["takeoff", 4],
+		["air", 40], ["land", 6], ["stagger", 24], ["launched", 30], ["fall", 24], ["lie", 12],
+		["roll", 30], ["rise", 30]]
+const COLUMNS: int = 6
+
+var _view: MatchView
+var _strike := Strike.new()
+var _rows: Dictionary = {}
+var _low: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -14,49 +24,77 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	var strike := Strike.new()
-	var view := MatchView.new()
-	root.add_child(view)
-	view.build(strike.k.rules)
-	if view.model(0) == null:
+	_view = MatchView.new()
+	root.add_child(_view)
+	_view.build(_strike.k.rules)
+	if _view.model(0) == null:
 		print("No art: nothing to measure")
 		quit()
 		return
-	for name: String in strike.moves:
-		strike.begin(name, 16000)
-		for tick: int in int(strike.moves[name].total):
-			var older: Dictionary = strike.k.state.duplicate(true)
-			strike.k.hold(0, 0)
-			view.draw_between(older, strike.k.state, 1.0)
-			_measure(view, name)
-	print("%-18s %7s %7s %7s %7s %7s  (centimeters; low: deepest bone under the floor)"
-			% ["move", "hand", "hand2", "sole", "point", "low"])
-	for name: String in _worst:
-		var w: Array = _worst[name]
-		print("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f" % [name, w[0], w[1], w[2], w[3], w[4]])
+	for name: String in _strike.moves:
+		var move: Dictionary = _strike.moves[name]
+		_strike.begin(name, 16000)
+		for tick: int in int(move.total):
+			var older: Dictionary = _strike.k.state.duplicate(true)
+			_strike.k.hold(0, 0)
+			_view.draw_between(older, _strike.k.state, 1.0)
+			var on: int = int(_strike.k.fighter(0).attack_tick)
+			_measure(name, on >= int(move.start) and on < int(move.start) + int(move.live))
+	for state: Array in STATES:
+		_strike.k.reset()
+		for tick: int in int(state[1]):
+			var newer: Dictionary = _strike.k.state.duplicate(true)
+			newer.fighters[0].action = state[0]
+			newer.fighters[0].action_tick = tick + 1
+			_view.draw_between(newer, newer, 1.0)
+			_measure(state[0], false)
+	print("centimeters. short: the point from where it should reach, on live ticks and at worst."
+			+ " floor: bone below it. joint: knee or elbow folded backward, degrees")
+	print("%-18s %7s %7s %7s %7s %7s %7s" % ["", "short", "worst", "hand2", "sole", "floor", "joint"])
+	for name: String in _rows:
+		var w: Array = _rows[name]
+		print("%-18s %7.1f %7.1f %7.1f %7.1f %7.1f %7.1f" % [name, w[0], w[1], w[2], w[3], w[4], w[5]])
+	print("bones under the floor: ", _low)
 	quit()
 
 
-func _measure(view: MatchView, name: String) -> void:
-	var model: Node3D = view.model(0)
+func _measure(name: String, live: bool) -> void:
+	var model: Node3D = _view.model(0)
 	var rig: RefCounted = model.retarget.rig
-	var joints: Dictionary = view.body(0).call("joints")
+	var joints: Dictionary = _view.body(0).call("joints")
+	var found: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	found[1] = float(model.retarget.missing) * 100.0
+	found[0] = found[1] if live else 0.0
+	# The second hand off the hilt, in moves where the stand-in holds it with two.
+	var grip: Vector3 = model.retarget.grip
+	var way: Vector3 = ((model.retarget.point as Vector3) - grip).normalized()
 	var sword: Transform3D = joints.sword
-	var along: Vector3 = sword.basis.x.normalized()
-	var found: Array = [0.0, 0.0, 0.0, 0.0, 0.0]
-	found[0] = (model.retarget.grip as Vector3).distance_to(sword.origin)
-	var second: Vector3 = rig.at("WeaponL")
-	found[1] = second.distance_to(joints.off_hand)
+	if (joints.off_hand as Vector3).distance_to(sword.origin - sword.basis.x * 0.09) < 0.03:
+		var left: Vector3 = rig.at("WeaponL")
+		found[2] = left.distance_to(Geometry3D.get_closest_point_to_segment(left, grip - way * 0.135,
+				grip - way * 0.085)) * 100.0
 	for i: int in 2:
 		var side: String = "Left" if i == 0 else "Right"
 		var foot: Basis = (joints.feet[i] as Basis).orthonormalized()
 		var sole: Vector3 = rig.at(side + "Foot") - foot.y * float(rig.rest(side + "Foot").y)
 		var stand: Vector3 = (joints.ankles[i] as Vector3) - foot.y * 0.031
-		found[2] = maxf(found[2], sole.distance_to(stand))
-	found[3] = (model.retarget.point as Vector3).distance_to(sword.origin + along * float(joints.tip))
+		found[3] = maxf(found[3], sole.distance_to(stand) * 100.0)
+		# A knee folds with its shin going back from the thigh, as the hips face.
+		var thigh: Vector3 = rig.at(side + "LowerLeg") - rig.at(side + "UpperLeg")
+		var shin: Vector3 = rig.at(side + "Foot") - rig.at(side + "LowerLeg")
+		var across: Vector3 = rig.turned(side + "UpperLeg").z
+		var bend: float = thigh.signed_angle_to(shin, across)
+		found[5] = maxf(found[5], rad_to_deg(bend))
 	for bone: int in rig.skeleton.get_bone_count():
-		var at: Vector3 = rig.at(rig.skeleton.get_bone_name(bone))
-		found[4] = maxf(found[4], -(at.y + model.position.y))
-	var worst: Array = _worst.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0])
-	for i: int in 5:
-		worst[i] = maxf(worst[i], found[i] * 100.0)
+		var named: String = rig.skeleton.get_bone_name(bone)
+		# Cloth and hair hang by their own rules, not by the pose.
+		if named.containsn("Hakama") or named.containsn("Coat") or named.containsn("Cord") \
+				or named.containsn("Lock") or named.containsn("Ponytail"):
+			continue
+		var at: Vector3 = rig.at(named)
+		if -(at.y + model.position.y) > 0.02:
+			_low[named] = maxf(_low.get(named, 0.0), -(at.y + model.position.y) * 100.0)
+		found[4] = maxf(found[4], -(at.y + model.position.y) * 100.0)
+	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	for i: int in COLUMNS:
+		row[i] = maxf(row[i], found[i])

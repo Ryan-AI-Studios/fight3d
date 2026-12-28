@@ -1,9 +1,24 @@
 # Carries a stand-in's pose onto a humanoid skeleton, at the model's own limb
-# lengths. The stand-in decides where hips, chest, head, feet, hands and sword
-# are; knees go its way and elbows hang down and out.
+# lengths. The stand-in decides where hips, chest, head, feet, hands and the
+# sword's point are; knees go its way and elbows hang down and out. The sword is
+# one length, so a longer reach comes from the body.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
+const Reach := preload("res://view/model/reach.gd")
+const Arms := preload("res://view/model/arms.gd")
+
+## From the hand to the point, in every move.
+const LENGTH: float = 1.1
+## A knee's bone stays this far above the floor.
+const KNEE: float = 0.06
+## The point and the body stay this far above the floor.
+const POINT_FLOOR: float = 0.04
+## A blade in a kick keeps this far from the leg's middle.
+const LEG_CLEAR: float = 0.11
+## How thick the model is round these bones, for keeping it out of the floor.
+const THICK: Dictionary = {"Hips": 0.11, "UpperChest": 0.12, "Head": 0.1, "LeftUpperArm": 0.07,
+		"RightUpperArm": 0.07}
 
 ## An ankle this high has the stand-in's sole on the floor.
 const STAND_ANKLE: float = 0.031
@@ -11,22 +26,18 @@ const STAND_ANKLE: float = 0.031
 const GRIP: float = 0.135
 ## The stand-in's second hand sits this far behind its first.
 const STAND_GRIP: float = 0.09
-## A shoulder comes this far to help an arm reach, in radians.
-const SHRUG: float = 0.6
 const MIRROR := Basis(Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0))
-const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
-		"IndexProximal", "IndexIntermediate", "IndexDistal", "MiddleProximal", "MiddleIntermediate",
-		"MiddleDistal", "RingProximal", "RingIntermediate", "RingDistal", "LittleProximal",
-		"LittleIntermediate", "LittleDistal"]
 
 var rig: Rig
 ## How the weapon lies in the right hand's socket, in the socket bone's space.
 var held: Basis
-## Bone name to the rotation that closes it round a hilt.
-var curl: Dictionary
+var arms: Arms
 ## Where the main hand and the point are, and which way the edge faces.
 var grip: Vector3
 var point: Vector3
+## How far the point is from where the stand-in's reaches, in meters. A kick's
+## sword is held where the arm can, and counts as none.
+var missing: float = 0.0
 var edge: Vector3 = Vector3.DOWN
 var _height: float
 # What the hips are raised by, for the model's longer legs.
@@ -38,7 +49,7 @@ var _last_tip: Vector3 = Vector3.INF
 func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) -> void:
 	rig = found
 	held = hold
-	curl = fingers
+	arms = Arms.new(found, fingers)
 	_height = stand_height
 	var model_leg: float = rig.rest("LeftUpperLeg").distance_to(rig.rest("LeftLowerLeg")) \
 			+ rig.rest("LeftLowerLeg").distance_to(rig.rest("LeftFoot"))
@@ -47,21 +58,50 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 
 
 ## joints is what the stand-in's joints() gives; floor_at is the floor's height in
-## its space.
-func apply(joints: Dictionary, floor_at: float) -> void:
-	_trunk(joints)
+## its space. In a kick the sword hand does not have to follow.
+func apply(joints: Dictionary, floor_at: float, kicking: bool = false) -> void:
+	var sword: Transform3D = joints.sword
+	var along: Vector3 = sword.basis.x.normalized()
+	var target: Vector3 = sword.origin + along * float(joints.tip)
+	var palm: Vector3 = sword.origin if kicking else target - along * LENGTH
+	_turn_edge(along, -sword.basis.y.normalized(), target)
+	var more := Basis.IDENTITY
+	var shift := Vector3.ZERO
+	_trunk(joints, more, shift)
+	if not kicking:
+		var socket: Vector3 = Rig.QUARTER.inverse() * (rig.rest("WeaponR") - rig.rest("RightHand"))
+		var wrist: Vector3 = palm - _hand(along) * socket
+		more = Reach.lean(rig, wrist)
+		_trunk(joints, more, shift)
+		shift = _within_legs(joints, Reach.shift(rig, wrist), floor_at)
+		_trunk(joints, more, shift)
+	var sink: float = _sunk(floor_at)
+	if sink > 0.0:
+		shift.y += sink
+		_trunk(joints, more, shift)
 	for i: int in 2:
 		_leg(i, joints, floor_at)
-	_arms(joints)
+	_arms(joints, palm, target, floor_at, kicking, more)
 
 
-func _trunk(joints: Dictionary) -> void:
+# The weapon's point is down its own -z and its edge toward +y.
+func _weapon(along: Vector3) -> Basis:
+	var side: Vector3 = (edge - along * edge.dot(along)).normalized()
+	return Basis(side.cross(-along), side, -along)
+
+
+func _hand(along: Vector3) -> Basis:
+	return _weapon(along) * held.inverse()
+
+
+func _trunk(joints: Dictionary, more: Basis, shift: Vector3) -> void:
 	var hips: Basis = (joints.hips as Transform3D).basis.orthonormalized()
-	var trunk: Basis = (joints.trunk as Transform3D).basis.orthonormalized()
+	var trunk: Basis = more * (joints.trunk as Transform3D).basis.orthonormalized()
 	var head: Basis = (joints.head as Transform3D).basis.orthonormalized()
 	var legs: Vector3 = (rig.rest("LeftUpperLeg") + rig.rest("RightUpperLeg")) * 0.5
 	var lift: Vector3 = (joints.body as Transform3D).basis.y.normalized() * _lift
-	rig.place("Hips", (joints.hips as Transform3D).origin + lift + hips * (rig.rest("Hips") - legs))
+	rig.place("Hips", (joints.hips as Transform3D).origin + lift + shift
+			+ hips * (rig.rest("Hips") - legs))
 	rig.turn("Hips", hips)
 	var from: Quaternion = hips.get_rotation_quaternion()
 	var to: Quaternion = trunk.get_rotation_quaternion()
@@ -72,38 +112,102 @@ func _trunk(joints: Dictionary) -> void:
 	rig.turn("Head", head)
 
 
-func _leg(i: int, joints: Dictionary, floor_at: float) -> void:
-	var side: String = "Left" if i == 0 else "Right"
+# As much of the shift as both planted feet allow.
+func _within_legs(joints: Dictionary, shift: Vector3, floor_at: float) -> Vector3:
+	var share: float = 1.0
+	for i: int in 2:
+		var side: String = "Left" if i == 0 else "Right"
+		var from: Vector3 = rig.at(side + "UpperLeg")
+		var to: Vector3 = _ankle(i, joints, floor_at)
+		var leg: float = rig.rest(side + "UpperLeg").distance_to(rig.rest(side + "LowerLeg")) \
+				+ rig.rest(side + "LowerLeg").distance_to(rig.rest(side + "Foot"))
+		while share > 0.01 and (from + shift * share).distance_to(to) > maxf(leg * 0.995,
+				from.distance_to(to)):
+			share -= 0.1
+	return shift * maxf(share, 0.0)
+
+
+# How far the trunk or head would go under the floor.
+func _sunk(floor_at: float) -> float:
+	var sink: float = 0.0
+	for bone: String in THICK:
+		sink = maxf(sink, floor_at + float(THICK[bone]) - rig.at(bone).y)
+	return sink
+
+
+func _ankle(i: int, joints: Dictionary, floor_at: float) -> Vector3:
 	var foot: Basis = (joints.feet[i] as Basis).orthonormalized()
 	var target: Vector3 = (joints.ankles[i] as Vector3) + foot.y * (_sole - STAND_ANKLE)
 	target.y = maxf(target.y, floor_at + 0.03 + (_sole - 0.03) * maxf(foot.y.y, 0.0))
+	return target
+
+
+func _leg(i: int, joints: Dictionary, floor_at: float) -> void:
+	var side: String = "Left" if i == 0 else "Right"
+	var foot: Basis = (joints.feet[i] as Basis).orthonormalized()
 	var line: Vector3 = ((joints.ankles[i] as Vector3) - (joints.legs[i] as Vector3)).normalized()
 	var knee: Vector3 = (joints.knees[i] as Vector3) - (joints.legs[i] as Vector3)
 	# A straight leg has no bend of its own to copy: it folds the way the hips face.
 	var pole: Vector3 = knee - line * knee.dot(line) \
 			+ (joints.hips as Transform3D).basis.x.normalized() * 0.02
-	rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", target, pole, Vector3.RIGHT)
+	for attempt: int in 8:
+		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", _ankle(i, joints, floor_at),
+				pole, Vector3.RIGHT)
+		# A knee that would sink turns up and out.
+		if rig.at(side + "LowerLeg").y >= floor_at + KNEE:
+			break
+		pole += Vector3.UP * 0.15
 	rig.turn(side + "Foot", foot)
 
 
-func _arms(joints: Dictionary) -> void:
+func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, kicking: bool,
+		more: Basis) -> void:
 	var sword: Transform3D = joints.sword
 	var along: Vector3 = sword.basis.x.normalized()
-	var tip: Vector3 = sword.origin + along * float(joints.tip)
-	_turn_edge(along, -sword.basis.y.normalized(), tip)
-	# The weapon's point is down its own -z and its edge toward +y.
-	var weapon := Basis(edge.cross(-along), edge, -along)
-	var trunk: Basis = (joints.trunk as Transform3D).basis.orthonormalized()
-	var right: Basis = weapon * held.inverse()
-	grip = _arm(1, sword.origin, right, trunk)
+	var trunk: Basis = more * (joints.trunk as Transform3D).basis.orthonormalized()
+	grip = arms.place(1, palm, _hand(along), trunk)
+	# From where the hand got to, the sword points at where it should reach.
+	var way: Vector3 = along if kicking else (target - grip).normalized()
+	way = _above_floor(grip, way, floor_at)
+	if kicking:
+		way = _clear_of_legs(grip, way)
+	grip = arms.place(1, palm, _hand(way), trunk)
+	point = grip + way * LENGTH
+	missing = 0.0 if kicking else point.distance_to(target)
 	var free: Vector3 = joints.off_hand
 	var loose: float = clampf(free.distance_to(sword.origin - along * STAND_GRIP) / 0.15, 0.0, 1.0)
-	var second: Vector3 = (grip - along * GRIP).lerp(free, loose)
-	var left: Basis = weapon * MIRROR * held.inverse() * MIRROR
-	_arm(0, second, left if loose < 0.5 else Basis.IDENTITY, trunk)
-	_fingers("Right", 1.0)
-	_fingers("Left", 1.0 - 0.65 * loose)
-	point = tip
+	if loose < 0.5:
+		arms.second(_weapon(way) * MIRROR * held.inverse() * MIRROR, grip, way, GRIP, trunk)
+	else:
+		arms.place(0, (grip - way * GRIP).lerp(free, loose), Basis.IDENTITY, trunk)
+	arms.close("Right", 1.0)
+	arms.close("Left", 1.0 - 0.65 * loose)
+
+
+static func _above_floor(hand: Vector3, way: Vector3, floor_at: float) -> Vector3:
+	var lowest: float = floor_at + POINT_FLOOR
+	if hand.y + way.y * LENGTH >= lowest:
+		return way
+	var rise: float = clampf((lowest - hand.y) / LENGTH, -1.0, 1.0)
+	var flat := Vector2(way.x, way.z)
+	flat = flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
+	flat *= sqrt(1.0 - rise * rise)
+	return Vector3(flat.x, rise, flat.y)
+
+
+# Turns a blade that would pass through a leg away from it.
+func _clear_of_legs(hand: Vector3, way: Vector3) -> Vector3:
+	for attempt: int in 4:
+		for side: String in ["Left", "Right"]:
+			for part: Array in [["UpperLeg", "LowerLeg"], ["LowerLeg", "Foot"]]:
+				var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
+						hand + way * 0.1, hand + way * LENGTH,
+						rig.at(side + part[0]), rig.at(side + part[1]))
+				var apart: Vector3 = near[0] - near[1]
+				if apart.length() < LEG_CLEAR:
+					var out: Vector3 = apart.normalized() if apart.length() > 0.001 else Vector3.BACK
+					way = (near[0] + out * (LEG_CLEAR - apart.length() + 0.02) - hand).normalized()
+	return way
 
 
 # The edge leads the point's travel, and faces down when it rests.
@@ -122,65 +226,6 @@ func _turn_edge(along: Vector3, resting: Vector3, tip: Vector3) -> void:
 	if next.length() < 0.001:
 		next = resting - along * resting.dot(along)
 	edge = next.normalized()
-
-
-# Puts a palm at a point. hand is the socket's orientation, or the identity for a
-# hand that just hangs from its arm. Returns where the palm got to.
-func _arm(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Vector3:
-	var side: String = "Left" if i == 0 else "Right"
-	var socket: String = "Weapon" + ("L" if i == 0 else "R")
-	var offset: Vector3 = rig.rest(socket) - rig.rest(side + "Hand")
-	var gripping: bool = hand != Basis.IDENTITY
-	var wrist: Vector3 = palm - (hand * (Rig.QUARTER.inverse() * offset) if gripping else trunk * offset)
-	rig.turn(side + "Shoulder", trunk)
-	_shrug(side, wrist, trunk)
-	var pole: Vector3 = trunk * Vector3(-0.45, -1.0, -0.6 if i == 0 else 0.6)
-	rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", wrist, pole, Vector3.LEFT)
-	if gripping:
-		rig.turn_to(side + "Hand", hand)
-	else:
-		rig.turn(side + "Hand", rig.turned(side + "LowerArm"))
-	_untwist(side)
-	return rig.at(side + "Hand") + rig.turned(side + "Hand") * offset
-
-
-# Brings the shoulder forward when the arm alone falls short.
-func _shrug(side: String, wrist: Vector3, trunk: Basis) -> void:
-	var arm: float = rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm")) \
-			+ rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))
-	var from: Vector3 = rig.at(side + "Shoulder")
-	var joint: Vector3 = rig.at(side + "UpperArm")
-	var short: float = joint.distance_to(wrist) - arm * 0.985
-	if short <= 0.0:
-		return
-	var now: Vector3 = joint - from
-	var axis: Vector3 = now.cross(wrist - from)
-	if axis.length() < 0.0001:
-		return
-	var angle: float = minf(minf(short / maxf(now.length(), 0.01), SHRUG), now.angle_to(wrist - from))
-	rig.turn(side + "Shoulder", Basis(axis.normalized(), angle) * trunk)
-
-
-# The helper bones take half of a wrist's roll, so it does not wring.
-func _untwist(side: String) -> void:
-	var skeleton: Skeleton3D = rig.skeleton
-	var helper: int = rig.id(side + "LowerArmTwist")
-	var hand: int = rig.id(side + "Hand")
-	if helper < 0:
-		return
-	var turned: Quaternion = skeleton.get_bone_pose_rotation(hand)
-	var axis: Vector3 = skeleton.get_bone_rest(hand).origin.normalized()
-	var roll: float = Vector3(turned.x, turned.y, turned.z).dot(axis)
-	var twist := Quaternion(axis.x * roll, axis.y * roll, axis.z * roll, turned.w).normalized()
-	skeleton.set_bone_pose_rotation(helper, Quaternion.IDENTITY.slerp(twist, 0.5))
-
-
-func _fingers(side: String, closed: float) -> void:
-	for finger: String in FINGERS:
-		var bone: int = rig.id(side + finger)
-		if bone >= 0 and curl.has(side + finger):
-			rig.skeleton.set_bone_pose_rotation(bone,
-					Quaternion.IDENTITY.slerp(curl[side + finger], closed))
 
 
 ## Forgets the last point, so that a new round turns no edge after it.

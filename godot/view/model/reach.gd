@@ -1,0 +1,56 @@
+# Gets the sword hand to where a blade of one length needs it, with the body
+# before the arm: the chest leans and turns toward it, then the hips move.
+extends RefCounted
+
+const Rig := preload("res://view/model/rig.gd")
+
+## The furthest the chest leans beyond the stand-in's, in radians.
+const LEAN: float = 0.75
+## The furthest the chest turns to bring the sword shoulder forward.
+const TWIST: float = 0.7
+## The furthest the hips move toward the target, in meters, and drop.
+const SHIFT: float = 0.35
+const DROP: float = 0.18
+
+
+## The turn to add to the trunk so that the right shoulder comes within an arm
+## of wrist. The chest must be posed already.
+static func lean(rig: Rig, wrist: Vector3) -> Basis:
+	var shoulder: Vector3 = rig.at("RightUpperArm")
+	var short: Vector3 = _short(rig, shoulder, wrist)
+	if short == Vector3.ZERO:
+		return Basis.IDENTITY
+	var pivot: Vector3 = rig.at("Hips")
+	var now: Vector3 = shoulder - pivot
+	var goal: Vector3 = shoulder + short - pivot
+	var axis: Vector3 = now.cross(goal)
+	if axis.length() < 0.0001:
+		return Basis.IDENTITY
+	var leant := Basis(axis.normalized(), minf(now.angle_to(goal), LEAN))
+	# What leaning leaves over, a turn of the chest about its own middle adds.
+	var chest: Vector3 = rig.at("UpperChest") - pivot
+	var middle: Vector3 = pivot + leant * chest
+	var out: Vector3 = pivot + leant * now - middle
+	var toward: Vector3 = wrist - middle
+	var turn: float = Vector2(out.x, -out.z).angle_to(Vector2(toward.x, -toward.z))
+	return Basis(Vector3.UP, clampf(turn, -TWIST, TWIST)) * leant
+
+
+## How far the hips still have to move.
+static func shift(rig: Rig, wrist: Vector3) -> Vector3:
+	var short: Vector3 = _short(rig, rig.at("RightUpperArm"), wrist)
+	var flat := Vector3(short.x, 0.0, short.z).limit_length(SHIFT)
+	# Going lower lets the planted feet allow a longer step of the hips.
+	return flat + Vector3.UP * clampf(short.y - flat.length() * 0.5, -DROP, 0.0)
+
+
+static func arm(rig: Rig, side: String) -> float:
+	return rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm")) \
+			+ rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))
+
+
+# What the shoulder lacks to be an arm's length from the wrist, the shrug aside.
+static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
+	var to: Vector3 = wrist - shoulder
+	var over: float = to.length() - arm(rig, "Right") * 0.985
+	return to.normalized() * over if over > 0.0 else Vector3.ZERO
