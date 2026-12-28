@@ -16,20 +16,26 @@ const REACHES: Array[String] = ["close", "middle", "full"]
 ## Feet this high for an opponent who has jumped, in sim units.
 const AIRBORNE: int = 6000
 
-var rules: Dictionary = Loader.load_rules().rules
-var _bodies: Array[Node3D] = []
+var rules: Dictionary
+# For each fighter in the rules, one body to attack and one to be hit.
+var _bodies: Array = []
 
 
-func _init() -> void:
-	for i: int in 2:
-		var body := StandIn.new()
-		body.build(float(rules.fighters[i].height) / Units.METER, Color.WHITE)
-		_bodies.append(body)
+func _init(loaded: Dictionary = {}) -> void:
+	rules = loaded if not loaded.is_empty() else Loader.load_rules().rules
+	for fighter: Dictionary in rules.fighters:
+		var pair: Array[Node3D] = []
+		for i: int in 2:
+			var body := StandIn.new()
+			body.build(float(fighter.height) / Units.METER, Color.WHITE)
+			pair.append(body)
+		_bodies.append(pair)
 
 
 func free_bodies() -> void:
-	for body: Node3D in _bodies:
-		body.free()
+	for pair: Array in _bodies:
+		for body: Node3D in pair:
+			body.free()
 
 
 ## Each fighter once: the two of a test match may be the same.
@@ -71,6 +77,8 @@ func measure(who: int, name: String) -> Array:
 func reeling(who: int, name: String) -> float:
 	var move: Dictionary = rules.fighters[who].moves[name]
 	var full: int = _farthest(who, move, "standing")
+	if full < 0:
+		return 0.0
 	var close: int = mini(2 * int(rules.movement.body_radius), full)
 	var most: float = 0.0
 	for target: String in ["stagger", "launched"]:
@@ -84,7 +92,10 @@ func reeling(who: int, name: String) -> float:
 func misses(who: int, name: String) -> Array:
 	var move: Dictionary = rules.fighters[who].moves[name]
 	var radius: int = rules.movement.body_radius
-	var places: Array = [["beyond full reach", "standing", _farthest(who, move, "standing") + 1500, 0, 0]]
+	var full: int = _farthest(who, move, "standing")
+	var places: Array = []
+	if full >= 0:
+		places.append(["beyond full reach", "standing", full + 1500, 0, 0])
 	if move.kind == "horizontal":
 		var round_to: float = Units.radians(float(move.cover)) + 0.7
 		if round_to < PI * 0.85:
@@ -110,17 +121,24 @@ func misses(who: int, name: String) -> Array:
 ## move, in meters, in one tick of the move, aimed at an opponent there.
 func speeds(who: int, name: String, x: int, z: int) -> Dictionary:
 	var move: Dictionary = rules.fighters[who].moves[name]
-	var body: Node3D = _bodies[0]
+	var body: Node3D = _bodies[who][0]
 	var most: Dictionary = {"blade": 0.0, "hips": 0.0, "foot": 0.0}
 	var before: Array = []
 	for tick: int in int(move.total) + 1:
 		var state: Dictionary = _state(who, move, "standing", x, 0)
 		var fighter: Dictionary = state.fighters[0]
 		fighter.attack_tick = tick
-		body.position = Vector3.ZERO
+		fighter.action_tick = tick
+		if move.direction == "up":
+			# Off the floor as the rules have it on that tick.
+			var last: int = int(move.start) + int(move.live) - 1
+			fighter.y = rules.combat.up_height \
+					if tick >= int(rules.combat.up_off_ground_from) and tick <= last else 0
+		# Placed and aimed as the match does it: from how high the body is.
+		body.position = Vector3.UP * float(fighter.y) / Units.METER
 		body.rotation.y = 0.0
-		var chest := Vector3(float(x) / Units.METER, MatchView.CHEST
-				* float(rules.fighters[who].height) / Units.METER, float(z) / Units.METER)
+		var chest := Vector3(float(x) / Units.METER, MatchView.CHEST * _height(state.fighters[1])
+				- body.position.y, float(z) / Units.METER)
 		body.call("pose", fighter, rules, float(tick), float(tick), {"chest": chest})
 		var foot: Node3D = body.call("kicking_foot")
 		var hips: Node3D = foot.get_parent().get_parent().get_parent()
@@ -178,6 +196,10 @@ func _state(who: int, move: Dictionary, target: String, distance: int, tick: int
 	return state
 
 
+func _height(fighter: Dictionary) -> float:
+	return float(rules.fighters[fighter.who].height) / Units.METER
+
+
 # The farthest the rules let this move touch, or -1 if it cannot at all.
 func _farthest(who: int, move: Dictionary, target: String) -> int:
 	var low: int = -1
@@ -195,24 +217,25 @@ func _case(who: int, move: Dictionary, target: String, distance: int, tick: int,
 		state.fighters[1].y = up
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
-		var body: Node3D = _bodies[i]
+		var body: Node3D = _bodies[fighter.who][i]
 		body.position = Units.point(fighter.x, fighter.y, fighter.z)
 		body.rotation.y = -Units.radians(fighter.facing)
 	for i: int in [1, 0]:
 		var other: Dictionary = state.fighters[1 - i]
-		var chest: Vector3 = _bodies[i].transform.affine_inverse() * (Units.point(other.x, other.y, other.z)
-				+ Vector3.UP * MatchView.CHEST * float(rules.fighters[1 - i].height) / Units.METER)
 		var fighter: Dictionary = state.fighters[i]
+		var body: Node3D = _bodies[fighter.who][i]
+		var chest: Vector3 = body.transform.affine_inverse() * (Units.point(other.x, other.y, other.z)
+				+ Vector3.UP * MatchView.CHEST * _height(other))
 		# As drawn in a hit's freeze: one tick back and no blend.
-		_bodies[i].call("pose", fighter, rules, float(fighter.action_tick) - 1.0,
+		body.call("pose", fighter, rules, float(fighter.action_tick) - 1.0,
 				float(fighter.attack_tick) - 1.0, {"chest": chest})
 	var event: Dictionary = {"id": 1, "tick": 1, "kind": "hit", "who": 0, "x": state.fighters[1].x,
-			"y": int(state.fighters[1].y) + (int(rules.fighters[who].height) >> 1), "z": 0,
+			"y": int(state.fighters[1].y) + (int(rules.fighters[state.fighters[1].who].height) >> 1), "z": 0,
 			"strength": move.damage, "move": move.name}
 	event.z = aside
 	var aim: Vector3 = Contacts.read([event], state, rules)[0].position
-	var weapon: Array = ContactPoint.weapon(_bodies[0], move)
-	var skeleton: Array = ContactPoint.skeleton(_bodies[1])
+	var weapon: Array = ContactPoint.weapon(_bodies[who][0], move)
+	var skeleton: Array = ContactPoint.skeleton(_bodies[state.fighters[1].who][1])
 	var flash: Vector3 = ContactPoint.place(aim, weapon, skeleton)
 	var gap: float = INF
 	for part: Array in weapon:

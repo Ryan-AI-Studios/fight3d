@@ -41,7 +41,8 @@ var _past: Array = [[], []]
 var _swinging: Array[String] = ["", ""]
 ## Per fighter: the dust of a knockdown that waits for the body to land.
 var _falling: Array = [null, null]
-# Blows of the last ticks, waiting for the bodies to be drawn.
+# The last tick's blows, waiting for its bodies to be drawn, and the events that
+# came after them in it.
 var _landing: Array = []
 var _clock: float = 0.0
 var _tick: int = 0
@@ -146,6 +147,9 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	# A match that starts over counts from an earlier tick.
 	if int(state.tick) < _tick:
 		clear()
+	# No frame drew that tick: the bodies will not be its own.
+	if int(state.tick) != _tick:
+		_land_blows(false)
 	_tick = state.tick
 	_held = int(state.freeze) > 0
 	last_kinds = events.map(func(event: Dictionary) -> String: return event.kind)
@@ -157,30 +161,38 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		_land_dust(i, fighter, rules)
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
-		if event.kind == "swing":
-			_swing(event)
-		elif event.kind == "knockdown":
+		if event.kind == "knockdown":
 			_falling[1 - who] = event
-		elif event.has("move"):
+		elif event.kind != "swing" and event.has("move"):
 			# Placed on the blade or foot, which is drawn there with the next frame.
 			var fighter: Dictionary = state.fighters[who]
 			var move: Dictionary = Attacks.move_of(fighter, rules) \
 					if fighter.attack == event.move else {}
 			_landing.append([event, move])
+		elif not _landing.is_empty():
+			_landing.append([event, {}])
 		else:
-			effects.play(event)
+			_show(event)
 
 
-func _land_blows() -> void:
+func _show(event: Dictionary) -> void:
+	if event.kind == "swing":
+		_swing(event)
+	else:
+		effects.play(event)
+
+
+# Plays what waits, the blows on the bodies if those are still their tick's.
+func _land_blows(on_bodies: bool = true) -> void:
 	for blow: Array in _landing:
 		var event: Dictionary = blow[0]
 		# One struck down in the same tick no longer has its blade out.
-		if not (blow[1] as Dictionary).is_empty():
+		if on_bodies and not (blow[1] as Dictionary).is_empty():
 			var who: int = event.who
 			event.position = ContactPoint.place(event.position,
 					ContactPoint.weapon(_view.body(who), blow[1]),
 					ContactPoint.skeleton(_view.body(1 - who)))
-		effects.play(event)
+		_show(event)
 	_landing.clear()
 
 

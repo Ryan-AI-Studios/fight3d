@@ -5,6 +5,7 @@ extends SceneTree
 
 const Attacks := preload("res://sim/attacks.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const Loader := preload("res://data/loader.gd")
 
 const SHOWN: Array[int] = [-3, -1, 0, 4, 10]
 const WORST: String = "Storm Lunge,Turning Tide,Long Thrust,Heaven Splitter,Air Drop,Crosswind,Root Splitter"
@@ -22,7 +23,16 @@ func _initialize() -> void:
 		print("Usage: ... -- <sheet.png> [moves]")
 		quit(1)
 		return
-	_run(args[0], (args[1] if args.size() > 1 else WORST).split(","))
+	var names: PackedStringArray = (args[1] if args.size() > 1 else WORST).split(",")
+	var known: Array = []
+	for fighter: Dictionary in Loader.load_rules().rules.fighters:
+		known.append_array((fighter.moves as Dictionary).keys())
+	for name: String in names:
+		if not known.has(name):
+			printerr("Unknown move: \"%s\"" % name)
+			quit(1)
+			return
+	_run(args[0], names)
 
 
 func _run(path: String, names: PackedStringArray) -> void:

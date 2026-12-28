@@ -70,8 +70,8 @@ static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest:
 	var from: float = maxf(minf(swing, start - STEPPING), 0.0)
 	var weight: float = clampf((time - from) / maxf(start - from, 1.0), 0.0, 1.0)
 	if time > end - 1.0:
-		weight = 1.0 - clampf((time - end + 1.0) / maxf(rest * 0.5, 1.0), 0.0, 1.0)
-	weight *= clampf((float(move.reach) / Units.METER + 0.8 - chest.x) / 0.4, 0.0, 1.0)
+		weight = 1.0 - clampf((time - end + 1.0) / maxf(rest * 0.9, 1.0), 0.0, 1.0)
+	weight *= clampf((float(move.reach) / Units.METER + 1.0 - chest.x) / 0.6, 0.0, 1.0)
 	var by: float = clampf(at.x - 0.1 - (struck.feet[1] as Vector3).x, -0.55, 0.65 if move.direction == "air" else 0.82) * weight
 	var foot := Vector3(by, 0.0, 0.0)
 	if by < 0.0:

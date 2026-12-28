@@ -22,6 +22,10 @@ var _way: int = 0
 var _extreme := PackedFloat32Array()
 var _going := PackedInt32Array()
 var _when := PackedInt32Array()
+## Until a pixel first changes, how dark and how bright it has been.
+var _high := PackedFloat32Array()
+## Pixels whose last change is not yet part of one that was counted.
+var _pending := PackedByteArray()
 
 
 ## area is the share of the picture that must change. A signal that is not a
@@ -33,35 +37,47 @@ func _init(area: float, bright: float = BRIGHT) -> void:
 
 func add(values: PackedFloat32Array) -> void:
 	if _extreme.is_empty():
+		# _extreme is the darkest until the pixel has a way to go.
 		_extreme = values.duplicate()
+		_high = values.duplicate()
 		_going.resize(values.size())
 		_when.resize(values.size())
+		_pending.resize(values.size())
 		_tick += 1
 		return
 	var up: int = 0
 	var down: int = 0
+	var rising: int = 0
+	var falling: int = 0
 	for i: int in values.size():
 		var value: float = values[i]
 		var from: float = _extreme[i]
 		var way: int = _going[i]
+		var high: float = _high[i] if way == 0 else from
 		if value - from >= CHANGE and way != 1 and from < _bright:
 			_turn(i, 1, value)
-		elif from - value >= CHANGE and way != -1 and value < _bright:
+		elif high - value >= CHANGE and way != -1 and value < _bright:
 			_turn(i, -1, value)
+		elif way == 0:
+			_extreme[i] = minf(from, value)
+			_high[i] = maxf(high, value)
 		elif (way == 1 and value > from) or (way == -1 and value < from):
 			_extreme[i] = value
+		# One going the way last counted is part of that change.
+		if _going[i] == _way:
+			_pending[i] = 0
 		if _going[i] != 0 and _tick - _when[i] < TOGETHER:
 			if _going[i] == 1:
 				up += 1
+				rising += _pending[i]
 			else:
 				down += 1
+				falling += _pending[i]
 	widest = maxf(widest, float(maxi(up, down)) / values.size())
-	if _way != 1 and float(up) / values.size() > _area:
-		_way = 1
-		changes.append(_tick)
-	elif _way != -1 and float(down) / values.size() > _area:
-		_way = -1
-		changes.append(_tick)
+	if _way != 1 and float(rising) / values.size() > _area:
+		_count(1)
+	elif _way != -1 and float(falling) / values.size() > _area:
+		_count(-1)
 	_tick += 1
 
 
@@ -77,7 +93,16 @@ func flashes_in_a_second() -> float:
 	return most / 2.0
 
 
+func _count(way: int) -> void:
+	_way = way
+	changes.append(_tick)
+	for i: int in _going.size():
+		if _going[i] == way:
+			_pending[i] = 0
+
+
 func _turn(i: int, way: int, value: float) -> void:
 	_going[i] = way
 	_extreme[i] = value
 	_when[i] = _tick
+	_pending[i] = 1

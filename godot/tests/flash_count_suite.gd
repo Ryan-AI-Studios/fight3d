@@ -21,6 +21,36 @@ func run(t: RefCounted) -> void:
 	t.equal(_count([0.0, 0.5], 20, 1).changes.size(), 0, "a fifth of the picture is not over a fifth")
 	t.equal(_count([0.85, 1.0], PIXELS, 1).changes.size(), 0, "nor do two bright pictures count")
 
+	_around_the_start(t)
+	_still(t)
+
+
+# Swings a tenth or more wide that stay within a tenth of the first picture.
+func _around_the_start(t: RefCounted) -> void:
+	for case: Array in [[0.5, [0.41, 0.55]], [0.0, [0.08, -0.08]]]:
+		var flashes: RefCounted = FlashCount.new(0.2)
+		flashes.add(_picture(case[0], PIXELS))
+		for tick: int in 120:
+			flashes.add(_picture(case[1][tick % 2], PIXELS))
+		t.equal(flashes.flashes_in_a_second(), 30.0, "a strobe around its starting value %.1f counts" % case[0])
+
+
+# Two real changes, then the same picture: no more changes.
+func _still(t: RefCounted) -> void:
+	var picture: PackedFloat32Array = _picture(0.5, PIXELS)
+	for i: int in 30:
+		picture[i] = 0.0
+	var flashes: RefCounted = FlashCount.new(0.2)
+	flashes.add(picture)
+	for i: int in 30:
+		picture[i] = 0.5
+	flashes.add(picture)
+	for i: int in range(30, 60):
+		picture[i] = 0.0
+	for tick: int in 5:
+		flashes.add(picture)
+	t.equal(flashes.changes, PackedInt32Array([1, 2]), "a still picture counts no changes")
+
 
 # Two seconds of the first count pixels alternating, hold ticks at each level.
 func _count(levels: Array, pixels: int, hold: int) -> RefCounted:

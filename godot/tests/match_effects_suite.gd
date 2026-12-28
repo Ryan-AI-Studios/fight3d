@@ -151,7 +151,8 @@ func _in_a_match(t: RefCounted) -> void:
 	_draw(scene)
 	var first: int = effects.layers.active_count()
 	scene.effects.observe(repeat, scene.session.state, scene.session.rules)
-	_draw(scene)
+	# Lands what the tick queued without moving the effects on.
+	scene.effects.frame(0.0, false, scene.session.state, scene.session.rules)
 	t.ok(first > before, "a tick's events play")
 	t.equal(effects.layers.active_count(), first, "and seen twice play once")
 	var playing: int = effects.layers.active_count()

@@ -110,13 +110,17 @@ static func _cut(move: Dictionary, time: float, height: float, chest: Vector3) -
 		pose = _landed(move, height, chest, (time - start) / last)
 		pose.length = length
 		return pose
-	var through: float = clampf((time - end + 1.0) / THROUGH, 0.0, 1.0)
+	# A short way back has less to carry through, and no time to stay at the end.
+	var after: float = maxf(rest - end, 1.0)
+	var carried: float = clampf(after * 0.5, 1.0, THROUGH)
+	var through: float = clampf((time - end + 1.0) / carried, 0.0, 1.0)
 	if through < 1.0:
 		pose = _blend(_landed(move, height, chest, 1.0), done, 1.0 - (1.0 - through) * (1.0 - through))
 		pose.length = lerpf(length, BLADE, through)
 		return pose
-	var back: float = clampf((time - end) / maxf(rest - end, 1.0), 0.0, 1.0)
-	return _blend(done, guard(height), clampf((back - 0.55) / 0.45, 0.0, 1.0))
+	var stays: float = after * 0.55 * clampf(after / THROUGH - 1.0, 0.0, 1.0)
+	var from: float = maxf(end + stays, end - 1.0 + carried)
+	return _blend(done, guard(height), clampf((time - from) / maxf(end + after - from, 0.001), 0.0, 1.0))
 
 
 # How sharply the swing speeds up into the contact. A wide one speeds up less,
@@ -177,16 +181,20 @@ static func _swung(move: Dictionary, height: float, chest: Vector3, wound: Dicti
 	if move.kind == "horizontal":
 		var round_to: float = lerpf(atan2(from.z, from.x), atan2(to.z, to.x), part)
 		var out: float = lerpf(Vector2(wound.hand.x, wound.hand.z).length(), HANDS_OUT, part)
+		# The hands start beside the body, not out along the blade.
+		var held: float = lerpf(atan2(wound.hand.z, wound.hand.x), atan2(to.z, to.x), part)
 		pose.blade = _pointing(round_to, lerpf(asin(from.y), asin(to.y), part))
-		pose.hand = Vector3(cos(round_to) * out, pose.hand.y, sin(round_to) * out)
+		pose.hand = Vector3(cos(held) * out, pose.hand.y, sin(held) * out)
 		return pose
 	# Elevation in the plane of the cut: over the top, or for a rising cut under.
 	var angle: float = lerpf(atan2(from.y, from.x), atan2(to.y, to.x), part)
 	# A rising cut goes down round the right side, never straight down.
 	var aside: float = lerpf(from.z, to.z, part)
 	if move.on_hit == "launch":
-		aside += maxf(-sin(angle), 0.0) * 1.2 * (1.0 - part)
-	pose.blade = Vector3(cos(angle), sin(angle), aside).normalized()
+		aside += maxf(-sin(angle), 0.0) * 1.2 * minf(part * 4.0, 1.0) * (1.0 - part)
+	# As long in that plane as at both ends, so that the swing ends where it lands.
+	var planar: float = lerpf(Vector2(from.x, from.y).length(), Vector2(to.x, to.y).length(), part)
+	pose.blade = Vector3(cos(angle) * planar, sin(angle) * planar, aside).normalized()
 	return pose
 
 
