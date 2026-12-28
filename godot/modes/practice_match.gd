@@ -72,8 +72,11 @@ func _words() -> Array:
 
 func step(words: Array) -> void:
 	var state: Dictionary = session.state
-	var side: int = Relative.side_reading(words[0], state.fighters[0], state.fighters[1], state.view)
-	input_log.add(Relative.mirrored(words[0], side))
+	# While recording, the player's presses are the ones going to the dummy.
+	var who: int = 1 if recorder.state == Recorder.RECORDING else 0
+	var side: int = Relative.side_reading(words[who], state.fighters[who], state.fighters[1 - who],
+			state.view)
+	input_log.add(Relative.mirrored(words[who], side))
 	super(words)
 	_keep_going()
 
