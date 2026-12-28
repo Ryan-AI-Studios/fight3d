@@ -1,6 +1,6 @@
-# The sight of Five Finger Mountain: an ink-wash sky, the staff growing into a
-# grey peak of five ridges, its slow hang and sudden fall, and ink over the
-# floor with jade in the cracks. Drawn from how far the scene has got.
+# What is drawn over Five Finger Mountain's held scene: a sky dome, a column
+# from the staff, the peak and the dark splashes where it lands. All of it comes
+# from how far the scene has got.
 extends Node3D
 
 const Ultimate := preload("res://view/energy/ultimate_scene.gd")
@@ -13,7 +13,7 @@ const Textures := preload("res://view/effects/textures.gd")
 
 ## How high the peak's foot hangs, and the staff's top that it grows from.
 const HANGS: float = 3.6
-const TOP: float = 1.85
+const TOP: float = 1.86
 const INK := Color(0.07, 0.08, 0.09)
 const SPLASHES: int = 14
 const WOOD := Color(0.36, 0.24, 0.14)

@@ -6,6 +6,8 @@ extends RefCounted
 const Scene := preload("res://view/energy/ultimate_scene.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 const Strike := preload("res://view/monkey/monkey_strike.gd")
+const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
+const StandParts := preload("res://view/stand_parts.gd")
 const Units := preload("res://view/units.gd")
 
 ## The staff begins to grow, the peak drops and lands, and he is seen at ease
@@ -35,12 +37,11 @@ static func places(state: Dictionary, rules: Dictionary, side: Vector3 = Vector3
 	if across.dot(side) < 0.0:
 		across = -across
 	var limit: float = float(rules.arena.radius) / Units.METER - Scene.INSIDE
-	# Beyond the other, a little to the far side of the fight, inside the wall.
-	var rest: Vector3 = to + way * BESIDE - Vector3(-way.z, 0.0, way.x) * 0.35
+	# Beyond the other, where neither hides the other from the camera beside
+	# them; short of the other where that is the wall.
+	var rest: Vector3 = to + way * BESIDE
 	if rest.length() > limit:
-		rest = to - way * 0.3 - Vector3(-way.z, 0.0, way.x) * BESIDE
-	if rest.length() > limit:
-		rest = to + Vector3(-way.z, 0.0, way.x) * BESIDE
+		rest = to - way * BESIDE
 	return {"from": from, "to": to, "way": way, "across": across,
 			"plant": from + way * PLANTED, "rest": rest.limit_length(limit)}
 
@@ -113,6 +114,15 @@ static func _monkey(t: float, height: float) -> Dictionary:
 				smoothstep(float(GROW) + 70.0, float(GROW) + 110.0, t), "straight")
 	else:
 		pose = Strike._blend(ready, planted, smoothstep(0.0, 30.0, t), "straight")
+	# Upright, its butt is on the floor: the hand holds it where that puts it,
+	# and it stands over the same spot however tall he is.
+	var scale: float = height / MonkeyPose.TALL
+	var stood: float = smoothstep(0.0, 30.0, t)
+	var hand: Vector3 = pose.hand
+	if t < float(EASED):
+		hand.x = lerpf(hand.x, PLANTED / scale, stood)
+		pose.hand = hand
+	pose.grip = lerpf(float(pose.grip), hand.y * scale - MonkeyPose.HALF - StandParts.CLEAR - 0.005, stood)
 	var out: Dictionary = Strike._out(pose, height)
 	out.merge({"monkey": true, "tip": 0.0, "spin": 0.0, "lift": 0.0}, true)
 	return out

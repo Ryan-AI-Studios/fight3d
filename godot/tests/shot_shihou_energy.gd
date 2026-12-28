@@ -8,23 +8,29 @@ const InputWord := preload("res://sim/input_word.gd")
 const Match := preload("res://sim/match.gd")
 
 const CELL := Vector2i(480, 270)
-const COLUMNS: int = 4
-## Each sheet: the press, how far apart, and the steps to picture, each with its
-## label. A scene's tick is its step less the strike's start.
-const SHEETS: Array = [
-	["pebble", InputWord.ENERGY, 4.0, [[8, "gathering"], [17, "drawn back"], [20, "flinging"],
-			[23, "it leaves the free hand"], [27, "flying"], [32, "flying"], [38, "arrives"],
-			[50, "recovering"]]],
-	["pillar", InputWord.RIGHT | InputWord.ENERGY, 6.0, [[10, "drawn back"], [24, "aim locks"],
-			[31, "about to"], [35, "it hits, tick 34"], [40, "live"], [46, "thinning"],
-			[52, "drawing back"], [70, "recovering"]]],
-	["ultimate_strike", InputWord.ULTIMATE, 1.8, [[5, "gathering"], [12, "leaping"], [17, "coming down"],
-			[20, "it lands, tick 20"]]],
-	["ultimate_scene", InputWord.ULTIMATE, 1.8, [[25, "scene 5"], [55, "plants the staff"],
-			[90, "it grows"], [120, "swelling"], [155, "the peak"], [190, "over him"],
-			[225, "hangs"], [248, "drops"], [258, "ink"], [264, "lands"], [282, "clearing"],
-			[296, "leans on it"], [318, "yawns"], [330, "yawns"], [345, "settles"],
-			[362, "back to the fight"]]],
+const LARGE := Vector2i(960, 540)
+const E: int = InputWord.ENERGY
+const U: int = InputWord.ULTIMATE
+const PILLAR: int = InputWord.RIGHT | InputWord.ENERGY
+const SCENE: Array = [25, 55, 90, 120, 155, 190, 225, 248, 252, 258, 262, 268, 274, 282, 296,
+		318, 330, 345, 362]
+## page: the sheet a run's pictures go on. press: the word, or 0 for none. at:
+## the steps to picture after the press. who: which player presses. energy: each
+## bar. gap: meters apart. wall: the other stands against it.
+const RUNS: Array = [
+	{"page": "pebble", "press": E, "gap": 4.0, "at": [8, 17, 20, 23, 27, 32, 38, 50]},
+	{"page": "pillar", "press": PILLAR, "gap": 6.0, "at": [10, 24, 31, 35, 40, 46, 52, 70]},
+	{"page": "ultimate_strike", "press": U, "gap": 1.8, "at": [5, 12, 17, 19]},
+	{"page": "ultimate_scene", "press": U, "gap": 1.8, "at": SCENE},
+	{"page": "scene_player_two", "press": U, "who": 1, "gap": 1.8, "at": SCENE},
+	{"page": "scene_at_wall", "press": U, "wall": true, "gap": 1.8, "at": SCENE},
+	{"page": "jade", "press": 0, "gap": 3.0, "energy": 0, "at": [30], "note": "empty bar"},
+	{"page": "jade", "press": 0, "gap": 3.0, "energy": 300, "at": [30], "note": "full bar"},
+	{"page": "jade", "press": PILLAR, "gap": 3.0, "energy": 300, "at": [30], "note": "in the pillar"},
+	{"page": "jade", "press": 0, "gap": 3.0, "energy": 300, "at": [30], "note": "mirror, both full",
+			"fighters": ["shihou", "shihou"]},
+	{"page": "jade", "press": 0, "gap": 3.0, "energy": 0, "at": [30], "note": "mirror, both empty",
+			"fighters": ["shihou", "shihou"]},
 ]
 
 
@@ -38,20 +44,10 @@ func _run() -> void:
 		print("Usage: ... -- <folder> [reduced]")
 		quit(1)
 		return
-	create_timer(300.0).timeout.connect(func() -> void:
+	create_timer(500.0).timeout.connect(func() -> void:
 		print("timed out")
 		quit(1))
-	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
-	scene.fighters.assign(["shihou", "itsuki"])
-	root.add_child(scene)
-	scene.session.rules.combat.endless = 1
-	scene.set_physics_process(false)
-	while scene.effects.warming:
-		await process_frame
-	scene.set_process(false)
 	var reduced: bool = args.has("reduced")
-	if reduced:
-		scene.effects.effects.set_reduced_flash(true)
 	var label := Label.new()
 	label.position = Vector2(12.0, 150.0)
 	label.add_theme_font_size_override("font_size", 28)
@@ -61,41 +57,76 @@ func _run() -> void:
 	layer.layer = 50
 	layer.add_child(label)
 	root.add_child(layer)
-	for sheet: Array in SHEETS:
-		scene.effects.clear()
+	var pages: Dictionary = {}
+	for run: Dictionary in RUNS:
+		var who: int = run.get("who", 0)
+		var names: Array = run.get("fighters",
+				["shihou", "itsuki"] if who == 0 else ["itsuki", "shihou"])
+		var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+		scene.fighters.assign(names)
+		root.add_child(scene)
+		scene.session.rules.combat.endless = 1
+		scene.set_physics_process(false)
+		while scene.effects.warming:
+			await process_frame
+		scene.set_process(false)
+		if reduced:
+			scene.effects.effects.set_reduced_flash(true)
 		scene.session.state = Match.new_state(scene.session.rules)
 		scene.session.state.phase = "fight"
 		scene._older = scene.session.state.duplicate(true)
+		var gap: int = roundi(float(run.gap) * 10000.0)
+		var places: Array[int] = [-gap / 2, gap / 2]
+		if run.get("wall", false):
+			places = [86000 - gap, 86000]
 		for i: int in 2:
 			var fighter: Dictionary = scene.session.state.fighters[i]
-			fighter.x = roundi(float(sheet[2]) * 5000.0) * (-1 if i == 0 else 1)
-			fighter.energy = 300
+			fighter.x = places[i]
+			fighter.energy = int(run.get("energy", 300))
 		for i: int in 20:
-			await _frame(scene, 0)
-		var shots: Array = sheet[3]
-		var page := Image.create_empty(CELL.x * COLUMNS,
-				CELL.y * ceili(shots.size() / float(COLUMNS)), false, Image.FORMAT_RGBA8)
+			await _frame(scene, who, 0)
 		var step: int = 0
-		for n: int in shots.size():
-			while step < int(shots[n][0]):
-				await _frame(scene, int(sheet[1]) if step == 0 else 0)
+		for at: int in run.at:
+			while step < at:
+				await _frame(scene, who, int(run.press) if step == 0 else 0)
 				step += 1
-			label.text = "%s: %s" % [sheet[0], shots[n][1]]
+			var state: Dictionary = scene.session.state
+			var tick: String = "step %d" % step
+			if int(state.scene_left) > 0:
+				tick = "scene tick %d" % (330 - int(state.scene_left))
+			elif state.fighters[who].attack != "":
+				tick = "attack tick %d" % state.fighters[who].attack_tick
+			label.text = "%s %s: %s" % [run.page, run.get("note", ""), tick]
 			await process_frame
 			await RenderingServer.frame_post_draw
 			var shot: Image = root.get_texture().get_image()
 			shot.convert(Image.FORMAT_RGBA8)
-			shot.resize(CELL.x, CELL.y)
-			page.blit_rect(shot, Rect2i(Vector2i.ZERO, CELL),
-					Vector2i((n % COLUMNS) * CELL.x, (n / COLUMNS) * CELL.y))
-		var path: String = "%s/%s%s.png" % [args[0], sheet[0], "_reduced" if reduced else ""]
+			var cell: Vector2i = LARGE if run.page == "jade" else CELL
+			shot.resize(cell.x, cell.y)
+			if not pages.has(run.page):
+				pages[run.page] = []
+			pages[run.page].append(shot)
+		scene.queue_free()
+		await process_frame
+	for name: String in pages:
+		var shots: Array = pages[name]
+		var cell: Vector2i = shots[0].get_size()
+		var columns: int = 2 if name == "jade" else 4
+		var page := Image.create_empty(cell.x * columns, cell.y * ceili(shots.size() / float(columns)),
+				false, Image.FORMAT_RGBA8)
+		for n: int in shots.size():
+			page.blit_rect(shots[n], Rect2i(Vector2i.ZERO, cell),
+					Vector2i((n % columns) * cell.x, (n / columns) * cell.y))
+		var path: String = "%s/%s%s.png" % [args[0], name, "_reduced" if reduced else ""]
 		page.save_png(path)
 		print("saved ", path)
 	quit()
 
 
-func _frame(scene: Node, word: int) -> void:
-	scene.step([word, 0])
+func _frame(scene: Node, who: int, word: int) -> void:
+	var words: Array = [0, 0]
+	words[who] = word
+	scene.step(words)
 	scene.view.draw_between(scene._older, scene.session.state, 1.0)
 	scene.effects.frame(1.0 / 60.0, false, scene.session.state, scene.session.rules)
 	await process_frame

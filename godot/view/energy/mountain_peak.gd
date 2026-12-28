@@ -1,5 +1,4 @@
-# A grey peak of five ridges that stand like fingers, with jade in its cracks.
-# Its foot is at its own origin.
+# The mesh of the Ultimate's peak, built from cones, its foot at its own origin.
 extends Node3D
 
 const Shapes := preload("res://view/shapes.gd")

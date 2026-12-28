@@ -120,7 +120,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 		if move.direction != "air":
 			attack_time = minf(attack_time, float(move.total) - 0.01)
 	super(fighter, rules, action_time, attack_time, walking)
-	_jade.show(fighter, rules)
+	_jade.show(fighter, rules, get_process_delta_time())
 
 
 func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
