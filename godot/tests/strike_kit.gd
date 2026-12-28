@@ -42,7 +42,7 @@ func begin(name: String, distance: int, dummy: int = 0) -> int:
 	if move.string > 1:
 		return _follow(name, distance, dummy)
 	if move.direction == "air":
-		k.hold(Kit.G | Kit.U, dummy)
+		k.hold(Kit.J, dummy)
 		k.hold(Kit.G, dummy, 3)
 		apart(distance)
 		k.hold(press(name), dummy)

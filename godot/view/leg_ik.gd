@@ -17,15 +17,14 @@ static func solve(thigh: Node3D, shin: Node3D, target: Vector3, pole: Vector3) -
 	var angle: float = acos(clampf((upper * upper + span * span - lower * lower)
 			/ (2.0 * upper * span), -1.0, 1.0))
 	var knee: Vector3 = along * cos(angle) * upper + bend * sin(angle) * upper
-	thigh.basis = _down(knee, bend)
-	shin.basis = thigh.basis.inverse() * _down(along * span - knee, bend)
+	# The knee's hinge, the same for both bones and however far the leg folds.
+	var hinge: Vector3 = along.cross(bend)
+	thigh.basis = _down(knee, hinge)
+	shin.basis = thigh.basis.inverse() * _down(along * span - knee, hinge)
 
 
-# A basis whose -y points along a direction and whose x leans toward front.
-static func _down(direction: Vector3, front: Vector3) -> Basis:
+# A basis whose -y points along a direction, at right angles to the hinge, and
+# whose z is the hinge: x leans the way the knee bends.
+static func _down(direction: Vector3, hinge: Vector3) -> Basis:
 	var y: Vector3 = -direction.normalized()
-	var x: Vector3 = front - y * front.dot(y)
-	if x.length() < 0.001:
-		x = Vector3.RIGHT - y * y.x
-	x = x.normalized()
-	return Basis(x, y, x.cross(y))
+	return Basis(y.cross(hinge), y, hinge)

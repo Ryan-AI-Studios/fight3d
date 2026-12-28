@@ -10,6 +10,7 @@ const D: int = InputWord.DOWN
 const L: int = InputWord.LEFT
 const R: int = InputWord.RIGHT
 const G: int = InputWord.GUARD
+const J: int = InputWord.JUMP
 
 var rules: Dictionary
 var state: Dictionary
@@ -71,7 +72,12 @@ func random_word(player: int) -> int:
 	elif next(9) == 0:
 		# Tap an attack button: the press is what counts.
 		_held[player] ^= 1 << (4 + next(3))
-	return _held[player]
+	return _jumping(_held[player])
+
+
+# Guard with up, which once jumped, is played as the Jump button.
+func _jumping(word: int) -> int:
+	return (word & ~(G | U)) | J if word & (G | U) == G | U else word
 
 
 ## As random_word, but coming forward more, so that the fighters meet.
@@ -83,4 +89,4 @@ func fight_word(player: int) -> int:
 	# Now and then each in turn holds Guard for a while without attacking.
 	if (int(state.tick) >> 7) % 4 == player * 2:
 		word = (word & ~(InputWord.HORIZONTAL | InputWord.VERTICAL | InputWord.KICK)) | G
-	return word
+	return _jumping(word)

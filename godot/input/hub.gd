@@ -3,6 +3,8 @@
 extends RefCounted
 
 const Actions := preload("res://input/actions.gd")
+const InputWord := preload("res://sim/input_word.gd")
+const Labels := preload("res://input/labels.gd")
 const Pads := preload("res://input/pads.gd")
 const Profile := preload("res://input/profile.gd")
 const Router := preload("res://input/router.gd")
@@ -51,10 +53,20 @@ func connection_changed(device: int, connected: bool) -> void:
 
 
 # The word of what a joined player is holding right now, between two ticks.
-func peek(slot: int) -> int:
+func peek_buttons(slot: int) -> int:
 	var layout: String = router.layout_for(slot)
 	var active: Dictionary = sampler.peek(router.devices[slot])
-	return Actions.word(Sampler.held(active, profiles[slot].layouts[layout]), true)
+	return Actions.word(Sampler.held(active, profiles[slot].layouts[layout]), true) & ~InputWord.DIRECTIONS
+
+
+# What each player presses to jump, on what they hold now, for the help line.
+func jump_keys() -> String:
+	var parts: PackedStringArray = []
+	for slot: int in 2:
+		var layout: String = router.layout_for(slot)
+		var bindings: Array = profiles[slot].layouts[layout if layout != "" else "pad"].jump
+		parts.append("P%d %s" % [slot + 1, Labels.binding(bindings.back(), "xbox")])
+	return ", ".join(parts)
 
 
 # The two input words for this tick. A player without a device gets 0.

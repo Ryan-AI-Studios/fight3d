@@ -166,7 +166,7 @@ func _turning(t: Check) -> void:
 
 func _air(t: Check) -> void:
 	k.reset()
-	k.hold(Kit.G | Kit.U)
+	k.hold(Kit.J)
 	k.hold(H)
 	k.hold(0, 0, 3)
 	t.equal([k.fighter(0).action, _attack(), k.fighter(0).attack_tick], ["air", "Air Cut", 1],
@@ -177,7 +177,7 @@ func _air(t: Check) -> void:
 	t.equal(k.events.filter(_swings).size(), 1, "one air attack per jump")
 	for case: Array in [[1, 4], [20, 8]]:
 		k.reset()
-		k.hold(Kit.G | Kit.U)
+		k.hold(Kit.J)
 		k.hold(0, 0, 3)
 		k.hold(0, 0, int(case[0]))
 		k.hold(V)

@@ -3,6 +3,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Events := preload("res://tests/input_events.gd")
+const Presets := preload("res://input/presets.gd")
 const Profile := preload("res://input/profile.gd")
 const Store := preload("res://input/store.gd")
 
@@ -14,6 +15,7 @@ func run(t: Check) -> void:
 	_rebinding(t)
 	_saving(t)
 	_damaged(t)
+	_from_before_jump(t)
 	_user_folder(t)
 
 
@@ -61,6 +63,52 @@ func _saving(t: Check) -> void:
 	t.equal(other.preset, "standard", "the other player has their own file")
 
 
+# A save made before Jump had a button keeps what its owner chose.
+func _from_before_jump(t: Check) -> void:
+	for preset: String in Presets.NAMES:
+		_write_old(preset, Presets.build_before_jump(preset, 0))
+		var loaded: Dictionary = Store.load_profile(_folder, 0)
+		var profile: Profile = loaded.profile
+		t.equal([profile.preset, profile.is_changed()], [preset, false], "%s gets the new preset" % preset)
+		t.ok((loaded.message as String).contains("Jump"), "and is told")
+		t.equal(Store.load_profile(_folder, 0).message, "", "once")
+	# Written out, as the old Standard really was, not as the code now remembers it.
+	var was: Dictionary = Presets.build("standard", 0)
+	for layout: String in was:
+		was[layout].erase("jump")
+	was["pad"]["energy"] = [["btn:0"]]
+	was["pad"]["ultimate"] = [["btn:9", "btn:10"]]
+	was["kb_solo"] = Presets.build_before_jump("standard", 0)["kb_solo"]
+	was["kb_shared"] = Presets.build_before_jump("standard", 0)["kb_shared"]
+	DirAccess.remove_absolute(Store.path(_folder, 0) + ".before-jump")
+	_write_old("standard", was)
+	var upgraded: Profile = Store.load_profile(_folder, 0).profile
+	t.equal([upgraded.layouts["pad"]["jump"], upgraded.layouts["pad"]["energy"]],
+			[[["btn:0"]], [["btn:10"]]], "an untouched old Standard gets Jump on A")
+	t.ok(not (JSON.parse_string(FileAccess.get_file_as_string(
+			Store.path(_folder, 0) + ".before-jump"))["layouts"]["pad"] as Dictionary).has("jump"),
+			"and the file as it was is kept")
+	# Their own binding sits on the button the preset would give Jump.
+	var own: Dictionary = Presets.build_before_jump("standard", 0)
+	own["pad"]["energy"] = [["btn:4"]]
+	own["pad"]["throw"] = [["btn:0"]]
+	own["kb_solo"]["guard"] = [["key:%d" % KEY_SPACE]]
+	_write_old("standard", own)
+	var loaded: Dictionary = Store.load_profile(_folder, 0)
+	var layouts: Dictionary = (loaded.profile as Profile).layouts
+	for layout: String in own:
+		for action: String in own[layout]:
+			t.equal(layouts[layout][action], own[layout][action], "%s %s is kept" % [layout, action])
+	t.equal(layouts["pad"]["jump"], [["trig:4"]], "Jump takes a free button")
+	t.equal(layouts["kb_solo"]["jump"], [["key:%d" % KEY_V]], "and a free key")
+	t.ok((loaded.message as String).contains("LT") and (loaded.message as String).contains("unchanged"),
+			"the message says which: %s" % loaded.message)
+
+
+func _write_old(preset: String, layouts: Dictionary) -> void:
+	_write(JSON.stringify({"version": 1, "preset": preset, "layouts": layouts}))
+
+
 # The game saves straight into user://. Never touches a save already there.
 func _user_folder(t: Check) -> void:
 	var file_path: String = Store.path("user://", 1)
@@ -92,6 +140,17 @@ func _damaged(t: Check) -> void:
 			JSON.stringify(missing), JSON.stringify(foreign), JSON.stringify(reserved),
 			JSON.stringify({"version": 1, "preset": "none", "layouts": {}}),
 			JSON.stringify(good) + " ".repeat(Store.MAX_BYTES)]
+	# The same damage in files from before Jump, and lists that are not lists.
+	for bad: Variant in [null, 1000000000, "btn:0", {}]:
+		var broken: Dictionary = good.duplicate(true)
+		broken["layouts"]["pad"]["guard"] = bad
+		texts.append(JSON.stringify(broken))
+	for damaged: Dictionary in [older, missing, foreign, reserved] + Array(texts.slice(-4)).map(
+			func(text: String) -> Dictionary: return JSON.parse_string(text)):
+		var before_jump: Dictionary = damaged.duplicate(true)
+		for layout: String in before_jump["layouts"]:
+			before_jump["layouts"][layout].erase("jump")
+		texts.append(JSON.stringify(before_jump))
 	for i: int in texts.size():
 		_write(texts[i])
 		var loaded: Dictionary = Store.load_profile(_folder, 0)

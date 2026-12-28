@@ -35,7 +35,9 @@ func build(max_health: int, names: Array, colors: Array) -> void:
 		combo.horizontal_alignment = title.horizontal_alignment
 		_combos.append(combo)
 	_clock = _across(30.0, 48)
-	_notice = _across(120.0, 34)
+	_notice = _across(120.0, 28)
+	# Long notes break onto more lines instead of running off the screen.
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_advantage = _across(970.0, 30)
 	_help = _across(1020.0, 26)
 

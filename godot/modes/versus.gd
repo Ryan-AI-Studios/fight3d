@@ -68,7 +68,7 @@ func _exit_tree() -> void:
 
 func _on_joined(slot: int, _device: int) -> void:
 	# Taken now, so that an attack pressed before the next tick is not lost too.
-	_swallowed[slot] = hub_node.hub.peek(slot) & _attack_buttons()
+	_swallowed[slot] = hub_node.hub.peek_buttons(slot) & _attack_buttons()
 	var devices: Array[int] = hub_node.hub.router.devices
 	if controls == null and not devices.has(hub_node.hub.router.NONE):
 		hub_node.hub.joining = false
@@ -122,8 +122,11 @@ func _process(_delta: float) -> void:
 	var notice: String = ""
 	pause.refresh(controls != null)
 	if not pause.waiting() and hub_router.devices.has(hub_router.NONE):
-		notice = "Press any button on each player's controller or keyboard to join."
-	hud.set_lines(HELP, notice, advantage.text if view.debug.visible else "")
+		# What became of saved controls is said here too, before anyone plays.
+		var lines: PackedStringArray = hub_node.hub.messages.duplicate()
+		lines.append("Press any button on each player's controller or keyboard to join.")
+		notice = "\n".join(lines)
+	hud.set_lines(HELP + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -174,8 +177,9 @@ func close_controls() -> void:
 		_swallowed[i] = held[i] & _attack_buttons()
 
 
+# Jump among them: a press that only joins or closes a screen does nothing else.
 static func _attack_buttons() -> int:
-	var buttons: int = 0
+	var buttons: int = InputWord.JUMP
 	for bit: int in InputWord.BUTTONS:
 		buttons |= bit
 	return buttons
