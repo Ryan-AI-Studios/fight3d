@@ -86,16 +86,18 @@ func _dummy_counts_the_shot_s_size(t: Check) -> void:
 	dummy.use("deflect", s.k.rules)
 	var state: Dictionary = s.k.state
 	var move: Dictionary = s.k.rules.fighters[0].moves["Loose Wind"]
-	var away: int = int(s.k.rules.movement.body_radius) + int(move.cover) + 3 * int(move.speed)
+	var away: int = int(s.k.rules.movement.body_radius) + int(move.cover) + 5 * int(move.speed)
 	state.projectiles.append({"who": 0, "move": "Loose Wind", "x": int(state.fighters[1].x) - away,
 			"y": 8750, "z": 0, "vx": move.speed, "vz": 0})
 	t.ok(dummy.word(state, s.k.rules) & InputWord.GUARD != 0,
-			"three ticks before the shot's edge arrives the dummy deflects")
+			"five ticks before the shot's edge arrives the dummy deflects")
 
 
 func _end_inside_the_wall(t: Check) -> void:
 	var s := Strikes.new()
-	var rules: Dictionary = s.k.rules
+	# Smaller than the game's arena, where one of the ways there were always fitted.
+	var rules: Dictionary = s.k.rules.duplicate(true)
+	rules.arena.radius = 50000
 	var limit: float = float(rules.arena.radius) / 10000.0 - Scene.INSIDE
 	var out: int = int(rules.arena.radius) - int(rules.movement.body_radius)
 	var worst: float = 0.0
