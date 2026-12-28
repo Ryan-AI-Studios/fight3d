@@ -44,6 +44,10 @@ func _slack(t: Check, g: Game) -> void:
 	var hand: float = g.game.view.body(1)._off_hand.y
 	var height: float = float(g.game.session.rules.fighters[1].height) / 10000.0
 	t.ok(hand < height * 0.5, "dazed, his free hand hangs: %.2f of %.2f" % [hand, height])
+	g.stroke(0)
+	g.frames(40)
+	hand = g.game.view.body(1)._off_hand.y
+	t.ok(int(g.state().scene_left) > 0 and hand < height * 0.5, "and in the scene: %.2f" % hand)
 	await g.leave()
 	g.front.fighters.chosen.assign(chosen)
 
