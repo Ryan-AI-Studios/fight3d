@@ -5,6 +5,7 @@ extends Node3D
 
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
+const ContactPoint := preload("res://view/contact_point.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Look := preload("res://view/effects/look.gd")
@@ -39,6 +40,8 @@ var _past: Array = [[], []]
 var _swinging: Array[String] = ["", ""]
 ## Per fighter: the dust of a knockdown that waits for the body to land.
 var _falling: Array = [null, null]
+# Blows of the last ticks, waiting for the bodies to be drawn.
+var _landing: Array = []
 var _clock: float = 0.0
 var _tick: int = 0
 var _held: bool = false
@@ -157,8 +160,27 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_swing(event)
 		elif event.kind == "knockdown":
 			_falling[1 - who] = event
+		elif event.has("move"):
+			# Placed on the blade or foot, which is drawn there with the next frame.
+			var fighter: Dictionary = state.fighters[who]
+			var move: Dictionary = Attacks.move_of(fighter, rules) \
+					if fighter.attack == event.move else {}
+			_landing.append([event, move])
 		else:
 			effects.play(event)
+
+
+func _land_blows() -> void:
+	for blow: Array in _landing:
+		var event: Dictionary = blow[0]
+		# One struck down in the same tick no longer has its blade out.
+		if not (blow[1] as Dictionary).is_empty():
+			var who: int = event.who
+			event.position = ContactPoint.place(event.position,
+					ContactPoint.weapon(_view.body(who), blow[1]),
+					ContactPoint.skeleton(_view.body(1 - who)))
+		effects.play(event)
+	_landing.clear()
 
 
 func _swing(event: Dictionary) -> void:
@@ -200,6 +222,7 @@ func frame(delta: float, waiting: bool, state: Dictionary, rules: Dictionary) ->
 		_waiting = true
 		return
 	_waiting = false
+	_land_blows()
 	var step: float = minf(delta, LONGEST_STEP)
 	if not _held:
 		_clock += step
@@ -240,5 +263,6 @@ func clear() -> void:
 		_past[i].clear()
 		_swinging[i] = ""
 		_falling[i] = null
+	_landing.clear()
 	_held = false
 	_tick = 0

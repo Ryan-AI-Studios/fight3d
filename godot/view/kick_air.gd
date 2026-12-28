@@ -41,7 +41,7 @@ static func _to_chest(struck: Dictionary, chest: Vector3) -> void:
 	if chest == Vector3.INF:
 		return
 	var on: float = clampf((2.2 - chest.x) / 0.4, 0.0, 1.0)
-	var ahead: float = clampf(chest.x - 0.17 - KNEE.x, 0.0, 0.55) * on
+	var ahead: float = clampf(chest.x - 0.17 - KNEE.x, 0.0, 0.68) * on
 	var up: float = clampf(chest.y - KNEE.y, -0.18, 0.12) * on
 	struck.hip = float(struck.hip) + up
 	struck.drive = float(struck.drive) + ahead

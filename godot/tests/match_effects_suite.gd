@@ -18,6 +18,7 @@ const H: int = InputWord.HORIZONTAL
 func run(t: RefCounted) -> void:
 	_strength(t)
 	_one_contact(t)
+	_as_frozen(t)
 	_numbers(t)
 	_noise(t)
 	_first_frame(t)
@@ -37,6 +38,17 @@ func _strength(t: RefCounted) -> void:
 		var now: float = Contacts.strength(damage, rules)
 		t.ok(now >= last and now <= 1.0, "strength never falls as damage rises: %d" % damage)
 		last = now
+
+
+# The freeze is chosen by the move, so the look is too, whatever a combo or a
+# counter does to the damage.
+func _as_frozen(t: RefCounted) -> void:
+	var s := Strike.new()
+	var look: Callable = func(move: String, dealt: int) -> float:
+		return Contacts.read([{"id": 1, "tick": 1, "kind": "hit", "who": 0, "x": 0, "y": 8000, "z": 0,
+				"strength": dealt, "move": move}], s.k.state, s.k.rules)[0].strength
+	t.ok(look.call("Falling Leaf", 42) >= 0.6, "a heavy move scaled down still looks heavy")
+	t.ok(look.call("Straight Cut", 90) < 0.6, "a light freeze never comes with a heavy look")
 
 
 func _kinds(events: Array, state: Dictionary, rules: Dictionary) -> Array:
@@ -133,8 +145,10 @@ func _in_a_match(t: RefCounted) -> void:
 	var repeat: Array = [{"id": 77, "tick": 1, "kind": "hit", "who": 0, "x": 0, "y": 8000, "z": 0,
 			"strength": 50, "move": "First Wind"}]
 	scene.effects.observe(repeat, scene.session.state, scene.session.rules)
+	_draw(scene)
 	var first: int = effects.layers.active_count()
 	scene.effects.observe(repeat, scene.session.state, scene.session.rules)
+	_draw(scene)
 	t.equal(effects.layers.active_count(), first, "events seen twice play once")
 	var playing: int = effects.layers.active_count()
 	t.ok(playing > 0, "and shows")
