@@ -154,12 +154,12 @@ func _every_move(t: Check) -> void:
 		var missing: PackedStringArray = []
 		for name: String in rules.fighters[who].by_input.values():
 			var move: Dictionary = rules.fighters[who].moves[name]
-			# It does not use Energy yet.
-			if move.direction == "air" or move.energy != 0 or move.ultimate != 0:
+			if move.direction == "air":
 				continue
 			var state: Dictionary = Match.new_state(rules)
 			var me: Dictionary = state.fighters[who]
 			var other: Dictionary = state.fighters[1 - who]
+			me.energy = 300
 			var hands := Hands.new()
 			var words: Array = [0, 0]
 			# A step toward just before, which a plain attack must not take up.
