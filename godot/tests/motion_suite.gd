@@ -2,6 +2,9 @@
 # match draws it: no joint jumps between two neighbouring ticks.
 extends RefCounted
 
+const KickSweep := preload("res://view/kick_sweep.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
+const KickPose := preload("res://view/kick_pose.gd")
 const Check := preload("res://tests/check.gd")
 const Units := preload("res://view/units.gd")
 const Kit := preload("res://tests/sim_kit.gd")
@@ -39,7 +42,19 @@ func run(t: Check) -> void:
 		_smooth(t, name)
 	_aimed_in_a_match(t)
 	_knee_lands(t)
+	_sweep_order(t)
 	_view.free()
+
+
+# However short the wind-up, a sweep's poses come in order.
+func _sweep_order(t: Check) -> void:
+	var ready: Dictionary = KickPose._ready_stance(AttackPose.guard(1.75))
+	for start: int in [1, 2, 3, 4, 8, 30]:
+		var times: Array = KickSweep.track(ready, maxf(start - 5.0, floorf(start * 0.5)), start,
+				start + 3.0, 20.0).map(func(key: Array) -> float: return key[0])
+		var sorted: Array = times.duplicate()
+		sorted.sort()
+		t.equal(times, sorted, "a sweep starting on %d keeps its poses in order" % start)
 
 
 # A flying knee at a close opponent is aimed at them all the way down, between

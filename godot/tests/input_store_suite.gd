@@ -7,6 +7,7 @@ const Presets := preload("res://input/presets.gd")
 const Profile := preload("res://input/profile.gd")
 const Upgrade := preload("res://input/upgrade.gd")
 const Codes := preload("res://input/codes.gd")
+const Hub := preload("res://input/hub.gd")
 const Store := preload("res://input/store.gd")
 
 var _folder: String
@@ -122,16 +123,24 @@ func _two_old_saves(t: Check) -> void:
 	var first: Array = Upgrade.inputs(both[0].layouts["kb_shared"])
 	for id: String in Upgrade.inputs(both[1].layouts["kb_shared"]):
 		t.ok(not first.has(id), "the two players share no key, %s" % id)
-	# Every button and key the list of spares names is taken.
+	# Every key the list of spares names is taken, and the preset's own.
 	var full: Dictionary = Presets.build_before_jump("standard", 0)
-	for id: Variant in Upgrade.SPARE["kb"]:
-		full["kb_solo"]["guard"].append([Codes.key(id)])
-	full["kb_solo"]["guard"] = full["kb_solo"]["guard"].slice(-Profile.MAX_BINDINGS)
-	full["kb_solo"]["throw"] = Upgrade.SPARE["kb"].slice(0, Profile.MAX_BINDINGS).map(
-			func(id: int) -> Array: return [Codes.key(id)])
-	var upgraded: Array = Upgrade.add_jump({"version": 1, "preset": "standard", "layouts": full},
-			0).data.layouts["kb_solo"]["jump"]
-	t.ok(not upgraded.is_empty(), "there is always a Jump binding")
+	var taken: Array = Upgrade.SPARE["kb"].map(func(id: int) -> Array: return [Codes.key(id)])
+	taken.append([Codes.key(KEY_J)])
+	for action: String in ["guard", "throw", "ultimate", "energy"]:
+		full["kb_solo"][action] = taken.slice(0, Profile.MAX_BINDINGS)
+		taken = taken.slice(Profile.MAX_BINDINGS)
+	t.ok(taken.is_empty(), "every spare is held")
+	var data: Dictionary = {"version": 1, "preset": "standard", "layouts": full}
+	var next: Dictionary = Upgrade.add_jump(data, 0).data
+	var jump: Array = next.layouts["kb_solo"]["jump"]
+	t.ok(jump.size() == 1 and not Upgrade.inputs(full["kb_solo"]).has(jump[0][0]),
+			"Jump still gets a free key, %s" % [jump])
+	t.ok(Profile.new(0).from_data(next), "and the file stays good")
+	# A profile with no Jump binding at all can still be named in the help line.
+	var hub := Hub.new(Events.clean_folder("store"))
+	hub.profiles[0].layouts["pad"]["jump"] = []
+	t.ok(hub.jump_keys().begins_with("P1 none"), hub.jump_keys())
 
 
 # The old save is left alone when no copy of it can be made.

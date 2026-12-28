@@ -189,7 +189,7 @@ func _dash(t: Check) -> void:
 				if not held:
 					airborne += int(minf(feet[0].y, feet[1].y) > DOWN_AT)
 					widest = maxf(widest, (feet[0] as Vector3).distance_to(feet[1]))
-				if i == 9 or i == 17:
+				if i == 11 or i == 17:
 					var head: Vector3 = body.transform * (body._body.transform * body._hips.transform
 							* body._spine.transform * body._head.transform).origin
 					var tip: Vector3 = body.global_basis * body.blade_direction()
@@ -200,6 +200,8 @@ func _dash(t: Check) -> void:
 		t.ok(widest > 0.65, "a long stride, %.2f m" % widest)
 		t.ok(seen[0][0] > 0.15 and seen[0][1] < -0.7, "leaning into it, sword behind: %s" % [seen[0]])
 		t.ok(seen[1][1] > -0.5, "and the sword is back by the end: %s" % [seen[1]])
+		t.ok(seen[0][0] > seen[2][0] + 0.1 and seen[0][1] < seen[2][1] - 0.4,
+				"on tick 12 a still tells it from circling: %s against %s" % [seen[0], seen[2]])
 
 
 # A foot the run had in the air comes down as the sidestep begins: it neither

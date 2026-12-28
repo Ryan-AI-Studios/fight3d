@@ -130,13 +130,17 @@ func _out_of_it(t: Check) -> void:
 			"Vertical beats Kick, and any attack beats Jump, aimed as the tap was")
 	k.hold(0, 0, 60)
 	t.equal(k.fighter(0).action, "idle", "and the others do not follow")
-	# Nothing protects a dash: a hit lands on it as on a step.
-	var strike := Strike.new()
-	var began: int = strike.begin("First Wind", 9000)
-	strike.k.hold(0, Kit.U)
-	strike.contact(began)
-	t.ok(strike.k.events.any(func(e: Dictionary) -> bool: return e.kind == "hit" and e.who == 0),
-			"a dash that is caught is a hit like any other")
+	# Nothing protects a dash: caught in one, a fighter fares as in a step.
+	var fared: Array = []
+	for word: int in [Kit.U, Kit.L]:
+		var strike := Strike.new()
+		var began: int = strike.begin("First Wind", 9000)
+		strike.k.hold(0, word)
+		var kind: String = strike.contact(began).get("kind", "")
+		var caught: Dictionary = strike.k.fighter(1)
+		fared.append([kind, caught.action, caught.health, caught.stun])
+	t.equal(fared[0], fared[1], "a dash that is caught is a hit like any other")
+	t.equal(fared[0][0], "hit", "and it is a hit")
 
 
 # A dash begun eight ticks before the hit, the latest the old step could be,
@@ -207,20 +211,24 @@ func _again_and_again(t: Check) -> void:
 	var moves: Array = Strike.new().moves.values().filter(func(m: Dictionary) -> bool:
 		return m.kind == "horizontal" and m.direction not in ["air", "run"] and m.string == 1)
 	for range_name: String in ["close", "middle", "full"]:
-		for turns: bool in [true, false]:
+		for how: Array in [[true, true], [false, true], [true, false], [false, false]]:
+			var turns: bool = how[0]
 			var best: Array = [0.0, "", 0, 0]
 			for move: Dictionary in moves:
-				var found: Array = _repeat(move.name, range_name, turns)
+				var found: Array = _repeat(move.name, range_name, turns, how[1])
 				var rate: float = float(found[0]) / maxi(found[1], 1)
 				if rate > float(best[0]):
 					best = [rate, move.name, found[0], found[1]]
-			print("REPEAT %s, %s: %s lands %d of %d" % [range_name,
-					"changing sides" if turns else "one side", best[1], best[2], best[3]])
-			t.ok(best[2] > 0, "dashing for ever is caught at %s range" % range_name)
+			print("REPEAT %s, %s, %s: %s lands %d of %d" % [range_name,
+					"changing sides" if turns else "one side",
+					"range held" if how[1] else "left to drift", best[1], best[2], best[3]])
+			t.ok(best[2] > 0 or not how[1], "dashing for ever is caught at %s range" % range_name)
 
 
 # Plays a minute of it. Returns how many attacks hit and how many were begun.
-func _repeat(name: String, range_name: String, turns: bool) -> Array:
+# With held_range every attack starts from the range again; without it the two
+# stay wherever the fight takes them.
+func _repeat(name: String, range_name: String, turns: bool, held_range: bool) -> Array:
 	var strike := Strike.new()
 	var full: int = strike.edge(name, FULL)
 	var distance: int = {"close": 9000, "middle": (9000 + full) >> 1, "full": full}[range_name]
@@ -233,8 +241,8 @@ func _repeat(name: String, range_name: String, turns: bool) -> Array:
 		var press: int = 0
 		# Each attack is at a dasher who could get out of it, not one still hit.
 		if tick % 2 == 0 and attacker.attack == "" and dasher.action in ["idle", "dash", "step"]:
-			# Each attack starts from the range asked for.
-			strike.apart(distance)
+			if held_range:
+				strike.apart(distance)
 			press = strike.press(name)
 		var dash: int = 0
 		if tick % 2 == 0 and (dasher.action == "idle" \

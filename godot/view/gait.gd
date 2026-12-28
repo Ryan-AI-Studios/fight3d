@@ -105,11 +105,11 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 			result.way = moved / distance
 		var begins: bool = not last.dashing or (action == Actions.STEP and int(fighter.action_tick) == 1)
 		GaitDash.step(result, begins, fighter, [_rest(body, 0), _rest(body, 1)], distance)
-		hip = GaitDash.hip(fighter.action_tick)
-		# Upright again, and the sword coming back, once the near foot has it.
-		var landed: bool = int(fighter.action_tick) > GaitDash.LEAD_LANDS
-		tilt = GaitDash.TILT * (result.way as Vector3).dot(body.side) * (0.3 if landed else 1.0)
-		drag = 0.0 if int(fighter.action_tick) > GaitDash.LEAD_LANDS + 2 else 1.0
+		var carried: Vector3 = GaitDash.carry(fighter, rules.movement,
+				(result.way as Vector3).dot(body.side), RUN_HIP)
+		hip = carried.x
+		tilt = carried.y
+		drag = carried.z
 	elif result.running:
 		var way: Vector3 = moved / distance
 		_run(result, last, body, way, distance)

@@ -72,9 +72,18 @@ static func _lift(result: Dictionary, i: int, at_tick: int) -> void:
 	result.settling[i] = false
 
 
-## Low through the stride, then up over the foot that has landed.
-static func hip(tick: int) -> float:
-	return HIP if tick <= LEAD_LANDS else 0.74
+## The hips' height, the trunk's lean to the side and how far the sword is let
+## go. side is how much of the movement is to the body's side. A direction held
+## past the time to let go is circling, though the feet finish the stride.
+static func carry(fighter: Dictionary, movement: Dictionary, side: float,
+		upright: float) -> Vector3:
+	var tick: int = fighter.action_tick
+	if fighter.action != "dash" and tick > int(movement.dash_decide_ticks):
+		return Vector3(upright, 0.0, 0.0)
+	# Low through the stride; then up over the near foot, and the sword coming back.
+	var landed: bool = tick > LEAD_LANDS
+	return Vector3(0.74 if landed else HIP, TILT * side * (0.3 if landed else 1.0),
+			0.0 if tick > LEAD_LANDS + 2 else 1.0)
 
 
 ## Holds the sword out behind a movement. way is its direction as the body sees

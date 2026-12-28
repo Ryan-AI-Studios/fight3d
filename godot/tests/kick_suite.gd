@@ -3,6 +3,7 @@
 # they strike.
 extends RefCounted
 
+const AttackPose := preload("res://view/attack_pose.gd")
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
