@@ -1,6 +1,6 @@
 # Times a real busy match with and without the effects at each quality, with
 # vertical sync off. Not a suite. Run Godot in a window with --resolution
-# 1920x1080 --disable-vsync, and pass: -- <seconds per case>
+# 1920x1080 --disable-vsync, and pass: -- <seconds per case> [shihou,itsuki]
 extends SceneTree
 
 const Busy := preload("res://tests/busy_match.gd")
@@ -40,6 +40,8 @@ func _run(args: PackedStringArray) -> void:
 	DisplayServer.window_set_position(Vector2i(-4000, -4000))
 	await process_frame
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	if args.size() > 1:
+		_scene.fighters.assign(args[1].split(","))
 	root.add_child(_scene)
 	# Straight into a fight that never ends, so that no round gets in the way.
 	_scene.session.state.phase = "fight"

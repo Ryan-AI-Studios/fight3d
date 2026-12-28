@@ -19,7 +19,7 @@ static func bodies(view: Node3D, state: Dictionary, blend: float) -> Dictionary:
 	var mouth := Vector3(0.14, heights[who] * 0.53, -0.17)
 	var along := Vector3(0.85, 0.45, 0.0).normalized()
 	var model: Node3D = view.model(who)
-	if model != null:
+	if model != null and model.weapon != null:
 		var found: Array[Vector3] = model.sheath_mouth()
 		mouth = found[0]
 		along = found[1]

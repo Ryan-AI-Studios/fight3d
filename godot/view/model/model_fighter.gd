@@ -11,10 +11,17 @@ const Helpers := preload("res://view/model/helpers.gd")
 const Scabbard := preload("res://view/model/scabbard.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const Face := preload("res://view/model/face.gd")
+const StaffPose := preload("res://view/monkey/model_staff.gd")
+const Tail := preload("res://view/monkey/model_tail.gd")
+const Sash := preload("res://view/monkey/model_sash.gd")
 
 var rig: Rig
 var retarget: Retarget
+## The sword, or null for a fighter whose weapon is a staff.
 var weapon: Weapon
+var staff: MeshInstance3D
+var tail: Tail
+var _joints: Dictionary = {}
 var skeleton: Skeleton3D
 var cloth: Cloth
 var face: Face
@@ -35,7 +42,12 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	# The cloth, then the sword; null where a model has no such material.
 	_lit.assign([materials.get("Cloth"), materials.get("Weapon")])
 	_size = height / float(art.height)
-	_turns = art.scabbard.get("turns_yxz", {})
+	_turns = art.get("scabbard", {}).get("turns_yxz", {})
+	# What this fighter's art asks for over the game's own settings.
+	for name: String in art.get("look", {}):
+		Art.tune(materials[name], art.look[name])
+	for name: String in art.get("mirror", {}) if tinted else {}:
+		Art.tune(materials[name], art.mirror[name])
 	var holder := Node3D.new()
 	holder.transform = Transform3D(Rig.QUARTER.scaled(Vector3.ONE * _size), Vector3.ZERO)
 	add_child(holder)
@@ -46,6 +58,12 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		for mesh: MeshInstance3D in meshes:
 			_paint(mesh, materials)
 			mesh.visible = not (part.get("hide", []) as Array).has(String(mesh.name))
+			if not art.get("meshes", {}).get(String(mesh.name), {}).get("shadow", true):
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				# Its own material, so that no outline swells every tuft.
+				for surface: int in mesh.mesh.get_surface_count():
+					mesh.set_surface_override_material(surface,
+							mesh.get_surface_override_material(surface).duplicate())
 		if skeleton == null:
 			skeleton = found
 			holder.add_child(scene)
@@ -61,20 +79,33 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	for bone: String in art.fingers:
 		var q: Array = art.fingers[bone]
 		fingers[bone] = Quaternion(q[0], q[1], q[2], q[3])
-	retarget = Retarget.new(rig, height, Art.basis(art.weapon.held), fingers)
-	weapon = Weapon.new()
-	weapon.mesh = _mesh_of(art, art.weapon.file)
-	weapon.material_override = materials.Weapon
-	add_child(weapon)
-	var at := BoneAttachment3D.new()
-	at.bone_name = "Scabbard"
-	skeleton.add_child(at)
-	var sheath := MeshInstance3D.new()
-	sheath.mesh = _mesh_of(art, art.scabbard.file)
-	sheath.material_override = materials.Weapon
-	sheath.basis = Art.basis(art.scabbard.held)
-	at.add_child(sheath)
-	_sheath = sheath
+	var held: Dictionary = art.weapon
+	if held.has("held_left"):
+		retarget = StaffPose.new(rig, height, Art.basis(held.held), fingers, Art.basis(held.held_left))
+		staff = MeshInstance3D.new()
+		staff.mesh = _mesh_of(art, held.file)
+		staff.material_override = materials.Staff
+		staff.extra_cull_margin = held.get("cull_margin", 0.0)
+		add_child(staff)
+	else:
+		retarget = Retarget.new(rig, height, Art.basis(held.held), fingers)
+		weapon = Weapon.new()
+		weapon.mesh = _mesh_of(art, held.file)
+		weapon.material_override = materials.Weapon
+		add_child(weapon)
+	if art.has("scabbard"):
+		var at := BoneAttachment3D.new()
+		at.bone_name = "Scabbard"
+		skeleton.add_child(at)
+		var sheath := MeshInstance3D.new()
+		sheath.mesh = _mesh_of(art, art.scabbard.file)
+		sheath.material_override = materials.Weapon
+		sheath.basis = Art.basis(art.scabbard.held)
+		at.add_child(sheath)
+		_sheath = sheath
+	if skeleton.find_bone("Tail1") >= 0:
+		tail = Tail.new(rig)
+	retarget.arms.rise = deg_to_rad(float(art.get("shoulder_rise", 0.0)))
 	_light(self)
 
 
@@ -84,17 +115,32 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 		attack_time: float, chest: Vector3 = Vector3.INF) -> void:
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.apply(joints, -position.y)
+	_joints = joints
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	Helpers.drive(skeleton)
-	weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
+	if staff != null:
+		staff.transform = (retarget as StaffPose).staff
+	else:
+		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
 	face.show(face_wanted if face_wanted != "" \
 			else Face.expression_of(fighter.action, move, attack_time), time)
 
 
-## Forgets how the last round left the hands and the cloth.
+## What swings after the pose: the tail, then the cloth, then the sash's long end
+## laid on the floor. delta is in seconds.
+func settle(delta: float) -> void:
+	if tail != null and not _joints.is_empty():
+		tail.settle(_joints, delta, -position.y)
+	cloth.update(delta, 0.0)
+	Sash.lay(skeleton, -position.y / _size)
+
+
+## Forgets how the last round left the hands, the tail and the cloth.
 func reset() -> void:
 	retarget.reset()
 	cloth.reset()
+	if tail != null:
+		tail.reset()
 
 
 ## Switches the outline, which shows only while the fighter uses Energy.
@@ -127,7 +173,7 @@ func sheath_mouth() -> Array[Vector3]:
 ## Takes the sword out of the hand and slides it home, part 0 to 1. Call after
 ## follow(), which lays it in the hand again.
 func sheathe(part: float) -> void:
-	if part <= 0.0:
+	if part <= 0.0 or weapon == null:
 		return
 	var home: Transform3D = _scabbard()
 	home.origin += home.basis.z * 0.75 * (1.0 - part)
@@ -144,7 +190,7 @@ func _scabbard() -> Transform3D:
 
 # After the frame's pose is set.
 func _process(delta: float) -> void:
-	cloth.update(delta, 0.0)
+	settle(delta)
 
 
 static func _mesh_of(art: Dictionary, file: String) -> Mesh:
