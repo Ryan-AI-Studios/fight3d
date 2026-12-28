@@ -83,6 +83,13 @@ func _art(t: Check) -> void:
 			"materials": {"Cloth": {"shader": "a.gdshader", "textures": {"base_tex": "a.gdshader"}}}}
 	_write("zz/fighter.json", JSON.stringify(whole))
 	t.ok(not Art.manifest("zz", FOLDER).is_empty(), "complete art is taken")
+	var bare: Dictionary = whole.duplicate(true)
+	bare.erase("scabbard")
+	_write("zz/fighter.json", JSON.stringify(bare))
+	t.ok(not Art.manifest("zz", FOLDER).is_empty(), "a fighter with no scabbard needs none")
+	bare.scabbard = {"file": "gone.glb"}
+	_write("zz/fighter.json", JSON.stringify(bare))
+	t.ok(Art.manifest("zz", FOLDER).is_empty(), "a scabbard that is named has to be there")
 	whole.materials.Cloth.textures.base_tex = "gone.png"
 	_write("zz/fighter.json", JSON.stringify(whole))
 	t.ok(Art.manifest("zz", FOLDER).is_empty(), "a missing texture leaves the stand-in")
