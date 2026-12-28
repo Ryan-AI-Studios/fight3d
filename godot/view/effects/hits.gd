@@ -111,6 +111,20 @@ func pierced(s: Spec) -> void:
 	layers.flare(s.at, s.color, 1.6, 0.14)
 
 
+## Two beams meeting: a white burst that each one's color leaves from its side.
+func clash(s: Spec) -> void:
+	_open_over(s, false)
+	_flash(s, 2.2, 0.28, s.color.lerp(s.other, 0.5).lerp(Color.WHITE, 0.65), 0.0, lean)
+	var middle: Vector3 = s.at
+	for side: Array in [[s.color, lean + PI], [s.other, lean]]:
+		s.at = middle + right * 0.4 * cos(side[1])
+		_sparks(s, side[0], 0.42, 1.8, side[1], 0.3, 0.8)
+		for turn: float in [0.7, -0.7]:
+			_cut(s, side[0], 1.9, 0.11, side[1] + turn, 0.2)
+	s.at = middle
+	layers.flare(middle, Color.WHITE, 2.0, 0.2)
+
+
 ## A blow that was stopped: it goes back the way it came, flat and dull.
 func block(s: Spec) -> void:
 	_open_over(s, false)

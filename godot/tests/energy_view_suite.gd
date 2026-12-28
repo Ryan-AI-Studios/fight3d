@@ -8,6 +8,9 @@ const MatchView := preload("res://view/match_view.gd")
 const Kit := preload("res://tests/energy_kit.gd")
 const Scene := preload("res://view/energy/ultimate_scene.gd")
 const Bars := preload("res://ui/energy_bars.gd")
+const Burst := preload("res://view/energy/burst.gd")
+const Contacts := preload("res://view/match_contacts.gd")
+const Effects := preload("res://view/effects/effects.gd")
 const Check := preload("res://tests/check.gd")
 
 var _scene: Versus
@@ -16,6 +19,7 @@ var _words := Kit.new()
 
 func run(t: Check) -> void:
 	_cuts(t)
+	_burst(t)
 	_shake(t)
 	var models: bool = MatchView.models
 	MatchView.models = false
@@ -38,6 +42,35 @@ func _cuts(t: Check) -> void:
 	for i: int in cuts.size() - 1:
 		t.ok(cuts[i + 1] - cuts[i] >= 60, "each of the camera's views lasts a second (%s)" % [cuts])
 	t.ok(Scene.CLICK < length and Scene.CLICK > length * 3 / 4, "the click is shortly before the end")
+
+
+# The click's light brightens once and then only fades, so that it is one flash;
+# the blow that comes when the scene ends adds no second one.
+func _burst(t: Check) -> void:
+	for calm: bool in [false, true]:
+		var turns: int = 0
+		var rising: bool = true
+		var last: float = 0.0
+		var peak: float = 0.0
+		for tick: int in 80:
+			var now: float = Burst.level(float(tick), calm)
+			if rising and now < last or not rising and now > last:
+				turns += 1
+				rising = not rising
+			last = now
+			peak = maxf(peak, now)
+		t.equal(turns, 1, "up once and down once")
+		t.ok(last == 0.0, "and out before the scene ends")
+		t.ok(peak <= Burst.PEAK[int(calm)], "no brighter than its peak")
+	t.ok(Burst.PEAK[1] < Burst.PEAK[0] and Burst.RISE[1] > Burst.RISE[0], "reduced is dimmer and slower")
+	var s := Kit.new()
+	s.start(18000, 300, 100)
+	var event: Dictionary = {"id": 5, "tick": 1, "kind": "hit", "who": 0, "x": 0, "y": 8000, "z": 0,
+			"strength": 400, "move": "Eye of the Storm"}
+	var drawn: Array = Contacts.read([event], s.k.state, s.k.rules).map(
+			func(e: Dictionary) -> String: return e.kind)
+	t.ok(drawn.all(func(kind: String) -> bool: return not Effects.KINDS.has(kind)),
+			"no second star at the scene's end (%s)" % [drawn])
 
 
 func _shake(t: Check) -> void:

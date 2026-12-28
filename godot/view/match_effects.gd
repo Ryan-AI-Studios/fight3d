@@ -15,6 +15,7 @@ const Thrust := preload("res://view/thrust_pose.gd")
 const Look := preload("res://view/effects/look.gd")
 const EnergyShow := preload("res://view/energy/energy_show.gd")
 const UltimateShow := preload("res://view/energy/ultimate_show.gd")
+const EnergyWarm := preload("res://view/energy/energy_warm.gd")
 
 ## One long frame moves the effects no further than this.
 const LONGEST_STEP: float = 0.05
@@ -101,6 +102,7 @@ func warm_up() -> void:
 	# Taken out of the scene meanwhile, there is nothing left to prepare.
 	if is_inside_tree():
 		await effects.warm_up(WARM_AT)
+		await EnergyWarm.run(effects, _view, WARM_AT)
 	layer.queue_free()
 	warming = false
 

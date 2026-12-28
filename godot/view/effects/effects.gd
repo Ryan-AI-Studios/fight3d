@@ -18,7 +18,7 @@ const WarmUp := preload("res://view/effects/warm_up.gd")
 
 const TRAILS: int = 6
 const REMEMBERED: int = 256
-const KINDS: Array[String] = ["muzzle", "pierced", "swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
+const KINDS: Array[String] = ["muzzle", "pierced", "clash", "swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
 		"land", "projectile", "beam", "ultimate_start", "ultimate_end", "charge", "aura_start",
 		"aura_end"]
 
@@ -122,6 +122,9 @@ func play(event: Dictionary) -> bool:
 			hits.hit(s)
 			if s.strength >= 0.6:
 				_heavy(s, 1.0, 0.04)
+		"clash":
+			hits.clash(s)
+			_heavy(s, 1.0, 0.04)
 		"block":
 			hits.block(s)
 		"counter":

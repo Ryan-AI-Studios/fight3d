@@ -147,6 +147,9 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	result.move = event.move
 	if move.kind == "beam" and event.kind in ["hit", "counter"]:
 		result.kind = "pierced"
+	elif int(move.get("scene", 0)) > 0 and event.kind in ["hit", "counter"]:
+		# Its scene has shown its own: this one draws nothing.
+		result.kind = "held"
 	# A throw strikes when the back meets the floor, not at the grip.
 	result.lands = event.move == "Throw"
 	# By the move and not by what a combo leaves of it, as the hit's freeze is.
@@ -231,7 +234,10 @@ static func _beams_met(event: Dictionary, state: Dictionary, rules: Dictionary) 
 	var result: Dictionary = _base(event, state, rules)
 	var first: Dictionary = state.fighters[0]
 	var at: Vector3 = Units.point(event.x, event.y, event.z)
-	result.kind = "hit"
+	# It belongs to neither: white, with each one's color on their side.
+	result.kind = "clash"
+	result.color = color(0, state, rules)
+	result.other = color(1, state, rules)
 	result.strength = 1.0
 	result.direction = (at - Units.point(first.x, first.y, first.z)).normalized()
 	result.position = at + Vector3.UP * 1.1

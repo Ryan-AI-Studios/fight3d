@@ -6,6 +6,7 @@ const Scene := preload("res://view/energy/ultimate_scene.gd")
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const Flat := preload("res://view/energy/flat.gd")
+const Burst := preload("res://view/energy/burst.gd")
 const Units := preload("res://view/units.gd")
 
 const CUTS: int = 7
@@ -20,6 +21,7 @@ const OPEN: float = 40.0
 
 var _glow := Flat.new()
 var _core := Flat.new()
+var _burst := Burst.new()
 var _playing: bool = false
 var _clicked: bool = false
 
@@ -27,6 +29,7 @@ var _clicked: bool = false
 func _init() -> void:
 	add_child(_glow)
 	add_child(_core)
+	add_child(_burst)
 
 
 func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) -> void:
@@ -52,50 +55,49 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 		_cuts(t, chest, way, color, effects.reduced_flash)
 	_glow.flush()
 	_core.flush()
+	_burst.show_at(chest, t - Scene.CLICK, color, effects.reduced_flash)
 	if t >= Scene.CLICK and not _clicked:
 		_clicked = true
-		_burst(who, Contacts.style(who, state, rules), chest, way, color, effects)
+		_dust(who, Contacts.style(who, state, rules), chest, way, color, effects)
 
 
-# Thin and still until the click, then wide, bright and gone.
+# Thin and still until the click, then opening in one wave and only fading.
 func _cuts(t: float, chest: Vector3, way: Vector3, color: Color, calm: bool) -> void:
-	var opened: float = clampf((t - Scene.CLICK) / OPEN, 0.0, 1.0)
-	var after: bool = t >= Scene.CLICK
-	var left: float = 1.0 - smoothstep(0.35, 1.0, opened)
+	var since: float = t - Scene.CLICK
+	var after: bool = since >= 0.0
+	var opened: float = clampf(since / OPEN, 0.0, 1.0)
+	var left: float = 1.0 - smoothstep(0.2, 1.0, opened)
 	var grown: float = clampf((t - Scene.LINES) / 3.0, 0.0, 1.0)
+	# The wave: wide at once when not reduced, slower when it is.
+	var wave: float = smoothstep(0.0, Burst.RISE[int(calm)], since) if after else 0.0
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var facing: Vector3 = camera.global_basis.z if camera != null else Vector3.BACK
 	var glare: float = 0.55 if calm else 1.0
-	_glow.color = Color(color.r * 1.7, color.g * 1.7, color.b * 1.9, (0.9 if after else 0.45) * left * glare)
-	_core.color = Color(1.0, 1.0, 1.0) * (1.5 if after else 1.1) * glare
+	_glow.color = Color(color.r * 1.7, color.g * 1.7, color.b * 1.9,
+			lerpf(0.45, 0.85, wave) * left * glare)
+	_core.color = Color(1.0, 1.0, 1.0) * lerpf(1.1, 1.4, wave) * glare
 	_core.color.a = left * 0.95
 	for i: int in CUTS:
 		var angle: float = deg_to_rad(LINES[i][0])
 		var along: Vector3 = way * cos(angle) + Vector3.UP * sin(angle)
 		var middle: Vector3 = chest + Vector3.UP * float(LINES[i][1]) + facing * (0.3 + 0.012 * i)
-		var half: float = (1.25 if after else 0.85) * grown
-		var flare: float = 1.0 - smoothstep(0.0, 0.25, opened) if after else 0.0
-		_glow.stroke(middle - along * half, middle + along * half,
-				(0.1 + 0.16 * flare) if after else 0.035, facing)
+		var half: float = lerpf(0.85, 1.25, wave) * grown
+		_glow.stroke(middle - along * half, middle + along * half, lerpf(0.035, 0.18, wave), facing)
 		_core.stroke(middle - along * half * 0.92, middle + along * half * 0.92,
-				(0.03 + 0.06 * flare) if after else 0.012, facing)
+				lerpf(0.012, 0.06, wave), facing)
 
 
-# The largest effect of the scene, on the click.
-func _burst(who: int, style: int, chest: Vector3, way: Vector3, color: Color,
+# Dull dust thrown up under the one cut, and a light on the fighters that fades.
+func _dust(who: int, style: int, chest: Vector3, way: Vector3, color: Color,
 		effects: Effects) -> void:
-	var event: Dictionary = {"kind": "counter", "who": who, "position": chest, "direction": way,
-			"strength": 1.0, "color": color, "style": style, "target": Vector3(chest.x, 0.0, chest.z)}
-	effects.play(event)
-	for kind: String in ["launch", "knockdown"]:
-		var more: Dictionary = event.duplicate()
-		more.kind = kind
-		effects.play(more)
-	effects.layers.flare(chest, color, 5.0, 0.5)
+	effects.play({"kind": "knockdown", "who": who, "position": chest, "direction": way,
+			"strength": 1.0, "color": color, "style": style})
+	effects.layers.flare(chest, color, 1.2 if effects.reduced_flash else 2.5, 0.6)
 
 
 func clear() -> void:
 	_playing = false
 	_clicked = false
+	_burst.visible = false
 	_glow.flush()
 	_core.flush()

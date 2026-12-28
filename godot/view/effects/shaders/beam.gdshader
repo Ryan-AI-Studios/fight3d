@@ -58,7 +58,10 @@ void fragment() {
 	vec4 n = texture(noise, vec2(x * 0.16 - clock * 2.4, y * 0.09 + 0.1));
 	vec4 n2 = texture(noise, vec2(x * 0.5 - clock * 4.0, y * 0.22 + 0.6));
 	float soft = max(fwidth(y), 0.02);
-	float core_edge = shape * (1.0 + (n2.r - 0.5) * 0.16) * mix(0.25, 1.0, body_left);
+	// Outside below 1 marks a beam whose width players judge: it is given an
+	// uneven, soft edge about the true width, and wind along its middle.
+	float windy = 1.0 - step(0.999, outside);
+	float core_edge = shape * (1.0 + (n2.r - 0.5) * mix(0.16, 0.3, windy)) * mix(0.25, 1.0, body_left);
 	float outer = shape * fat * sheath * (2.35 + (n.r - 0.5) * 1.1) * mix(0.55, 1.0, body_left);
 	vec4 out_color = vec4(0.0);
 
@@ -99,12 +102,19 @@ void fragment() {
 		float line = 1.0 - smoothstep(core_edge + 0.16 - soft, core_edge + 0.16 + soft, d);
 		out_color = paint(out_color, vec3(0.004, 0.006, 0.025), line * step(0.01, shape) * 0.75);
 	}
-	float core = 1.0 - smoothstep(core_edge - soft, core_edge + soft, d);
+	float blur = mix(soft, max(0.2, soft), windy);
+	float core = 1.0 - smoothstep(core_edge - blur, core_edge + blur, d);
 	out_color = paint(out_color, color.rgb * (1.0 + 0.45 * power), core * step(0.01, shape));
 	float white_edge = core_edge * mix(0.6, 1.0, punch);
 	float white = 1.0 - smoothstep(white_edge - soft, white_edge + soft, d);
 	out_color = paint(out_color, mix(color.rgb * 1.6, vec3(1.0) * (1.12 + (0.2 + 0.5 * punch) * power), min(power * 2.0, 1.0)),
 			white * step(0.01, shape));
+	// Long thin streaks, paler than the light they run through.
+	float line_a = texture(noise, vec2(x * 0.035 - clock * 2.2, y * 1.6 + 0.2)).g;
+	float line_b = texture(noise, vec2(x * 0.05 - clock * 3.1 + 0.5, y * 2.3 + 0.7)).g;
+	float wind = max(smoothstep(0.56, 0.66, line_a), smoothstep(0.6, 0.7, line_b));
+	out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.55) * 1.05,
+			wind * core * windy * step(0.01, shape) * 0.7);
 	out_color = light_add(out_color, color.rgb * power, exp(-max(d - core_edge, 0.0) * 1.3) * 0.07
 			* shape * (1.0 - smoothstep(2.8, 3.6, d)));
 	float shown = strength * mix(outside, 1.0, 1.0 - smoothstep(core_edge - soft, core_edge + 0.12, d));
