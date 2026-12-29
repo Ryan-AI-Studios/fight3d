@@ -14,7 +14,6 @@ static func swung(from: Transform3D, to: Transform3D, part: float) -> Transform3
 	return Transform3D(now.orthonormalized(), from.origin.lerp(to.origin, part))
 
 
-
 # An angle held to the limit, easing back to nothing toward half a turn, so that
 # it never flips from one limit to the other.
 static func within(angle: float, limit: float) -> float:
