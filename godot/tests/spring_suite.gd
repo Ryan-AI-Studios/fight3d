@@ -170,8 +170,9 @@ func _every_fall(t: Check, names: Array[String]) -> void:
 			Attacks.begin(k.fighter(0), k.fighter(1), move, true)
 			for i: int in 900:
 				k.hold(0)
-				# A scene may hold him lying while it plays.
-				if k.fighter(1).action == Reactions.LIE and k.state.scene_left == 0 and k.state.freeze == 0:
+				# After a scene he lies a while before he can do anything.
+				if k.fighter(1).action == Reactions.LIE and k.state.scene_left == 0 \
+						and k.state.freeze == 0 and int(k.fighter(1).action_tick) > 0:
 					break
 			# A move the loser cannot reach from here, or one that wins the round.
 			if k.fighter(1).action != Reactions.LIE or k.fighter(1).health <= 0:
