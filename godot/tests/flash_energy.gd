@@ -6,7 +6,6 @@
 # case to run alone.
 extends "res://tests/flash_scene.gd"
 
-const InputWord := preload("res://sim/input_word.gd")
 const FlashCount := preload("res://tests/flash_count.gd")
 const E: int = InputWord.ENERGY
 const U: int = InputWord.ULTIMATE
