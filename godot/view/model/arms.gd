@@ -68,6 +68,13 @@ var gap: float = 0.0
 var aimed: Vector3 = Vector3.RIGHT
 ## HiltRoom's last answer while standing about.
 var kept: Array = []
+## Forgets what the last poses left.
+func reset() -> void:
+	kept = []
+	if minded != null:
+		minded.forget()
+
+
 ## Puts both hands on the hilt: the main one at palm, the second at the hilt's
 ## end. The chest turns to bring the second shoulder in, and when may_move the
 ## hilt comes toward it too, turning so that the point stays where it was. Returns

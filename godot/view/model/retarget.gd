@@ -295,6 +295,6 @@ func reset() -> void:
 	_last_tip = Vector3.INF
 	_time = -1.0
 	wrist.reset()
-	arms.kept = []
+	arms.reset()
 	lunge.reset()
 	edge = Vector3.DOWN

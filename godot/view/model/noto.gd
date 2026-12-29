@@ -3,6 +3,7 @@
 # the mouth and slides the blade home along the scabbard's own curve.
 extends RefCounted
 
+const SwordElbow := preload("res://view/model/sword_elbow.gd")
 const Helpers := preload("res://view/model/helpers.gd")
 const Turns := preload("res://view/model/noto_turns.gd")
 
@@ -34,10 +35,13 @@ const BEHIND: float = 0.055
 const CURL: float = 0.85
 ## The most the second hand rolls round the scabbard from palm-to-body, radians.
 const ROLL: float = 1.03
-## Where each elbow goes, from the chest: beside the body and back for the second
-## arm, down and out for the sword arm.
+## Where the second elbow goes, from the chest: beside the body and back.
 const ELBOW_LEFT := Vector3(-0.7, -0.1, -0.1)
-const ELBOW_RIGHT := Vector3(0.0, -0.2, 1.0)
+const ELBOW_DOWN := Vector3(0.0, -0.2, 1.0)
+const SETTLE := Vector2(-6.0, 6.0)
+## How far out from its usual place the sword elbow goes, in degrees: all a
+## person's does.
+const ELBOW_RIGHT: float = 50.0
 ## When the hilt goes over to the scene's own, before it is brought home.
 const HAND_OVER := Vector2(-26.0, -14.0)
 ## Where the second thumb points its last joint, in the scabbard's space: over the
@@ -161,7 +165,9 @@ static func _sword(model: Node3D, rig: RefCounted, sheath: Transform3D, bring: f
 	var chest: Basis = rig.turned("UpperChest")
 	var arms: RefCounted = model.retarget.arms
 	var elbow_was: Vector3 = rig.at("RightLowerArm") - rig.at("RightUpperArm")
-	var way: Vector3 = chest * ELBOW_RIGHT
+	# Down and out while it is brought round; then as far out as a person's goes.
+	var way: Vector3 = (chest * ELBOW_DOWN).normalized().slerp(SwordElbow.pole(shoulder, home.origin,
+			chest, 1.0, ELBOW_RIGHT).normalized(), smoothstep(SETTLE.x, SETTLE.y, since))
 	_wrap(rig, arms, 1, home.origin, held * (model.retarget.held as Basis).inverse(), held.z,
 			elbow_was.normalized().slerp(way.normalized(), over), PI * over)
 
