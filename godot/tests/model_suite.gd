@@ -31,7 +31,7 @@ const BONES: Array = [
 	["UpperArm", "Shoulder", 0.16, 1.43, 0.0], ["LowerArm", "UpperArm", 0.26, 1.2, -0.01],
 	["Hand", "LowerArm", 0.35, 0.98, 0.02], ["Weapon", "Hand", 0.34, 0.91, 0.03],
 	["UpperLeg", "Hips", 0.09, 0.91, 0.0], ["LowerLeg", "UpperLeg", 0.13, 0.5, 0.01],
-	["Foot", "LowerLeg", 0.17, 0.08, -0.02],
+	["Foot", "LowerLeg", 0.17, 0.08, -0.02], ["Toes", "Foot", 0.17, 0.02, 0.1],
 	["Ponytail1", "Head", 0.0, 1.72, -0.08], ["Ponytail2", "Ponytail1", 0.0, 1.58, -0.1],
 	["Ponytail3", "Ponytail2", 0.0, 1.44, -0.11],
 	["HakamaFront1", "UpperLeg", 0.1, 0.91, 0.08], ["HakamaFront2", "HakamaFront1", 0.11, 0.68, 0.09],
@@ -134,6 +134,7 @@ func _kneel(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig: Rig)
 	strike.begin("Root Splitter", 16000)
 	model.reset()
 	var behind: int = 0
+	var heel: float = 0.0
 	for tick: int in int(move.total):
 		strike.k.hold(0, 0)
 		var fighter: Dictionary = strike.k.fighter(0)
@@ -141,7 +142,9 @@ func _kneel(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig: Rig)
 		model.state("attack", float(fighter.action_tick), move, float(tick), float(fighter.attack_tick))
 		model.apply(stand.joints(), 0.0)
 		behind += 1 if rig.at("RightLowerLeg").x < rig.at("RightFoot").x else 0
+		heel = maxf(heel, rig.at("RightFoot").y - rig.rest("RightFoot").y)
 	t.ok(behind == 0, "a kneeling knee stays in front of its foot")
+	t.ok(heel > 0.04, "its heel comes up, standing on the toes: %.3f" % heel)
 
 
 # Outside the swing itself the sword hand never goes to a turn and straight back:
@@ -260,7 +263,7 @@ static func _skeleton() -> Skeleton3D:
 	for side: String in ["", "Left", "Right"]:
 		for bone: Array in BONES:
 			var paired: bool = ["Shoulder", "UpperArm", "LowerArm", "Hand", "Weapon", "UpperLeg",
-					"LowerLeg", "Foot",
+					"LowerLeg", "Foot", "Toes",
 					"HakamaFront1", "HakamaFront2", "HakamaFront3"].has(bone[0])
 			if paired == (side == ""):
 				continue
