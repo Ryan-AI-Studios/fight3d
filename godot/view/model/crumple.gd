@@ -228,6 +228,10 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		if ahead.length() < 0.001:
 			ahead = rig.turned("UpperChest") * Vector3.RIGHT
 			ahead.y = 0.0
+		# Lying flat, the front looks straight up: the way he is long, then.
+		if ahead.length() < 0.001:
+			ahead = rig.turned("UpperChest") * Vector3.UP
+			ahead.y = 0.0
 		var fingers: Vector3 = (rig.rest(side + "MiddleProximal") - rig.rest(side + "Hand")).normalized()
 		var flat: Basis = rest.frame(ahead.normalized(), Vector3.UP) \
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()

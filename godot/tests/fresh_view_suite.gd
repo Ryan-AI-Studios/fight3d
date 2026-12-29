@@ -74,6 +74,7 @@ func _way(t: Check, cause: int) -> void:
 	var worst: float = 0.0
 	var rewound: float = -1.0
 	var told: bool = true
+	var recorded: int = 0
 	for i: int in 900:
 		await s._tick()
 		s._words[0] = 0
@@ -88,7 +89,12 @@ func _way(t: Check, cause: int) -> void:
 			worst = maxf(worst, Crumple._apart(game, 1, Lie._joints(game.view.model(1))))
 			# Nothing is told of him while he is still in the air from a launch.
 			var record: Dictionary = FallRecord.of(his)
-			told = told and (record.is_empty() or record.has("none") != (cause in Reactions.CRUMPLES))
+			# An empty one is right only then.
+			if record.is_empty():
+				told = told and his.action == "launched"
+			else:
+				recorded += 1
+				told = told and record.has("none") != (cause in Reactions.CRUMPLES)
 		if down == LOOKS[1]:
 			kept = state.duplicate(true)
 		if down == LOOKS[1] + 8:
@@ -101,7 +107,8 @@ func _way(t: Check, cause: int) -> void:
 			break
 	t.ok(seen == LOOKS.size(), "cause %d: looked at early, in the middle and late: %d, %d ticks"
 			% [cause, seen, down])
-	t.ok(told, "cause %d: the fields say how he falls" % cause)
+	t.ok(told and (recorded > 0 or cause == Reactions.LAUNCH),
+			"cause %d: the fields say how he falls, %d records" % [cause, recorded])
 	t.ok(rewound >= 0.0, "cause %d: and was rewound" % cause)
 	if cause in Reactions.CRUMPLES:
 		t.ok(worst < APART, "cause %d: a new view draws him the same: %.3f" % [cause, worst])
