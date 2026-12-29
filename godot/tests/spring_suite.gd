@@ -1,0 +1,141 @@
+# Springing up: Jump pressed as he lies, or in the last ticks of the way down.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Kit := preload("res://tests/sim_kit.gd")
+const Attacks := preload("res://sim/attacks.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const InputWord := preload("res://sim/input_word.gd")
+
+## A knockdown, a launch and a throw.
+const WAYS: Array[String] = ["Slide", "Rising Moon", "throw"]
+
+
+func run(t: Check) -> void:
+	for way: String in WAYS:
+		_springs(t, way)
+		_early(t, way)
+	_held(t)
+	_before_the_rest(t)
+	_not(t)
+	_rewound(t)
+
+
+# Player 2 put down, the given number of ticks run. At 0 the blow has just begun.
+static func _struck(way: String) -> Kit:
+	var k := Kit.new()
+	k.reset()
+	if way == "throw":
+		k.place(1, 5000, 0)
+		k.place(0, -4000, 0)
+		k.hold(InputWord.THROW)
+	else:
+		k.place(0, -7000, 0)
+		k.place(1, 7000, 0)
+		Attacks.begin(k.fighter(0), k.fighter(1), way, true)
+	return k
+
+
+# The ticks from the blow until player 2 lies.
+static func _landing(way: String) -> int:
+	var k: Kit = _struck(way)
+	for i: int in 300:
+		k.hold(0)
+		if k.fighter(1).action == Reactions.LIE:
+			return i + 1
+	return -1
+
+
+# Runs until player 2 is neither down nor in the air and says how many ticks
+# his action of this name took.
+static func _through(k: Kit, action: String) -> int:
+	var ticks: int = 0
+	for i: int in 120:
+		if k.fighter(1).action != action:
+			return ticks
+		ticks += 1
+		k.hold(0)
+	return ticks
+
+
+func _springs(t: Check, way: String) -> void:
+	var landing: int = _landing(way)
+	var k: Kit = _struck(way)
+	k.hold(0, 0, landing + 3)
+	k.hold(0, InputWord.JUMP)
+	t.equal(k.fighter(1).action, Reactions.SPRING, way + ": a Jump as he lies")
+	t.equal(_through(k, Reactions.SPRING), int(k.rules.combat.spring_ticks), way + ": how long it takes")
+	t.equal(k.fighter(1).action, "idle", way + ": then he is free")
+	t.equal(int(k.fighter(1).throw_safe), int(k.rules.combat.throw_safe_ticks),
+			way + ": no throw for a while")
+	t.equal(int(k.fighter(1).down_by), Reactions.NOT_DOWN, way + ": nothing of the fall is left")
+	k.hold(0, 0, 12)
+	t.equal([k.fighter(1).action, k.fighter(1).y], ["idle", 0], way + ": and makes no jump")
+
+
+# A press on the way down counts for its last ticks only.
+func _early(t: Check, way: String) -> void:
+	var landing: int = _landing(way)
+	var k := Kit.new()
+	var kept: int = k.rules.combat.spring_press_ticks
+	for case: Array in [[1, true], [kept, true], [kept + 4, false]]:
+		var ahead: int = case[0]
+		# A throw's fall can be shorter than the memory: nothing to show then.
+		k = _struck(way)
+		k.hold(0, 0, maxi(landing - 1 - ahead, 0))
+		if k.fighter(1).action not in [Reactions.FALL, Reactions.LAUNCHED]:
+			continue
+		k.hold(0, InputWord.JUMP)
+		for i: int in 300:
+			if k.fighter(1).action == Reactions.LIE:
+				break
+			k.hold(0)
+		k.hold(0)
+		t.equal(k.fighter(1).action == Reactions.SPRING, case[1],
+				"%s: a Jump %d ticks before he lies" % [way, ahead])
+
+
+func _held(t: Check) -> void:
+	var k: Kit = _struck("Slide")
+	var ahead: int = int(k.rules.combat.spring_press_ticks) + 4
+	k.hold(0, 0, _landing("Slide") - 1 - ahead)
+	t.equal(k.fighter(1).action, Reactions.FALL, "still on his way down")
+	k.hold(0, InputWord.JUMP, ahead + 8)
+	t.equal(k.fighter(1).action, Reactions.LIE, "Jump held from before does nothing")
+
+
+func _before_the_rest(t: Check) -> void:
+	for other: int in [InputWord.GUARD, InputWord.UP, InputWord.DOWN]:
+		var k: Kit = _struck("Slide")
+		k.hold(0, 0, _landing("Slide") + 3)
+		k.hold(0, InputWord.JUMP | other)
+		t.equal(k.fighter(1).action, Reactions.SPRING, "Jump goes before %d" % other)
+
+
+func _not(t: Check) -> void:
+	for other: int in [InputWord.GUARD, InputWord.UP]:
+		var k: Kit = _struck("Slide")
+		k.hold(0, 0, _landing("Slide") + 3)
+		k.hold(0, other)
+		var begun: String = k.fighter(1).action
+		k.hold(0, InputWord.JUMP)
+		t.equal(k.fighter(1).action, begun, "no spring out of a " + begun)
+	var out: Kit = _struck("Slide")
+	out.fighter(1).health = 1
+	out.hold(0, 0, _landing("Slide") + 3)
+	out.hold(0, InputWord.JUMP)
+	t.ok(out.fighter(1).action != Reactions.SPRING, "none when knocked out")
+
+
+# Taken back to before the press and run again, it is the same.
+func _rewound(t: Check) -> void:
+	var k: Kit = _struck("Rising Moon")
+	k.hold(0, 0, _landing("Rising Moon") - 4)
+	var saved: Dictionary = k.state.duplicate(true)
+	k.hold(0, InputWord.JUMP)
+	k.hold(0, 0, 12)
+	var first: String = var_to_str(k.state)
+	k.state = saved
+	k.hold(0, InputWord.JUMP)
+	k.hold(0, 0, 12)
+	t.equal(var_to_str(k.state), first, "the same after a rewind")

@@ -18,7 +18,7 @@ static func pose_of(fighter: Dictionary, move: Dictionary) -> String:
 			# Coming down to the floor it begins to turn as a lying one does.
 			var low: bool = int(fighter.rise) <= 0 and int(fighter.y) < 9000
 			return "landing" if low else "flight"
-		"fall", "lie", "roll", "rise":
+		"fall", "lie", "roll", "rise", "spring":
 			return "lying"
 		"duck":
 			return "duck"

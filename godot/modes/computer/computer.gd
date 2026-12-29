@@ -212,11 +212,12 @@ func _held_by_a_hit() -> int:
 func _on_the_floor() -> int:
 	var me: Dictionary = mind.me
 	mind.hands.drop()
-	if me.action == Reactions.RISE:
+	if me.action in [Reactions.RISE, Reactions.SPRING]:
 		_rose_at = mind.tick
 		return maxi(_defence.expected(), 0)
 	if _down_after == 0:
-		_down_word = [0, InputWord.GUARD, InputWord.UP, InputWord.DOWN][mind.dice.below(4)]
+		_down_word = InputWord.JUMP if mind.dice.chance(mind.level.spring_percent) \
+				else [0, InputWord.GUARD, InputWord.UP, InputWord.DOWN][mind.dice.below(4)]
 		_down_after = mind.tick + mind.dice.between(20, 45)
 	return _down_word if mind.tick >= _down_after else 0
 

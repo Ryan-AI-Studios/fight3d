@@ -141,7 +141,7 @@ static func _held(pose: Dictionary, action: String, time: float,
 				pose.grip2 = 0.15
 				pose.lean = 0.45
 				pose.tail = Vector3(0.4, 0.0, 1.4)
-		"launched", "fall", "lie", "roll", "rise":
+		"launched", "fall", "lie", "roll", "rise", "spring":
 			# Close along the body, clear of the floor under it.
 			pose.mid = Vector3(0.22, 0.8, 0.3)
 			pose.dir = Vector3(0.05, 1.0, 0.1)
