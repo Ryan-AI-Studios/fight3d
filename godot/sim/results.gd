@@ -150,6 +150,8 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
 	else:
 		_react(target, Reactions.STAGGER)
+		# For drawing only: which heavy blow he reels from.
+		target.reeled_by = move.name if move.on_hit == "heavy" else ""
 		target.stun = int(move.hit_stun) + (int(combat.counter_bonus_ticks) if contact.counter else 0)
 		if move.on_hit == "heavy":
 			_push(target, attacker, combat.heavy_push, combat.heavy_push_ticks)

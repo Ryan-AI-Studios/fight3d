@@ -139,19 +139,31 @@ func _openings() -> Array:
 			continue
 		for distance: int in RANGES:
 			for counter: bool in [false, true]:
-				k.reset()
-				if _spending:
-					k.fighter(0).energy = 300
-				s.apart(distance + int(_move(name).travel))
-				if counter:
-					# The dummy is in the start of a slow move.
-					k.hold(0, Kit.D | Strike.V)
-				_open(name)
-				var node: Dictionary = _until_hit(name, 0, [name])
-				if not node.is_empty():
-					_tally(node)
-					found.append(node)
+				# In the middle of the floor, and with the dummy's back to the wall.
+				for walled: bool in [false, true]:
+					k.reset()
+					if _spending:
+						k.fighter(0).energy = 300
+					s.apart(distance + int(_move(name).travel))
+					if walled:
+						_to_the_wall()
+					if counter:
+						# The dummy is in the start of a slow move.
+						k.hold(0, Kit.D | Strike.V)
+					_open(name)
+					var node: Dictionary = _until_hit(name, 0, [name])
+					if not node.is_empty():
+						_tally(node)
+						found.append(node)
 	return _keep(found)
+
+
+func _to_the_wall() -> void:
+	var limit: int = int(k.rules.arena.radius) - int(k.rules.movement.body_radius)
+	var shift: int = limit - absi(int(k.fighter(1).x))
+	var way: int = 1 if int(k.fighter(1).x) >= int(k.fighter(0).x) else -1
+	k.place(0, int(k.fighter(0).x) + way * shift, int(k.fighter(0).z))
+	k.place(1, int(k.fighter(1).x) + way * shift, int(k.fighter(1).z))
 
 
 func _standing(name: String) -> bool:
@@ -190,9 +202,7 @@ func _children(node: Dictionary) -> Array:
 				child = _until_hit(name, node.hits, node.route + [name])
 			# A link that fails must not have swung anything else either.
 			for event: Dictionary in k.events:
-				# After a string's blow its button is the next of the string.
-				if event.kind == "swing" and event.who == 0 and event.move != _real(name) \
-						and not (last.follow as Array).has(event.move):
+				if event.kind == "swing" and event.who == 0 and event.move != _real(name):
 					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])
 			if not child.is_empty():
 				_tally(child)

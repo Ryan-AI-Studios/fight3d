@@ -1,8 +1,9 @@
-# The quick low steps of a strike that goes after a launched opponent. The body
-# is moved by the match; here one foot at a time is left where it stands on the
-# floor while the other goes past it, by the distance the body really covered
-# beyond the move's own travel. Over once the wind-up is, and the feet are
-# gathered in with a small hop.
+# The quick low steps of a strike that goes after a launched opponent, and the
+# catching steps back of one staggered by a heavy blow. The body is moved by the
+# match; here one foot at a time is left where it stands on the floor while the
+# other goes past it, by the distance the body really covered (chasing: beyond
+# the move's own travel). Over once the wind-up or the stagger is, and the feet
+# are gathered in with a small hop.
 extends RefCounted
 
 const Units := preload("res://view/units.gd")
@@ -26,6 +27,8 @@ var _still: float = 0.0
 var _at: Vector3 = Vector3.INF
 var _clock: float = 0.0
 var _time: float = 0.0
+## 1 going after, -1 going back.
+var _way: float = 1.0
 
 
 func reset() -> void:
@@ -37,20 +40,24 @@ func reset() -> void:
 
 
 ## body is where the fighter is drawn, move the attack being made or {}, time its
-## attack tick and clock the match's tick.
-func see(body: Transform3D, move: Dictionary, time: float, clock: float) -> void:
+## attack tick, clock the match's tick, and back that he is reeling backward.
+func see(body: Transform3D, move: Dictionary, time: float, clock: float,
+		back: bool = false) -> void:
 	if clock < _clock - 1.0:
 		reset()
 	var passed: float = 0.0 if _at == Vector3.INF else clampf(clock - _clock, 0.0, 4.0)
 	var gone: float = 0.0 if passed == 0.0 else (body.origin - _at).dot(body.basis.x)
-	var winding: bool = not move.is_empty() and time <= float(move.start)
-	if winding:
+	var winding: bool = back or not move.is_empty() and time <= float(move.start)
+	if back:
+		gone = -gone
+	elif winding:
 		gone -= float(move.travel) / Units.METER / float(move.start) * passed
 	# Another strike, or this one's wind-up over: what stance there is stays put.
-	if _covered > 0.0 and (not winding or time < _time - 0.5):
+	if _covered > 0.0 and (not winding or time < _time - 0.5 or (_way < 0.0) != back):
 		_left = [_stance(0), _stance(1)]
 		_keep = 1.0
 		_covered = 0.0
+	_way = -1.0 if back else 1.0
 	var stepping: bool = winding and gone > LEAST * passed and passed > 0.0
 	if stepping:
 		_covered += gone
@@ -69,7 +76,7 @@ func _stance(i: int) -> float:
 	var half: float = STRIDE * 0.5
 	var into: float = fmod(_covered, STRIDE)
 	var own: float = clampf(into - half * i, 0.0, half) * 2.0
-	return own - into + _left[i] * _keep
+	return (own - into) * _way + _left[i] * _keep
 
 
 ## Moves a stand-in's joints into the step.
@@ -85,10 +92,17 @@ func into(joints: Dictionary) -> void:
 		at.origin += down
 		joints[key] = at
 	joints.off_hand = (joints.off_hand as Vector3) + down
+	if joints.has("staff"):
+		var held: Transform3D = joints.staff
+		held.origin += down
+		joints.staff = held
+		for key: String in ["shoulders", "elbows"]:
+			joints[key] = (joints[key] as Array).map(func(at: Vector3) -> Vector3: return at + down)
 	var ankles: Array = (joints.ankles as Array).duplicate()
 	var knees: Array = (joints.knees as Array).duplicate()
 	var legs: Array = (joints.legs as Array).duplicate()
-	var front: int = 0 if (ankles[0] as Vector3).x > (ankles[1] as Vector3).x else 1
+	# The foot that goes first is the one on the side he is going.
+	var front: int = 0 if ((ankles[0] as Vector3).x - (ankles[1] as Vector3).x) * _way > 0.0 else 1
 	for i: int in 2:
 		var which: int = 0 if i == front else 1
 		var swing: float = (within - half * which) / half

@@ -85,8 +85,8 @@ func _open(names: Array, apart: float) -> void:
 # most strikes only stagger.
 func _sweep(attacker: int) -> void:
 	var mine: Dictionary = _game.session.state.fighters[attacker]
-	var name: String = _game.session.rules.fighters[attacker].name
-	var slide: String = "Slide" if name == "itsuki" else "Baseball Slide"
+	var slide: String = "Slide" if _game.session.rules.fighters[attacker].moves.has("Slide") \
+			else "Baseball Slide"
 	Attacks.begin(mine, _game.session.state.fighters[1 - attacker], slide, true)
 
 

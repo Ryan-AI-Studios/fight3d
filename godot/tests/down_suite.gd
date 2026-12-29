@@ -23,6 +23,7 @@ func run(t: Check) -> void:
 	_others(t)
 	_meaty(t)
 	_landings_frozen(t)
+	_reeling(t)
 
 
 # Player 1 starts a move on a player 2 standing this far off. Returns once they
@@ -212,3 +213,21 @@ func _landings_frozen(t: Check) -> void:
 			if part != "":
 				heard.append(part)
 		t.equal(heard, ["knee", "hip", "shoulder"], "frozen on tick %d: each once" % tick)
+
+
+# The heavy blow he reels from is told while he reels, for drawing only.
+func _reeling(t: Check) -> void:
+	var k := Kit.new()
+	for case: Array in [["Turning Tide", "Turning Tide"], ["Straight Cut", ""]]:
+		k.reset()
+		k.place(0, -7000, 0)
+		k.place(1, 7000, 0)
+		Attacks.begin(k.fighter(0), k.fighter(1), case[0], true)
+		for i: int in 60:
+			k.hold(0)
+			if k.fighter(1).action == Reactions.STAGGER:
+				break
+		t.equal([k.fighter(1).action, k.fighter(1).reeled_by], [Reactions.STAGGER, case[1]],
+				"%s: what he reels from" % case[0])
+		k.hold(0, 0, 90)
+		t.equal([k.fighter(1).action, k.fighter(1).reeled_by], ["idle", ""], "gone once he is up")

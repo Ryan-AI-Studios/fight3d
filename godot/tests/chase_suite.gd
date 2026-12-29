@@ -172,10 +172,10 @@ func _alike(t: Check) -> void:
 	t.equal(gaps[0], gaps[1], "either player chases alike")
 
 
-# Dive Kick leaps from the staff and is carried on; Felled Tree stays up there.
+# Dive Kick leaps from the staff and is carried on; the others stay up there.
 func _from_the_staff(t: Check) -> void:
 	var k := Kit.new(["shihou", "itsuki"])
-	for case: Array in [["Dive Kick", true], ["Felled Tree", false]]:
+	for case: Array in [["Dive Kick", true], ["Felled Tree", false], ["Circling Kick", false]]:
 		var told: Array[int] = []
 		for speed: int in [0, 800]:
 			k.reset()
