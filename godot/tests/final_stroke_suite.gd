@@ -232,8 +232,8 @@ func _input(t: Check) -> void:
 func _data(t: Check) -> void:
 	var rules: Dictionary = Loader.load_rules().rules
 	var shihou: Dictionary = MoveLoader.load_file("res://data/moves/shihou.json", rules.combat)
-	t.equal([rules.fighters[0].final_ticks, shihou.final_ticks], [300, 0],
-			"Itsuki has a scene and Shihou none yet")
+	t.equal([rules.fighters[0].final_ticks, shihou.final_ticks], [300, 300],
+			"each has a scene, of one length")
 	var text: String = FileAccess.get_file_as_string("res://data/moves/itsuki.json")
 	for bad: String in ["0", "-5", "1.5", "\"long\""]:
 		var changed: String = text.replace('"final_scene_ticks": 300', '"final_scene_ticks": ' + bad)

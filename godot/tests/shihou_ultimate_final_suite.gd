@@ -1,7 +1,5 @@
-# Shihou has no Final Stroke yet: a match he takes closes with no offer, by his
-# Ultimate, by a blow or after an Ultimate that did not take it. With a scene
-# forced on him, as he will have one, his Ultimate still earns no offer; nor does
-# a blow traded with it.
+# Shihou's Ultimate earns no Final Stroke, though a blow of his does; nor does a
+# blow traded with it.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -14,15 +12,17 @@ const MOUNTAIN: String = "Five Finger Mountain"
 
 
 func run(t: Check) -> void:
-	_with_a_scene(t)
 	_traded(t)
 	for who: int in 2:
 		var k := _match_point(who)
+		_press(k, who, InputWord.HORIZONTAL)
+		for i: int in 60:
+			k.hold(0)
+		t.equal([k.state.phase, _offers(k)], [Rounds.FINISH, 1], "a blow is offered on, player %d" % who)
+		k = _match_point(who)
 		_press(k, who, InputWord.ULTIMATE)
 		_closes(t, k, who, "by the Ultimate, player %d" % who)
-		k = _match_point(who)
-		_press(k, who, InputWord.HORIZONTAL)
-		_closes(t, k, who, "by a blow, player %d" % who)
+		t.equal(k.fighter(1 - who).action, "lie", "and the struck one stays down, %d" % who)
 		k = _match_point(who)
 		k.fighter(1 - who).health = 1000
 		_press(k, who, InputWord.ULTIMATE)
@@ -30,33 +30,6 @@ func run(t: Check) -> void:
 			k.hold(0)
 		t.equal([k.state.phase, _offers(k)], [Rounds.FIGHT, 0],
 				"the Ultimate alone did not take it, player %d" % who)
-		k.fighter(1 - who).health = 1
-		k.place(who, -6000 if who == 0 else 6000, 0)
-		k.place(1 - who, 6000 if who == 0 else -6000, 0)
-		_press(k, who, InputWord.HORIZONTAL)
-		_closes(t, k, who, "by the blow after his Ultimate, player %d" % who)
-
-
-# So that it is not only his missing scene that refuses the offer.
-func _with_a_scene(t: Check) -> void:
-	for who: int in 2:
-		var k := _match_point(who)
-		_forced(k, who)
-		_press(k, who, InputWord.HORIZONTAL)
-		for i: int in 60:
-			k.hold(0)
-		t.equal([k.state.phase, _offers(k)], [Rounds.FINISH, 1],
-				"with a scene a blow is offered on, player %d" % who)
-		k = _match_point(who)
-		_forced(k, who)
-		_press(k, who, InputWord.ULTIMATE)
-		_closes(t, k, who, "by the Ultimate of one with a scene, player %d" % who)
-		t.equal(k.fighter(1 - who).action, "lie", "and the struck one stays down, %d" % who)
-
-
-static func _forced(k: Kit, who: int) -> void:
-	k.rules = k.rules.duplicate(true)
-	k.rules.fighters[who].final_ticks = 300
 
 
 # Itsuki's last blow and Shihou's Ultimate landing on the same tick.

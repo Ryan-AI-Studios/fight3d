@@ -42,10 +42,12 @@ static func _stance(time: float, sag: float, rules: Dictionary, height: float) -
 	var pose: Dictionary = BodyPose.of("stagger", 8.0, rules, height)
 	var slow: float = sin(time * TAU / 110.0)
 	var quick: float = sin(time * TAU / 73.0 + 1.0)
+	# All of the sway dies as it sags, so that the fall starts where it left off.
+	var loose: float = 1.0 - sag
 	# "slack": a free hand a pose holds up hangs instead.
-	return {"slack": true, "lean": 0.22 + 0.13 * slow * (1.0 - sag) + 0.2 * sag, "tilt": 0.11 * quick * (1.0 - sag),
-			"hip": height * (0.43 + 0.008 * quick - 0.07 * sag),
-			"hand": Vector3(0.18 + 0.06 * slow, height * (0.42 - 0.08 * sag), 0.22),
-			"blade": Vector3(0.6, -0.8, 0.1 * quick).normalized(),
+	return {"slack": true, "lean": 0.22 + 0.13 * slow * loose + 0.2 * sag, "tilt": 0.11 * quick * loose,
+			"hip": height * (0.43 + 0.008 * quick * loose - 0.07 * sag),
+			"hand": Vector3(0.18 + 0.06 * slow * loose, height * (0.42 - 0.08 * sag), 0.22),
+			"blade": Vector3(0.6, -0.8, 0.1 * quick * loose).normalized(),
 			"legs": [(pose.legs[0] as Vector2).lerp(Vector2(0.75, -1.1), sag),
 				(pose.legs[1] as Vector2).lerp(Vector2(-0.15, -1.0), sag)]}

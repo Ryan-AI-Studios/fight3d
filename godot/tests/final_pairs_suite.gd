@@ -1,6 +1,6 @@
 # The end of a match between every pair of fighters, through the whole of the
-# match scene: view, effects, sounds and HUD. Only Itsuki has a Final Stroke, and
-# none of what shows an Ultimate takes it for one.
+# match scene: view, effects, sounds and HUD. Each has a Final Stroke, and none of
+# what shows an Ultimate takes it for one.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -24,14 +24,14 @@ func run(t: Check) -> void:
 		for second: String in ["itsuki", "shihou"]:
 			front.fighters.chosen.assign([first, second])
 			front.start("two")
-			_played(t, front.running, "%s against %s" % [first, second], first == "itsuki")
+			_played(t, front.running, "%s against %s" % [first, second])
 			front.back()
 			await tree.process_frame
 	tree.root.remove_child(front)
 	front.queue_free()
 
 
-func _played(t: Check, game: MatchMode, who: String, has_stroke: bool) -> void:
+func _played(t: Check, game: MatchMode, who: String) -> void:
 	game.set_physics_process(false)
 	_word = 0
 	game.input_source = func(player: int) -> int: return _word if player == 0 else 0
@@ -49,11 +49,6 @@ func _played(t: Check, game: MatchMode, who: String, has_stroke: bool) -> void:
 	for i: int in 90:
 		_tick(game)
 	state = game.session.state
-	if not has_stroke:
-		t.equal([state.phase, state.wins[0], state.final_by, state.scene_left],
-				[Rounds.CLOSING, 3, -1, 0], who + ": the round ends as before")
-		t.ok(state.fighters[1].action != Reactions.DAZED, who + ": and the loser falls")
-		return
 	t.equal([state.phase, state.fighters[1].action], [Rounds.FINISH, Reactions.DAZED], who + ": offered")
 	# Watched from the input on, the scene's first ticks among them.
 	var seen: Array = [false, false, []]

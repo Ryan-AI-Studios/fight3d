@@ -27,6 +27,11 @@ const CLICK: int = 285
 
 ## Half the distance between the two as the cut is made, in metres.
 const APART: float = 0.95
+## The beaten one stays where they fell.
+const GONE: bool = false
+const SOUNDS: Array = [[4, "last_line_breath"], [CUT_FROM, "last_line_cut"],
+		[TEAR, "last_line_tear"], [INK, "last_line_ink"], [SHEATHE, "last_line_sheathe"],
+		[CLICK, "last_line_click"]]
 ## How far the backdrop is behind him, and the other behind that.
 const BEHIND: float = 0.9
 
@@ -48,8 +53,9 @@ static func time(state: Dictionary, rules: Dictionary, blend: float) -> float:
 ## the other stands, where he steps from, the way from him to the other, the way
 ## from the two to the camera and the point between them. The side is the fight
 ## camera's, told by the state and so the same on every frame.
-static func places(state: Dictionary, rules: Dictionary) -> Dictionary:
-	var who: int = striker(state)
+static func places(state: Dictionary, rules: Dictionary, winner: int = -1) -> Dictionary:
+	# Once the scene is over the state no longer tells who struck.
+	var who: int = striker(state) if winner < 0 else winner
 	var mine: Dictionary = state.fighters[who]
 	var theirs: Dictionary = state.fighters[1 - who]
 	var a: Vector3 = Units.point(mine.x, 0, mine.z)
@@ -136,6 +142,17 @@ static func camera(t: float, spots: Dictionary) -> Dictionary:
 	var his := Vector3.ZERO
 	var back: float = lerpf(2.9, 3.2, clampf((t - TURN) / 60.0, 0.0, 1.0))
 	return {"from": his + side * back + Vector3.UP * 1.25, "to": his + Vector3.UP * 0.95, "fov": 35.0}
+
+
+## As camera(), asked as every fighter's scene is.
+static func shot(t: float, state: Dictionary, rules: Dictionary,
+		_heights: Array[float]) -> Dictionary:
+	return camera(t, places(state, rules))
+
+
+## Which way the winner faces once it is over: as the fight has him.
+static func ease_yaw(_state: Dictionary, _rules: Dictionary, _winner: int, facing: float) -> float:
+	return facing
 
 
 ## How he stands once it is over, as the scene left him: the sword put away, his

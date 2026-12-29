@@ -76,9 +76,12 @@ func _sheathed(t: Check, g: Game) -> void:
 		model.sheathe(1.0)
 		var home: Transform3D = model._scabbard()
 		var end := Vector3(0, 0, model.weapon.mesh.get_aabb().position.z)
-		var tip: float = (home.affine_inverse() * model.weapon.transform * end).z
-		var closed: float = model._sheath.mesh.get_aabb().position.z
-		t.ok(tip >= closed, "no blade out of the scabbard: %.3f in %.3f" % [tip, closed])
+		var tip: Vector3 = home.affine_inverse() * model.weapon.transform * end
+		var box: AABB = model._sheath.mesh.get_aabb()
+		t.ok(tip.z >= box.position.z and tip.z <= box.end.z,
+				"no blade out of either end of the scabbard: %.3f in %s" % [tip.z, box])
+		t.ok(box.grow(0.01).has_point(tip), "nor out of its side: %s" % tip)
+		t.ok(model.weapon.transform.origin.distance_to(home.origin) < 0.001, "the hilt at its mouth")
 	await g.leave()
 
 
@@ -103,11 +106,12 @@ func _half_speed(t: Check, g: Game) -> void:
 	# Each slow frame is drawn half a tick further on than the one before.
 	g.begin()
 	g.offer()
-	var blends: Array[float] = []
-	for i: int in 2:
+	var drawn: Array[float] = []
+	for i: int in 4:
 		g.game._physics_process(0.0)
-		blends.append(g.game._blend())
-	t.ok(is_equal_approx(absf(blends[0] - blends[1]), 0.5), "drawn smoothly: %s" % [blends])
+		drawn.append(float(g.state().tick) - 1.0 + g.game._blend())
+	t.ok(range(3).all(func(i: int) -> bool: return is_equal_approx(drawn[i + 1] - drawn[i], 0.5)),
+			"drawn smoothly: %s" % [drawn])
 	await g.leave()
 
 
@@ -146,6 +150,7 @@ func _prompt(t: Check, g: Game) -> void:
 		for key: int in [KEY_J, KEY_KP_1]:
 			hub.handle(Events.key(key, true))
 			hub.handle(Events.key(key, false))
+		hub.joining = false
 		g.offer(winner)
 		g.frames(5)
 		g.game._process(0.0)
@@ -183,13 +188,15 @@ func _pads(t: Check, g: Game) -> void:
 		for device: int in 2:
 			hub.handle(Events.button(JOY_BUTTON_A, true, device))
 			hub.handle(Events.button(JOY_BUTTON_A, false, device))
+		hub.joining = false
 		g.offer(winner)
 		g.frames(2)
 		g.game._process(0.0)
 		var binding: Array = hub.profiles[winner].layouts.pad.energy[0]
 		var name: String = Labels.binding(binding,
 				Labels.style_for(Input.get_joy_name(winner)))
-		t.equal([name, g.game.prompt.input_text()],
+		# Whatever is plugged in here gives its own name to the button.
+		t.equal([Labels.binding(binding, Labels.style_for("")), g.game.prompt.input_text()],
 				["RB", "Down then %s + [%s]" % [["→", "←"][winner], name]],
 				"player %d on a controller" % (winner + 1))
 		await g.leave()

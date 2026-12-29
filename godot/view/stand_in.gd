@@ -187,6 +187,8 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	var turned: float = wrapf(twist + float(shape.yaw), -PI, PI)
 	var neck: float = minf(absf(turned), 1.2 * clampf((PI - absf(turned)) / 0.9, 0.0, 1.0))
 	_head.rotation.y = -signf(turned) * neck * float(shape.get("look", 0.0))
+	# Down with a positive nod, as only a scene asks.
+	_head.rotation.z = -float(shape.get("nod", 0.0))
 	for i: int in 2:
 		if shape.has("feet"):
 			_reach(i, shape.feet[i], _knee_way(i, shape.feet[i], shape.get("kneeup", 0.0)))

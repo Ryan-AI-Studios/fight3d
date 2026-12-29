@@ -17,10 +17,23 @@ static func key(height: float, hand: Vector3, blade: Vector3, hip: float, lean: 
 
 static func mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 	var pose: Dictionary = from.duplicate()
-	for key: String in ["hand", "blade"]:
-		pose[key] = (from[key] as Vector3).lerp(to[key], part)
+	pose.hand = (from.hand as Vector3).lerp(to.hand, part)
+	pose.blade = _turned(from.blade, to.blade, part)
 	for key: String in ["hip", "lean", "yaw"]:
 		pose[key] = lerpf(from[key], to[key], part)
 	pose.legs = [(from.legs[0] as Vector2).lerp(to.legs[0], part),
 			(from.legs[1] as Vector2).lerp(to.legs[1], part)]
 	return pose
+
+
+# Part of the way from one direction to another, always a direction. Between two
+# opposite ones the straight way passes through nothing, so it is turned.
+static func _turned(from: Vector3, to: Vector3, part: float) -> Vector3:
+	var a: Vector3 = from.normalized()
+	var b: Vector3 = to.normalized()
+	if a.dot(b) > -0.999:
+		return a.lerp(b, part).normalized()
+	var axis: Vector3 = a.cross(b)
+	if axis.length_squared() < 0.000001:
+		axis = a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT)
+	return a.rotated(axis.normalized(), a.angle_to(b) * part)
