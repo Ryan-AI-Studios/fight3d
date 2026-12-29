@@ -1,4 +1,4 @@
-# The swordsman gets up as a body with weight would: at every tick its middle is
+# A fighter gets up as a body with weight would: at every tick its middle is
 # over something that is on the floor, he is never a straight board, and the
 # foot he draws in stays where it is put. With the private art only.
 extends RefCounted
@@ -30,15 +30,20 @@ func run(t: Check) -> void:
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true
+	for way: Array in [["shihou", "itsuki", "Skyhook"], ["itsuki", "shihou", "Rising Moon"]]:
+		await _ways(t, way)
+	MatchView.models = models
+
+
+func _ways(t: Check, way: Array) -> void:
 	for roll: int in [-1, 4, 30]:
-		var found: Dictionary = await rise(["shihou", "itsuki"], "Skyhook", roll)
-		var label: String = "not rolled" if roll < 0 else "rolled at %d" % roll
+		var found: Dictionary = await rise([way[0], way[1]], way[2], roll)
+		var label: String = way[1] + (", not rolled" if roll < 0 else ", rolled at %d" % roll)
 		t.ok(found.ticks >= 12, "%s: got up over %d ticks" % [label, found.ticks])
 		t.equal(found.rolled, roll >= 0, "%s: whether he rolled" % label)
 		t.ok(found.over.is_empty(), "%s: its middle is over what holds it, but %s" % [label, found.over])
 		t.ok(found.board.is_empty(), "%s: never a leaning board, but %s" % [label, found.board])
 		t.ok(found.slid <= SLID, "%s: the planted foot moves %.3f m a tick" % [label, found.slid])
-	MatchView.models = models
 
 
 ## The second fighter's way up after the blow: the ticks seen, the ticks its

@@ -1,8 +1,8 @@
-# The swordsman getting up from his back: he tucks and rounds his back to sit,
+# Getting up from the back. The swordsman tucks and rounds his back to sit,
 # pushes off the hand behind him onto a foot drawn in to the seat, comes over it
 # onto the other knee, chest first, and stands into the guard, the sword last.
-# The staff has his own way up. A pure picture of the tick, so a rewind draws
-# the same.
+# The staff has his own way up, below. A pure picture of the tick, so a rewind
+# draws the same.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
@@ -11,6 +11,7 @@ const Keys := preload("res://view/model/crumple_keys.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const HeldWeapon := preload("res://view/model/held_weapon.gd")
 const Join := preload("res://view/model/join.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 
 ## Ticks in which the rest he lay in gives way.
 const TAKE: float = 2.0
@@ -20,6 +21,10 @@ const PALM := Vector3(0.0, 0.0, -0.135)
 const TAKES := Vector2(11.0, 14.0)
 ## His wrists stay this far above the floor, in metres.
 const HAND_UP: float = 0.07
+## The ticks in which the staff's end comes to the floor and leaves it, the hand
+## sliding along it: held by the middle it would not reach, or go under.
+const PLANTS := Vector2(4.0, 6.0)
+const LIFTS := Vector2(9.0, 11.5)
 
 # As in crumple_keys, but seat is how far the hips and all above them lean
 # forward and pitch how far the back curls on top of that. The first is the rest
@@ -61,28 +66,67 @@ const KEYS: Array[Dictionary] = [
 			"staff": Vector3(0.85, 0.5, -0.1)},
 ]
 
+# The staff's: he rocks up off his back into a deep squat, both feet flat and
+# his back round, a hand on the floor and the staff's end planted beside him,
+# then unfolds with the tail coming up behind as the counterweight. tail is the
+# three numbers of monkey/tail.gd.
+const STAFF: Array[Dictionary] = [
+	{"t": 0.0, "hips": Vector3(-0.194, 0.108, 0.0), "seat": -90.0, "pitch": 0.0, "roll": 0.0, "yaw": 0.0,
+			"neck": 0.0, "toes": 10.0, "footL": Vector3(0.216, 0.079, -0.216), "kneeL": Vector3(0.072, 0.504, -0.252),
+			"footR": Vector3(0.36, 0.079, 0.216), "kneeR": Vector3(0.144, 0.36, 0.252),
+			"handL": Vector3(-0.216, 0.072, -0.432), "handR": Vector3(-0.216, 0.072, 0.36),
+			"staff": Vector3(1.0, 0.0, 0.1), "tail": Vector3(-0.6, 0.0, 0.3)},
+	{"t": 4.0, "hips": Vector3(-0.194, 0.137, 0.0), "seat": -45.0, "pitch": 55.0, "roll": 0.0, "yaw": 0.0,
+			"neck": 15.0, "toes": 20.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.288, 0.54, -0.288),
+			"footR": Vector3(-0.058, 0.079, 0.238), "kneeR": Vector3(0.216, 0.54, 0.324),
+			"handL": Vector3(0.108, 0.396, -0.324), "handR": Vector3(0.0, 0.396, 0.36),
+			"staff": Vector3(0.3, 1.0, 0.1), "tail": Vector3(-0.4, 0.3, 0.3)},
+	{"t": 7.0, "hips": Vector3(-0.058, 0.274, 0.0), "seat": 20.0, "pitch": 38.0, "roll": 0.0, "yaw": 0.0,
+			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.36),
+			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.432, 0.396),
+			"handL": Vector3(0.36, 0.05, -0.108), "handR": Vector3(0.2, 0.446, 0.42),
+			"staff": Vector3(0.1, 1.0, 0.12), "tail": Vector3(-0.1, 0.7, 0.3)},
+	{"t": 9.0, "hips": Vector3(-0.043, 0.302, 0.0), "seat": 18.0, "pitch": 36.0, "roll": 0.0, "yaw": 0.0,
+			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.446, -0.36),
+			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.446, 0.396),
+			"handL": Vector3(0.36, 0.05, -0.108), "handR": Vector3(0.2, 0.461, 0.42),
+			"staff": Vector3(0.1, 1.0, 0.12), "tail": Vector3(0.0, 0.8, 0.5)},
+	{"t": 11.5, "hips": Vector3(-0.029, 0.49, 0.0), "seat": 10.0, "pitch": 22.0, "roll": 0.0, "yaw": 0.0,
+			"neck": -20.0, "toes": 20.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.288),
+			"footR": Vector3(-0.274, 0.101, 0.238), "kneeR": Vector3(0.144, 0.36, 0.324),
+			"handL": Vector3(0.346, 0.576, -0.086), "handR": Vector3(0.036, 0.59, 0.259),
+			"staff": Vector3(-0.15, 1.0, 0.15), "tail": Vector3(0.4, 0.5, 1.4)},
+	{"t": 14.0, "hips": Vector3(-0.036, 0.598, 0.0), "seat": 0.0, "pitch": 10.0, "roll": 0.0, "yaw": 0.0,
+			"neck": -4.0, "toes": 15.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.396, -0.259),
+			"footR": Vector3(-0.302, 0.079, 0.238), "kneeR": Vector3(0.072, 0.36, 0.288),
+			"handL": Vector3(0.324, 0.842, -0.065), "handR": Vector3(-0.022, 0.662, 0.202),
+			"staff": Vector3(-0.4, 0.89, 0.22), "tail": Vector3(-0.3, 0.57, 1.42)},
+]
+
 
 ## Poses the whole model and its weapon and says so. tick is the action tick with
 ## the part of one; rest is the LieRest whose helpers it shares.
 static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, tick: float,
 		floor_at: float, rest: RefCounted) -> bool:
-	if retarget.has_method("grow") or String(fighter.get("action", "")) != "rise":
+	if String(fighter.get("action", "")) != "rise":
 		return false
+	var staff: bool = retarget.has_method("grow")
+	var keys: Array[Dictionary] = STAFF if staff else KEYS
 	var rig: Rig = retarget.rig
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var high: float = rig.rest("Hips").y
-	var key: Dictionary = of(clampf(tick, 0.0, KEYS.back().t))
+	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
 	for name: String in key:
-		if key[name] is Vector3 and name != "staff":
+		if key[name] is Vector3 and name not in ["staff", "tail"]:
 			key[name] /= high
 	# blend() eases it, and so does the line for the hips: it goes evenly here.
 	var part: float = clampf(tick / TAKE, 0.0, 1.0)
-	var under := Vector3(KEYS[0].hips.x, floor_at, 0.0)
-	rest.rest_on(rig, "back", under, Vector3.LEFT, weapon, false)
+	var under := Vector3(keys[0].hips.x, floor_at, 0.0)
+	rest.rest_on(rig, "back", under, Vector3.LEFT, weapon, staff)
 	var lain: Array[Quaternion] = rest.read(rig)
 	var from: Vector3 = rig.at("Hips")
-	Crumple._pose(rig, key, high, floor_at, weapon, false, rest, 0.0, HAND_UP, floor_at)
+	Crumple._pose(rig, key, high, floor_at, weapon, staff, rest, 0.0, HAND_UP, floor_at)
 	if part < 1.0:
 		var up: Array[Quaternion] = rest.read(rig)
 		var at: Vector3 = rig.at("Hips")
@@ -91,23 +135,43 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		LieClear.limbs(rig, floor_at, false)
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
+	if staff:
+		var plant: float = smoothstep(PLANTS.x, PLANTS.y, tick) \
+				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, tick))
+		carried = _planted(carried, joints, floor_at, plant)
 	carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	HeldWeapon.carry(retarget, carried)
 	var takes: float = smoothstep(TAKES.x, TAKES.y, tick)
-	if takes > 0.0:
+	if staff and joints.has("tail"):
+		var wanted: Vector3 = (joints.tail as Vector3).lerp(key.tail, part)
+		Crumple._wag(rig, joints, part, 1.0)
+		joints.tail = wanted
+	elif not staff and takes > 0.0:
 		var place: Vector3 = carried.affine_inverse() * rig.at("WeaponL")
 		Join.grip(retarget, place.lerp(PALM, takes))
 	return true
 
 
+## The staff slid along itself until its lower end is on the floor, by this much.
+static func _planted(carried: Transform3D, joints: Dictionary, floor_at: float,
+		plant: float) -> Transform3D:
+	var along: Vector3 = carried.basis.y.normalized()
+	along *= 1.0 if along.y > 0.0 else -1.0
+	var half: float = MonkeyStaff.half(joints.get("grown", 0.0))
+	var short: float = floor_at + LieClear.HELD - (carried.origin.y - along.y * half)
+	var out: Transform3D = carried
+	out.origin += along * (short / maxf(along.y, 0.5)) * plant
+	return out
+
+
 ## The key pose at this tick, places in metres. The curve would bulge between
 ## two equal places, and a planted foot would slide.
-static func of(tick: float) -> Dictionary:
-	var pose: Dictionary = Keys._curve(KEYS, tick)
+static func of(tick: float, keys: Array[Dictionary]) -> Dictionary:
+	var pose: Dictionary = Keys._curve(keys, tick)
 	var i: int = 0
-	while i < KEYS.size() - 2 and tick >= float(KEYS[i + 1].t):
+	while i < keys.size() - 2 and tick >= float(keys[i + 1].t):
 		i += 1
 	for name: String in pose:
-		if KEYS[i][name] == KEYS[i + 1][name]:
-			pose[name] = KEYS[i][name]
+		if keys[i][name] == keys[i + 1][name]:
+			pose[name] = keys[i][name]
 	return pose
