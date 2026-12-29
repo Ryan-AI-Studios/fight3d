@@ -39,8 +39,10 @@ var rig: Rig
 ## Holds the elbows to a person's range and out of the trunk, or null for a
 ## fighter whose elbows go where they are sent.
 var elbows: SwordElbow
-## The rule a sword fighter has. A cast and being struck are not held to it: it
-## would snap the arms as one gave way to the other.
+## The actions of a struck fighter.
+const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "rise", "dazed"]
+## The rule a sword fighter has. A cast and being struck, in the air or lying
+## are not held to it: it would snap the arms as one gave way to the other.
 var minded: SwordElbow:
 	set(value):
 		minded = value

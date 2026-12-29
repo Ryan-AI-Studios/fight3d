@@ -99,7 +99,7 @@ func state(action: String, action_time: float, move: Dictionary, time: float,
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
 	_attacking = not move.is_empty()
-	arms.elbows = null if move.has("cast") or action == "stagger" else arms.minded
+	arms.elbows = null if move.has("cast") or action in arms.STRUCK else arms.minded
 	wrist.plan.at(attack_time, move, _height)
 	_step = OffHand.LET_GO if _time < 0.0 or time < _time - 1.0 else clampf(time - _time, 0.0, OffHand.LET_GO)
 	_time = time
