@@ -14,7 +14,7 @@ const TURN: float = 18.0
 ## The last key: from here he is at rest.
 const REST: float = 42.0
 ## Where the dropped staff lies, its middle and the way it runs.
-const ROD_AT: Vector3 = Vector3(0.3, 0.0, -0.5)
+const ROD_AT: Vector3 = Vector3(0.3, 0.0, -0.72)
 const ROD_ALONG: Vector3 = Vector3(1.0, 0.0, 0.1)
 
 # Down to the hip, then caving in. The keys past 16 only shape the curve to 18.
@@ -64,26 +64,26 @@ const FALLING: Array[Dictionary] = [
 # The trunk goes down past the knees: shoulder, then the side of the head. He
 # rests in a loose curl on his side, the upper knee forward on the floor.
 const LYING: Array[Dictionary] = [
-	{"t": 22.0, "hips": Vector3(-0.3, 0.24, 0.14), "pitch": 48.0, "roll": 80.0, "yaw": 0.0, "neck": 15.0,
+	{"t": 22.0, "hips": Vector3(-0.3, 0.27, 0.14), "pitch": 48.0, "roll": 72.0, "yaw": 0.0, "neck": 15.0,
 			"tilt": 2.0, "toes": 20.0, "footL": Vector3(-0.2, 0.2, -0.3), "kneeL": Vector3(0.25, 0.4, -0.45),
-			"footR": Vector3(-0.55, 0.08, -0.2), "kneeR": Vector3(0.0, 0.1, -0.55),
-			"handL": Vector3(0.3, 0.3, -0.2), "handR": Vector3(0.55, 0.1, -0.2),
+			"footR": Vector3(-0.45, 0.1, -0.05), "kneeR": Vector3(0.6, 0.15, -0.05),
+			"handL": Vector3(0.2, 0.35, -0.15), "handR": Vector3(0.55, 0.1, -0.2),
 			"staff": Vector3(1.0, 0.0, 0.1)},
 	# The head is down; one small bounce of the hips.
-	{"t": 26.0, "hips": Vector3(-0.3, 0.27, 0.14), "pitch": 42.0, "roll": 92.0, "yaw": 20.0, "neck": 18.0,
-			"tilt": 12.0, "toes": 18.0, "footL": Vector3(-0.35, 0.14, -0.45), "kneeL": Vector3(0.25, 0.2, -0.5),
-			"footR": Vector3(-0.62, 0.08, -0.35), "kneeR": Vector3(-0.08, 0.1, -0.55),
-			"handL": Vector3(0.25, 0.2, -0.12), "handR": Vector3(0.55, 0.07, -0.3),
+	{"t": 26.0, "hips": Vector3(-0.3, 0.31, 0.14), "pitch": 42.0, "roll": 82.0, "yaw": 20.0, "neck": 18.0,
+			"tilt": 12.0, "toes": 18.0, "footL": Vector3(-0.35, 0.16, -0.45), "kneeL": Vector3(0.25, 0.22, -0.5),
+			"footR": Vector3(-0.62, 0.1, -0.35), "kneeR": Vector3(0.25, 0.15, -0.45),
+			"handL": Vector3(0.1, 0.22, -0.1), "handR": Vector3(0.55, 0.07, -0.3),
 			"staff": Vector3(1.0, 0.0, 0.1)},
-	{"t": 32.0, "hips": Vector3(-0.3, 0.23, 0.14), "pitch": 40.0, "roll": 90.0, "yaw": 24.0, "neck": 22.0,
-			"tilt": 14.0, "toes": 15.0, "footL": Vector3(-0.42, 0.1, -0.56), "kneeL": Vector3(0.2, 0.1, -0.5),
-			"footR": Vector3(-0.65, 0.08, -0.42), "kneeR": Vector3(-0.1, 0.1, -0.5),
-			"handL": Vector3(0.2, 0.14, -0.1), "handR": Vector3(0.55, 0.06, -0.3),
+	{"t": 32.0, "hips": Vector3(-0.3, 0.27, 0.14), "pitch": 40.0, "roll": 80.0, "yaw": 24.0, "neck": 22.0,
+			"tilt": 14.0, "toes": 15.0, "footL": Vector3(-0.42, 0.12, -0.56), "kneeL": Vector3(0.2, 0.15, -0.5),
+			"footR": Vector3(-0.65, 0.1, -0.42), "kneeR": Vector3(-0.1, 0.15, -0.5),
+			"handL": Vector3(0.05, 0.14, -0.1), "handR": Vector3(0.55, 0.06, -0.3),
 			"staff": Vector3(1.0, 0.0, 0.1)},
-	{"t": 42.0, "hips": Vector3(-0.3, 0.22, 0.14), "pitch": 38.0, "roll": 90.0, "yaw": 26.0, "neck": 24.0,
-			"tilt": 15.0, "toes": 15.0, "footL": Vector3(-0.43, 0.09, -0.57), "kneeL": Vector3(0.2, 0.1, -0.5),
-			"footR": Vector3(-0.66, 0.08, -0.43), "kneeR": Vector3(-0.1, 0.1, -0.5),
-			"handL": Vector3(0.2, 0.12, -0.1), "handR": Vector3(0.55, 0.05, -0.31),
+	{"t": 42.0, "hips": Vector3(-0.3, 0.26, 0.14), "pitch": 38.0, "roll": 80.0, "yaw": 26.0, "neck": 24.0,
+			"tilt": 15.0, "toes": 15.0, "footL": Vector3(-0.43, 0.12, -0.57), "kneeL": Vector3(0.2, 0.15, -0.5),
+			"footR": Vector3(-0.66, 0.1, -0.43), "kneeR": Vector3(-0.1, 0.15, -0.5),
+			"handL": Vector3(0.05, 0.12, -0.1), "handR": Vector3(0.55, 0.05, -0.31),
 			"staff": Vector3(1.0, 0.0, 0.1)},
 ]
 

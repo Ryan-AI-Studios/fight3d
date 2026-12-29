@@ -9,8 +9,10 @@ const LieClear := preload("res://view/model/lie_clear.gd")
 const Keys := preload("res://view/model/crumple_keys.gd")
 
 ## Ticks in which the pose takes over from the blow's, and gives way again.
-const TAKE: float = 5.0
+const TAKE: float = 6.0
 const LEAVE: float = 10.0
+## His knees' joints stay this far up: the cloth round them is thick.
+const KNEE_UP: float = 0.11
 ## How much of the trunk's bend each bone from the hips to the neck has.
 const SPREAD: Array[float] = [0.3, 0.55, 0.8, 1.0]
 ## The staff leaves the hand as the hip lands, and lies still by the second.
@@ -122,7 +124,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 			time_down = time - start - 1.0
 		else:
 			time_down = maxf(tick - 1.0 + (0 if action == "fall" else Keys.FALL), 0.0)
-		_weight = smoothstep(0.0, TAKE, time_down)
+		_weight = clampf(time_down / TAKE, 0.0, 1.0)
 		key = Keys.at(minf(time_down, Keys.REST), _falls[start])
 		_loose = smoothstep(DROP.x, DROP.y, time_down)
 		_tail = smoothstep(TAIL_FALL.x, TAIL_FALL.y, time_down)
@@ -155,6 +157,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		# On the floor it rolls half a turn over as it settles.
 		var rolled: Basis = _dropped.basis * Basis(Vector3.UP, PI * (1.0 - loose))
 		carried = carried.interpolate_with(Transform3D(rolled, _dropped.origin), loose)
+		carried = LieClear.above(retarget, carried, joints, floor_at)
 	else:
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	rest.carry(retarget, carried)
@@ -205,7 +208,9 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		var short: String = side.left(1)
 		rig.turn(side + "Shoulder", rig.turned("UpperChest"))
 		var hip: Vector3 = rig.at(side + "UpperLeg")
-		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", place.call(key["foot" + short]),
+		var foot: Vector3 = place.call(key["foot" + short])
+		foot.y = maxf(foot.y, floor_at + rig.rest(side + "Foot").y)
+		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", foot,
 				place.call(key["knee" + short]) - hip, Vector3.RIGHT)
 		rig.turn(side + "Foot", Basis(Vector3.UP, deg_to_rad(float(key.toes)) * -out))
 	for side: String in ["Left", "Right"]:
@@ -221,7 +226,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		var flat: Basis = rest.frame(Vector3(along.x, 0.0, along.z).normalized(), Vector3.UP) \
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized().slerp(flat, near))
-	LieClear.limbs(rig, floor_at, true)
+	LieClear.limbs(rig, floor_at, true, KNEE_UP)
 	var turned: Basis = rest.laid((key.staff as Vector3).normalized(), staff) * weapon.basis.inverse()
 	rig.turn("RightHand", turned)
 	return Transform3D(turned, rig.at("WeaponR")) * weapon
