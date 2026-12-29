@@ -9,8 +9,8 @@ const HeldWeapon := preload("res://view/model/held_weapon.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 
 ## The ticks each of these is reached over, and after what: "" is after anything.
-const OVER: Dictionary = {"dazed": 12.0, "rise": 6.0, "spring": 6.0, "idle": 8.0}
-const AFTER: Dictionary = {"dazed": [""], "rise": ["lie", "roll"], "spring": ["lie"],
+const OVER: Dictionary = {"dazed": 12.0, "rise": 6.0, "idle": 8.0}
+const AFTER: Dictionary = {"dazed": [""], "rise": ["lie", "roll"],
 		"idle": ["rise", "spring"]}
 ## How high a foot is lifted to its new place, in meters, when it has this far to go.
 const STEP: float = 0.07

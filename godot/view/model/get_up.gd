@@ -5,6 +5,7 @@
 # draws the same.
 extends RefCounted
 
+const Hold := preload("res://view/model/get_up_hold.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Crumple := preload("res://view/model/crumple.gd")
 const Keys := preload("res://view/model/crumple_keys.gd")
@@ -28,15 +29,15 @@ const UNFOLDS: float = 0.8
 const HELD: float = 0.6
 const SPRING_PLANTS := Vector2(13.5, 16.0)
 const SPRING_TAKES := Vector2(17.0, 20.0)
-## What of his back may carry him as he rolls up it, and how far each bone is
-## from the skin, in metres.
-const CONTACT: Dictionary = {"Hips": 0.10, "Spine": 0.09, "Chest": 0.10, "UpperChest": 0.10,
-		"LeftUpperArm": 0.07, "RightUpperArm": 0.07, "Neck": 0.05, "Head": 0.09}
 ## The ticks between which the back leaves the floor, and where the shoulders
 ## lie until then.
-const DOWN := Vector2(10.0, 12.0)
+const DOWN := Vector2(9.0, 12.5)
 const STAFF_DOWN := Vector2(5.0, 7.0)
-const SHOULDERS: float = -0.62
+## A spring leaves the floor over these ticks: it has no join to ease it.
+const SPRING_TAKE: float = 3.0
+## The ticks over which the scabbard's end is tipped up as he lands, and how far.
+const TILTS := Vector2(12.0, 16.0)
+const TILT: float = -42.0
 ## His wrists stay this far above the floor, in metres.
 const HAND_UP: float = 0.07
 ## The ticks in which the staff's end comes to the floor and leaves it, the hand
@@ -52,8 +53,6 @@ const FREED := Vector2(10.0, 13.0)
 ## its fingers spread, in degrees about straight up.
 const PRESSES := Vector2(3.0, 6.0)
 const UNPRESSES := Vector2(10.0, 12.0)
-const SPREAD: Dictionary = {"LeftThumbProximal": -30.0, "LeftIndexProximal": -14.0,
-		"LeftRingProximal": 12.0, "LeftLittleProximal": 24.0}
 
 # As in crumple_keys, but seat is how far the hips and all above them lean
 # forward and pitch how far the back curls on top of that. The first is the rest
@@ -164,7 +163,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		if key[name] is Vector3 and name not in ["staff", "tail"]:
 			key[name] /= high
 	# blend() eases it, and so does the line for the hips: it goes evenly here.
-	var part: float = clampf(tick / TAKE, 0.0, 1.0)
+	var part: float = clampf(tick / (SPRING_TAKE if spring else TAKE), 0.0, 1.0)
 	var under := Vector3(keys[0].hips.x, floor_at, 0.0)
 	rest.rest_on(rig, "back", under, Vector3.LEFT, weapon, staff)
 	var lain: Array[Quaternion] = rest.read(rig)
@@ -173,7 +172,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var down: Vector2 = STAFF_DOWN if staff else DOWN
 	var pinned: float = 1.0 - smoothstep(down.x, down.y, tick) if spring else 0.0
 	if pinned > 0.0:
-		_pin(rig, key, high, floor_at, pinned, not staff)
+		Hold.pin(rig, key, high, floor_at, pinned, not staff)
 		Crumple._pose(rig, key, high, floor_at, weapon, staff, rest, 0.0, HAND_UP, floor_at)
 	if part < 1.0:
 		var up: Array[Quaternion] = rest.read(rig)
@@ -187,10 +186,17 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		if spring:
 			# On the way over, it carries him as well.
 			press = maxf(press, smoothstep(2.0, 4.0, tick) * (1.0 - smoothstep(11.0, 13.0, tick)))
-		_press(rig, rest, press)
+		Hold.press(rig, rest, press)
+	elif spring:
+		# Flat beside his ear while it carries him, fingers to the shoulder.
+		Hold.press(rig, rest, smoothstep(2.0, 4.0, tick) * (1.0 - smoothstep(11.0, 13.0, tick)))
 	if spring:
 		joints.held = HELD * smoothstep(0.0, TAKE * 2.0, tick) \
 				* (1.0 - smoothstep(SQUAT.y - TAKE, keys.back().t, tick))
+	if spring and not staff and rig.id("Scabbard") >= 0:
+		# It would stand on end in the squat: its end comes up with the hips.
+		var tip: float = smoothstep(TILTS.x, TILTS.y, tick) * (1.0 - smoothstep(18.0, 20.0, tick))
+		rig.turn("Scabbard", Basis(Vector3.BACK, deg_to_rad(TILT * tip)) * rig.turned("Scabbard"))
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if staff:
@@ -213,19 +219,6 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	return true
 
 
-## Moves the key's hips so that the lowest of his back is on the floor, and, if
-## held, his shoulders stay where they lay: he rolls up it instead of lifting.
-static func _pin(rig: Rig, key: Dictionary, high: float, floor_at: float, amount: float,
-		held: bool) -> void:
-	var low: float = INF
-	for bone: String in CONTACT:
-		low = minf(low, rig.at(bone).y - floor_at - float(CONTACT[bone]))
-	var along: float = 0.0
-	if held:
-		along = SHOULDERS - (rig.at("LeftUpperArm").x + rig.at("RightUpperArm").x) * 0.5
-	key.hips += Vector3(along, -low, 0.0) * amount / high
-
-
 ## The spring's poses; the staff's ends as its get-up does from the squat.
 static func _spring(staff: bool) -> Array[Dictionary]:
 	if not staff:
@@ -237,23 +230,6 @@ static func _spring(staff: bool) -> Array[Dictionary]:
 			later.t = SQUAT.y + (float(key.t) - SQUAT.x) * UNFOLDS
 			keys.append(later)
 	return keys
-
-
-## The free hand laid on the floor, palm down and fingers spread, by this much.
-## The art's hands hang at rest, so the palm is found from the thumb's side.
-static func _press(rig: Rig, rest: RefCounted, part: float) -> void:
-	if part <= 0.0 or rig.id("LeftThumbProximal") < 0:
-		return
-	var wrist: Vector3 = rig.rest("LeftHand")
-	var fingers: Vector3 = (rig.rest("LeftMiddleProximal") - wrist).normalized()
-	var palm: Vector3 = fingers.cross(rig.rest("LeftThumbProximal") - wrist).normalized()
-	var flat: Basis = rest.frame(Vector3.RIGHT, Vector3.DOWN) \
-			* (rest.frame(fingers, palm) as Basis).inverse()
-	rig.turn("LeftHand", rig.turned("LeftHand").orthonormalized().slerp(flat.orthonormalized(), part))
-	for bone: String in SPREAD:
-		if rig.id(bone) >= 0:
-			rig.turn(bone, Basis(Vector3.UP, deg_to_rad(float(SPREAD[bone]) * part))
-					* rig.turned(bone).orthonormalized())
 
 
 ## The staff slid along itself toward its lower end's being on the floor: by
