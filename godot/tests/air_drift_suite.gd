@@ -8,6 +8,8 @@ const Attacks := preload("res://sim/attacks.gd")
 const Flight := preload("res://view/model/flight.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Stance := preload("res://tests/stance_kit.gd")
+const Echo := preload("res://tests/echo_kit.gd")
+const Fx := preload("res://sim/fx.gd")
 
 ## The least a fighter in the air goes back in a tick, in the open.
 const LEAST: int = 200
@@ -19,6 +21,7 @@ func run(t: Check) -> void:
 	_out_of_a_jump(t)
 	_off_the_staff(t)
 	_easy_combo(t)
+	_by_the_copy(t)
 	_drawn_coming_down(t)
 
 
@@ -156,9 +159,27 @@ func _easy_combo(t: Check) -> void:
 		t.equal(int(k.fighter(1).air_hits), route.size() - 1, "every hit of it landed")
 
 
+# The stone copy's blow sends him away from the copy, wherever Shihou stands:
+# here the copy is on the far side, so that is toward Shihou.
+func _by_the_copy(t: Check) -> void:
+	var s := Echo.new("itsuki", 0)
+	s.apart(14000)
+	var foe: Dictionary = s.foe()
+	foe.merge({"action": Reactions.LAUNCHED, "action_tick": 10, "y": 8000, "rise": 0, "gravity": 40,
+			"down_by": Reactions.LAUNCH}, true)
+	s.me().merge({"echo": 100, "echo_move": "Lazy Swing", "echo_x": int(foe.x) + 11000, "echo_z": 0,
+			"echo_facing": Fx.HALF_TURN, "echo_tick": int(s.moves()["Lazy Swing"].start) - 1}, true)
+	s.k.place(0, -Echo.FAR, 0)
+	s.hold(0)
+	t.ok(int(s.foe().air_hits) == 1 and not s.events("hit").is_empty()
+			and s.events("hit")[0].get("echo", false), "the copy hits him in the air")
+	_follow(t, s.k, "struck by the copy", Reactions.LAUNCHED, Callable(), -1)
+
+
 # Watches him down: the least he goes back in a tick of the game, and that the
 # push is over when he is.
-func _follow(t: Check, k: Kit, label: String, action: String, word := Callable()) -> void:
+func _follow(t: Check, k: Kit, label: String, action: String, word := Callable(),
+		way: int = 1) -> void:
 	var least: int = 1 << 30
 	var ticks: int = 0
 	for i: int in 300:
@@ -171,7 +192,7 @@ func _follow(t: Check, k: Kit, label: String, action: String, word := Callable()
 		if k.fighter(1).action != action:
 			break
 		if not frozen:
-			least = mini(least, int(k.fighter(1).x) - x)
+			least = mini(least, (int(k.fighter(1).x) - x) * way)
 			ticks += 1
 	t.ok(ticks > 3 and least >= LEAST, "%s: %d ticks down, at least %d back in each" % [label,
 			ticks, least])
