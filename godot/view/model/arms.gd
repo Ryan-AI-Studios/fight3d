@@ -4,11 +4,22 @@ extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
+const SwordElbow := preload("res://view/model/sword_elbow.gd")
+const HiltRoom := preload("res://view/model/hilt_room.gd")
 
 ## A shoulder comes this far to help an arm reach, in radians.
 const SHRUG: float = 0.6
 ## The furthest the second hand turns round the hilt from the modelled grip.
 const ROUND: float = 1.3
+## A second hand left further than this from its place lets go.
+const ON_HILT: float = 0.019
+## The second shoulder's joint gives this much, in meters: a hand just short of the
+## hilt on a long cut still holds it, where it would open beside the grip.
+const GIVE: float = 0.03
+## It gives nothing for a gap this small, all of one that would let go, and no
+## faster than this a tick, so that the shoulder never pops.
+const UNFELT: float = 0.01
+const GIVE_TICK: float = 0.012
 ## The furthest the chest turns, and the hilt moves, to meet the second hand.
 ## Which way each elbow bends unless swung, in the chest's space.
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
@@ -25,6 +36,21 @@ const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal
 		"LittleIntermediate", "LittleDistal"]
 
 var rig: Rig
+## Holds the elbows to a person's range and out of the trunk, or null for a
+## fighter whose elbows go where they are sent.
+var elbows: SwordElbow
+## The rule a sword fighter has. A cast and being struck are not held to it: it
+## would snap the arms as one gave way to the other.
+var minded: SwordElbow:
+	set(value):
+		minded = value
+		elbows = value
+## How much of the way out of the belly a hilt may be moved: none on live ticks.
+var room: float = 1.0
+## A cut or thrust is being made: the sword arm's elbow goes round the trunk too.
+var cutting: bool = false
+# False while hold() is only trying places for the second hand.
+var _clear: bool = true
 ## How much further the rear hand's middle fingers close: more than 1 for a hilt.
 var rear_curl: float = REAR_CURL
 ## How far a shoulder rises with an arm held high, in radians: for a fighter whose
@@ -47,6 +73,11 @@ func _init(found: Rig, fingers: Dictionary) -> void:
 var gap: float = 0.0
 ## Which way hold() left the sword pointing.
 var aimed: Vector3 = Vector3.RIGHT
+## HiltRoom's last answer while standing about.
+var kept: Array = []
+## The ticks since the pose before.
+var since: float = INF
+var _slid := Vector3.ZERO
 
 
 ## Puts both hands on the hilt: the main one at palm, the second at the hilt's
@@ -59,6 +90,7 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 	var target: Vector3 = palm
 	var yaw: float = 0.0
 	var best: Array = []
+	_clear = false
 	for attempt: int in 9:
 		var chest: Basis = Basis(Vector3.UP, yaw) * trunk
 		rig.turn("UpperChest", chest)
@@ -88,13 +120,40 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 		if may_move and attempt > 0:
 			target = palm + (target + short * 0.8 - palm).limit_length(HILT_MOVE)
 	# Again as the best try had it.
+	_clear = true
 	var chest: Basis = Basis(Vector3.UP, best[1]) * trunk
 	rig.turn("UpperChest", chest)
 	aimed = best[3]
+	var before: Variant = HiltRoom.as_before(self, best, behind, chest)
+	if before != null:
+		_close_gap(before - aimed * behind)
+		return before
 	var got: Vector3 = place(1, best[2], best[4], chest)
 	var wanted: Vector3 = got - aimed * behind
 	gap = (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()
+	got = HiltRoom.out_of_trunk(self, best, behind, chest, got)
+	_close_gap(got - aimed * behind)
 	return got
+
+
+# Slides the second arm at the shoulder toward its place on the hilt. gap is left
+# as what is out of the joint's reach, not what it is still on its way over.
+func _close_gap(wanted: Vector3) -> void:
+	var short: Vector3 = wanted - rig.at("WeaponL")
+	var by: Vector3 = short.limit_length(GIVE) * smoothstep(UNFELT, ON_HILT, short.length())
+	_slid = _slid.move_toward(by, GIVE_TICK * since)
+	rig.place("LeftUpperArm", rig.at("LeftUpperArm") + _slid)
+	gap = maxf(short.length() - GIVE, 0.0) if short.length() > ON_HILT else short.length()
+
+
+## How deep the second arm is in the trunk, as posed, or 0 where it is not minded.
+func sunk_arm() -> float:
+	if elbows == null:
+		return 0.0
+	var trunk: Array = elbows.posed(rig)
+	var elbow: Vector3 = rig.at("LeftLowerArm")
+	return maxf(elbows.inside(trunk, elbow, rig.at("LeftHand")),
+			elbows.headed(rig.at("LeftUpperArm"), elbow, rig.at("LeftHand")))
 
 
 # The second hand may sit anywhere round the hilt: it takes the side that brings
@@ -120,22 +179,44 @@ func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0,
 	var offset: Vector3 = rig.rest(socket) - rig.rest(side + "Hand")
 	var gripping: bool = hand != Basis.IDENTITY
 	var wrist: Vector3 = palm - (hand * (Rig.QUARTER.inverse() * offset) if gripping else trunk * offset)
+	# The joint is back in its socket before each placing.
+	var joint: int = rig.id(side + "UpperArm")
+	rig.skeleton.set_bone_pose_position(joint, rig.skeleton.get_bone_rest(joint).origin)
 	rig.turn(side + "Shoulder", trunk)
 	_shrug(side, wrist, trunk)
 	rig.turn(side + "UpperArm", trunk)
-	var pole: Vector3 = trunk * (POLE_LEFT if i == 0 else POLE_RIGHT) if toward == Vector3.ZERO else toward
-	if swing != 0.0:
-		var line: Vector3 = (wrist - rig.at(side + "UpperArm")).normalized()
-		pole = (pole - line * pole.dot(line)).normalized().rotated(line, swing)
+	var pole: Vector3 = _pole(i, wrist, trunk, swing, toward)
 	rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", wrist, pole, Vector3.LEFT)
 	if _raise(side, trunk):
 		rig.turn(side + "UpperArm", trunk)
+		pole = _pole(i, wrist, trunk, swing, toward)
 		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", wrist, pole, Vector3.LEFT)
 	if gripping:
 		rig.turn_to(side + "Hand", hand)
 	else:
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm"))
 	return rig.at(side + "Hand") + rig.turned(side + "Hand") * offset
+
+
+# Which way the elbow goes. The sword arm's clearance of the trunk is the
+# wrist's to choose; the other arm only has to keep out of it.
+func _pole(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) -> Vector3:
+	var side: String = "Left" if i == 0 else "Right"
+	if elbows == null or toward != Vector3.ZERO:
+		var pole: Vector3 = trunk * (POLE_LEFT if i == 0 else POLE_RIGHT) if toward == Vector3.ZERO \
+				else toward
+		if swing != 0.0:
+			var line: Vector3 = (wrist - rig.at(side + "UpperArm")).normalized()
+			pole = (pole - line * pole.dot(line)).normalized().rotated(line, swing)
+		return pole
+	var shoulder: Vector3 = rig.at(side + "UpperArm")
+	var outward: float = -1.0 if i == 0 else 1.0
+	var asked: float = rad_to_deg(swing)
+	if _clear and (i == 0 or (cutting and room > 0.0)):
+		asked = lerpf(asked, elbows.cleared(elbows.posed(rig), shoulder, wrist, trunk, outward, asked,
+				rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm")),
+				rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))), 1.0 if i == 0 else room)
+	return SwordElbow.pole(shoulder, wrist, trunk, outward, asked)
 
 
 # Lifts the shoulder by how high the arm has come, as solved without it. Says

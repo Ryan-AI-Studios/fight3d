@@ -1,7 +1,6 @@
-# Carries a stand-in's pose onto a humanoid skeleton, at the model's own limb
-# lengths. The stand-in decides where hips, chest, head, feet, hands and the
-# sword's point are; knees go its way and elbows hang down and out. The sword is
-# one length, so a longer reach comes from the body.
+# Carries a stand-in's pose onto a humanoid skeleton, at the model's own limb lengths. The
+# stand-in decides where hips, chest, head, feet, hands and the sword's point are; knees go its
+# way and elbows hang down and out. The sword is one length, so a longer reach comes from the body.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
@@ -10,6 +9,7 @@ const Arms := preload("res://view/model/arms.gd")
 const Clear := preload("res://view/model/clear.gd")
 const OffHand := preload("res://view/model/off_hand.gd")
 const Wrist := preload("res://view/model/wrist.gd")
+const SwordElbow := preload("res://view/model/sword_elbow.gd")
 const Lying := preload("res://view/model/lying.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const Lunge := preload("res://view/model/lunge.gd")
@@ -80,9 +80,16 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 	_lift = _sole - STAND_ANKLE + 0.94 * (model_leg - stand_height * 0.47 * 0.98)
 
 
-## Tells the next apply() what is being posed: the fighter's action and its ticks,
-## the attack made or {}, the time in ticks, so that changes are eased, and the
-## opponent's chest, which the attack is aimed by.
+## Holds this fighter's elbows to a person's range, clear of the model's own trunk.
+func mind_elbows() -> void:
+	arms.minded = SwordElbow.new()
+	arms.minded.measure(rig)
+	wrist.plan.arms = Vector2(rig.rest("RightUpperArm").distance_to(rig.rest("RightLowerArm")),
+			rig.rest("RightLowerArm").distance_to(rig.rest("RightHand")))
+
+
+## Tells the next apply() the fighter's action and its ticks, the attack made or {},
+## the time in ticks, to ease changes by, and the opponent's chest, aimed at.
 func state(action: String, action_time: float, move: Dictionary, time: float,
 		attack_time: float = 0.0, chest: Vector3 = Vector3.INF) -> void:
 	# A kick steps into nothing, and neither does a throw.
@@ -92,6 +99,8 @@ func state(action: String, action_time: float, move: Dictionary, time: float,
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
 	_attacking = not move.is_empty()
+	arms.elbows = null if move.has("cast") or action == "stagger" else arms.minded
+	wrist.plan.at(attack_time, move, _height)
 	_step = OffHand.LET_GO if _time < 0.0 or time < _time - 1.0 else clampf(time - _time, 0.0, OffHand.LET_GO)
 	_time = time
 	lying = Lying.amount(action, action_time)
@@ -223,6 +232,8 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	var way: Vector3 = along if kicking else (target - grip).normalized()
 	way = Clear.above_floor(grip, way, floor_at + POINT_FLOOR, LENGTH)
 	var asked: Vector3 = edge
+	arms.cutting = _attacking and not kicking
+	wrist.aim(arms)
 	if kicking:
 		way = Clear.of_legs(rig, grip, way, LENGTH)
 	else:
@@ -231,8 +242,9 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 		palm += wrist.pull
 		way = wrist.leaning() * way
 		edge = wrist.leaning() * edge
-	grip = arms.place(1, palm, _hand(way), trunk)
 	var other: Basis = _weapon(way) * MIRROR * held.inverse() * MIRROR
+	arms.room = minf(_give * 2.5, 1.0) if _attacking else 1.0
+	grip = arms.place(1, palm, _hand(way), trunk)
 	grip = off_hand.pose(arms, joints, palm, way, _hand(way), other, GRIP, trunk, grip,
 			_kicking or LOOSE.has(_state) or lunge.one_handed, not _attacking, lying, floor_at, _step, LENGTH)
 	way = arms.aimed
@@ -247,7 +259,6 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	edge = asked
 	point = grip + way * LENGTH
 	missing = 0.0 if kicking else point.distance_to(target)
-	# The chest may have turned.
 	var head: Basis = (joints.head as Transform3D).basis.orthonormalized()
 	rig.turn("Neck", Basis(rig.turned("UpperChest").get_rotation_quaternion().slerp(
 			head.get_rotation_quaternion(), 0.5)))
@@ -284,5 +295,6 @@ func reset() -> void:
 	_last_tip = Vector3.INF
 	_time = -1.0
 	wrist.reset()
+	arms.kept = []
 	lunge.reset()
 	edge = Vector3.DOWN
