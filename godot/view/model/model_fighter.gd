@@ -34,6 +34,7 @@ var moments: Array[String] = []
 var _gaze: Gaze
 ## Toppled onto its side by a scene, and at rest there.
 var toppled: bool = false
+var seen_from := Vector3.BACK ## toward the camera, in the world
 var _lie: LieRest
 var _lit: Array[ShaderMaterial] = []
 ## How bright painted jade is left at an empty bar.
@@ -148,7 +149,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	if _lie != null:
 		_lie.apply(retarget, joints, "side" if toppled else ("back" if fighter.action == "lie" else ""),
-				time, -position.y, fighter)
+				time, -position.y, fighter, basis.z.dot(seen_from) > 0.0)
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff

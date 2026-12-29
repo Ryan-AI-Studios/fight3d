@@ -193,6 +193,8 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
 					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
 			_models[i].toppled = shape.get("over", {}).get("down", false)
+			var turned: float = Units.radians(newer.view)
+			_models[i].seen_from = Vector3(-sin(turned), 0.0, cos(turned))
 			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 					else ViewMoves.for_body(move), float(newer.tick) + into,
 					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
