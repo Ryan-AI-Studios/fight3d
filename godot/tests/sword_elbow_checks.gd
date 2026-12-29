@@ -25,6 +25,7 @@ static func arms(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig:
 	var bent_arms: int = 0
 	var sunk: float = 0.0
 	var through := PackedStringArray()
+	var let_go := PackedStringArray()
 	var time: float = 1000.0
 	for name: String in strike.moves:
 		strike.begin(name, 16000)
@@ -43,6 +44,12 @@ static func arms(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig:
 			model.wrist.plan.attack = name
 			model.state("attack", float(fighter.action_tick), strike.moves[name], time, float(fighter.attack_tick))
 			model.apply(stand.joints(), -100.0)
+			var move: Dictionary = strike.moves[name]
+			var on: int = int(fighter.attack_tick)
+			# A two-handed cut holds on with both wherever it can hit.
+			if move.kind != "kick" and not model.lunge.one_handed and on >= int(move.start) \
+					and on < int(move.start) + int(move.live) and model.off_hand.free:
+				let_go.append("%s %d" % [name, on])
 			var chest: Basis = rig.turned("UpperChest")
 			var trunk: Array = model.arms.elbows.posed(rig)
 			for i: int in 2:
@@ -62,6 +69,7 @@ static func arms(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig:
 			through.append("%s %.0f cm" % [name, one * 100.0])
 	t.ok(past < 25.0 and bent_arms > 0,
 			"no elbow goes where a person's cannot (%.0f degrees past, %d looked at)" % [past, bent_arms])
+	t.ok(let_go.is_empty(), "no two-handed cut lets go while it can hit (%s)" % ", ".join(let_go))
 	t.ok(through.is_empty(), "no forearm goes into the trunk (worst %.0f cm; %s)"
 			% [sunk * 100.0, ", ".join(through)])
 	t.ok(skulled <= 0.05, "no elbow goes into the head (worst %.0f cm)" % (skulled * 100.0))
@@ -96,6 +104,16 @@ static func _caches(t: Check, model: Retarget, rig: Rig) -> void:
 	elbows.measure(rig)
 	t.ok(elbows._said == [[], []] and elbows._posed_for.is_empty(),
 			"a body measured again keeps no answer for the last one")
+	# A hand just short of the hilt still reaches it, and the shoulder is put back.
+	var arm: RefCounted = model.arms
+	var chest: Basis = rig.turned("UpperChest")
+	var palm: Vector3 = arm.place(0, Vector3(0.3, 1.2, -0.1), Basis.IDENTITY, chest)
+	var socket: Vector3 = rig.at("LeftUpperArm")
+	var short: Vector3 = palm + Vector3(0.025, 0.0, 0.0)
+	arm.call("_close_gap", short)
+	t.ok(rig.at("WeaponL").distance_to(short) < 0.001 and arm.gap < 0.001, "the second hand reaches the hilt")
+	arm.place(0, palm, Basis.IDENTITY, chest)
+	t.ok(rig.at("LeftUpperArm").distance_to(socket) < 0.001, "its shoulder is back in place after")
 	model.wrist._looking = true
 	model.wrist._looked = true
 	model.wrist.reset()

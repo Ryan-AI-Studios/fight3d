@@ -13,6 +13,9 @@ const SHRUG: float = 0.6
 const ROUND: float = 1.3
 ## A second hand left further than this from its place lets go.
 const ON_HILT: float = 0.019
+## The second shoulder's joint gives this much, in meters: a hand just short of the
+## hilt on a long cut still holds it, where it would open beside the grip.
+const GIVE: float = 0.03
 ## The furthest the chest turns, and the hilt moves, to meet the second hand.
 ## Which way each elbow bends unless swung, in the chest's space.
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
@@ -116,11 +119,22 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 	aimed = best[3]
 	var before: Variant = HiltRoom.as_before(self, best, behind, chest)
 	if before != null:
+		_close_gap(before - aimed * behind)
 		return before
 	var got: Vector3 = place(1, best[2], best[4], chest)
 	var wanted: Vector3 = got - aimed * behind
 	gap = (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()
-	return HiltRoom.out_of_trunk(self, best, behind, chest, got)
+	got = HiltRoom.out_of_trunk(self, best, behind, chest, got)
+	_close_gap(got - aimed * behind)
+	return got
+
+
+# Slides the second arm at the shoulder over what is left of the gap.
+func _close_gap(wanted: Vector3) -> void:
+	var short: Vector3 = wanted - rig.at("WeaponL")
+	var by: Vector3 = short.limit_length(GIVE)
+	rig.place("LeftUpperArm", rig.at("LeftUpperArm") + by)
+	gap = short.length() - by.length()
 
 
 ## How deep the second arm is in the trunk, as posed, or 0 where it is not minded.
@@ -156,6 +170,9 @@ func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0,
 	var offset: Vector3 = rig.rest(socket) - rig.rest(side + "Hand")
 	var gripping: bool = hand != Basis.IDENTITY
 	var wrist: Vector3 = palm - (hand * (Rig.QUARTER.inverse() * offset) if gripping else trunk * offset)
+	# The joint is back in its socket before each placing.
+	var joint: int = rig.id(side + "UpperArm")
+	rig.skeleton.set_bone_pose_position(joint, rig.skeleton.get_bone_rest(joint).origin)
 	rig.turn(side + "Shoulder", trunk)
 	_shrug(side, wrist, trunk)
 	rig.turn(side + "UpperArm", trunk)
