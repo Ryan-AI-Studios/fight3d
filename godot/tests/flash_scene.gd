@@ -1,3 +1,4 @@
+# Every case opens its own scene, because seeds, shake, tick and cloth carry over.
 # The scene a flash count runs in, stepped a tick at a time, and what the rules
 # alone say of where a move lands. Not a suite.
 extends SceneTree
