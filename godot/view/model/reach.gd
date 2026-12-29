@@ -44,6 +44,26 @@ static func shift(rig: Rig, wrist: Vector3) -> Vector3:
 	return flat + Vector3.UP * clampf(short.y - flat.length() * 0.5, -DROP, 0.0)
 
 
+## shift with its drop eased until this leg's knee, bent toward pole, is no lower
+## than lowest: a knee that would sink has no way out but up behind him.
+static func off_knee(rig: Rig, side: String, to: Vector3, pole: Vector3, shift: Vector3,
+		lowest: float) -> Vector3:
+	var from: Vector3 = rig.at(side + "UpperLeg")
+	var upper: float = rig.rest(side + "UpperLeg").distance_to(rig.rest(side + "LowerLeg"))
+	var lower: float = rig.rest(side + "LowerLeg").distance_to(rig.rest(side + "Foot"))
+	while shift.y < 0.0:
+		var line: Vector3 = to - from - shift
+		var span: float = clampf(line.length(), absf(upper - lower) + 0.001, upper + lower - 0.001)
+		var angle: float = acos(clampf((upper * upper + span * span - lower * lower)
+				/ (2.0 * upper * span), -1.0, 1.0))
+		line = line.normalized()
+		var bend: Vector3 = (pole - line * pole.dot(line)).normalized()
+		if from.y + shift.y + (line.y * cos(angle) + bend.y * sin(angle)) * upper >= lowest:
+			break
+		shift.y = minf(shift.y + 0.01, 0.0)
+	return shift
+
+
 static func arm(rig: Rig, side: String) -> float:
 	return rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm")) \
 			+ rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))

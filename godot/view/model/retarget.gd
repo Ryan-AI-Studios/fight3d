@@ -26,9 +26,6 @@ const LOOSE: Array[String] = ["stagger", "launched", "fall", "lie", "roll"]
 const EDGE_TURN: float = 0.45
 ## Ticks over which the sword's freedom comes and goes round a move's live ticks.
 const RAMP: float = 5.0
-## How thick the model is round these bones, for keeping it out of the floor.
-const THICK: Dictionary = {"Hips": 0.11, "UpperChest": 0.12, "Head": 0.1, "LeftUpperArm": 0.07,
-		"RightUpperArm": 0.07}
 
 ## An ankle this high has the stand-in's sole on the floor.
 const STAND_ANKLE: float = 0.031
@@ -44,8 +41,7 @@ var arms: Arms
 ## Where the main hand and the point are, and which way the edge faces.
 var grip: Vector3
 var point: Vector3
-## How far the point is from where it was asked to be, one blade's length past
-## where the hand should go, in meters. A kick's sword counts as none.
+## How far the point is from one blade's length past the hand, in meters; 0 in a kick.
 var missing: float = 0.0
 var off_hand := OffHand.new()
 var wrist := Wrist.new()
@@ -186,15 +182,16 @@ func _within_legs(joints: Dictionary, shift: Vector3, floor_at: float) -> Vector
 		while share > 0.01 and (from + shift * share).distance_to(to) > maxf(leg * 0.995,
 				from.distance_to(to)):
 			share -= 0.1
-	return shift * maxf(share, 0.0)
+	shift *= maxf(share, 0.0)
+	for i: int in 2:
+		shift = Reach.off_knee(rig, "Left" if i == 0 else "Right", _ankle(i, joints, floor_at),
+				_knee_way(i, joints), shift, floor_at + KNEE + 0.005)
+	return shift
 
 
-# How far the trunk or head would go under the floor.
+# How far he would go under the floor. A body with more parts adds them.
 func _sunk(floor_at: float) -> float:
-	var sink: float = 0.0
-	for bone: String in THICK:
-		sink = maxf(sink, floor_at + float(THICK[bone]) - rig.at(bone).y)
-	return sink
+	return Clear.sunk(rig, floor_at)
 
 
 func _ankle(i: int, joints: Dictionary, floor_at: float) -> Vector3:
@@ -204,14 +201,17 @@ func _ankle(i: int, joints: Dictionary, floor_at: float) -> Vector3:
 	return target
 
 
+# The stand-in's bend of a leg. A straight one has none: it folds the way the hips face.
+func _knee_way(i: int, joints: Dictionary) -> Vector3:
+	var line: Vector3 = ((joints.ankles[i] as Vector3) - (joints.legs[i] as Vector3)).normalized()
+	var knee: Vector3 = (joints.knees[i] as Vector3) - (joints.legs[i] as Vector3)
+	return knee - line * knee.dot(line) + (joints.hips as Transform3D).basis.x.normalized() * 0.02
+
+
 func _leg(i: int, joints: Dictionary, floor_at: float) -> void:
 	var side: String = "Left" if i == 0 else "Right"
 	var foot: Basis = (joints.feet[i] as Basis).orthonormalized()
-	var line: Vector3 = ((joints.ankles[i] as Vector3) - (joints.legs[i] as Vector3)).normalized()
-	var knee: Vector3 = (joints.knees[i] as Vector3) - (joints.legs[i] as Vector3)
-	# A straight leg has no bend of its own to copy: it folds the way the hips face.
-	var pole: Vector3 = knee - line * knee.dot(line) \
-			+ (joints.hips as Transform3D).basis.x.normalized() * 0.02
+	var pole: Vector3 = _knee_way(i, joints)
 	for attempt: int in 8:
 		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", _ankle(i, joints, floor_at),
 				pole, Vector3.RIGHT)

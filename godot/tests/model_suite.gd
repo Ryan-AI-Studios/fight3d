@@ -19,11 +19,11 @@ const SwordElbow := preload("res://view/model/sword_elbow.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const Units := preload("res://view/units.gd")
 
-## Bone, parent, where it rests: front +z, the left side +x.
 ## The ticks either side of the first live one where a swing may turn as it likes,
 ## and the least turn a tick that is seen as shaking, in degrees.
 const SWING: int = 3
 const SHAKE: float = 4.0
+## Bone, parent, where it rests: front +z, the left side +x.
 const BONES: Array = [
 	["Hips", "", 0.0, 0.96, 0.0], ["Spine", "Hips", 0.0, 1.07, 0.0], ["Chest", "Spine", 0.0, 1.19, 0.0],
 	["UpperChest", "Chest", 0.0, 1.31, 0.0], ["Neck", "UpperChest", 0.0, 1.48, 0.0],
@@ -118,12 +118,30 @@ func run(t: Check) -> void:
 	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
 	SwordElbowChecks.arms(t, strike, stand, model, rig)
 	SwordElbowChecks.turns(t, strike)
+	_kneel(t, strike, stand, model, rig)
 	_face(t)
 	_team(t)
 	_fill(t)
 	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()
+
+
+# Root Splitter drops him on to his back knee. Hips that went lower than the
+# knee can once folded it the other way, the knee up behind him.
+func _kneel(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig: Rig) -> void:
+	var move: Dictionary = strike.moves["Root Splitter"]
+	strike.begin("Root Splitter", 16000)
+	model.reset()
+	var behind: int = 0
+	for tick: int in int(move.total):
+		strike.k.hold(0, 0)
+		var fighter: Dictionary = strike.k.fighter(0)
+		stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
+		model.state("attack", float(fighter.action_tick), move, float(tick), float(fighter.attack_tick))
+		model.apply(stand.joints(), 0.0)
+		behind += 1 if rig.at("RightLowerLeg").x < rig.at("RightFoot").x else 0
+	t.ok(behind == 0, "a kneeling knee stays in front of its foot")
 
 
 # Outside the swing itself the sword hand never goes to a turn and straight back:
