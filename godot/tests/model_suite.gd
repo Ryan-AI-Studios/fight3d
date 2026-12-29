@@ -5,6 +5,7 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Strike := preload("res://tests/strike_kit.gd")
+const SwordElbowChecks := preload("res://tests/sword_elbow_checks.gd")
 const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Wrist := preload("res://view/model/wrist.gd")
@@ -14,6 +15,9 @@ const Team := preload("res://view/model/team.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
+const SwordElbow := preload("res://view/model/sword_elbow.gd")
+const TurnPlan := preload("res://view/model/turn_plan.gd")
+const Units := preload("res://view/units.gd")
 
 ## Bone, parent, where it rests: front +z, the left side +x.
 const BONES: Array = [
@@ -107,6 +111,8 @@ func run(t: Check) -> void:
 		stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
 		model.apply(stand.joints(), -100.0)
 	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
+	SwordElbowChecks.arms(t, strike, stand, model, rig)
+	SwordElbowChecks.turns(t, strike)
 	_face(t)
 	_team(t)
 	_fill(t)

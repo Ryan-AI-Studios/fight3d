@@ -254,7 +254,7 @@ func knockdown(s: Spec) -> void:
 				"turn": 0.0, "lift": 0.0}.merged(_once))
 	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
 			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
-			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028})
+			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028}.merged(_once))
 
 
 # The staff running out: a small glint and a puff of stone off its end. It stays

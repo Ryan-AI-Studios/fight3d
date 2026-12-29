@@ -5,7 +5,7 @@ extends RefCounted
 const Arms := preload("res://view/model/arms.gd")
 
 ## Further from the hilt than this and the hand is let go.
-const ON_HILT: float = 0.019
+const ON_HILT: float = Arms.ON_HILT
 ## Ticks it takes to let go of the hilt or take it again.
 const LET_GO: float = 6.0
 ## Further than this from the stand-in's hilt, the stand-in's hand is elsewhere.
@@ -41,6 +41,7 @@ static func reaching(joints: Dictionary) -> bool:
 func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Basis, other: Basis,
 		behind: float, trunk: Basis, grip: Vector3, let_go: bool, may_move: bool, lying: float,
 		floor_at: float, step: float, length: float) -> Vector3:
+	arms.since = step
 	if joints.get("thrown", false):
 		return _cast(arms, joints, palm, way, main, other, behind, trunk, grip, may_move, length)
 	var out: bool = reaching(joints)
@@ -69,6 +70,22 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 		if arms.rig.at("LeftLowerArm").y >= floor_at + ELBOW:
 			break
 		to.y += 0.06
+	# A free arm in the trunk goes out to its own side of it.
+	var deep: float = arms.sunk_arm()
+	if deep > 0.0 and lying <= 0.0:
+		# A step may go deeper before the next comes out: the best of them is kept.
+		var least: float = deep
+		var best: Vector3 = to
+		for attempt: int in 4:
+			to += chest * Vector3(0.5, 0.0, -1.0) * deep
+			arms.place(0, to, Basis.IDENTITY, chest)
+			deep = arms.sunk_arm()
+			if deep < least and arms.rig.at("LeftLowerArm").y >= floor_at + ELBOW:
+				least = deep
+				best = to
+			if deep <= 0.0:
+				break
+		arms.place(0, best, Basis.IDENTITY, chest)
 	return grip
 
 
