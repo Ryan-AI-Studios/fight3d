@@ -148,6 +148,7 @@ func _stand_in(t: Check) -> void:
 	var base: Dictionary = Match.new_state(_rules)
 	var worst: float = 0.0
 	var where: String = ""
+	var checked: int = 0
 	for case: Array in _cases():
 		for tick: int in range(1, int(case[2]) + 1):
 			var fighter: Dictionary = _state(base, case, tick).fighters[0]
@@ -167,11 +168,13 @@ func _stand_in(t: Check) -> void:
 				var elbow: Vector3 = shoulder + line * half + way * sqrt(maxf(bone * bone - half * half, 0.0))
 				if ElbowRange.weight(shoulder, hand, chest) < 0.999:
 					continue
+				checked += 1
 				var far: float = _far(shoulder, elbow, hand, chest, side) \
 						- _best(shoulder, hand, chest, side, bone, bone)
 				if far > worst:
 					worst = far
 					where = "%s tick %d %s" % [case[0], tick, "left" if i == 0 else "right"]
+	t.ok(checked > 0, "the rule was asked about some stand-in elbow")
 	t.ok(worst <= FAULT, "the rule puts every stand-in elbow as well as it can be: %.3f m worse (%s)" % [worst, where])
 	body.free()
 
@@ -198,6 +201,7 @@ func _model(t: Check) -> void:
 			* skeleton.get_bone_global_rest(skeleton.find_bone("UpperChest"))).basis
 	var base: Dictionary = Match.new_state(_rules)
 	var faults: Dictionary = {}
+	var checked: int = 0
 	for case: Array in _cases():
 		model.reset()
 		var move: Dictionary = _rules.fighters[0].moves.get(case[0], {})
@@ -220,6 +224,7 @@ func _model(t: Check) -> void:
 				# Where the range is only partly asked, the elbow is only partly moved.
 				if ElbowRange.weight(shoulder, hand, chest) < 0.999:
 					continue
+				checked += 1
 				var far: float = _far(shoulder, elbow, hand, chest, sign_of) - _best(shoulder, hand,
 						chest, sign_of, shoulder.distance_to(elbow), elbow.distance_to(hand))
 				var name: String = "%s%s %s" % ["long " if case[1] == 1 else "", case[0], side]
@@ -230,5 +235,6 @@ func _model(t: Check) -> void:
 	var listed: PackedStringArray = []
 	for name: String in faults:
 		listed.append("%s %.0f cm at %d" % [name, float(faults[name][0]) * 100.0, faults[name][1]])
+	t.ok(checked > 0, "the model's elbows were looked at")
 	t.ok(faults.is_empty(), "the model's elbows are in the range wherever its arm can be: %s" % ", ".join(listed))
 	view.free()

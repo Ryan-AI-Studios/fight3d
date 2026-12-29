@@ -101,8 +101,10 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			got = _spare(i, palm, hand, trunk, got)
 		if i == 1:
 			grip = got
-	_gripped = true
-	_went.assign(_goes)
+	# The first pose up from a topple owes nothing to it either.
+	_gripped = not resting
+	if not resting:
+		_went.assign(_goes)
 	point = placed.origin + along * half
 	missing = 0.0
 	arms.close("Right", 1.0)
