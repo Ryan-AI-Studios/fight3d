@@ -4,6 +4,8 @@
 # floor, the hips come down to them.
 extends "res://view/monkey/model_hands.gd"
 
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+
 ## The most the hips come down for a leg, and the least height a leg is taken to
 ## have, as a share of its length, for a foot far out to the side.
 const DROP_MOST: float = 0.15
@@ -127,6 +129,18 @@ func _drop(joints: Dictionary, floor_at: float) -> float:
 		var planted: float = clampf(1.0 - (to.y - floor_at - _sole) / AIRBORNE, 0.0, 1.0)
 		drop = maxf(drop, (from.y - to.y - tall) * planted)
 	return minf(drop, DROP_MOST)
+
+
+# Long Staff runs out at both ends of the same staff, the wraps and the hands
+# where they were. Along the mesh, down is the striking end. The shader's own
+# thickening would lengthen it too, so the node is widened instead.
+static func grow(mesh: MeshInstance3D, out: float) -> void:
+	var paint := mesh.material_override as ShaderMaterial
+	paint.set_shader_parameter("grow_down", MonkeyStaff.FRONT * out)
+	paint.set_shader_parameter("grow_up", MonkeyStaff.REAR * out)
+	mesh.position += mesh.basis.y.normalized() * MonkeyStaff.shift(out)
+	var thick: float = 1.0 + MonkeyStaff.THICKER * out
+	mesh.scale_object_local(Vector3(thick, 1.0, thick))
 
 
 # The staff where the stand-in has it, its roll carried on from tick to tick.
