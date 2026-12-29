@@ -1,67 +1,74 @@
 # When a crumple's knee, hip and shoulder meet the floor, for its sounds, dust
-# and shake. Counted from the knockdown's event in ticks he moved, as a
-# knockout's lying tick stands still. One each for the sounds and the effects.
+# and shake. Told from the states alone, as fall_record.gd tells a crumple, so a
+# rewound match hears each of them again at its own tick. One each for the sounds
+# and the effects, as each is shown the states by itself.
 extends RefCounted
 
+const FallRecord := preload("res://view/fall_record.gd")
+const Keys := preload("res://view/model/crumple_keys.gd")
 const Units := preload("res://view/units.gd")
 
-## Ticks after the blow at which each lands, as crumple_keys.gd poses them.
+## Ticks of the fall, and of the lying after it, at which each lands, as
+## crumple_keys.gd poses them.
 const KNEE: int = 11
 const HIP: int = 14
 const SHOULDER: int = 23
 
 ## Per fighter: whether his art crumples. Without it nothing here is used.
 var crumples: Array = [false, false]
-var _since: Array[int] = [-1, -1]
+var _falls := FallRecord.new()
+## The blows that struck each down, as the effects show them.
 var _blows: Array = [null, null]
-var _at: Array[int] = [0, 0]
 
 
-## True if this knockdown is a crumple, to be told as it lands. blow is kept for
-## the hip. A throw, a hit off the floor or one already laid down is none.
-func begin(i: int, event: Dictionary, state: Dictionary, blow: Variant = null) -> bool:
+## Once a tick, before the tick's events.
+func observe(state: Dictionary) -> void:
+	_falls.observe(state)
+
+
+## Whether he is down in a crumple, so that its knockdown is told as he lands.
+func crumpled(i: int) -> bool:
+	return crumples[i] and _falls.of(i).has("left")
+
+
+## "knee", "hip" or "shoulder" for what lands with this state, or "". A hit's
+## freeze holds him, so nothing lands in it.
+func part(i: int, state: Dictionary) -> String:
 	var fighter: Dictionary = state.fighters[i]
-	if not crumples[i] or int(fighter.y) > 0 or fighter.get("off_perch", false) \
-			or fighter.action != "fall" or int(fighter.action_tick) != 0:
+	if not crumpled(i) or int(state.freeze) > 0:
+		return ""
+	var down: int = fighter.action_tick
+	if fighter.action == "lie":
+		# A knockout's tick stands still: counted from when he began to lie.
+		var began: int = _falls.of(i).lie
+		if int(fighter.health) <= 0:
+			down = int(state.tick) - began if began >= 0 else -Keys.FALL
+		down += Keys.FALL
+	elif fighter.action != "fall":
+		return ""
+	if fighter.action == "lie":
+		return "shoulder" if down == SHOULDER else ""
+	return "knee" if down == KNEE else ("hip" if down == HIP else "")
+
+
+## Keeps a crumple's blow for the hip, and says whether it was one.
+func keep(i: int, blow: Dictionary) -> bool:
+	if not crumpled(i):
 		return false
-	_since[i] = 0
-	_at[i] = state.tick
-	_blows[i] = blow if blow != null else event
+	_blows[i] = blow
 	return true
 
 
-## Once a tick: "knee", "hip" or "shoulder" for what lands now, or "". A tick
-## told again, as after a rewind, counts for nothing.
-func step(i: int, fighter: Dictionary, frozen: bool, tick: int) -> String:
-	if _since[i] < 0 or tick <= _at[i]:
-		return ""
-	_at[i] = tick
-	if frozen:
-		return ""
-	if not fighter.action in ["fall", "lie"]:
-		_since[i] = -1
-		return ""
-	_since[i] += 1
-	if _since[i] >= SHOULDER:
-		_since[i] = -1
-		return "shoulder"
-	return "knee" if _since[i] == KNEE else ("hip" if _since[i] == HIP else "")
-
-
 ## The dust of it: the blow's own at the hip, a small puff at the other two.
-func dust(effects: Node, i: int, fighter: Dictionary, frozen: bool, tick: int) -> void:
-	var part: String = step(i, fighter, frozen, tick)
-	if part == "":
+func dust(effects: Node, i: int, state: Dictionary) -> void:
+	var what: String = part(i, state)
+	if what == "" or _blows[i] == null:
 		return
 	var blow: Dictionary = (_blows[i] as Dictionary).duplicate()
+	var fighter: Dictionary = state.fighters[i]
 	blow.position = Units.point(fighter.x, 0, fighter.z)
 	blow.target = blow.position
-	if part != "hip":
+	if what != "hip":
 		blow.kind = "land"
 		blow.strength = 0.2
 	effects.play(blow)
-
-
-func clear() -> void:
-	_since = [-1, -1]
-	_blows = [null, null]
