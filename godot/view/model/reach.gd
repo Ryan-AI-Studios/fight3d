@@ -79,20 +79,25 @@ static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
 
 
 ## Turns a foot. A kneeling one stands on its toes: its heel comes up as the knee
-## nears the floor and the shin lies along it, the toes staying where they are.
+## nears the floor and the shin lies along it, the knee staying where it is.
 static func foot(rig: Rig, side: String, flat: Basis, pole: Vector3, knee_low: float) -> void:
 	var turned: Basis = flat
 	if rig.id(side + "Toes") >= 0:
 		var knee: Vector3 = rig.at(side + "LowerLeg")
 		var ankle: Vector3 = rig.at(side + "Foot")
 		var slope: float = asin(clampf((ankle.y - knee.y) / knee.distance_to(ankle), -1.0, 1.0))
-		var up: float = HEEL * (1.0 - smoothstep(knee_low + 0.02, knee_low + 0.14, knee.y)) \
+		var up: float = HEEL * (1.0 - smoothstep(knee_low + 0.12, knee_low + 0.24, knee.y)) \
 				* (1.0 - smoothstep(0.35, 0.8, slope)) * smoothstep(0.7, 0.95, flat.y.y)
 		var toes: Vector3 = flat * (rig.rest(side + "Toes") - rig.rest(side + "Foot"))
 		if up > 0.001:
 			var lifted := Basis((-toes).cross(Vector3.UP).normalized(), up)
+			# The knee stays where it is: the ankle rises about it, the toes drawn back.
+			var target: Vector3 = ankle + toes - lifted * toes
+			var back := Vector3(ankle.x - knee.x, 0.0, ankle.z - knee.z)
+			var across: float = knee.distance_squared_to(ankle) - (target.y - knee.y) * (target.y - knee.y)
+			back = back.normalized() * sqrt(maxf(across, 0.0))
 			rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
-					ankle + toes - lifted * toes, pole, Vector3.RIGHT)
+					Vector3(knee.x + back.x, target.y, knee.z + back.z), pole, Vector3.RIGHT)
 			turned = lifted * flat
 	rig.turn(side + "Foot", turned)
 	rig.turn(side + "Toes", flat)
