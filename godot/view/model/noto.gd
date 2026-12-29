@@ -30,7 +30,7 @@ const THUMBS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"
 ## its elbow goes out on the way (a share of a quarter turn), how far closed it is
 ## while loose, and the ticks it takes to loosen and to take hold.
 const FRONT: float = 0.14
-const OUT: float = 0.5
+const OUT: float = 0.3
 const LOOSE: float = 0.45
 const GRASP: float = 6.0
 const JOINTS: Array[String] = ["Shoulder", "UpperArm", "LowerArm", "Hand"]
@@ -275,7 +275,9 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	# On the way from the hilt the hand swings out before the sash, its elbow out.
 	if amount < 1.0:
 		var there: Quaternion = rig.turned("LeftHand").get_rotation_quaternion()
-		var round_it: float = sin(PI * amount)
+		# Out early and back late, clear of the sash's loop at both ends.
+		var along: float = inverse_lerp(TAKE.x, TAKE.y, since)
+		var round_it: float = smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.75, 1.0, along))
 		var way: Vector3 = elbow_was.slerp((chest * ELBOW_LEFT).normalized(), amount)
 		way = way.slerp(-chest.z, round_it * OUT)
 		arms.place(0, from.lerp(palm, amount) + chest.x * FRONT * round_it, rolled, chest, 0.0, way)
