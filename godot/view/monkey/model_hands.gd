@@ -28,6 +28,9 @@ var _swung: Array[float] = [0.0, 0.0]
 
 
 func _hands(joints: Dictionary, floor_at: float) -> void:
+	# Toppled, the hands owe nothing to how they came there.
+	if resting:
+		_gripped = false
 	_blow = joints.get("blow", Vector2.ZERO)
 	var placed: Transform3D = joints.staff
 	var along: Vector3 = placed.basis.x.normalized()
@@ -54,8 +57,9 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		# would be eased for an elbow that then moves.
 		rig.turn(side + "Shoulder", trunk)
 		var socket: Vector3 = Rig.QUARTER.inverse() * (rig.rest("Weapon" + side.left(1)) - rig.rest(side + "Hand"))
-		pole = ElbowRange.pole(rig.at(side + "UpperArm"), palm - _turned[i] * socket, trunk,
-				-1.0 if i == 0 else 1.0, pole, _upper(side), _lower(side))
+		if not resting:
+			pole = ElbowRange.pole(rig.at(side + "UpperArm"), palm - _turned[i] * socket, trunk,
+					-1.0 if i == 0 else 1.0, pole, _upper(side), _lower(side))
 		var hand: Basis = _orient(i, palm, pole, trunk)
 		if i == 1:
 			trunk = _lean_to(joints, palm, trunk)
@@ -82,7 +86,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			palm = placed.origin + along * on
 			got = arms.place(i, palm, hand, trunk, 0.0, bent) if under > 0.0 \
 					else _place(i, palm, hand, trunk, bent)
-		if under <= 0.0 and not (i == 0 and free > 0.0):
+		if under <= 0.0 and not resting and not (i == 0 and free > 0.0):
 			hand = _slant(i, palm, hand, trunk)
 			got = rig.at(side + "Hand") + rig.turned(side + "Hand") * (rig.rest("Weapon" + side.left(1))
 					- rig.rest(side + "Hand"))
