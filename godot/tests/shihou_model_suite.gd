@@ -68,11 +68,29 @@ func run(t: Check) -> void:
 		t.ok(low > 0.0, action + ": the tail stays off the floor")
 		for i: int in range(1, 5):
 			t.ok(rig.at("SashEnd%d" % i).y > -0.01, "%s: sash end %d is not under the floor" % [action, i])
+	_low_knee(t, model, rig, stand, fighter, rules)
 	_tail_edges(t)
 	_high_arm(t, model, rig)
 	holder.free()
 	stand.free()
 	await tree.process_frame
+
+
+# A stand-in crouched until its knee is under the floor does not take him with it.
+func _low_knee(t: Check, model: StaffPose, rig: Rig, stand: Node3D, fighter: Dictionary,
+		rules: Dictionary) -> void:
+	fighter.action = "idle"
+	stand.call("pose", fighter, rules, 1.0, 0.0, {})
+	var joints: Dictionary = stand.call("joints")
+	var hips: Array[float] = []
+	for under: float in [0.0, 0.1]:
+		if under > 0.0:
+			joints.knees[1] = Vector3((joints.knees[1] as Vector3).x, -under, (joints.knees[1] as Vector3).z)
+		model.reset()
+		model.state("idle", 1.0, {}, 1.0)
+		model.apply(joints, 0.0)
+		hips.append(rig.at("Hips").y)
+	t.ok(hips[1] - hips[0] > 0.07, "he stops at the floor: hips up %.3f" % (hips[1] - hips[0]))
 
 
 # A bone that starts on or just outside a leg or the staff keeps its length and
