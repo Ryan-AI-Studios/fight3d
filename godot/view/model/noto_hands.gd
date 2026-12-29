@@ -5,8 +5,6 @@ extends RefCounted
 const Turns := preload("res://view/model/noto_turns.gd")
 const Rig := preload("res://view/model/rig.gd")
 
-## Where the sword elbow goes, from the chest: down beside the ribs.
-const RIBS := Vector3(-0.5, -0.8, 0.15)
 ## How much of the way each hand, second then sword, turns from its forearm's line
 ## to square across the rod.
 const ACROSS: Array[float] = [0.45, 0.25]
