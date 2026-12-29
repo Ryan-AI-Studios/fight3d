@@ -159,7 +159,10 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		var twisted: int = Tumble.twist(target)
 		var rate: int = turned - Tumble.at(target, 1)
 		var since: int = target.action_tick
-		var fell: int = maxi(-int(target.rise), 0) / maxi(int(target.gravity), 1)
+		# The ticks past the top. Struck again before the last blow's was drawn out
+		# of him (8 ticks, flight.gd), what is left of that goes on.
+		var fell: int = maxi(maxi(-int(target.rise), 0) / maxi(int(target.gravity), 1),
+				mini(int(target.down_fell), 8) - since)
 		var was: String = target.reeled_by if int(target.air_hits) > 0 else ""
 		_air_hit(attacker, target, combat)
 		Reactions.put_down(target, Reactions.LAUNCH)
