@@ -222,6 +222,8 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 	var way: Vector3 = Basis(Vector3.BACK, shape.sway) * (trailing * spun
 			* Vector3(-0.4, -0.62, 0.67).normalized())
 	way.y = lerpf(minf(way.y, RAISED), 0.0, low)
+	# One that stood straight up or down would have no way left once level.
+	way.z += maxf(0.2 - Vector2(way.x, way.z).length(), 0.0)
 	key.staff = way.normalized()
 	return key
 
