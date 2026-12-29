@@ -26,11 +26,10 @@ const WRIST_HOME: float = 20.0
 const WRIST_LEFT: float = 25.0
 ## The most a finger's joint turns in a tick, in degrees.
 const FINGER: float = 15.0
-## The sword hand's bones stay this far from the middle of the hilt, which runs
-## from the guard to its end, in the sword's space along z.
+## The sword hand's bones stay this far from the hilt's middle, along z from guard to end.
 const HILT: float = 0.012
 const GRIP_FROM := Vector2(-0.045, 0.245)
-## And the middle of his forearm and wrist, bracer and all, from that line.
+## His forearm and wrist, bracer and all, from that line.
 const BRACER: float = 0.062
 ## The scabbard stays this far above the floor and from the middle of a leg.
 const FLOOR: float = 0.05
@@ -267,8 +266,7 @@ func _palm(rig: RefCounted, rod: Vector3) -> float:
 	return rad_to_deg((now - rod * now.dot(rod)).angle_to(Vector3.DOWN - rod * Vector3.DOWN.dot(rod)))
 
 
-# How close the sword hand's palm and fingers come to the middle of the hilt, its
-# forearm counted as much closer as it is thicker.
+# How near the sword hand comes to the hilt's middle, its thicker forearm counted nearer.
 func _off_hilt(model: Node3D, rig: RefCounted) -> float:
 	var sword: Transform3D = model.weapon.transform
 	var from: Vector3 = sword * Vector3(0.0, 0.0, GRIP_FROM.x)
