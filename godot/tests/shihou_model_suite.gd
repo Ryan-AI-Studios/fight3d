@@ -68,11 +68,29 @@ func run(t: Check) -> void:
 		t.ok(low > 0.0, action + ": the tail stays off the floor")
 		for i: int in range(1, 5):
 			t.ok(rig.at("SashEnd%d" % i).y > -0.01, "%s: sash end %d is not under the floor" % [action, i])
+	_low_knee(t, model, rig, stand, fighter, rules)
 	_tail_edges(t)
 	_high_arm(t, model, rig)
 	holder.free()
 	stand.free()
 	await tree.process_frame
+
+
+# A stand-in crouched until its knee is under the floor does not take him with it.
+func _low_knee(t: Check, model: StaffPose, rig: Rig, stand: Node3D, fighter: Dictionary,
+		rules: Dictionary) -> void:
+	fighter.action = "idle"
+	stand.call("pose", fighter, rules, 1.0, 0.0, {})
+	var joints: Dictionary = stand.call("joints")
+	var hips: Array[float] = []
+	for under: float in [0.0, 0.1]:
+		if under > 0.0:
+			joints.knees[1] = Vector3((joints.knees[1] as Vector3).x, -under, (joints.knees[1] as Vector3).z)
+		model.reset()
+		model.state("idle", 1.0, {}, 1.0)
+		model.apply(joints, 0.0)
+		hips.append(rig.at("Hips").y)
+	t.ok(hips[1] - hips[0] > 0.07, "he stops at the floor: hips up %.3f" % (hips[1] - hips[0]))
 
 
 # A bone that starts on or just outside a leg or the staff keeps its length and
@@ -134,6 +152,20 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 	model.arms.mind("idle", 0.0, {})
 	t.ok(rig.skeleton.get_bone_pose_rotation(joint).angle_to(bare) < 0.001,
 			"a pose starts with its shoulders not risen")
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	# A reset forgets the last rise: it puts nothing back over the next pose.
+	model.arms.reset()
+	rig.turn("RightShoulder", Basis(Vector3.RIGHT, 0.2))
+	var posed: Quaternion = rig.skeleton.get_bone_pose_rotation(joint)
+	model.arms.mind("idle", 0.0, {})
+	t.ok(rig.skeleton.get_bone_pose_rotation(joint).angle_to(posed) < 0.001,
+			"after a reset no old shoulder is put back")
+	# Drawn many times a tick, a rise still gathers from nothing.
+	for draw: int in 30:
+		model.arms.mind("idle", 0.0, {}, 0.05)
+		model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	t.ok(rig.at("RightUpperArm").y - shoulders[0] > 0.01, "a rise in small steps gathers")
+	model.arms.mind("idle", 0.0, {})
 	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
 	# And a tick changes it only so far: struck with his arm up, it comes down.
 	model.arms.mind("stagger", 0.0, {}, 1.0)
