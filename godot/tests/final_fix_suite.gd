@@ -5,6 +5,7 @@ const Check := preload("res://tests/check.gd")
 const Game := preload("res://tests/final_game.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Daze := preload("res://view/final/daze.gd")
+const MoonShow := preload("res://view/final/moon_show.gd")
 const Ring := preload("res://view/final/ring.gd")
 const ScenePose := preload("res://view/scene_pose.gd")
 const Rounds := preload("res://sim/rounds.gd")
@@ -21,6 +22,7 @@ func run(t: Check) -> void:
 	await _half_speed_ends(t, g)
 	await _early_end(t, g)
 	await _backed_again(t, g)
+	await _left_behind(t, g)
 	g.end()
 	MatchView.models = models
 
@@ -111,3 +113,20 @@ func _backed_again(t: Check, g: Game) -> void:
 			break
 	t.equal([show._was_playing, show._backed], [false, false], "reset as the scene ends")
 	await g.leave()
+
+
+# Drawn outside the scene, the moon's picture keeps nothing of the last one.
+func _left_behind(t: Check, g: Game) -> void:
+	g.begin()
+	var show := MoonShow.new()
+	g.game.view.add_child(show)
+	for since: float in [-1.0, 1000.0]:
+		show._shot = 2
+		show._night = 1.0
+		show._left_at = 1.0
+		show.draw(g.game.view, g.state(), 1.0, true, since, 1.0, {})
+		t.equal([show._shot, show._night], [0, 0.0], "nothing left, %.0f ticks after" % since)
+	show.draw(g.game.view, g.state(), 1.0, true, -1.0, 1.0, {})
+	t.equal(show._left_at, 0.0, "nothing to lift from")
+	await g.leave()
+

@@ -16,6 +16,9 @@ uniform float power = 1.0;
 uniform float thickness = 0.1;
 uniform int style = 0;
 uniform bool flat_ground = false;
+// A strong blow: it arrives whole and then only fades, so that it counts as one
+// flash. Every other contact opens as it always has.
+uniform bool once = false;
 
 void vertex() {
 	if (flat_ground) {
@@ -33,8 +36,11 @@ void fragment() {
 	float grow = 1.0 - pow(1.0 - clamp(age, 0.0, 1.0), 3.0);
 	float fade = 1.0 - smoothstep(0.35, 1.0, age);
 	vec4 n = texture(noise, vec2(angle / PI2 * 3.0 + seed, r * 0.4 + seed));
-	float radius = mix(0.12, 0.88, grow);
-	float wide = thickness * mix(1.0, 0.18, age);
+	// Once: dust still rolls out, from wider; a ring of light holds its place
+	// and width, as either edge moving would light new ground every tick.
+	float from = once ? (style >= 3 ? 0.5 : 0.85) : 0.12;
+	float radius = mix(from, 0.88, grow);
+	float wide = thickness * (once && style < 3 ? 0.8 : mix(1.0, 0.18, age));
 	float soft = max(fwidth(r), 0.002);
 	vec4 out_color = vec4(0.0);
 	if (style == 3) {
@@ -70,7 +76,7 @@ void fragment() {
 		}
 		if (style == 1) {
 			// One brush stroke: fat where it starts, dry where it ends.
-			float sweep = fract((angle + seed * PI2) / PI2 - age * 0.3);
+			float sweep = fract((angle + seed * PI2) / PI2 - (once ? 0.0 : age * 0.3));
 			w *= mix(1.9, 0.2, sweep);
 			float bristle = texture(noise, vec2(sweep * 0.3 + seed, (r - radius) * 3.5)).g;
 			breaks = smoothstep(0.34, 0.5, bristle + 0.42 - sweep * 0.55) * (1.0 - smoothstep(0.7, 0.85, sweep))

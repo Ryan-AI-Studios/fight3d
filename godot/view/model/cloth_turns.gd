@@ -23,6 +23,32 @@ static func swing(from: Vector3, to: Vector3) -> Basis:
 	return Basis(aside.cross(from).normalized(), PI)
 
 
+## What the bones below hang from, once this one has turned from seg to way. One
+## with no length turns nothing.
+static func carried(frame: Basis, seg: Vector3, way: Vector3) -> Basis:
+	var from: Vector3 = (frame * seg).normalized()
+	var to: Vector3 = way.normalized()
+	if from.is_normalized() and to.is_normalized():
+		return swing(from, to) * frame
+	return frame
+
+
+## A posed bone's way, held once more if it is free of the floor, for a head that
+## turned since the last step. from is its posed joint: its end stays off the floor.
+static func again(frame: Basis, head: Basis, seg: Vector3, way: Vector3, limit: Dictionary,
+		left: bool, tail: bool, free: bool, from: Vector3, floor_y: float,
+		length: float) -> Vector3:
+	if not free:
+		limit = {}
+		tail = false
+	if not limit.is_empty():
+		way = held(frame, seg, way, limit, left)
+	if tail:
+		way = trailed(head, seg, way, false)
+	var end: Vector3 = from + way.normalized() * length
+	return (at_height(from, end, length, floor_y) - from).normalized() if end.y < floor_y else way
+
+
 ## Where a piece of hair with limits ends up: held within them, a tail behind its
 ## head, and only then kept off the floor, at the length it has. frame is what a
 ## lock's bone hangs from; limit is {} where it has none.

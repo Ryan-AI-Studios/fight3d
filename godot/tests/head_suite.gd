@@ -50,7 +50,8 @@ func _lids(t: Check) -> void:
 	for shut: float in [0.1, 0.5, 0.9, 1.0]:
 		out = _shown("wink").shapes(shut)
 		t.ok(out.BlinkL == 1.0 and out.SquintL == 1.0, "a blink leaves a shut eye alone")
-		t.ok(out.BlinkR == maxf(0.2, shut) and out.BlinkR + out.SquintR * 0.25 <= 1.0001,
+		t.ok(out.BlinkR == maxf(0.2, shut) and out.SquintR >= 0.0
+				and out.BlinkR + out.SquintR * 0.25 <= 1.0001,
 				"and closes the other one without the lids crossing: %s" % shut)
 	out = _shown("wide").shapes(0.0)
 	t.ok(out.BrowUpL == 1.3 and out.WideL == 1.1 and out.StretchL == -1.2,
@@ -70,7 +71,7 @@ func _lids(t: Check) -> void:
 	raised.brow_lift = 0.0
 	t.ok(raised.shapes(0.5).BlinkL == 0.5, "not on a head whose art asks for none")
 	var calm: Face = _shown("neutral")
-	t.ok(calm.shapes(1.0).BrowUpL == 0.2 and calm.shapes(0.0).get("BrowUpL", 0.0) == 0.0,
+	t.ok(calm.shapes(1.0).BrowUpL == 0.2 and calm.shapes(0.0).get("BrowUpL") == 0.0,
 			"the head's own blink may lift its brows")
 
 
@@ -187,6 +188,11 @@ func _built(t: Check) -> void:
 	var lit: Array[ShaderMaterial] = [fur]
 	mesh.set_surface_override_material(0, fur)
 	Team.copies(lines, mesh, true, [lit])
+	Team.outline(lines, true)
+	var line := lines[1][1] as ShaderMaterial
+	t.ok(mesh.get_surface_override_material(0) == lit[1] and lit[1].next_pass == line,
+			"the mesh wears the copy, with the mask that marks it")
+	t.ok(line != null and line.next_pass == null, "and draws no outline after the mask")
 	mesh.set_surface_override_material(0, null)
 	Team.copies(lines, mesh, true, [lit])
 	t.ok(lit.size() == 2 and lines.size() == 2 and lines[1][0] == lit[1],
@@ -198,9 +204,12 @@ func _missing(t: Check) -> void:
 	var folder: String = "user://head_test/"
 	DirAccess.make_dir_recursive_absolute(folder + "gone")
 	var file: FileAccess = FileAccess.open(folder + "gone/fighter.json", FileAccess.WRITE)
-	file.store_string(JSON.stringify({"parts": [{"file": "head.glb"}], "weapon": {"file": "a.glb"},
+	file.store_string(JSON.stringify({"parts": [{"file": "head.res"}], "weapon": {"file": "a.res"},
 			"materials": {}}))
 	file.close()
 	# The sword is there, so only the head is missing.
-	FileAccess.open(folder + "gone/a.glb", FileAccess.WRITE).close()
+	ResourceSaver.save(Resource.new(), folder + "gone/a.res")
+	DirAccess.remove_absolute(folder + "gone/head.res")
 	t.ok(Art.manifest("gone", folder).is_empty(), "art with a missing head file is left alone")
+	ResourceSaver.save(Resource.new(), folder + "gone/head.res")
+	t.ok(not Art.manifest("gone", folder).is_empty(), "and with it there, the same art is taken")

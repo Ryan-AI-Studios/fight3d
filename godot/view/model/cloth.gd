@@ -254,7 +254,7 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		if chain.tail or k < chain.held.size():
 			next = Turns.bounded(basis, frame, chain.seg[k], from, next,
 					chain.held[k] if k < chain.held.size() else {}, chain.left, chain.tail, floor_y + chain.floor, length)
-			frame = Turns.swing((frame * chain.seg[k]).normalized(), (next - from).normalized()) * frame
+			frame = Turns.carried(frame, chain.seg[k], next - from)
 		chain.points[k + 1] = next
 
 
@@ -283,18 +283,18 @@ func _keep(chain: Chain, to_world: Transform3D, k: int, from: Vector3, next: Vec
 
 func _turn(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 	var basis: Basis = _basis(chain, to_world)
+	var joint: Vector3 = chain.points[0]
 	for k: int in chain.bones.size():
-		var from: Vector3 = (basis * chain.seg[k]).normalized()
 		var to: Vector3 = (chain.points[k + 1] - chain.points[k]).normalized()
 		# Held again, as the head may have turned on; what lies on the floor stays.
 		var free: bool = chain.points[k + 1].y > floor_y + chain.floor + 0.001
-		if free and k < chain.held.size():
-			to = Turns.held(basis, chain.seg[k], to, chain.held[k], chain.left)
-		if free and chain.tail:
-			to = Turns.trailed(_basis(chain, to_world), chain.seg[k], to, false)
-		var turned: Basis = basis
-		if from.is_normalized() and to.is_normalized():
-			turned = Turns.swing(from, to) * basis
+		var length: float = chain.seg[k].length() * to_world.basis.get_scale().x
+		if chain.tail or k < chain.held.size():
+			to = Turns.again(basis, _basis(chain, to_world), chain.seg[k], to,
+					chain.held[k] if k < chain.held.size() else {}, chain.left, chain.tail, free, joint,
+					floor_y + chain.floor, length)
+		joint += to * length
+		var turned: Basis = Turns.carried(basis, chain.seg[k], to)
 		skeleton.set_bone_pose_rotation(chain.bones[k],
 				(basis.inverse() * turned).orthonormalized().get_rotation_quaternion())
 		basis = turned
