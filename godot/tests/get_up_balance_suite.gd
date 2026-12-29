@@ -14,7 +14,7 @@ const InputWord := preload("res://sim/input_word.gd")
 ## A bone this low holds him up, in meters: a seat, foot, knee, hand or back.
 const DOWN: Dictionary = {"Hips": 0.3, "LeftFoot": 0.2, "RightFoot": 0.2, "LeftLowerLeg": 0.18,
 		"RightLowerLeg": 0.18, "LeftHand": 0.16, "RightHand": 0.16, "UpperChest": 0.3}
-## How far past them the middle may be: a foot's or a seat's own size.
+## How far past the outline round them the middle may be: a foot's or a seat's own size.
 const MARGIN: float = 0.14
 ## Off upright by more than this, the thigh and the trunk make no straight line.
 const LEANING: float = 30.0
@@ -34,6 +34,7 @@ func run(t: Check) -> void:
 		var found: Dictionary = await rise(["shihou", "itsuki"], "Skyhook", roll)
 		var label: String = "not rolled" if roll < 0 else "rolled at %d" % roll
 		t.ok(found.ticks >= 12, "%s: got up over %d ticks" % [label, found.ticks])
+		t.equal(found.rolled, roll >= 0, "%s: whether he rolled" % label)
 		t.ok(found.over.is_empty(), "%s: its middle is over what holds it, but %s" % [label, found.over])
 		t.ok(found.board.is_empty(), "%s: never a leaning board, but %s" % [label, found.board])
 		t.ok(found.slid <= SLID, "%s: the planted foot moves %.3f m a tick" % [label, found.slid])
@@ -49,7 +50,7 @@ static func rise(names: Array, blow: String, roll: int) -> Dictionary:
 	var game: Node = s._game
 	var fighters: Array = game.session.state.fighters
 	Attacks.begin(fighters[0], fighters[1], blow, true)
-	var found: Dictionary = {"ticks": 0, "over": [], "board": [], "slid": 0.0}
+	var found: Dictionary = {"ticks": 0, "over": [], "board": [], "slid": 0.0, "rolled": false}
 	var foot: Variant = null
 	var up: bool = false
 	for i: int in 320:
@@ -58,6 +59,7 @@ static func rise(names: Array, blow: String, roll: int) -> Dictionary:
 				and int(me.action_tick) >= roll else 0
 		await s._tick()
 		me = game.session.state.fighters[1]
+		found.rolled = found.rolled or me.action == Reactions.ROLL
 		if me.action != Reactions.RISE:
 			if up:
 				break
@@ -69,16 +71,14 @@ static func rise(names: Array, blow: String, roll: int) -> Dictionary:
 				* skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
 		var tick: int = me.action_tick
 		var middle: Vector3 = ((at.call("Hips") as Vector3) + (at.call("UpperChest") as Vector3)) * 0.5
-		var low := Vector2(INF, INF)
-		var high := Vector2(-INF, -INF)
+		var held := PackedVector2Array()
 		for bone: String in DOWN:
 			var point: Vector3 = at.call(bone)
 			if point.y <= DOWN[bone]:
-				low = low.min(Vector2(point.x, point.z))
-				high = high.max(Vector2(point.x, point.z))
-		var past: Vector2 = (low - Vector2(middle.x, middle.z)).max(Vector2(middle.x, middle.z) - high)
-		if maxf(past.x, past.y) > MARGIN:
-			found.over.append("%.2f m off at %d" % [maxf(past.x, past.y), tick])
+				held.append(Vector2(point.x, point.z))
+		var past: float = _past(held, Vector2(middle.x, middle.z))
+		if past > MARGIN:
+			found.over.append("%.2f m off at %d" % [past, tick])
 		var trunk: Vector3 = (at.call("Neck") as Vector3) - (at.call("Hips") as Vector3)
 		var thigh: Vector3 = (at.call("Hips") as Vector3) - (at.call("RightLowerLeg") as Vector3)
 		if rad_to_deg(trunk.angle_to(Vector3.UP)) > LEANING and tick > 1 \
@@ -90,3 +90,18 @@ static func rise(names: Array, blow: String, roll: int) -> Dictionary:
 		foot = left
 	await s._close()
 	return found
+
+
+## How far a point is outside the outline of the points that hold him up: of a
+## line for two of them, of the point for one.
+static func _past(held: PackedVector2Array, at: Vector2) -> float:
+	if held.is_empty():
+		return INF
+	var round: PackedVector2Array = held if held.size() < 3 else Geometry2D.convex_hull(held)
+	if round.size() > 3 and Geometry2D.is_point_in_polygon(at, round):
+		return 0.0
+	var near: float = at.distance_to(round[0])
+	for i: int in round.size() - 1:
+		near = minf(near, at.distance_to(
+				Geometry2D.get_closest_point_to_segment(at, round[i], round[i + 1])))
+	return near

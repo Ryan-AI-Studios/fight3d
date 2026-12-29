@@ -76,7 +76,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	for name: String in key:
 		if key[name] is Vector3 and name != "staff":
 			key[name] /= high
-	var part: float = smoothstep(0.0, TAKE, tick)
+	# blend() eases it, and so does the line for the hips: it goes evenly here.
+	var part: float = clampf(tick / TAKE, 0.0, 1.0)
 	var under := Vector3(KEYS[0].hips.x, floor_at, 0.0)
 	rest.rest_on(rig, "back", under, Vector3.LEFT, weapon, false)
 	var lain: Array[Quaternion] = rest.read(rig)
