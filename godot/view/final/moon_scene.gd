@@ -29,7 +29,7 @@ const KNOCK: int = 249
 ## The knock is answered by a short beat before the stone gives.
 const SHRINK: int = 266
 const SHRUNK: int = 281
-const SHOULDERED: int = 293
+const SHOULDERED: int = 296
 ## The sky starts back before the scene ends, to have time to change slowly.
 const DAWN: int = 262
 const END: int = 300

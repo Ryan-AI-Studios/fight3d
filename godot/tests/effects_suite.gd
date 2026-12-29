@@ -108,6 +108,8 @@ func _reduced(t: RefCounted) -> void:
 		var effects := Effects.new()
 		effects.set_reduced_flash(reduced)
 		effects.play(_event("counter"))
+		# The Ultimate still darkens the whole picture for a frame.
+		effects.play(_event("ultimate_start"))
 		effects.advance(0.01)
 		var screen: Node = effects.screen
 		var moves: bool = effects.shake_offset() != Vector2.ZERO
