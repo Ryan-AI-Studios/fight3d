@@ -109,6 +109,12 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 		model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
 		var by: float = rig.at("RightUpperArm").y - shoulders[0]
 		t.ok(by > 0.02 if action == "idle" else by < 0.005, "the shoulder's rise in %s: %.3f" % [action, by])
+	# And a tick changes it only so far: struck with his arm up, it comes down.
+	model.arms.mind("stagger", 0.0, {}, 1.0)
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	var left: float = rig.at("RightUpperArm").y - shoulders[0]
+	t.ok(left > 0.02 and left < shoulders[1] - shoulders[0] - 0.005,
+			"a shoulder comes down a tick's worth: %.3f" % left)
 
 
 # The swordsman's made-up skeleton with knuckles, a tail and a sash end.
