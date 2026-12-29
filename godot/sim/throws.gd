@@ -176,6 +176,7 @@ static func _throw(state: Dictionary, rules: Dictionary, index: int, fighting: b
 	Reactions.clear(target)
 	target.action = Reactions.FALL
 	target.action_tick = 1
+	Reactions.put_down(target, Reactions.THROW)
 	var dx: int = int(target.x) - int(holder.x)
 	var dz: int = int(target.z) - int(holder.z)
 	target.push_dir = Fx.angle_of(dx, dz) if dx != 0 or dz != 0 else int(holder.facing)

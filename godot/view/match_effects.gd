@@ -155,7 +155,6 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	_tick = state.tick
 	_held = int(state.freeze) > 0
 	last_kinds = events.map(func(event: Dictionary) -> String: return event.kind)
-	landings.observe(state)
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		if _swinging[i] != "" and fighter.attack != _swinging[i]:
@@ -166,7 +165,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
 		if event.kind == "knockdown":
-			if not landings.keep(1 - who, event):
+			if not landings.keep(1 - who, event, state):
 				_falling[1 - who] = event
 		elif event.get("lands", false):
 			_slam[1 - who] = event

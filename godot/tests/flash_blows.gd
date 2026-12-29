@@ -23,8 +23,6 @@ const NAMES: Array[String] = ["itsuki", "shihou"]
 const NEAR: float = 1.2
 const FAR: float = 6.0
 const SHOT_AFTER: Array[int] = [0, 3, 6, 12]
-## Ticks the scene stands before the blow begins.
-const IDLE: int = 30
 ## Ticks still counted after the move is over.
 const AFTER: int = 45
 ## A slow cut to be countered in.
@@ -222,10 +220,9 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 	_scene.session.state = _placed(gap)
 	_scene.session.state.tick = ticked
 	_scene._older = _scene.session.state.duplicate(true)
-	for i: int in IDLE:
+	for i: int in 30:
 		await _tick()
 	var state: Dictionary = _scene.session.state
-	_about_to_strike(state)
 	var total: int = 90
 	# The move the other is caught in and the tick he starts it, or never.
 	var caught: Array = ["", -1]
@@ -291,11 +288,6 @@ static func _after(changes: PackedInt32Array, contact: int) -> PackedInt32Array:
 	for tick: int in changes:
 		after.append(tick - contact)
 	return after
-
-
-## The scene has stood and the blow is next: for what has to be set from there.
-func _about_to_strike(_state: Dictionary) -> void:
-	pass
 
 
 func _tick(words: Array = [0, 0]) -> void:

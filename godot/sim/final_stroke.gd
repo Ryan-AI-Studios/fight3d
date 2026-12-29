@@ -75,6 +75,7 @@ static func step(state: Dictionary, rules: Dictionary, tick: int, events: Array)
 	if int(state.final_left) > 0:
 		return false
 	_end_as(loser, Reactions.FALL)
+	Reactions.put_down(loser, Reactions.FINAL)
 	Events.emit(events, tick, "final_fall", by, Events.place(loser))
 	return true
 

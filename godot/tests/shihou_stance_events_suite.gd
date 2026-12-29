@@ -105,7 +105,7 @@ func _knocked(t: Check) -> void:
 	t.ok(s.me().action == "fall" and int(s.me().off_perch) > 20, "and marked while he falls")
 	s.run_out(200)
 	s.apart(18000)
-	s.attack("Root Splitter")
+	s.attack("Slide")
 	told = _told(s, _spread(0, 40))
 	t.equal([s.me().action, s.me().off_perch, told.count("knocked_off")], ["fall", 0, 0],
 			"a knockdown from the floor is not")

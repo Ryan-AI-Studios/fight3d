@@ -80,7 +80,7 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 		elif contact.move.ultimate != 0:
 			Ultimate.begin(state, contact, tick, events)
 		else:
-			_hit(rules, attacker, target, contact, tick, events, at, before)
+			_hit(rules, attacker, target, contact, tick, events, at, before, state.view)
 		# The picture and the sounds must not take these for its owner's own.
 		if echo:
 			for i: int in range(first, events.size()):
@@ -127,7 +127,7 @@ static func _block(attacker: Dictionary, target: Dictionary, combat: Dictionary,
 
 
 static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, contact: Dictionary,
-		tick: int, events: Array, at: Array, before: Array) -> void:
+		tick: int, events: Array, at: Array, before: Array, view: int) -> void:
 	var combat: Dictionary = rules.combat
 	var move: Dictionary = contact.move
 	var index: int = contact.attacker
@@ -151,27 +151,36 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	Events.emit(events, tick, "hit", index, at, damage, move.name)
 	if target.action == Reactions.LAUNCHED:
 		_air_hit(attacker, target, combat)
+		Reactions.put_down(target, Reactions.LAUNCH)
 	elif airborne or before[1 - index][2]:
 		# Off the ground without having been launched: a knockdown.
 		_fall(attacker, target, combat)
+		Reactions.put_down(target, Reactions.AIR)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
 		if before[1 - index][2]:
 			target.off_perch = before[1 - index][3]
+			Reactions.put_down(target, Reactions.PERCH)
 			Events.emit(events, tick, "knocked_off", index, at, damage, move.name)
 	elif move.on_hit == "launch":
 		_react(target, Reactions.LAUNCHED)
-		target.rise = combat.launch_speed
-		target.gravity = combat.gravity
+		Reactions.put_down(target, Reactions.LAUNCH)
+		target.rise = move.launch_speed
+		target.gravity = move.gravity
 		target.air_hits = 0
-		target.push_ticks = 0
+		_push(target, attacker, move.launch_drift, combat.launch_drift_ticks)
 		Events.emit(events, tick, "launch", index, at, damage, move.name)
 	elif move.on_hit == "knockdown" or int(target.health) == 0 and int(combat.endless) == 0:
 		_fall(attacker, target, combat)
+		Reactions.put_down(target, Reactions.BEAM if move.kind == "beam" else Reactions.STRIKE, view)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
 	else:
 		_react(target, Reactions.STAGGER)
+		# For drawing only: which heavy blow he reels from.
+		target.reeled_by = move.name if move.on_hit == "heavy" else ""
 		target.stun = int(move.hit_stun) + (int(combat.counter_bonus_ticks) if contact.counter else 0)
-		if move.on_hit == "push_back":
+		if move.on_hit == "heavy":
+			_push(target, attacker, combat.heavy_push, combat.heavy_push_ticks)
+		elif move.on_hit == "push_back":
 			_push(target, attacker, combat.far_push, combat.far_push_ticks)
 		else:
 			_push(target, attacker, combat.stagger_push, combat.push_ticks)

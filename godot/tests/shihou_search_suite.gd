@@ -181,6 +181,14 @@ func _press_after(name: String, delay: int) -> bool:
 	# A held follow-up is asked for at once: later, its window is past and the
 	# press is the first blow of the string again.
 	var last: String = k.fighter(0).attack
+	# Another first blow on the button of the string's next waits for the string
+	# to be over, or the press would be that next blow.
+	if last != "" and not (s.moves[last].follow as Array).has(_real(name)) \
+			and (s.moves[last].follow as Array).any(func(next: String) -> bool:
+				return s.moves[next].button == _move(name).button):
+		while k.fighter(0).attack != "":
+			k.hold(0)
+		last = ""
 	if name.begins_with(HELD) and _move(name).string > 1 \
 			and (last == "" or delay > 0 and (s.moves[last].follow as Array).has(_real(name))):
 		return false

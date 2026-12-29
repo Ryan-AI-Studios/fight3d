@@ -86,7 +86,7 @@ static func expression_of(action: String, move: Dictionary, attack_time: float) 
 
 static func _heavy(move: Dictionary) -> bool:
 	return int(move.get("damage", 0)) >= HEAVY_DAMAGE \
-			or ["launch", "knockdown"].has(String(move.get("on_hit", "")))
+			or ["launch", "knockdown", "heavy"].has(String(move.get("on_hit", "")))
 
 
 static func _striking(move: Dictionary, attack_time: float) -> bool:
