@@ -28,7 +28,6 @@ var _close: bool = false
 ## Ticks since his strike began that were not frozen, and whether the copy's has.
 var _moved: int = -1
 var _began: bool = false
-var _health: int = 0
 ## Cases whose copy struck on time, and those where the harness was wrong.
 var _timed: int = 0
 var _wrong_cases: int = 0
@@ -75,6 +74,9 @@ func _strikes(seat: int) -> void:
 			for case: Array in [["near", NEAR, false, false], ["edge", edge, false, false],
 					["edge, copy close", edge, false, true], ["counter", NEAR, true, false]]:
 				if case[2] and seat != 0:
+					continue
+				# Short of this, the "close" copy would stand no nearer than the other.
+				if case[3] and edge <= AHEAD + CLOSE:
 					continue
 				_close = case[3]
 				var which: String = "%s|%s|p%d" % [label, case[0], seat + 1]
@@ -126,7 +128,6 @@ func _ready_copy(fighter: Dictionary) -> void:
 	fighter.echo_wait = _delay()
 	_moved = 0
 	_began = false
-	_health = fighter.health
 
 
 func _delay() -> int:
@@ -158,12 +159,14 @@ func _tick(words: Array = [0, 0]) -> void:
 			_timed += 1
 		else:
 			_wrong("its strike began %d ticks after his" % _moved)
-	elif not _began and _moved == _delay() + 1:
-		# Judged once, frozen ticks and a late start and all.
-		_began = true
-		# Gone before that only when he was struck first.
-		if int(fighter.echo) != 0 or int(fighter.health) >= _health:
-			_wrong("its strike never began")
+
+
+func _count(attacker: String, move_name: String, name: String, where: String, by: int,
+		gap: float, countered: bool, own: Array, other: Array) -> void:
+	_began = false
+	await super(attacker, move_name, name, where, by, gap, countered, own, other)
+	if _copied != "" and not _began and not OS.has_environment("NO_COPY"):
+		_wrong("its strike never began")
 
 
 func _wrong(what: String) -> void:

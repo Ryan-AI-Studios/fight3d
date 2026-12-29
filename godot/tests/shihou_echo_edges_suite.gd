@@ -277,3 +277,10 @@ func _both(t: Check) -> void:
 			event.echo = true
 		events.append(event)
 	t.equal(Contacts.read(events, s.k.state, s.k.rules).size(), 2, "both blows are drawn")
+	# The copy's Counter Hit that launches.
+	var theirs: Array = []
+	for kind: String in ["counter", "hit", "launch"]:
+		var event: Dictionary = events[1].duplicate()
+		event.merge({"kind": kind, "move": "Skyhook"}, true)
+		theirs.append(event)
+	t.equal(Contacts.read(theirs, s.k.state, s.k.rules).size(), 1, "one spark for it")
