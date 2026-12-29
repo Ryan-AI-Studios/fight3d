@@ -12,7 +12,7 @@ const Intent := preload("res://sim/intent.gd")
 ## The staff's arms are long: folded on his chest they would sweep round too fast,
 ## so his hands go on his thighs.
 const LONG_L := Vector3(0.05, 0.26, -0.12)
-const LONG_R := Vector3(0.05, 0.26, 0.12)
+const LONG_R := Vector3(0.05, 0.26, 0.27)
 ## A roll's ticks in the rules.
 const TICKS: float = 16.0
 ## The ticks in which he draws in, and at the end opens out.
@@ -36,8 +36,8 @@ const HELD: float = 0.92
 const CURL: Dictionary = {"seat": -90.0, "pitch": 12.0, "roll": 0.0, "yaw": 0.0, "neck": 8.0,
 		"toes": 10.0, "footL": Vector3(0.74, 0.15, -0.1), "kneeL": Vector3(0.42, 0.26, -0.11),
 		"footR": Vector3(0.78, 0.13, 0.1), "kneeR": Vector3(0.44, 0.22, 0.11),
-		"handL": Vector3(-0.12, 0.3, -0.04), "handR": Vector3(-0.05, 0.3, 0.1),
-		"staff": Vector3(1.0, 0.0, 0.08)}
+		"handL": Vector3(-0.12, 0.3, -0.04), "handR": Vector3(-0.05, 0.3, 0.17),
+		"staff": Vector3(1.0, 0.0, 0.22)}
 
 
 ## Poses the whole model and its weapon and says so. tick is the action tick with

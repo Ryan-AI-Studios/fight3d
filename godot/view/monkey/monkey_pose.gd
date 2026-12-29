@@ -4,6 +4,8 @@
 # numbers tail.gd reads. See attack_pose.gd for the body's keys.
 extends RefCounted
 
+## Where along the staff the guard holds it.
+const GRIP: float = -0.34
 const BodyPose := preload("res://view/body_pose.gd")
 
 ## The staff's length in meters. It never changes.
@@ -21,7 +23,7 @@ static func guard(time: float) -> Dictionary:
 	var shift: float = sin(time * 0.047)
 	return {"mid": Vector3(0.3 + 0.02 * shift, 0.74 + 0.02 * breath, 0.05),
 			"dir": Vector3(0.78, 0.45 + 0.04 * sin(time * 0.071), -0.42).normalized(),
-			"grip": -0.34, "grip2": 0.12, "free": 0.0, "claw": Vector3(0.45, 0.8, -0.3),
+			"grip": GRIP, "grip2": 0.12, "free": 0.0, "claw": Vector3(0.45, 0.8, -0.3),
 			"hip": 0.6 + 0.02 * breath, "drive": 0.04 * shift, "sway": 0.02 * sin(time * 0.031),
 			"lean": 0.3, "yaw": -0.25, "twist": 0.0, "look": 1.0, "recline": 0.0, "tilt": 0.03 * shift, "glance": 0.0,
 			"tail": Vector3(-0.3, 0.6 * sin(time * 0.083), 1.7 + 0.35 * sin(time * 0.059)),
@@ -62,7 +64,27 @@ static func of(action: String, time: float, rules: Dictionary, height: float) ->
 		out.erase("hip")
 		out.erase("lean")
 	pose.merge(out, true)
+	if action in ["rise", "spring"]:
+		_stand(pose, action, time, rules, height)
 	return pose
+
+
+# Getting up ends as the guard stands, fist, staff, hips and feet: the drawn
+# fighter's way up is blended into this.
+static func _stand(pose: Dictionary, action: String, time: float, rules: Dictionary,
+		height: float) -> void:
+	var last: float = rules.combat.spring_ticks if action == "spring" else rules.combat.rise_ticks
+	var share: float = smoothstep(last - 7.0, last - 5.0, time)
+	if share <= 0.0:
+		return
+	var stood: Dictionary = shown(guard(time), height)
+	for key: String in ["hand", "off_hand", "tail"]:
+		pose[key] = (pose[key] as Vector3).lerp(stood[key], share)
+	pose.blade = (pose.blade as Vector3).normalized().slerp(stood.blade, share)
+	for key: String in ["grip", "grip2", "length", "balance", "hip", "lean", "drive", "sway",
+			"yaw", "tilt"]:
+		pose[key] = lerpf(pose.get(key, 0.0), stood[key], share)
+	pose.feet = stood.feet
 
 
 # What the hands and tail do in each action.

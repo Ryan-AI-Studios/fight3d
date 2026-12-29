@@ -38,6 +38,9 @@ const SPRING_TAKE: float = 3.0
 ## The ticks over which the scabbard's end is tipped up as he lands, and how far.
 const TILTS := Vector2(12.0, 16.0)
 const TILT: float = -42.0
+## The ticks over which the staff's way up ends in the standing pose.
+const STANDS := Vector2(9.0, 14.0)
+const SPRING_STANDS := Vector2(16.0, 20.0)
 ## His wrists stay this far above the floor, in metres.
 const HAND_UP: float = 0.07
 ## The ticks in which the staff's end comes to the floor and leaves it, the hand
@@ -67,8 +70,8 @@ const KEYS: Array[Dictionary] = [
 	{"t": 5.0, "hips": Vector3(-0.27, 0.14, 0.0), "seat": -28.0, "pitch": 55.0, "roll": 0.0, "yaw": -8.0,
 			"neck": 12.0, "toes": 10.0, "footL": Vector3(0.06, 0.09, -0.13), "kneeL": Vector3(0.05, 0.6, -0.16),
 			"footR": Vector3(-0.05, 0.09, 0.45), "kneeR": Vector3(0.25, 0.2, 0.6),
-			"handL": Vector3(-0.5, 0.06, -0.28), "handR": Vector3(-0.02, 0.36, 0.42),
-			"staff": Vector3(1.0, -0.05, 0.25)},
+			"handL": Vector3(-0.5, 0.06, -0.28), "handR": Vector3(-0.02, 0.36, 0.52),
+			"staff": Vector3(1.0, -0.05, 0.45)},
 	# It pushes; the seat leaves the floor and the other leg folds under him.
 	{"t": 7.0, "hips": Vector3(-0.2, 0.3, 0.0), "seat": 0.0, "pitch": 45.0, "roll": 0.0, "yaw": -10.0,
 			"neck": 0.0, "toes": 12.0, "footL": Vector3(0.06, 0.09, -0.13), "kneeL": Vector3(0.35, 0.55, -0.2),
@@ -117,23 +120,23 @@ const STAFF: Array[Dictionary] = [
 	{"t": 7.0, "hips": Vector3(-0.058, 0.274, 0.0), "seat": 20.0, "pitch": 38.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.36),
 			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.432, 0.396),
-			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.446, 0.42),
+			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.446, 0.48),
 			"staff": Vector3(-0.1, -1.0, -0.12), "tail": Vector3(-0.1, 0.7, 0.3)},
 	{"t": 9.0, "hips": Vector3(-0.043, 0.302, 0.0), "seat": 18.0, "pitch": 36.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.446, -0.36),
 			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.446, 0.396),
-			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.461, 0.42),
-			"staff": Vector3(-0.1, -1.0, -0.12), "tail": Vector3(0.0, 0.8, 0.5)},
+			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.461, 0.5),
+			"staff": Vector3(0.2, -0.95, -0.28), "tail": Vector3(0.0, 0.8, 0.5)},
 	{"t": 11.5, "hips": Vector3(-0.029, 0.49, 0.0), "seat": 10.0, "pitch": 22.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -20.0, "toes": 20.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.288),
 			"footR": Vector3(-0.274, 0.101, 0.238), "kneeR": Vector3(0.144, 0.36, 0.324),
-			"handL": Vector3(0.346, 0.576, -0.086), "handR": Vector3(0.036, 0.59, 0.259),
-			"staff": Vector3(0.42, -0.86, -0.3), "tail": Vector3(0.4, 0.5, 1.4)},
-	{"t": 14.0, "hips": Vector3(-0.036, 0.598, 0.0), "seat": 0.0, "pitch": 10.0, "roll": 0.0, "yaw": 0.0,
+			"handL": Vector3(0.346, 0.576, -0.086), "handR": Vector3(0.036, 0.59, 0.36),
+			"staff": Vector3(0.8, -0.3, -0.52), "tail": Vector3(0.4, 0.5, 1.4)},
+	{"t": 14.0, "hips": Vector3(0.02, 0.61, 0.01), "seat": 0.0, "pitch": 10.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -4.0, "toes": 15.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.396, -0.259),
 			"footR": Vector3(-0.302, 0.079, 0.238), "kneeR": Vector3(0.072, 0.36, 0.288),
 			"handL": Vector3(0.324, 0.842, -0.065), "handR": Vector3(-0.022, 0.662, 0.202),
-			"staff": Vector3(0.82, -0.3, -0.45), "tail": Vector3(-0.3, 0.57, 1.42)},
+			"staff": Vector3(0.77, 0.48, -0.42), "tail": Vector3(-0.3, 0.57, 1.42)},
 ]
 
 
@@ -153,6 +156,9 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var high: float = rig.rest("Hips").y
+	# What it would be standing now: where getting up with the staff has to end.
+	var stood: Array[Quaternion] = rest.read(rig)
+	var stance: Vector3 = rig.at("Hips")
 	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
 	if staff and late > FREED.x:
 		# The curve would take it off the floor early and all at once.
@@ -197,13 +203,27 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		# It would stand on end in the squat: its end comes up with the hips.
 		var tip: float = smoothstep(TILTS.x, TILTS.y, tick) * (1.0 - smoothstep(18.0, 20.0, tick))
 		rig.turn("Scabbard", Basis(Vector3.BACK, deg_to_rad(TILT * tip)) * rig.turned("Scabbard"))
+	var back: Vector2 = SPRING_STANDS if spring else STANDS
+	var stands: float = smoothstep(back.x, back.y, tick) if staff else 0.0
+	if stands > 0.0:
+		var posed: Array[Quaternion] = rest.read(rig)
+		var at: Vector3 = rig.at("Hips")
+		rest.blend(rig, posed, stood, stands)
+		rig.place("Hips", at.lerp(stance, smoothstep(0.0, 1.0, stands)))
+		LieClear.limbs(rig, floor_at, false)
+		# Turned bone by bone the hand would swing the staff about on the way:
+		# it points as the keys have it, which end as the guard holds it.
+		var have: Vector3 = (rig.turned("RightHand") * weapon.basis.y).normalized()
+		var keyed: Vector3 = -(key.staff as Vector3).normalized()
+		rig.turn("RightHand", Basis(Quaternion(have, keyed)) * rig.turned("RightHand"))
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if staff:
 		var plants: Vector2 = SPRING_PLANTS if spring else PLANTS
 		var plant: float = smoothstep(plants.x, plants.y, tick) \
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
-		var clear: float = smoothstep(0.0, TAKE, tick)
+		var clear: float = smoothstep(0.0, TAKE, tick) \
+				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
 		carried = _planted(carried, joints, floor_at, plant, clear)
 	carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	HeldWeapon.carry(retarget, carried)
