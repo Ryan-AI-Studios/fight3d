@@ -9,6 +9,7 @@ const Intent := preload("res://sim/intent.gd")
 const Shapes := preload("res://sim/shapes.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Perch := preload("res://sim/perch.gd")
 const Combo := preload("res://sim/combo.gd")
 const Events := preload("res://sim/events.gd")
 const Energy := preload("res://sim/energy.gd")
@@ -76,7 +77,7 @@ static func grabs(state: Dictionary, rules: Dictionary, index: int) -> bool:
 	if attacker.action != REACH or tick < int(combat.throw_start) \
 			or tick >= int(combat.throw_start) + int(combat.throw_live):
 		return false
-	if not _can_be_grabbed(target, combat):
+	if not _can_be_grabbed(target, combat) or Perch.is_up(target, rules):
 		return false
 	return Shapes.touches("vertical", combat.throw_reach, combat.throw_width, attacker.facing,
 			int(target.x) - int(attacker.x), int(target.z) - int(attacker.z),

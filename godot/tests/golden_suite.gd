@@ -12,6 +12,10 @@ const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
 const EXPECTED: int = 3229698324
 const TICKS: int = 6000
+## What a fighter carries for the stances, which nobody here has: left out of the
+## hash, which therefore says that this match is as it was before they came.
+const STANCE_KEYS: Array[String] = ["perch", "long", "rhythm", "opened", "off_perch", "roll_x", "roll_z",
+	"roll_from", "roll_far", "roll_side"]
 ## Opening as [player 1, player 2, ticks]: into each other, back to the edge, round
 ## it in opposite senses, then guard, duck and jumps. Then walk in and attack:
 ## a blocked string, a clash, a launch into a string, a knockdown and a jump in.
@@ -35,11 +39,25 @@ func run(t: Check) -> void:
 		for i: int in int(part[2]):
 			script.append([part[0], part[1]])
 	var trail: Array[int] = []
+	# Looked at on every tick: a stance may come and go between two samples.
+	var used: int = 0
 	for tick: int in TICKS:
 		var words: Array = script[tick] if tick < script.size() else [k.fight_word(0), k.fight_word(1)]
 		k.hold(words[0], words[1])
+		for fighter: Dictionary in k.state.fighters:
+			for key: String in STANCE_KEYS:
+				used += absi(int(fighter[key]))
 		if tick % 10 == 9:
-			trail.append(StateHash.of(k.state))
+			trail.append(StateHash.of(_without_stances(k.state)))
+	t.ok(used == 0, "no stance is used in the scripted match")
 	var result: int = StateHash.of(trail)
 	print("Match fingerprint: %d (%d events)" % [result, k.events.size()])
 	t.equal(result, EXPECTED, "scripted match fingerprint")
+
+
+func _without_stances(state: Dictionary) -> Dictionary:
+	var copy: Dictionary = state.duplicate(true)
+	for fighter: Dictionary in copy.fighters:
+		for key: String in STANCE_KEYS:
+			fighter.erase(key)
+	return copy

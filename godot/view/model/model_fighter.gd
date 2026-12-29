@@ -13,6 +13,7 @@ const Cloth := preload("res://view/model/cloth.gd")
 const Face := preload("res://view/model/face.gd")
 const Gaze := preload("res://view/model/gaze.gd")
 const StaffPose := preload("res://view/monkey/model_staff.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
 
@@ -87,12 +88,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	# Only a head with its own table has eyes that move.
 	if face.has_table():
 		_gaze = Gaze.new()
-		_gaze.turns = art.face.get("gaze", {})
-		for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
-			for surface: int in mesh.mesh.get_surface_count():
-				_gaze.paint(mesh.get_surface_override_material(surface))
-		if not Gaze.square(skeleton):
-			push_error("The eyes are turned as if head and eyes rested unturned: %s" % art.folder)
+		_gaze.fit(art, skeleton)
 	cloth.limit(art.get("hair", {}))
 	rig = Rig.new(skeleton, _size)
 	var fingers: Dictionary = {}
@@ -147,6 +143,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff
+		_grow_staff(joints.get("grown", 0.0))
 		staff.visible = not joints.get("rides", false)
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
@@ -168,6 +165,18 @@ func look(point: Vector3, time: float) -> void:
 func head_point() -> Vector3:
 	return skeleton.global_transform \
 			* skeleton.get_bone_global_pose(maxi(skeleton.find_bone("Head"), 0)).origin
+
+
+# Long Staff runs out at both ends of the same staff, the wraps and the hands
+# where they were. Along the mesh, down is the striking end. The shader's own
+# thickening would lengthen it too, so the node is widened instead.
+func _grow_staff(out: float) -> void:
+	var paint := staff.material_override as ShaderMaterial
+	paint.set_shader_parameter("grow_down", MonkeyStaff.FRONT * out)
+	paint.set_shader_parameter("grow_up", MonkeyStaff.REAR * out)
+	staff.position += staff.basis.y.normalized() * MonkeyStaff.shift(out)
+	var thick: float = 1.0 + MonkeyStaff.THICKER * out
+	staff.scale_object_local(Vector3(thick, 1.0, thick))
 
 
 ## What swings after the pose: the tail, then the cloth, then the sash's long end

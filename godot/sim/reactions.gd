@@ -26,6 +26,8 @@ static func clear(fighter: Dictionary) -> void:
 	fighter.answer = 0
 	fighter.counter_tick = 0
 	fighter.riposte = 0
+	fighter.perch = 0
+	fighter.off_perch = 0
 
 
 static func is_reaction(action: String) -> bool:

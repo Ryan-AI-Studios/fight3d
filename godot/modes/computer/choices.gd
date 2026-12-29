@@ -8,6 +8,8 @@ extends RefCounted
 ## before the hit, and locked: only once a beam's aim no longer turns. Shots are
 ## answered in energy_use.gd, by where they are.
 const DEFENCE: Array[Dictionary] = [
+	# A climb, for one who has Perch: it has to be up before the hit.
+	{"id": "perch", "against": ["horizontal", "kick"], "ticks": 11},
 	{"id": "sidestep", "against": ["vertical"], "ticks": 6},
 	{"id": "leave_lane", "against": ["beam"], "ticks": 7},
 	{"id": "deflect", "against": ["horizontal", "vertical", "kick"], "ticks": 2},
@@ -21,6 +23,8 @@ const AGAINST: Dictionary = {
 	"": {},
 	"stand": {"low": 500},
 	"duck": {"high": 0, "mid": 400},
+	# Up on the staff, only what strikes it is any use.
+	"perch": {"low": 200, "vertical": 200, "horizontal": 0, "kick": 0},
 	# Nothing has landed for a while: go under a standing guard.
 	"break": {"low": 2000, "other": 10},
 }
@@ -28,4 +32,7 @@ const AGAINST: Dictionary = {
 
 static func wanted(stance: String, move: Dictionary) -> int:
 	var table: Dictionary = AGAINST[stance]
+	# A low sweep or kick strikes the staff as a Vertical does.
+	if stance == "perch" and move.height == "low":
+		return table.low
 	return table.get(move.kind, table.get(move.height, table.get("other", 100)))

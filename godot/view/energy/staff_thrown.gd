@@ -9,7 +9,6 @@ const Contacts := preload("res://view/match_contacts.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const Units := preload("res://view/units.gd")
 const StoneStaff := preload("res://view/energy/stone_staff.gd")
-const Reactions := preload("res://sim/reactions.gd")
 
 ## Ticks a pebble takes from the palm onto the rules' line, the height of its
 ## arc and the distance the arc takes.
@@ -28,6 +27,9 @@ var _motes := Flat.new()
 var _offset := Vector3.ZERO
 var _left := Vector3.ZERO
 var _thrown_at: int = -1
+## Where its shot was last drawn from, and when, to tell a new one from it.
+var _seen := Vector3.ZERO
+var _seen_at: int = 0
 
 
 func _init() -> void:
@@ -93,11 +95,11 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, show: Nod
 	# Forward only, from where the rules start it: behind, the staff stays as
 	# it is in his hands.
 	var way: Vector3 = from[1]
-	# Once it has struck, it is drawn back to a little past the other, so that its
-	# blunt end is seen. The lane on the floor keeps the reach.
+	# Once it has struck, blocked or not, it is drawn back to a little past the
+	# other, so that its blunt end is seen. The lane on the floor keeps the reach.
 	var other: Dictionary = state.fighters[1 - i]
 	var past: float = (Units.point(other.x, 0, other.z) - from[0]).dot(way) + PAST
-	if Reactions.is_reaction(other.action) and past > PAST:
+	if int(fighter.hit) != 0 and past > PAST:
 		long = lerpf(long, minf(long, past), smoothstep(2.0, 5.0, since))
 	_pillar.span(from[0] - way * 0.12, from[0] + way * long, lerpf(0.03, half, thin), 0.4, true)
 
@@ -127,7 +129,15 @@ func _shot(i: int, state: Dictionary, rules: Dictionary, view: Node3D, facing: V
 	var before: Dictionary = _of(view.older_drawn, i)
 	at = (Units.point(before.x, before.y, before.z) if not before.is_empty() else at - velocity) \
 			.lerp(at, blend)
-	if _thrown_at < 0 or _thrown_at > int(state.tick):
+	# The same pebble lies ahead of where it was, no further than it can fly.
+	var now := Units.point(shot.x, shot.y, shot.z)
+	var flown: Vector3 = now - _seen
+	var on: float = flown.dot(velocity.normalized())
+	var same: bool = (flown - velocity.normalized() * on).length() < 0.01 and on > -0.01 \
+			and on < velocity.length() * (int(state.tick) - _seen_at) + 0.01
+	_seen = now
+	_seen_at = state.tick
+	if _thrown_at < 0 or _thrown_at > int(state.tick) or not same:
 		_thrown_at = state.tick
 		_offset = view.palm(i) - at
 		_left = view.palm(i)

@@ -5,6 +5,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Intent := preload("res://sim/intent.gd")
 const Fx := preload("res://sim/fx.gd")
 const Mind := preload("res://modes/computer/mind.gd")
+const Stances := preload("res://modes/computer/stances.gd")
 const Relative := preload("res://modes/relative_words.gd")
 
 ## Ticks between two looks at whether to use a move of Energy.
@@ -162,7 +163,7 @@ func choose() -> Dictionary:
 	var found: Array[Dictionary] = []
 	for move: Dictionary in _mind.mine.energy:
 		if int(move.cost) > int(_mind.me.energy) or (int(move.cost) > 0 and _holds_back()
-				and int(move.ultimate) == 0):
+				and int(move.ultimate) == 0) or Stances.passes_under(move, _mind.sight.seen):
 			continue
 		var fits: bool
 		match String(move.kind):

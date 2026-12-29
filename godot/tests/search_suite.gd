@@ -28,6 +28,8 @@ var _strays: Array = []
 var _limit: int = 0
 ## Whether the Energy Attacks are searched too, on a full bar.
 var _spending: bool = false
+## How many states are carried on from each length.
+var _beam: int = BEAM
 ## The least the best route must do: the page's easy combo.
 var _least: int = 198
 ## Damage by route, for listing the strongest.
@@ -76,6 +78,34 @@ func _tally(node: Dictionary) -> void:
 		_best = node
 
 
+# What can be tried, by name. A suite may add ways of using a move under names
+# of their own, and then says for each what it is and how it is pressed.
+func _names() -> Array:
+	return s.moves.keys()
+
+
+func _move(name: String) -> Dictionary:
+	return s.moves[name]
+
+
+## The move a name performs.
+func _real(name: String) -> String:
+	return name
+
+
+## Ticks before the move can begin, beyond being free.
+func _lead(_name: String) -> int:
+	return 0
+
+
+func _open(name: String) -> void:
+	k.hold(s.press(name))
+
+
+func _tap(name: String) -> bool:
+	return s.tap(name, 80)
+
+
 # The most damaging node for each last move and way the target is left, and of
 # those the most damaging, so that one strong opener cannot crowd out the rest.
 func _keep(nodes: Array) -> Array:
@@ -83,11 +113,16 @@ func _keep(nodes: Array) -> Array:
 	var seen: Dictionary = {}
 	var kept: Array = []
 	for node: Dictionary in nodes:
-		var key: String = "%s %s" % [node.route[-1], node.state.fighters[1].action]
-		if not seen.has(key) and kept.size() < BEAM:
+		var key: String = _key(node)
+		if not seen.has(key) and kept.size() < _beam:
 			seen[key] = true
 			kept.append(node)
 	return kept
+
+
+# What two nodes must share for only the stronger of them to be carried on.
+func _key(node: Dictionary) -> String:
+	return "%s %s" % [node.route[-1], node.state.fighters[1].action]
 
 
 func _better(best: Dictionary, node: Dictionary, limit: int) -> Dictionary:
@@ -99,7 +134,7 @@ func _better(best: Dictionary, node: Dictionary, limit: int) -> Dictionary:
 # Every standing move that hits from neutral, plain and as a Counter Hit.
 func _openings() -> Array:
 	var found: Array = []
-	for name: String in s.moves:
+	for name: String in _names():
 		if not _standing(name):
 			continue
 		for distance: int in RANGES:
@@ -107,11 +142,11 @@ func _openings() -> Array:
 				k.reset()
 				if _spending:
 					k.fighter(0).energy = 300
-				s.apart(distance + int(s.moves[name].travel))
+				s.apart(distance + int(_move(name).travel))
 				if counter:
 					# The dummy is in the start of a slow move.
 					k.hold(0, Kit.D | Strike.V)
-				k.hold(s.press(name))
+				_open(name)
 				var node: Dictionary = _until_hit(name, 0, [name])
 				if not node.is_empty():
 					_tally(node)
@@ -120,14 +155,14 @@ func _openings() -> Array:
 
 
 func _standing(name: String) -> bool:
-	var move: Dictionary = s.moves[name]
+	var move: Dictionary = _move(name)
 	return move.string == 1 and move.direction != "air" and move.direction != "run"
 
 
 # From the state just after a hit, tries each move and keeps those that combo.
 func _children(node: Dictionary) -> Array:
 	var found: Array = []
-	var last: Dictionary = s.moves[node.route[-1]]
+	var last: Dictionary = _move(node.route[-1])
 	var target: Dictionary = node.state.fighters[1]
 	if target.action in ["fall", "lie"]:
 		return found
@@ -137,13 +172,13 @@ func _children(node: Dictionary) -> Array:
 	var recovered: bool = node.state.fighters[0].attack == ""
 	var busy: int = 0 if recovered else maxi(int(last.total) - hit_tick, 0)
 	var live: int = 0 if recovered else int(last.start) + int(last.live) - 1 - hit_tick
-	for name: String in s.moves:
-		var move: Dictionary = s.moves[name]
-		var follows: bool = (last.follow as Array).has(name)
+	for name: String in _names():
+		var move: Dictionary = _move(name)
+		var follows: bool = (last.follow as Array).has(_real(name)) or last.rhythm == name
 		if not follows and not _standing(name):
 			continue
 		# A staggered target is free before a slow move could reach it.
-		var wait: int = live if follows else busy
+		var wait: int = (live if follows else busy) + _lead(name)
 		if target.action == "stagger" \
 				and wait + int(move.start) > int(target.stun) - int(target.action_tick):
 			continue
@@ -155,7 +190,7 @@ func _children(node: Dictionary) -> Array:
 				child = _until_hit(name, node.hits, node.route + [name])
 			# A link that fails must not have swung anything else either.
 			for event: Dictionary in k.events:
-				if event.kind == "swing" and event.who == 0 and event.move != name:
+				if event.kind == "swing" and event.who == 0 and event.move != _real(name):
 					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])
 			if not child.is_empty():
 				_tally(child)
@@ -171,9 +206,9 @@ func _press_after(name: String, delay: int) -> bool:
 	var f: Dictionary = k.fighter(0)
 	if f.attack == "":
 		k.hold(0, 0, delay)
-		return s.tap(name, 80)
+		return _tap(name)
 	var last: Dictionary = s.moves[f.attack]
-	if not (last.follow as Array).has(name):
+	if last.rhythm != name and not (last.follow as Array).has(_real(name)):
 		# A follow-up on the same button would take the press, so hold back until
 		# its window has closed. The buffer still starts this move in time.
 		if _takes(last, name):
@@ -184,26 +219,29 @@ func _press_after(name: String, delay: int) -> bool:
 			while f.attack != "" or k.state.freeze > 0:
 				k.hold(0)
 	k.hold(0, 0, delay)
-	return s.tap(name, 80)
+	return _tap(name)
 
 
 func _takes(last: Dictionary, name: String) -> bool:
+	# A timed second blow takes its button too, for as long as it may be asked for.
+	if last.rhythm != "" and s.moves[last.rhythm].button == _move(name).button:
+		return true
 	return (last.follow as Array).any(
-			func(next: String) -> bool: return s.moves[next].button == s.moves[name].button)
+			func(next: String) -> bool: return s.moves[next].button == _move(name).button)
 
 
 # Plays on until this move's hit, while the combo still holds. {} if it does not.
 func _until_hit(name: String, hits: int, route: Array) -> Dictionary:
-	var move: Dictionary = s.moves[name]
+	var move: Dictionary = _move(name)
 	var thrown: bool = move.kind == "projectile"
 	# A projectile lands after its attack, and an Ultimate after its scene.
 	for i: int in 420 if thrown or move.ultimate != 0 else 90:
 		var target: Dictionary = k.fighter(1)
-		if target.combo_hits > hits and _landed(name, thrown):
+		if target.combo_hits > hits and _landed(_real(name), thrown):
 			return {"state": k.state.duplicate(true), "damage": target.combo_damage,
 					"hits": target.combo_hits, "route": route}
 		# The combo broke, or the move ended without a hit.
-		var flying: bool = thrown and _at("projectile", name) >= 0 and not k.state.projectiles.is_empty()
+		var flying: bool = thrown and _at("projectile", _real(name)) >= 0 and not k.state.projectiles.is_empty()
 		if (hits > 0 and int(target.combo_hits) < hits) or (i > 2 and k.fighter(0).attack == ""
 				and k.fighter(0).queued == "" and not flying):
 			return {}

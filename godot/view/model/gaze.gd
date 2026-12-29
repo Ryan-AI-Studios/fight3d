@@ -33,6 +33,16 @@ static func square(skeleton: Skeleton3D) -> bool:
 	return true
 
 
+## The art's own turns, and whatever eyes the fighter's meshes wear.
+func fit(art: Dictionary, skeleton: Skeleton3D) -> void:
+	turns = art.face.get("gaze", {})
+	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		for surface: int in mesh.mesh.get_surface_count():
+			paint(mesh.get_surface_override_material(surface))
+	if not square(skeleton):
+		push_error("The eyes are turned as if head and eyes rested unturned: %s" % art.folder)
+
+
 ## A material one of this fighter's meshes wears, told each turn if it asks.
 func paint(material: ShaderMaterial) -> void:
 	if material == null or material.shader == null:

@@ -34,10 +34,11 @@ func run(t: Check) -> void:
 	var combat: Dictionary = _rules.combat
 	var lasts: Dictionary = {"takeoff": 4, "land": 4, "fall": combat.fall_ticks,
 			"lie": combat.lie_ticks, "roll": combat.roll_ticks, "rise": combat.rise_ticks,
-			"deflect": combat.deflect_rest}
+			"deflect": combat.deflect_rest, "hop_off": _rules.fighters[0].perch.hop_ticks,
+			"false_step": _rules.fighters[0].false_step.ticks}
 	for action: String in ["idle", "walk", "guard", "duck", "blockstun", "stagger", "takeoff", "air",
 			"land", "launched", "fall", "lie", "roll", "rise", "dash", "run", "throw", "holding",
-			"held", "toss", "broke", "deflect"]:
+			"held", "toss", "broke", "deflect", "perch", "hop_off", "false_step"]:
 		var long: int = lasts.get(action, 20)
 		# A Deflect that caught nothing drops at once.
 		_check(t, action, _walk_action(action, long, 1.0), _walk_action(action, long, FINE),
@@ -125,11 +126,18 @@ func _walk(name: String, far: float, step: float) -> Array:
 	# Then the guard, as the move leaves him. An air move ends by landing.
 	if not air:
 		var fighter: Dictionary = _state.fighters[0]
-		fighter.action = "idle"
+		# One made from the top of the staff leaves him sitting on it.
+		var sat: bool = int(move.keeps_perch) != 0
+		var rest: int = int(_rules.fighters[0].perch.enter_ticks) if sat else 0
+		fighter.action = "perch" if sat else "idle"
+		fighter.action_tick = rest
 		fighter.attack = ""
 		fighter.y = 0
 		_body.position = Vector3.ZERO
-		_body.call("pose", fighter, _rules, 0.0, 0.0, _stance(Vector3(far, 1.2, 0.0)))
+		# Up there the match hands it no walking feet.
+		var given: Dictionary = {"chest": Vector3(far, 1.2, 0.0)} if sat \
+				else _stance(Vector3(far, 1.2, 0.0))
+		_body.call("pose", fighter, _rules, float(rest), 0.0, given)
 		samples.append(_parts())
 	return _most(samples, step)
 

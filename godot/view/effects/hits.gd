@@ -225,6 +225,13 @@ func knockdown(s: Spec) -> void:
 			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028})
 
 
+# The staff running out: a small glint and a puff of stone off its end. It stays
+# well under what a flash may cover.
+func grow(s: Spec) -> void:
+	_flash(s, 0.45, 0.12, Color(1.0, 0.97, 0.9))
+	_sparks(s, s.color, 0.3, 0.3, lean, 1.0, 0.5, {"motes": 1.0, "gravity": 0.8, "thickness": 0.02})
+
+
 func land(s: Spec) -> void:
 	_open_over(s, false)
 	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45)

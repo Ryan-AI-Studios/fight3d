@@ -56,7 +56,9 @@ func offer(winner: int = 0, apart: int = 14000) -> void:
 	loser.health = 1
 	loser.action = "stagger"
 	loser.stun = 60
-	Attacks.begin(at.fighters[winner], loser, "Straight Cut", true)
+	var rules: Dictionary = game.session.rules.fighters[at.fighters[winner].who]
+	var blow: String = "Straight Cut" if rules.moves.has("Straight Cut") else str(rules.by_input["V"])
+	Attacks.begin(at.fighters[winner], loser, blow, true)
 	for i: int in 90:
 		frames()
 		if state().phase == Rounds.FINISH:

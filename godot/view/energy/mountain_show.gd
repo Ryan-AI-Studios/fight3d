@@ -83,7 +83,8 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 	_column.visible = false
 	if not column.is_empty():
 		_column.span(column[0], column[1], column[2], 0.45 * swell)
-	_wrap.visible = not column.is_empty() and float(column[2]) < 0.03
+	# The grown column also thins to nothing as he lets go of it.
+	_wrap.visible = not column.is_empty() and swell < 0.03 and float(column[2]) < 0.03
 	if _wrap.visible:
 		_wrap.position = (column[0] as Vector3) + Vector3.UP * 0.95
 	var bled: float = smoothstep(float(Scene.GROW), float(Scene.GROW) + 80.0, t)

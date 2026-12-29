@@ -43,4 +43,4 @@ static func _could_act(fighter: Dictionary, rules: Dictionary) -> bool:
 			return true
 		return fighter.action == Actions.TAKEOFF and int(fighter.action_tick) == 1
 	return fighter.action == Attacks.ACTION and int(fighter.action_tick) == 1 \
-			and int(rules.fighters[fighter.who].moves[fighter.attack].string) == 1
+			and int(Attacks.move_of(fighter, rules).string) == 1

@@ -5,6 +5,7 @@ const Check := preload("res://tests/check.gd")
 const Loader := preload("res://data/loader.gd")
 const MoveLoader := preload("res://data/move_loader.gd")
 const CombatSchema := preload("res://data/combat_schema.gd")
+const StanceLoader := preload("res://data/stance_loader.gd")
 
 var _combat: Dictionary
 
@@ -59,15 +60,26 @@ func _refusals(t: Check) -> void:
 			[[_move({"height": "top"})], "unknown height"],
 			[[_move({"input": "sideways H"})], "unknown input"],
 			[[_move({"input": "toward"})], "names no button"],
+			[[_move({"scene_ticks": 0, "scene_leaves": "lying"})], "for a move with a scene"],
+			[[_move({"scene_leaves": "lying"})], "for a move with a scene"],
+			[[_move({"scene_ticks": 30, "scene_leaves": "sitting"})], "for a move with a scene"],
 			[[_move(), _move()], "two moves are called A"],
 			[[_move(), _move({"name": "B"})], "two moves use the input H"],
 			[[_move({"follow": ["Nobody"]})], "follows into no move"],
 			[[_move({"follow": ["B"]}), _move({"name": "B", "input": "V"})], "needs the input"],
 			[[_move({"name": "B", "input": "H H"})], "nothing follows into B"],
 			[[_move({"rest": 3, "on_block": 0, "follow": ["B"]}), _move({"name": "B", "input": "H H"})],
-					"ends before its follow-up window"]]:
+					"ends before its follow-up window"],
+			[[_move({"rhythm": "", "rhythm_ticks": 3, "rhythm_early": 3})], "rhythm names a move"],
+			[[_move({"follow": ["B", "B"], "rhythm": "B", "rhythm_ticks": 3, "rhythm_early": 3}),
+					_move({"name": "B", "input": "H H"})], "two follow-ups on one button"],
+			[[_move({"grows": -1})], "grows must be 0 or 1"],
+			[[_move({"keeps_perch": 2})], "keeps_perch must be 0 or 1"]]:
 		var error: String = _read(case[0]).error
 		t.ok(case[1] in error, "wanted \"%s\", got \"%s\"" % [case[1], error])
+	var other: Dictionary = {"perch": {"input": "K", "enter_ticks": 14, "up_from": 10,
+			"stay_ticks": 150, "hop_ticks": 10}}
+	t.ok("input must be away K" in StanceLoader.read(other, {}, {}), "Perch has one way in")
 	t.ok("easy_combo names no move" in _read([_move()], ["Z"]).error, "a combo of unknown moves")
 	t.ok("exactly the lists" in MoveLoader.read_text("{\"moves\": []}", "m", _combat).error,
 			"both lists are needed")

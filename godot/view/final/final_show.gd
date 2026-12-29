@@ -1,10 +1,11 @@
 # What the Final Stroke adds to a match's view: the ring round the beaten fighter
-# and the dimming while it is offered, in its scene the cut, the tear, the ink and
-# what he stands before, and the dust of one let pass. What came of the offer is
+# and the dimming while it is offered, and the dust of one let pass. Each
+# fighter's scene has its own node, by looks.gd. What came of the offer is
 # after.gd's; the short fades count ticks.
 extends Node3D
 
 const Scene := preload("res://view/final/final_scene.gd")
+const Looks := preload("res://view/final/looks.gd")
 const After := preload("res://view/final/after.gd")
 const Daze := preload("res://view/final/daze.gd")
 const Ring := preload("res://view/final/ring.gd")
@@ -12,22 +13,17 @@ const Effects := preload("res://view/effects/effects.gd")
 const Fx := preload("res://sim/fx.gd")
 const Units := preload("res://view/units.gd")
 const TEAR := preload("res://view/final/tear.gdshader")
-const BACKDROP := preload("res://view/final/backdrop.gdshader")
 
-## Ticks to dim as the offer opens, to lift again once it is let pass, to close
-## the ink over the scene's last picture, and to clear it.
+## Ticks to dim as the offer opens and to lift again once it is let pass.
 const DIM_IN: float = 20.0
 const DIM_OUT: float = 20.0
-const CLOSE: float = 15.0
-const CLEAR: float = 24.0
 const DIM: float = 0.45
 ## How much of the paper's white reduced flash keeps.
 const CALM_WHITE: float = 0.55
-## The scene calms the court from its first tick, or his walk over it counts as
+## A scene calms the court from its first tick, or walking over it counts as
 ## flashes: over how many ticks, and how far, all the way with reduced flash.
 const CALM_IN: float = 20.0
 const CALM: float = 0.75
-const TAPE := Vector2(16.0, 9.0)
 const WARM_FRAMES: int = 6
 
 ## Per player: a person plays it, and so is shown the ring.
@@ -39,13 +35,13 @@ var ring := Ring.new()
 var _layer := CanvasLayer.new()
 var _picture := ColorRect.new()
 var _material := ShaderMaterial.new()
-var _backdrop := MeshInstance3D.new()
+## Fighter's name to the node that draws its scene.
+var _shows: Dictionary = {}
 var _values: Dictionary = {}
 var _offered_at: int = -1
-var _was_playing: bool = false
-var _closing_from: int = -1
+## How far the dimming had come when the offer was last drawn.
+var _dimmed: float = 0.0
 var _dusted: bool = false
-var _backed: bool = false
 var _warming: bool = false
 var _floor_calm: float = 0.0
 
@@ -60,16 +56,12 @@ func _init() -> void:
 	_picture.visible = false
 	_layer.add_child(_picture)
 	add_child(_layer)
-	var quad := QuadMesh.new()
-	quad.size = TAPE
-	var paint := ShaderMaterial.new()
-	paint.shader = BACKDROP
-	paint.set_shader_parameter("size", TAPE)
-	_backdrop.mesh = quad
-	_backdrop.material_override = paint
-	_backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_backdrop.visible = false
-	add_child(_backdrop)
+	for name: String in Looks.TABLE:
+		var show: Node3D = (Looks.TABLE[name].show as GDScript).new()
+		_shows[name] = show
+		# Taken up by a show that draws on it, and by no other.
+		show.set("picture", _material)
+		add_child(show)
 	add_child(ring)
 
 
@@ -79,43 +71,34 @@ func draw(view: Node3D, state: Dictionary, blend: float) -> void:
 		return
 	var rules: Dictionary = view.rules()
 	var tick: int = state.tick
-	var playing: bool = Scene.playing(state)
 	if after.became == "":
-		_offered_at = -1
-		_closing_from = -1
-		_was_playing = false
-		_dusted = false
-		_backed = false
+		_forget()
 	_values = {"dim": 0.0, "cut": 0.0, "open": 0.0, "spread": 0.0, "cover": 0.0, "frozen": 0.0}
 	_floor_calm = 0.0
-	_backdrop.visible = false
 	ring.visible = false
 	if after.became == After.OFFERED:
 		_offered_at = tick if _offered_at < 0 else _offered_at
-		_offer(view, state, clampf((tick - _offered_at + blend) / DIM_IN, 0.0, 1.0), 1.0)
+		_dimmed = clampf((tick - _offered_at + blend) / DIM_IN, 0.0, 1.0)
+		_offer(view, state, _dimmed, 1.0)
 	elif after.became == After.FELL:
 		var since: float = tick - after.ended + blend
 		if since < DIM_OUT:
-			_offer(view, state, 1.0, 1.0 - since / DIM_OUT)
+			_offer(view, state, _dimmed, clampf(1.0 - since / DIM_OUT, 0.0, 1.0))
 		if since >= Daze.LANDS and not _dusted:
 			_dust(state)
-	if playing:
-		_scene(view, state, Scene.time(state, rules, blend))
-	elif _was_playing:
-		# Over or skipped: the last picture is kept for the ink to close over.
-		_closing_from = after.ended
-		_keep_picture()
-	_was_playing = playing
-	if _closing_from >= 0:
-		var gone: float = tick - _closing_from + blend
-		_values.frozen = 1.0 if gone < CLOSE else 0.0
-		_values.cover = clampf(gone / CLOSE, 0.0, 1.0) if gone < CLOSE \
-				else 1.0 - smoothstep(0.0, CLEAR, gone - CLOSE)
-		if gone >= CLOSE + CLEAR:
-			_closing_from = -1
+	if after.became == After.STRUCK and Scene.playing(state):
+		var far: float = 1.0 if effects != null and effects.reduced_flash else CALM
+		_floor_calm = smoothstep(0.0, CALM_IN, Scene.time(state, rules, blend)) * far
 	var white: float = CALM_WHITE if effects != null and effects.reduced_flash else 1.0
 	_material.set_shader_parameter("white", white)
-	(_backdrop.material_override as ShaderMaterial).set_shader_parameter("white", white)
+	var since: float = -1.0 if after.ended < 0 else tick - after.ended + blend
+	for name: String in _shows:
+		var mine: bool = after.became == After.STRUCK \
+				and name == str(rules.fighters[state.fighters[after.winner].who].name)
+		_shows[name].draw(view, state, blend, mine, since, white, _values)
+		# Under its own picture a scene may have the floor bare in either mode.
+		if _shows[name].get("bare") == true:
+			_floor_calm = 1.0
 	_picture.visible = _values.dim > 0.0 or _values.cut > 0.0 or _values.open > 0.0 \
 			or _values.cover > 0.0 or _values.frozen > 0.0
 	for name: String in _values:
@@ -141,7 +124,7 @@ func _dimming(dimmed: float, fade: float) -> float:
 func _offer(view: Node3D, state: Dictionary, dimmed: float, fade: float) -> void:
 	_values.dim = _dimming(dimmed, fade)
 	var camera: Camera3D = view.camera()
-	var size: Vector2 = get_viewport().get_visible_rect().size
+	var size: Vector2 = get_viewport().get_visible_rect().size.max(Vector2.ONE)
 	for i: int in 2:
 		var chest: Vector3 = view.body(i).position + Vector3.UP * 0.9
 		_material.set_shader_parameter(["one", "two"][i], camera.unproject_position(chest) / size)
@@ -158,39 +141,6 @@ func _offer(view: Node3D, state: Dictionary, dimmed: float, fade: float) -> void
 			Fx.isqrt(dx * dx + dz * dz) <= reach, fade)
 
 
-func _scene(view: Node3D, state: Dictionary, t: float) -> void:
-	var far: float = 1.0 if effects != null and effects.reduced_flash else CALM
-	_floor_calm = smoothstep(0.0, CALM_IN, t) * far
-	_values.cut = smoothstep(float(Scene.CUT_FROM) + 6.0, float(Scene.CUT_TO), t) * 1.02
-	if t < float(Scene.TURN):
-		_values.open = smoothstep(float(Scene.TEAR), float(Scene.INK), t)
-		# Fast out of the gap and slower at the end.
-		var poured: float = clampf((t - Scene.INK) / float(Scene.TURN - 5 - Scene.INK), 0.0, 1.0)
-		_values.spread = 1.0 - pow(1.0 - poured, 1.4)
-		_values.cover = smoothstep(float(Scene.TURN) - 10.0, float(Scene.TURN), t)
-		return
-	_values.cut = 0.0
-	_values.cover = 1.0 - smoothstep(float(Scene.TURN), float(Scene.TURN) + 14.0, t)
-	var spots: Dictionary = Scene.places(state, view.rules())
-	var side: Vector3 = spots.side
-	_backdrop.position = -side * Scene.BEHIND + Vector3.UP * 1.5
-	# He has been moved under the ink: hair and coat must not swing from it.
-	var model: Node3D = view.model(Scene.striker(state))
-	if not _backed and model != null:
-		_backed = true
-		model.get("cloth").call("reset")
-	_backdrop.basis = Basis.looking_at(-side, Vector3.UP)
-	_backdrop.visible = true
-	# Under the torn paper the floor is bare in either mode.
-	_floor_calm = 1.0
-
-
-func _keep_picture() -> void:
-	if DisplayServer.get_name() != "headless":
-		var image: Image = get_viewport().get_texture().get_image()
-		_material.set_shader_parameter("still", ImageTexture.create_from_image(image))
-
-
 func _dust(state: Dictionary) -> void:
 	_dusted = true
 	if effects != null:
@@ -203,8 +153,8 @@ func _dust(state: Dictionary) -> void:
 ## blow which opens an offer does not stop to build a shader.
 func warm_up(at: Vector3) -> void:
 	_warming = true
-	_backdrop.position = at
-	_backdrop.visible = true
+	for name: String in _shows:
+		_shows[name].warm(at)
 	ring.lay(Vector3(at.x, 0.0, at.z), 1.0, true, 1.0)
 	_picture.visible = true
 	var steps: Array = [{"dim": 0.4}, {"cut": 0.5}, {"open": 0.6, "spread": 0.5}]
@@ -216,18 +166,28 @@ func warm_up(at: Vector3) -> void:
 			_material.set_shader_parameter(name, step[name])
 		await get_tree().process_frame
 		if not is_inside_tree():
-			return
+			break
 	_warming = false
-	_picture.visible = false
-	_backdrop.visible = false
-	ring.visible = false
+	_hide()
 
 
 func clear() -> void:
 	after.clear()
+	_forget()
+	_warming = false
+	_hide()
+
+
+func _forget() -> void:
 	_offered_at = -1
-	_closing_from = -1
-	_was_playing = false
+	_dimmed = 0.0
+	_dusted = false
+	for name: String in _shows:
+		_shows[name].clear()
+
+
+func _hide() -> void:
 	_picture.visible = false
-	_backdrop.visible = false
+	for name: String in _shows:
+		_shows[name].rest()
 	ring.visible = false

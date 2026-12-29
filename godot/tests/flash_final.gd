@@ -1,7 +1,9 @@
 # Counts flashing around the Final Stroke as flash_match.gd does, or times its
 # frames and counts the shaders built during it. Not a suite. It needs a window:
-#   --resolution 768x432 ... -- normal  (or reduced, or low)
-#   --resolution 1920x1080 ... -- perf
+#   --resolution 768x432 ... -- normal  (or reduced, low, moon, moonred, moonlow)
+#   --resolution 1920x1080 ... -- perf  (or moonperf)
+# The moon modes have the staff fighter win, the others the swordsman; a second
+# word names the two instead.
 extends SceneTree
 
 const FlashCount := preload("res://tests/flash_count.gd")
@@ -15,6 +17,7 @@ var _front: Front
 var _game: MatchMode
 var _words: Array[int] = [0, 0]
 var _mode: String = ""
+var _failed: bool = false
 var _meters: Array = []
 var _times: PackedFloat32Array = []
 var _gpu: PackedFloat32Array = []
@@ -26,12 +29,12 @@ func _initialize() -> void:
 
 func _run(args: PackedStringArray) -> void:
 	_mode = args[0] if not args.is_empty() else ""
-	if not _mode in ["normal", "reduced", "low", "perf"]:
-		printerr("Usage: ... -- normal, reduced, low or perf")
+	if not _mode in ["normal", "reduced", "low", "perf", "moon", "moonred", "moonlow", "moonperf"]:
+		printerr("Usage: ... -- normal, reduced, low, perf, moon, moonred, moonlow or moonperf")
 		quit(1)
 		return
 	await process_frame
-	if _mode == "perf":
+	if _mode.ends_with("perf"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
 		root.borderless = true
@@ -45,14 +48,21 @@ func _run(args: PackedStringArray) -> void:
 	# What is pressed once the winner can move: [case, winner, ticks into the
 	# scene at which Jump skips it, or -1 to leave it, or -2 for no stroke].
 	for case: Array in [["stroke, player 1", 0, -1], ["stroke, player 2", 1, -1],
-			["skipped at 1.5 s", 0, 90], ["skipped on his back", 0, 250], ["let pass", 0, -2]]:
+			["skipped at 1.5 s", 0, 90], ["skipped at 2.8 s", 0, 170],
+			["skipped on his back", 0, 250], ["let pass", 0, -2]]:
 		await _case(str(case[0]), int(case[1]), int(case[2]))
-	quit(0)
+	quit(1 if _failed else 0)
 
 
 func _case(label: String, winner: int, skip: int) -> void:
-	# The winner is Itsuki, who has the Stroke; the staff fighter is the one beaten.
-	_front.fighters.chosen.assign(["itsuki", "shihou"] if winner == 0 else ["shihou", "itsuki"])
+	var pair: Array = ["shihou", "itsuki"] if _mode.begins_with("moon") else ["itsuki", "shihou"]
+	# A second word names the two instead, such as shihou,shihou.
+	var named: PackedStringArray = OS.get_cmdline_user_args()
+	if named.size() > 1:
+		pair = Array(named[1].split(","))
+	if winner == 1:
+		pair.reverse()
+	_front.fighters.chosen.assign(pair)
 	_front.start("two")
 	_game = _front.running
 	_game.set_physics_process(false)
@@ -66,8 +76,8 @@ func _case(label: String, winner: int, skip: int) -> void:
 		_game.hub_node.hub.handle(press)
 	while _game.effects.warming:
 		await process_frame
-	_game.effects.effects.set_reduced_flash(_mode == "reduced")
-	if _mode == "low":
+	_game.effects.effects.set_reduced_flash(_mode in ["reduced", "moonred"])
+	if _mode.ends_with("low"):
 		_game.effects.set_quality(0)
 	for i: int in 100:
 		await _tick(false)
@@ -83,7 +93,8 @@ func _case(label: String, winner: int, skip: int) -> void:
 	_times.clear()
 	_gpu.clear()
 	var built: int = _built()
-	Attacks.begin(state.fighters[winner], loser, "Straight Cut", true)
+	Attacks.begin(state.fighters[winner], loser,
+			_game.session.rules.fighters[state.fighters[winner].who].by_input["V"], true)
 	for i: int in 90:
 		await _tick(true)
 		if _game.session.state.phase == "finish":
@@ -97,14 +108,19 @@ func _case(label: String, winner: int, skip: int) -> void:
 			for i: int in int(step[1]):
 				await _tick(true)
 		_words[winner] = 0
-	var struck: bool = false
+	var length: int = 0
+	var before: int = 0
+	var skipped: bool = false
 	for i: int in 420:
 		var left: int = _game.session.state.scene_left
-		struck = struck or left > 0
-		_words[winner] = InputWord.JUMP if skip > 0 and left > 0 and 300 - left >= skip else 0
+		length = maxi(length, left)
+		skipped = skipped or before > 1 and left == 0
+		before = left
+		_words[winner] = InputWord.JUMP if skip > 0 and left > 0 and length - left >= skip else 0
 		await _tick(true)
 	_words[winner] = 0
-	if struck == (skip == -2):
+	if (length > 0) == (skip == -2) or skipped != (skip > 0):
+		_failed = true
 		printerr(label + ": the case did not happen")
 	_report(label, _built() - built)
 	_front.back()
@@ -123,7 +139,7 @@ func _tick(measured: bool) -> void:
 	await RenderingServer.frame_post_draw
 	if not measured:
 		return
-	if _mode == "perf":
+	if _mode.ends_with("perf"):
 		_times.append((Time.get_ticks_usec() - started) / 1000.0)
 		_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
 		return
@@ -133,7 +149,7 @@ func _tick(measured: bool) -> void:
 
 
 func _report(label: String, built: int) -> void:
-	if _mode == "perf":
+	if _mode.ends_with("perf"):
 		var order: Array = range(_times.size())
 		order.sort_custom(func(a: int, b: int) -> bool: return _times[a] > _times[b])
 		var worst: Array = order.slice(0, 3).map(func(i: int) -> String: return "%.1f at %d" % [_times[i], i])

@@ -4,19 +4,18 @@
 extends RefCounted
 
 const Scene := preload("res://view/final/final_scene.gd")
+const Looks := preload("res://view/final/looks.gd")
 const Daze := preload("res://view/final/daze.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Units := preload("res://view/units.gd")
 
-const LINE: Array = [[4, "last_line_breath"], [Scene.CUT_FROM, "last_line_cut"],
-		[Scene.TEAR, "last_line_tear"], [Scene.INK, "last_line_ink"],
-		[Scene.SHEATHE, "last_line_sheathe"], [Scene.CLICK, "last_line_click"]]
-
 ## What the last state asked to be heard: [name, tick, place].
 var cues: Array = []
 var _scene: int = -1
 var _left: int = 0
+## The playing scene's own [tick, name] entries.
+var _entries: Array = []
 ## The fighter seen dazed, until its fall has been heard, or -1, and the tick it
 ## was let go.
 var _dazed: int = -1
@@ -45,13 +44,14 @@ func stops(state: Dictionary, rules: Dictionary) -> Array[String]:
 	if not playing:
 		# Ended with much of it left: it was skipped.
 		if _scene >= 0 and _left > 1:
-			for entry: Array in LINE:
+			for entry: Array in _entries:
 				cut.append(entry[1])
 		_scene = -1
 		return cut
 	var now: int = int(rules.fighters[state.fighters[Scene.striker(state)].who].final_ticks) \
 			- int(state.scene_left)
-	for entry: Array in LINE:
+	_entries = Looks.of(state, rules, Scene.striker(state)).scene.SOUNDS
+	for entry: Array in _entries:
 		if int(entry[0]) > _scene and int(entry[0]) <= now:
 			cues.append([entry[1], state.tick, Vector3.ZERO])
 	_scene = now
