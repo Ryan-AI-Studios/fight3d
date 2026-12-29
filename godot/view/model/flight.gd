@@ -10,6 +10,7 @@ const Crumple := preload("res://view/model/crumple.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Tumble := preload("res://sim/tumble.gd")
 const Shapes := preload("res://view/model/flight_shapes.gd")
+const HeldWeapon := preload("res://view/model/held_weapon.gd")
 
 ## His middle, and what he turns about, in hip heights.
 const PIVOT := Vector3(0.0, 1.0, 0.0)
@@ -71,7 +72,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var staff: bool = retarget.has_method("grow")
 	var since: float = maxf(ticks, 0.0) if flying else 0.0
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
-	var weapon: Transform3D = held.affine_inverse() * rest.weapon_of(retarget)
+	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var posed: Array[Quaternion] = rest.read(rig)
 	var hips: Vector3 = rig.at("Hips")
 	var key: Dictionary = _key(fighter, flying, since, staff)
@@ -100,7 +101,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		rig.place("Hips", Vector3(hips.x, rig.at("Hips").y, hips.z))
 	# The weapon goes with the hand, so only once nothing moves the body again.
 	carried = Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
-	rest.carry(retarget, carried)
+	HeldWeapon.carry(retarget, carried)
 	var before: Variant = joints.get("tail")
 	Crumple._wag(rig, joints, taken, 1.0)
 	if before != null:
@@ -223,7 +224,10 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 			* Vector3(-0.4, -0.62, 0.67).normalized())
 	way.y = lerpf(minf(way.y, RAISED), 0.0, low)
 	# One that stood straight up or down would have no way left once level.
-	way.z += maxf(0.2 - Vector2(way.x, way.z).length(), 0.0)
+	var flat := Vector2(way.x, way.z)
+	if flat.length() < 0.2:
+		flat = (flat.normalized() if flat.length() > 0.001 else Vector2.DOWN) * 0.2
+		way = Vector3(flat.x, way.y, flat.y)
 	key.staff = way.normalized()
 	return key
 
