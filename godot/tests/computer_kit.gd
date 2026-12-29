@@ -45,6 +45,10 @@ func _init(names: Array[String] = ["itsuki", "itsuki"]) -> void:
 
 func computer(level: String, seed_value: int, who: int) -> Callable:
 	var made := Computer.new(rules, level, seed_value, who)
+	# For measuring a level as it was before it could cast.
+	if OS.has_environment("NO_ECHO"):
+		made.mind.level = made.mind.level.duplicate()
+		made.mind.level.echo_percent = 0
 	_players.append(made)
 	return made.word
 

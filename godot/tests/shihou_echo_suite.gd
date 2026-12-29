@@ -134,6 +134,8 @@ func _crumbles(t: Check) -> void:
 		s.me().energy = s.full()
 		s.cast_now()
 		s.run_out(40)
+		# Back to where he cast, within the dummy's reach.
+		s.k.place(s.who, s.me().echo_x, s.me().echo_z)
 		if name == "Throw":
 			s.hold(0, InputWord.THROW)
 		else:
@@ -146,6 +148,7 @@ func _crumbles(t: Check) -> void:
 	s.me().energy = s.full()
 	s.cast_now()
 	s.run_out(40)
+	s.k.place(s.who, s.me().echo_x, s.me().echo_z)
 	s.hold(InputWord.GUARD, H)
 	s.hold(InputWord.GUARD, 0, 30)
 	t.ok(s.events("block").size() == 1 and int(s.me().echo) != 0, "a blocked blow does not")

@@ -185,6 +185,13 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	result.strength = strength(int(move.get("damage", rules.combat.throw_damage)), rules)
 	result.direction = travel(move, forward)
 	result.target = stands
+	# A copy's blow follows its owner's within the same second: a small calm
+	# spark, so that the two are not two flashes.
+	if result.echo and event.kind != "swing":
+		result.strength = 0.05
+		result.kind = "hit" if event.kind in ["counter", "launch"] else result.kind
+		result.calm = true
+		result.color = STONE
 	if event.kind == "swing":
 		result.position = from + Vector3.UP * 1.1
 		result.duration = float(move.live) / 60.0

@@ -143,6 +143,10 @@ func _decide() -> int:
 		return guard
 	if shot > 0:
 		return shot
+	# With a copy standing, its next strike is the one the copy should have.
+	var followed: int = _echo.follow()
+	if followed >= 0:
+		return followed
 	var throwing: int = _throwing.reach()
 	if throwing >= 0:
 		return throwing

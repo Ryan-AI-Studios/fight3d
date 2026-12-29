@@ -7,8 +7,8 @@ const BLOCKS: Dictionary = {
 	"perch": ["input", "enter_ticks", "up_from", "stay_ticks", "hop_ticks"],
 	"false_step": ["input", "ticks", "reach_cm"],
 	"long_staff": ["at_tick", "reach_cm", "start_ticks", "rest_ticks"],
-	"stone_echo": ["input", "cost", "cast_ticks", "rest_ticks", "last_ticks", "delay_ticks",
-			"damage_percent"],
+	"stone_echo": ["input", "cost", "cast_ticks", "rest_ticks", "hop_cm", "last_ticks",
+			"delay_ticks", "damage_percent"],
 }
 
 
@@ -40,6 +40,8 @@ static func read(data: Dictionary, taken: Dictionary, result: Dictionary) -> Str
 			taken[block.input] = name
 		if block.has("reach_cm") and name == "false_step":
 			block.reach = int(block.reach_cm) * 100
+		if block.has("hop_cm"):
+			block.hop = int(block.hop_cm) * 100
 		result[name] = block
 	if result.has("perch") and int(result.perch.up_from) > int(result.perch.enter_ticks):
 		return "perch: up_from must fall within enter_ticks"

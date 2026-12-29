@@ -27,6 +27,20 @@ static func begin(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) 
 	return true
 
 
+## How far he hops back on this tick, in the recovery: quick off the mark and
+## slowing to the end of it.
+static func hop(fighter: Dictionary, rules: Dictionary) -> int:
+	var block: Dictionary = of(fighter, rules)
+	var tick: int = int(fighter.action_tick) - int(block.cast_ticks)
+	return 0 if tick < 1 else _gone(block, tick) - _gone(block, tick - 1)
+
+
+static func _gone(block: Dictionary, tick: int) -> int:
+	var whole: int = int(block.rest_ticks)
+	var left: int = whole - tick
+	return Fx.div_round(int(block.hop) * (whole * whole - left * left), whole * whole)
+
+
 ## Moves the cast on by one tick. Returns false once the fighter is free.
 static func advance(fighter: Dictionary, rules: Dictionary) -> bool:
 	var block: Dictionary = of(fighter, rules)

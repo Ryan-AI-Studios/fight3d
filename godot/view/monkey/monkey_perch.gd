@@ -120,7 +120,8 @@ static func attack(move: Dictionary, time: float, height: float, chest: Vector3,
 
 
 # Down on his haunches beside the upright staff, the free hand pressed to the
-# floor where the copy is to stand, and up again out of it once it does.
+# floor where the copy is to stand. As it appears he springs back out of it, low,
+# the staff drawn in upright and the tail up behind him, and settles.
 static func _casting(time: float) -> Dictionary:
 	var ready: Dictionary = Strike._ready_pose()
 	var down: Dictionary = ready.merged({"hand": Vector3(0.02, 0.6, 0.4),
@@ -128,8 +129,17 @@ static func _casting(time: float) -> Dictionary:
 			"grip2": 0.3, "free": 1.0, "elbow_low": 1.0, "claw": Vector3(0.42, 0.14, -0.14),
 			"hip": 0.36, "lean": 0.8, "yaw": -0.2, "glance": 0.0,
 			"tail": Vector3(0.9, 0.0, 1.5)}, true)
-	var much: float = smoothstep(1.0, 13.0, time) * (1.0 - smoothstep(22.0, 39.0, time))
-	return Strike._blend(ready, down, much, "straight")
+	var sprung: Dictionary = down.merged({"hand": Vector3(-0.2, 0.6, 0.36),
+			"claw": Vector3(0.14, 0.62, -0.28), "hip": 0.44, "lean": 0.5,
+			"tail": Vector3(1.3, 0.5, 1.4)}, true)
+	if time < 20.0:
+		return Strike._blend(ready, down, smoothstep(1.0, 13.0, time), "straight")
+	var pose: Dictionary = Strike._blend(down, sprung, smoothstep(20.0, 25.0, time), "straight")
+	pose = Strike._blend(pose, ready, smoothstep(31.0, 40.0, time), "straight")
+	# Off the floor for the first of the way back.
+	var up: float = 0.14 * sin(PI * clampf((time - 20.0) / 14.0, 0.0, 1.0))
+	_lift(pose, up)
+	return pose
 
 
 # One hand on the tip of the staff and the body swung round it, stretched out
