@@ -25,6 +25,8 @@ const ROLLING: float = 6.0
 const STAND: float = 0.7
 ## The tail as it lies, falling last: see monkey/tail.gd.
 const TAIL: Vector3 = Vector3(-0.3, 0.0, -2.8)
+## And as it trails behind him while he gets up.
+const TRAIL: Vector3 = Vector3(-0.6, 0.0, 0.3)
 const TAIL_FALL: Vector2 = Vector2(20.0, 34.0)
 
 ## Ticks since the blow, or -1 when he is not falling or lying from a crumple.
@@ -44,6 +46,7 @@ var _shift := Vector3.ZERO
 var _dropped := Transform3D.IDENTITY
 var _loose: float = 0.0
 var _tail: float = 0.0
+var _trail: float = 0.0
 
 
 func reset() -> void:
@@ -117,7 +120,8 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 			_weight = 1.0 - smoothstep(STAND, 1.0, done)
 		key = Keys.up(minf(done, (Keys.RISING.back() as Dictionary).t), side)
 		_loose = 1.0 - smoothstep(0.0, 0.4, done)
-		_tail = 1.0 - smoothstep(0.0, KNEES, done)
+		_tail = 1.0 - smoothstep(STAND, 1.0, done)
+		_trail = smoothstep(0.0, KNEES, done)
 	else:
 		_seen[now] = start
 		if action == "lie" and int(fighter.health) <= 0:
@@ -128,6 +132,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		key = Keys.at(minf(time_down, Keys.REST), _falls[start])
 		_loose = smoothstep(DROP.x, DROP.y, time_down)
 		_tail = smoothstep(TAIL_FALL.x, TAIL_FALL.y, time_down)
+		_trail = 0.0
 	if _weight <= 0.0 and key.is_empty():
 		_kept.clear()
 		return false
@@ -162,7 +167,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	rest.carry(retarget, carried)
 	_open(rig, loose * share)
-	_wag(rig, joints, _tail * share)
+	_wag(rig, joints, _tail * share, _trail)
 	return true
 
 
@@ -196,13 +201,16 @@ static func _lain(solved: Transform3D, high: float, floor_at: float, left: bool,
 
 
 # The tail is made after the pose, from the stand-in's hips and shape: give it
-# the body as it now lies, and let it sink into its curl.
-static func _wag(rig: Rig, joints: Dictionary, part: float) -> void:
+# the body as it now lies, and let it sink into its curl. Getting up, it trails
+# from hips held level, or his bent back would throw it straight up.
+static func _wag(rig: Rig, joints: Dictionary, part: float, trail: float) -> void:
 	if not joints.has("tail") or part <= 0.0:
 		return
 	var hips: Transform3D = joints.hips
-	joints.hips = hips.interpolate_with(Transform3D(rig.turned("Hips"), rig.at("Hips")), part)
-	joints.tail = (joints.tail as Vector3).lerp(TAIL, part)
+	var body := Transform3D(rig.turned("Hips").orthonormalized().slerp(Basis.IDENTITY, trail),
+			rig.at("Hips"))
+	joints.hips = hips.interpolate_with(body, part)
+	joints.tail = (joints.tail as Vector3).lerp(TAIL.lerp(TRAIL, trail), part)
 
 
 static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapon: Transform3D,

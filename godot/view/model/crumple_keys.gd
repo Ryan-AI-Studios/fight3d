@@ -99,13 +99,13 @@ const RISING: Array[Dictionary] = [
 	{"t": 0.6, "hips": Vector3(-0.22, 0.52, 0.02), "pitch": 72.0, "roll": 0.0, "yaw": 0.0, "neck": -30.0,
 			"tilt": 0.0, "toes": 15.0, "footL": Vector3(-0.68, 0.09, -0.25), "kneeL": Vector3(-0.1, 0.1, -0.3),
 			"footR": Vector3(-0.68, 0.08, 0.2), "kneeR": Vector3(-0.05, 0.1, 0.5),
-			"handL": Vector3(0.38, 0.08, -0.28), "handR": Vector3(0.38, 0.14, 0.32),
-			"staff": Vector3(1.0, 0.0, 0.1)},
+			"handL": Vector3(0.38, 0.08, -0.28), "handR": Vector3(0.42, 0.14, 0.58),
+			"staff": Vector3(1.0, 0.0, 0.0)},
 	{"t": 0.82, "hips": Vector3(-0.1, 0.6, 0.0), "pitch": 35.0, "roll": 0.0, "yaw": 0.0, "neck": -18.0,
 			"tilt": 0.0, "toes": 15.0, "footL": Vector3(0.3, 0.09, -0.25), "kneeL": Vector3(0.45, 0.6, -0.3),
 			"footR": Vector3(-0.55, 0.09, 0.25), "kneeR": Vector3(-0.05, 0.1, 0.45),
-			"handL": Vector3(0.35, 0.55, -0.3), "handR": Vector3(0.3, 0.45, 0.3),
-			"staff": Vector3(1.0, -0.1, 0.0)},
+			"handL": Vector3(0.35, 0.55, -0.3), "handR": Vector3(0.3, 0.45, 0.45),
+			"staff": Vector3(1.0, 0.0, 0.0)},
 ]
 
 
