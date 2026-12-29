@@ -47,6 +47,22 @@ static func _floor(model: Node3D, deepest: Dictionary) -> void:
 		deepest[part] = minf(deepest.get(part, 0.0), low.get(part, 0.0))
 
 
+# How far a view built now, which has never seen him fall, puts any joint from
+# where the old one has it.
+static func _apart(game: Node, who: int, joints: Array[Vector3]) -> float:
+	var fresh := MatchView.new()
+	game.add_child(fresh)
+	fresh.build(game.session.rules)
+	var state: Dictionary = game.session.state
+	fresh.draw_between(state, state, 1.0)
+	var other: Array[Vector3] = Lie._joints(fresh.model(who))
+	var apart: float = 0.0
+	for k: int in other.size():
+		apart = maxf(apart, other[k].distance_to(joints[k]))
+	fresh.queue_free()
+	return apart
+
+
 # Knocked out, so that he stays down.
 func _struck(t: Check, who: int) -> void:
 	var s: RefCounted = Lie.new()
@@ -104,18 +120,8 @@ func _struck(t: Check, who: int) -> void:
 	var rig: RefCounted = model.retarget.rig
 	var face: Vector3 = model.global_transform.basis * (rig.turned("Head") as Basis) * Vector3.RIGHT
 	t.ok(face.z > 0.2, "%s: his face is toward the camera: %s" % [name, face])
-	# A view built now has never seen him fall.
-	var fresh := MatchView.new()
-	game.add_child(fresh)
-	fresh.build(game.session.rules)
-	var state: Dictionary = game.session.state
-	fresh.draw_between(state, state, 1.0)
-	var other: Array[Vector3] = Lie._joints(fresh.model(who))
-	var apart: float = 0.0
-	for k: int in other.size():
-		apart = maxf(apart, other[k].distance_to(last[k]))
+	var apart: float = _apart(game, who, last)
 	t.ok(apart < 0.02, "%s: a new model lies as the old one does: %.3f" % [name, apart])
-	fresh.queue_free()
 	await s._close()
 
 
@@ -137,6 +143,9 @@ func _rises(t: Check, who: int, press: int) -> void:
 		s._words[who] = press if me.action == "lie" and int(me.action_tick) >= 30 else 0
 		await s._tick()
 		me = game.session.state.fighters[who]
+		if press == InputWord.GUARD and me.action == "lie" and int(me.action_tick) == 4:
+			var sinking: float = _apart(game, who, Lie._joints(model))
+			t.ok(sinking < 0.02, "%s: and as it does while he sinks: %.3f" % [name, sinking])
 		if me.action in ["roll", "rise"]:
 			rose = true
 			var now: Array[Vector3] = Lie._joints(model)

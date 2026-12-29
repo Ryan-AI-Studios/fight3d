@@ -106,7 +106,8 @@ func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 	await _open(names, 1.4)
 	var model: Node3D = _game.view.model(1)
 	# Struck on his feet Shihou crumples on to his side, which crumple_model_suite
-	# measures. A launch still lays him on his back: that rest is measured here.
+	# measures. A launch still lays him on his back, so the crumple is taken away
+	# here and that rest is measured from a strike.
 	if model.get("_lie").crumple != null:
 		model.get("_lie").crumple = null
 	if not rests:
