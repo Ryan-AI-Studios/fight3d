@@ -15,6 +15,7 @@ func run(t: Check) -> void:
 	for way: String in WAYS:
 		_springs(t, way)
 		_early(t, way)
+		_no_late_jump(t, way)
 	_held(t)
 	_before_the_rest(t)
 	_not(t)
@@ -93,6 +94,27 @@ func _early(t: Check, way: String) -> void:
 		k.hold(0)
 		t.equal(k.fighter(1).action == Reactions.SPRING, case[1],
 				"%s: a Jump %d ticks before he lies" % [way, ahead])
+
+
+# The longer memory starts a spring or runs out: whenever it was pressed on the
+# way down, no jump comes after getting up by guard or by rolling.
+func _no_late_jump(t: Check, way: String) -> void:
+	var landing: int = _landing(way)
+	var jumped: Array[String] = []
+	var kept: int = Kit.new().rules.combat.spring_press_ticks
+	for ahead: int in kept + 8:
+		for after: int in [InputWord.GUARD, InputWord.UP]:
+			var k: Kit = _struck(way)
+			k.hold(0, 0, maxi(landing - 1 - ahead, 0))
+			if k.fighter(1).action not in [Reactions.FALL, Reactions.LAUNCHED]:
+				continue
+			k.hold(0, InputWord.JUMP)
+			for i: int in 120:
+				k.hold(0, after)
+				if k.fighter(1).action in ["takeoff", "air"]:
+					jumped.append("%d ahead, then %d" % [ahead, after])
+					break
+	t.ok(jumped.is_empty(), "%s: a press on the way down makes no jump, but %s" % [way, jumped])
 
 
 func _held(t: Check) -> void:
