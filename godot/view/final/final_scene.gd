@@ -98,7 +98,8 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	pose[1 - who] = BodyPose.of("stagger", 8.0, rules, heights[1 - who])
 	pose[1 - who].merge({"lean": 0.25, "hip": heights[1 - who] * 0.42, "slack": true}, true)
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "who": who, "glow": 0.0,
-			"final": true, "sheathed": smoothstep(float(SHEATHE), float(CLICK), t)}
+			"final": true, "sheathed": t - SHEATHE,
+			"click": float(CLICK - SHEATHE)}
 
 
 static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -> Dictionary:
@@ -106,7 +107,7 @@ static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -
 			0.05, 0.0, Vector2(0.2, -0.3), Vector2(-0.12, -0.2))
 	var stepped: Dictionary = ScenePose.key(height, Vector3(0.3, 0.52, 0.08), Vector3(0.75, -0.55, 0.1),
 			0.42, 0.1, 0.0, Vector2(0.55, -0.6), Vector2(-0.4, -0.25))
-	var high: Dictionary = ScenePose.key(height, Vector3(0.1, 0.98, 0.06), Vector3(-0.45, 0.89, 0.0), 0.44,
+	var high: Dictionary = ScenePose.key(height, Vector3(0.06, 1.08, 0.06), Vector3(-0.45, 0.89, 0.0), 0.44,
 			-0.08, 0.0, Vector2(0.5, -0.5), Vector2(-0.35, -0.2))
 	var level: Dictionary = ScenePose.key(height, Vector3(0.48, 0.68, 0.02), Vector3(0.95, 0.3, 0.0), 0.41,
 			0.14, 0.0, Vector2(0.65, -0.7), Vector2(-0.45, -0.25))
@@ -115,7 +116,7 @@ static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -
 	var upright: Dictionary = ScenePose.key(height, Vector3.ZERO, along * -1.0, 0.45, 0.02, 0.0,
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
-	upright.hand = mouth + along * 0.75 * (1.0 - smoothstep(float(SHEATHE), float(CLICK), t))
+	ScenePose.ready_to_sheathe(upright, mouth)
 	if t < float(STEP_FROM):
 		return calm
 	if t < float(STEP_TO):

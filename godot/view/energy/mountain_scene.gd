@@ -154,7 +154,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	face[who] = "shout" if t >= float(DROP) - 6.0 and t < float(RING) \
 			else ("serene" if t >= float(GROW) and t < float(DROP) else "neutral")
 	pose[1 - who] = _struck(t, rules, heights[1 - who])
-	return {"at": at, "yaw": turned, "pose": pose, "face": face, "sheathed": 0.0}
+	return {"at": at, "yaw": turned, "pose": pose, "face": face, "sheathed": -1000.0}
 
 
 # Looking up as it comes; from the moment it lands, flat on the floor.

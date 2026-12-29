@@ -100,9 +100,21 @@ func aid(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis, step:
 			found = _search(rig, palm + near, way, hand, trunk, floor_at)
 		if found.bent > ROOMY:
 			tilt = found.axis * deg_to_rad(minf(found.bent - ROOMY, MOST_LEAN))
+		# Making room is not the pose's own look: that may still look everywhere.
+		_looking = false
 	var fast: float = INF if _fresh else step
 	pull = pull.move_toward(near, PULL_TICK * fast).limit_length(MOST_PULL * give)
 	lean = lean.move_toward(tilt, deg_to_rad(LEAN_TICK) * fast).limit_length(deg_to_rad(MOST_LEAN) * give)
+
+
+# The places from one end to the other, a gap apart.
+static func _span(from: float, to: float, gap: float) -> Array:
+	var places: Array = []
+	var at: float = from
+	while at <= to:
+		places.append(at)
+		at += gap
+	return places
 
 
 ## The turn lean stands for.
@@ -185,8 +197,13 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 			from = Vector2(-180.0, -SWING)
 			to = Vector2(160.0, SWING)
 		var was: Vector2 = best
-		var turned: float = from.x
-		while turned <= to.x:
+		# A followed one looks at the last answer and a step either side of it,
+		# within the swing's limits.
+		var turns: Array = [wrapf(best.x - gap, -180.0, 180.0), best.x, wrapf(best.x + gap, -180.0, 180.0)] \
+				if follow else _span(from.x, to.x, gap)
+		var swings: Array = [maxf(best.y - gap, -SWING), best.y, minf(best.y + gap, SWING)] if follow \
+				else _span(from.y, to.y, gap)
+		for turned: float in turns:
 			var held: Basis = Basis(way, deg_to_rad(turned)) * hand
 			var wrist: Vector3 = palm - held * offset
 			var fingers: Vector3 = held * along_hand
@@ -198,8 +215,7 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 			var angle: float = acos(clampf(
 					(upper * upper + span * span - lower * lower) / (2.0 * upper * span), -1.0, 1.0))
 			var limits: Array = [] if elbows == null else SwordElbow.span(shoulder, wrist, trunk, 1.0)
-			var swung: float = from.y
-			while swung <= to.y:
+			for swung: float in swings:
 				var out: Vector3 = side * cos(deg_to_rad(swung)) + across * sin(deg_to_rad(swung))
 				if elbows != null:
 					out = SwordElbow.toward(limits, swung)
@@ -209,7 +225,7 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 						+ absf(wrapf(turned, -180.0, 180.0)) * 0.1 + absf(swung) * (0.08 if elbows == null else 0.3)
 				if not planned.is_empty():
 					cost += (absf(angle_difference(deg_to_rad(centre.x), deg_to_rad(turned))) * 57.3
-							+ absf(swung - centre.y)) * 0.25
+							+ absf(swung - centre.y)) * 0.5
 				elif not _fresh:
 					cost += (absf(angle_difference(deg_to_rad(roll), deg_to_rad(turned))) * 57.3
 							+ absf(swung - swing)) * 0.25
@@ -226,14 +242,11 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 					var forearm: Vector3 = (shoulder + line * span - elbow).normalized()
 					out_of = {"bent": bent, "stretch": reach.length() / (upper + lower),
 							"axis": fingers.cross(forearm).normalized()}
-				swung += gap
-			turned += gap
 		moved = best != was
 	if follow:
 		# The trunk and head are asked only of the winner, which moves out of them.
 		var held: Basis = Basis(way, deg_to_rad(best.x)) * hand
 		var wrist: Vector3 = palm - held * offset
-		var low_elbow: bool = false
 		var cleared: float = elbows.cleared(body, shoulder, wrist, trunk, 1.0, best.y, upper, lower)
 		if cleared != best.y:
 			# The wrist and the floor are asked again of where the elbow now is.
@@ -246,7 +259,8 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 			var fingers: Vector3 = held * along_hand
 			out_of.bent = rad_to_deg(forearm.angle_to(fingers))
 			out_of.axis = fingers.cross(forearm).normalized()
-			low_elbow = elbow.y < floor_at + LOW
+		var low_elbow: bool = SwordElbow.elbow_at(shoulder, wrist, trunk, 1.0, best.y, upper,
+				lower).y < floor_at + LOW
 		if (out_of.bent > HARD or low_elbow) and not _looked and not _looking:
 			_looking = true
 			return _search(rig, palm, way, hand, trunk, floor_at, true)

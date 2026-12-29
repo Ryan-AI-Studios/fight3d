@@ -17,6 +17,8 @@ const LINES: int = 153
 const ARRIVED: int = 159
 ## He sheathes the sword, and at its click all seven cuts open together.
 const SHEATHE: int = 200
+## The ticks he takes to stand up before it.
+const STANDS: int = 25
 const CLICK: int = 255
 ## How far past the other fighter he ends up, and how far inside the wall.
 const PAST: float = 1.6
@@ -99,7 +101,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 			else ("angry" if t >= 55.0 and t < float(SHEATHE) else "neutral")
 	pose[1 - who] = _struck(t, rules, heights[1 - who])
 	return {"at": at, "yaw": turned, "pose": pose, "face": face,
-			"sheathed": smoothstep(float(SHEATHE) + 8.0, float(CLICK), t)}
+			"sheathed": t - SHEATHE, "click": float(CLICK - SHEATHE)}
 
 
 static func _struck(t: float, rules: Dictionary, height: float) -> Dictionary:
@@ -125,15 +127,16 @@ static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -
 	var upright: Dictionary = ScenePose.key(height, Vector3.ZERO, along * -1.0, 0.45, 0.04, 0.0,
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
-	upright.hand = mouth + along * 0.75 * (1.0 - smoothstep(float(SHEATHE) + 8.0, float(CLICK), t))
+	ScenePose.ready_to_sheathe(upright, mouth)
 	if t < float(SIDE):
 		return calm
 	if t < float(DASH):
 		return ScenePose.mix(calm, drawn, smoothstep(float(SIDE), float(SIDE) + 50.0, t))
-	if t < float(SHEATHE):
+	# Upright by the time the blade starts home.
+	if t < float(SHEATHE - STANDS):
 		var cut: Dictionary = ScenePose.mix(drawn, passing, smoothstep(float(DASH), float(LINES), t))
 		return ScenePose.mix(cut, done, smoothstep(float(ARRIVED), float(ARRIVED) + 14.0, t))
-	return ScenePose.mix(done, upright, smoothstep(float(SHEATHE), float(SHEATHE) + 16.0, t))
+	return ScenePose.mix(done, upright, smoothstep(float(SHEATHE - STANDS), float(SHEATHE), t))
 
 
 ## {"from", "to", "fov"}: the close look at his face, the low one from the side as

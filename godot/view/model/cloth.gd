@@ -9,13 +9,6 @@ const DROOP: float = 0.35
 ## How much heavier the front of the trousers falls, and what it keeps of its speed.
 const HEAVY: float = 2.5
 const HEAVY_KEPT: float = 0.8
-## The front hem stays this far under the knee, and the cloth above it may rise
-## this far over it.
-const HEM_UNDER: float = 0.05
-const BILLOW: float = 0.12
-## The back hem stays this far off the floor and behind the knee's line.
-const HEM_CLEAR: float = 0.08
-const CALF: float = 0.04
 const STEP: float = 1.0 / 60.0
 ## A frame counts for no more than this, so a stall never flings anything.
 const LONGEST: float = 0.05
@@ -56,12 +49,15 @@ class Chain:
 	## For a lock of hair with limits of its own: how far each bone may turn.
 	var held: Array = []
 	var left: bool = false
+	var drape: bool = false
 	## A tail of hair, which stays behind its head.
 	var tail: bool = false
 	## [limb name, per point how near it may come]
 	var limbs: Array = []
 
 
+## The coat's torn strip behind the second arm is held behind that arm's elbow.
+var tucked: bool = false
 var skeleton: Skeleton3D
 var chains: Array[Chain] = []
 var _owed: float = 0.0
@@ -90,6 +86,10 @@ func _add(side: String, kind: Array) -> void:
 	if chain.bones.size() < 2:
 		return
 	chain.parent = skeleton.get_bone_parent(chain.bones[0])
+	# The strip hangs with the chest's turn, not the shoulder's that rises.
+	if kind[0] == "CoatDrape":
+		chain.drape = true
+		chain.parent = skeleton.get_bone_parent(chain.parent)
 	for k: int in chain.bones.size() - 1:
 		chain.seg.append(_rest(chain.bones[k + 1]) - _rest(chain.bones[k]))
 	chain.seg.append(chain.seg.back().normalized() * float(kind[4]))
@@ -230,7 +230,8 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		var length: float = way.length()
 		next = from + (next - from).normalized() * length
 		if chain.side != 0 and chain.knee >= 0:
-			next = _keep(chain, to_world, k, from, next, length, floor_y)
+			next = Turns.kept(skeleton, chain.side, chain.knee, k, k == chain.seg.size() - 1,
+					to_world, from, next, length, floor_y)
 		for limb: Array in chain.limbs:
 			var ends: Array = _capsules.get(limb[0], [])
 			if ends.is_empty():
@@ -240,6 +241,8 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 			var least: float = limb[1][k] * scale
 			if apart < least and apart > 0.0001:
 				next = closest + (next - closest) * (least / apart)
+		if chain.drape and tucked:
+			next = from + (Turns.behind(skeleton, to_world, next) - from).normalized() * length
 		# The first length leaves the head or belt as it was modelled.
 		if chain.hangs and k > 0:
 			next = from + Turns.drooped((next - from).normalized(), DROOP) * length
@@ -252,29 +255,6 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 					chain.held[k] if k < chain.held.size() else {}, chain.left, chain.tail, floor_y + chain.floor, length)
 			frame = Turns.carried(frame, chain.seg[k], next - from)
 		chain.points[k + 1] = next
-
-
-# The front hem hangs below the knee and only the cloth above it billows; the
-# back one stays off the floor and behind the calf.
-func _keep(chain: Chain, to_world: Transform3D, k: int, from: Vector3, next: Vector3,
-		length: float, floor_y: float) -> Vector3:
-	var knee: Vector3 = to_world * skeleton.get_bone_global_pose(chain.knee).origin
-	if chain.side > 0:
-		var last: bool = k == chain.seg.size() - 1
-		var highest: float = knee.y - HEM_UNDER if last else knee.y + BILLOW
-		if next.y > highest:
-			return Turns.at_height(from, next, length, highest)
-		return next
-	if next.y < floor_y + HEM_CLEAR:
-		next = Turns.at_height(from, next, length, floor_y + HEM_CLEAR)
-	if k > 0 and next.y < knee.y:
-		# Behind is against the way the hips face.
-		var back: Vector3 = -(to_world.basis * skeleton.get_bone_global_pose(
-				maxi(skeleton.find_bone("Hips"), 0)).basis.z).normalized()
-		var short: float = CALF - (next - knee).dot(back)
-		if short > 0.0:
-			next = from + (next + back * short - from).normalized() * length
-	return next
 
 
 func _turn(chain: Chain, to_world: Transform3D, floor_y: float) -> void:

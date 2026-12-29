@@ -8,6 +8,7 @@ const Strike := preload("res://tests/strike_kit.gd")
 const Units := preload("res://view/units.gd")
 const MatchView := preload("res://view/match_view.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
+const ModelSuite := preload("res://tests/model_suite.gd")
 
 const INTO: String = "res://view/model/turns.gd"
 ## The strikes that no longer fit under one prompt of a review go here.
@@ -56,6 +57,7 @@ func _run() -> void:
 			found[met[i]] = _solve(strike, view, name, met[i], found[met[i + 1]])
 		for i: int in range(after + 1, met.size()):
 			found[met[i]] = _solve(strike, view, name, met[i], found[met[i - 1]])
+		_still(found, met, start)
 		var keys: Array[String] = []
 		for tick: int in met:
 			keys.append("%d,%s" % [tick - start, _said(found[tick])])
@@ -72,27 +74,46 @@ func _run() -> void:
 	while first < lines.size() and length + lines[first].length() < MOST:
 		length += lines[first].length()
 		first += 1
-	if _missed or not _write(INTO, "const ARMS", "const ARMS: Array = [%.4f, %.4f]\n" % [arms.x, arms.y]
-			+ "const REST: Array = [%s]\n" % _said(rest), lines.slice(0, first)) \
-			or not _write(MORE, "const TURNS", "", lines.slice(first)):
+	var head: String = _filled(INTO, "const ARMS", "const ARMS: Array = [%.4f, %.4f]\n" % [arms.x, arms.y]
+			+ "const REST: Array = [%s]\n" % _said(rest), lines.slice(0, first))
+	var tail: String = _filled(MORE, "const TURNS", "", lines.slice(first))
+	# Neither is written unless both can be.
+	var files: Array = [FileAccess.open(INTO, FileAccess.READ_WRITE), FileAccess.open(MORE, FileAccess.READ_WRITE)]
+	if _missed or head == "" or tail == "" or files.has(null):
 		printerr("the turns were not written: no place to write, or a tick was never met")
 		quit(1)
 		return
+	for i: int in 2:
+		var file: FileAccess = files[i]
+		file.resize(0)
+		file.store_string([head, tail][i])
+		file.close()
 	print("wrote %d strikes" % lines.size())
 	quit()
 
 
-# Replaces a file's numbers, from the line that starts them; its head stays.
-func _write(path: String, start: String, before: String, lines: Array[String]) -> bool:
+# Outside the swing, a tick that turns the hand and straight back is put halfway
+# between its neighbours: the rule tests/model_suite.gd holds the tables to.
+func _still(found: Dictionary, met: Array, start: int) -> void:
+	for i: int in range(1, met.size() - 1):
+		var before: Quaternion = found[met[i - 1]][0]
+		var here: Quaternion = found[met[i]][0]
+		var after: Quaternion = found[met[i + 1]][0]
+		var first: float = before.angle_to(here)
+		var next: float = here.angle_to(after)
+		if absi(met[i] - start) > ModelSuite.SWING and minf(first, next) > deg_to_rad(ModelSuite.SHAKE) \
+				and before.angle_to(after) < 0.4 * maxf(first, next):
+			found[met[i]] = [before.slerp(after, 0.5), found[met[i]][1]]
+
+
+# A file with new numbers from the line that starts them, its head as it was, or
+# "" where it has no such line.
+func _filled(path: String, start: String, before: String, lines: Array[String]) -> String:
 	var text: String = FileAccess.get_file_as_string(path)
 	var cut: int = text.find(start)
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE) if cut >= 0 else null
-	if file == null:
-		return false
-	file.store_string(text.substr(0, cut) + before
-			+ "const TURNS: Dictionary = {\n%s\n}\n" % "\n".join(lines))
-	file.close()
-	return true
+	if cut < 0:
+		return ""
+	return text.substr(0, cut) + before + "const TURNS: Dictionary = {\n%s\n}\n" % "\n".join(lines)
 
 
 # The attack ticks a play of the move shows, in order.

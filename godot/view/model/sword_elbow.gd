@@ -113,8 +113,9 @@ static func _spread(shoulder: Vector3, hand: Vector3, upper: float, lower: float
 ## The trunk's bones as posed, for depth(), and where the head is: taken once for
 ## many points, and again only when the body has moved.
 func posed(rig: Rig) -> Array:
-	var now: Array = [rig, rig.at("Hips"), rig.turned("Hips"), rig.at("Neck"),
-			rig.turned("UpperChest"), rig.at("Head"), rig.turned("Head"), slices.size()]
+	var now: Array = [rig, rig.at("Head"), rig.turned("Head"), slices.size()]
+	for name: String in BONES:
+		now.append_array([rig.at(name), rig.turned(name)])
 	if now == _posed_for:
 		return _posed
 	_posed_for = now
@@ -259,8 +260,13 @@ func measure(rig: Rig) -> void:
 	skull = head[0]
 	radius = head[1]
 	# Nothing answered for the body before this one holds.
-	_posed_for = []
 	_carried = []
+	forget()
+
+
+## Drops what is kept from earlier poses, as after a rewind or a new round.
+func forget() -> void:
+	_posed_for = []
 	_said = [[], []]
 
 

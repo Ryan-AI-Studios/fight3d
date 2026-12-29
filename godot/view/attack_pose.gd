@@ -267,7 +267,7 @@ static func _finish(move: Dictionary, height: float) -> Dictionary:
 	angle = 1.2 if move.on_hit == "launch" else (-0.45 if move.height == "low" else -0.4)
 	pose.blade = Vector3(cos(angle), sin(angle), 0.0)
 	pose.hand = Vector3(HANDS_OUT, aim + sin(angle) * 0.25, 0.04)
-	if move.kind == "vertical" and move.on_hit != "launch":
+	if move.kind == "vertical" and move.on_hit != "launch" and move.direction != "air":
 		pose.hand = _long_arms(pose.hand, pose, move, height, INF)
 	pose.lean = float(pose.lean) + 0.2
 	return pose

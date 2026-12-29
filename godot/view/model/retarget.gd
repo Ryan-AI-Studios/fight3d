@@ -99,10 +99,10 @@ func state(action: String, action_time: float, move: Dictionary, time: float,
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
 	_attacking = not move.is_empty()
-	arms.mind(action, action_time, move)
 	wrist.plan.at(attack_time, move, _height)
 	_step = OffHand.LET_GO if _time < 0.0 or time < _time - 1.0 else clampf(time - _time, 0.0, OffHand.LET_GO)
 	_time = time
+	arms.mind(action, action_time, move, _step)
 	lying = Lying.amount(action, action_time)
 	_give = 0.0
 	if _attacking:
@@ -133,7 +133,7 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	if not kicking:
 		var socket: Vector3 = Rig.QUARTER.inverse() * (rig.rest("WeaponR") - rig.rest("RightHand"))
 		var wrist: Vector3 = palm - _hand(along) * socket
-		more = Reach.lean(rig, wrist)
+		more = Reach.lean(rig, wrist).slerp(Basis.IDENTITY, arms.firm)
 		_trunk(joints, more, shift)
 		shift = _within_legs(joints, Reach.shift(rig, wrist), floor_at)
 		_trunk(joints, more, shift)
@@ -295,6 +295,6 @@ func reset() -> void:
 	_last_tip = Vector3.INF
 	_time = -1.0
 	wrist.reset()
-	arms.kept = []
+	arms.reset()
 	lunge.reset()
 	edge = Vector3.DOWN

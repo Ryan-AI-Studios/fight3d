@@ -35,5 +35,7 @@ static func turn(skeleton: Skeleton3D, turns: Dictionary, pose: String) -> void:
 	if bone < 0 or not turns.has(named):
 		return
 	var yxz: Array = turns[named]
+	# A hand that drew it back has let go.
+	skeleton.set_bone_pose_position(bone, skeleton.get_bone_rest(bone).origin)
 	var wanted := Quaternion.from_euler(Vector3(deg_to_rad(yxz[1]), deg_to_rad(yxz[0]), deg_to_rad(yxz[2])))
 	skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(wanted, {"flight": 1.0, "landing": LANDING}.get(pose, EASE)))
