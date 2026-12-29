@@ -128,6 +128,10 @@ func _statue(t: Check, s: Echoes, show: Node3D, model: ModelFighter, models: Arr
 					at.z - copy.global_position.z).length())
 	t.ok(out > 0.0 and out < CLOSE, "the tail lies close: %.2f m" % out)
 	t.ok(copy._lines.size() > 0 and _line(copy) > 0.0, "a line round it, steady")
+	var whole: int = copy.pieces().size()
+	copy.staff.visible = false
+	t.ok(copy.pieces().size() < whole, "riding its staff it has none to break")
+	copy.staff.visible = true
 	_breaks(t, s, show, models)
 
 
@@ -154,7 +158,7 @@ func _breaks(t: Check, s: Echoes, show: Node3D, models: Array) -> void:
 				lowest = minf(lowest, piece.position.y)
 		s.k.state.tick += 1
 	t.ok(finite, "every piece has a place, from the first picture on")
-	t.ok(lowest > 0.0, "none goes under the floor before it sinks: %.3f" % lowest)
+	t.ok(is_finite(lowest) and lowest > 0.0, "none goes under the floor before it sinks: %.3f" % lowest)
 	show.draw(standing, s.k.rules, BACK, models)
 	t.ok(copy.visible and not rubble.visible, "a rewind stands it up again")
 	show.draw(s.k.state, s.k.rules, BACK, models)
