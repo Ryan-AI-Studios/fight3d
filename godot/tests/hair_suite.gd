@@ -5,6 +5,7 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const HairLimits := preload("res://view/model/hair_limits.gd")
+const Turns := preload("res://view/model/cloth_turns.gd")
 
 const LIMIT: Dictionary = {"in": 2.0, "out": 10.0, "back": 3.0, "front": 5.0}
 
@@ -12,6 +13,9 @@ const LIMIT: Dictionary = {"in": 2.0, "out": 10.0, "back": 3.0, "front": 5.0}
 func run(t: Check) -> void:
 	_locks(t)
 	_tail(t)
+	_sideways(t)
+	_no_step(t)
+	_nowhere(t)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
@@ -96,6 +100,54 @@ func _locks(t: Check) -> void:
 	t.ok((skeleton.get_bone_pose_rotation(2) * Vector3.DOWN).distance_to(Vector3.DOWN) < 0.02,
 			"a jump starts the lock again as modelled")
 	skeleton.free()
+
+
+# A lock modelled out to a side, straight or a little swept, keeps front and back
+# to the front and the back.
+func _sideways(t: Check) -> void:
+	var limit: Dictionary = {"in": 20.0, "out": 20.0, "back": 5.0, "front": 30.0}
+	for rest: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3(1.0, 0.0, 0.09), Vector3(-1.0, 0.0, -0.09),
+			Vector3(1.0, 0.0, 0.2), Vector3(-1.0, 0.0, -0.2), Vector3(1.0, -0.2, 0.0)]:
+		rest = rest.normalized()
+		var went: Array[float] = []
+		for end: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+			var held: Vector3 = HairLimits.held((rest + end * 0.7).normalized(), rest, limit, true)
+			went.append(rad_to_deg(held.angle_to(rest)))
+		t.ok(absf(went[0] - 30.0) < 0.6 and absf(went[1] - 5.0) < 0.6,
+				"front and back of a lock along X: %s %s" % [rest, went])
+
+
+# Frames too short for a step of their own, with the head turned in between.
+func _no_step(t: Check) -> void:
+	var skeleton: Skeleton3D = _lock()
+	(Engine.get_main_loop() as SceneTree).root.add_child(skeleton)
+	var cloth := Cloth.new(skeleton)
+	cloth.limit({"LeftFrontLock": {"stiffness": 0.0, "bones": [LIMIT, LIMIT, LIMIT]}})
+	# The floor just under the hanging lock's end.
+	var floor_y: float = 1.7 - 0.24 - Cloth.FLOOR - 0.01
+	var deepest: float = 0.0
+	for frame: int in 40:
+		skeleton.set_bone_pose_rotation(1, Quaternion.IDENTITY)
+		cloth.update(1.0 / 60.0, floor_y)
+		skeleton.set_bone_pose_rotation(1, Quaternion.from_euler(Vector3(1.3 * sin(frame * 0.9),
+				0.0, 1.3 * cos(frame * 0.7))))
+		cloth.update(0.0, floor_y)
+		var tip: Vector3 = (skeleton.global_transform * skeleton.get_bone_global_pose(4)) \
+				* cloth.chains[0].seg[2]
+		# Only what the head itself has not put under.
+		if skeleton.get_bone_global_pose(2).origin.y > floor_y + Cloth.FLOOR + 0.08:
+			deepest = maxf(deepest, floor_y + Cloth.FLOOR - tip.y)
+	t.ok(deepest < 0.005, "a posed tip stays off the floor between steps: %.3f" % deepest)
+	skeleton.free()
+
+
+# A bone that ends where it starts turns nothing.
+func _nowhere(t: Check) -> void:
+	var frame := Basis(Vector3.UP, 0.4)
+	t.ok(Turns.carried(frame, Vector3.DOWN, Vector3.ZERO).is_equal_approx(frame),
+			"a bone with no length leaves what hangs below it")
+	var turned: Basis = Turns.carried(frame, Vector3.DOWN, Vector3.RIGHT)
+	t.ok((turned * Vector3.DOWN).is_equal_approx(Vector3.RIGHT), "and one with a length turns it")
 
 
 # The angle a tail has swung back from hanging straight down.

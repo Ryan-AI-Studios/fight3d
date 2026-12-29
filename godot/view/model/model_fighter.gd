@@ -13,7 +13,7 @@ const Cloth := preload("res://view/model/cloth.gd")
 const Face := preload("res://view/model/face.gd")
 const Gaze := preload("res://view/model/gaze.gd")
 const StaffPose := preload("res://view/monkey/model_staff.gd")
-const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+const LieRest := preload("res://view/model/lie_rest.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
 
@@ -32,6 +32,9 @@ var face_wanted: String = ""
 ## The names that suit this moment, for a head with its own table.
 var moments: Array[String] = []
 var _gaze: Gaze
+## Toppled onto its side by a scene, and at rest there.
+var toppled: bool = false
+var _lie: LieRest
 var _lit: Array[ShaderMaterial] = []
 ## How bright painted jade is left at an empty bar.
 const EMPTY_JADE: float = 0.04
@@ -122,6 +125,8 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	if skeleton.find_bone("Tail1") >= 0:
 		tail = Tail.new(rig)
 	retarget.arms.rise = deg_to_rad(float(art.get("shoulder_rise", 0.0)))
+	if art.has("lie"):
+		_lie = LieRest.new(art.lie)
 	_light(self)
 
 
@@ -140,10 +145,13 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 		# A shader without it takes no notice.
 		paint.set_shader_parameter("hidden_cracks", 0.0)
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
+	if _lie != null:
+		_lie.apply(retarget, joints, "side" if toppled else ("back" if fighter.action == "lie" else ""),
+				time, -position.y)
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff
-		_grow_staff(joints.get("grown", 0.0))
+		StaffPose.grow(staff, joints.get("grown", 0.0))
 		staff.visible = not joints.get("rides", false)
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
@@ -167,18 +175,6 @@ func head_point() -> Vector3:
 			* skeleton.get_bone_global_pose(maxi(skeleton.find_bone("Head"), 0)).origin
 
 
-# Long Staff runs out at both ends of the same staff, the wraps and the hands
-# where they were. Along the mesh, down is the striking end. The shader's own
-# thickening would lengthen it too, so the node is widened instead.
-func _grow_staff(out: float) -> void:
-	var paint := staff.material_override as ShaderMaterial
-	paint.set_shader_parameter("grow_down", MonkeyStaff.FRONT * out)
-	paint.set_shader_parameter("grow_up", MonkeyStaff.REAR * out)
-	staff.position += staff.basis.y.normalized() * MonkeyStaff.shift(out)
-	var thick: float = 1.0 + MonkeyStaff.THICKER * out
-	staff.scale_object_local(Vector3(thick, 1.0, thick))
-
-
 ## What swings after the pose: the tail, then the cloth, then the sash's long end
 ## laid on the floor. delta is in seconds.
 func settle(delta: float) -> void:
@@ -191,6 +187,8 @@ func settle(delta: float) -> void:
 ## Forgets how the last round left the hands, the tail and the cloth.
 func reset() -> void:
 	retarget.reset()
+	if _lie != null:
+		_lie.reset()
 	cloth.reset()
 	# The tail waits for the new round's first pose.
 	_joints = {}

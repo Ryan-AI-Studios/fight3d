@@ -35,7 +35,9 @@ static func falling(since: float, rules: Dictionary, height: float) -> Dictionar
 			"blade": (from.blade as Vector3).lerp(Vector3(0.95, -0.25, 0.2), down).normalized(),
 			"legs": [front.lerp(Vector2(0.5, -0.8), over), back.lerp(Vector2(0.0, -0.5), over)],
 			# A little back too, away from the winner, so that it is not seen end on.
-			"tip": 0.6 * over, "spin": PI * 0.5 * over, "lift": 0.15 * over, "slack": true}
+			"tip": 0.6 * over, "spin": PI * 0.5 * over, "lift": 0.15 * over, "slack": true,
+			# On the floor: the model may settle its own weight there.
+			"down": since >= LANDS}
 
 
 static func _stance(time: float, sag: float, rules: Dictionary, height: float) -> Dictionary:
