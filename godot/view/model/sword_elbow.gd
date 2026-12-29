@@ -11,8 +11,6 @@ const LOW_ANGLES := Vector3(-20.0, 20.0, 75.0)
 const HIGH_ANGLES := Vector3(45.0, 65.0, 100.0)
 ## A hand this far above the shoulder is all the way up, in meters.
 const UP: float = 0.25
-## Nearer straight back than this the carried frame gives way to plain down.
-const BACK: float = PI / 12.0
 ## Where along the forearm the trunk is minded; nearer the hand is the hilt's own place.
 const ALONG: Array[float] = [0.0, 0.2, 0.4, 0.6, 0.75]
 ## Farther than this from the trunk's middle, nothing can be inside it.
@@ -48,12 +46,10 @@ var _posed_for: Array = []
 ## shortest turn: back with the arm down, forward with it overhead.
 static func ways(shoulder: Vector3, hand: Vector3, chest: Basis, side: float) -> Array[Vector3]:
 	var line: Vector3 = (chest.inverse() * (hand - shoulder)).normalized()
-	var hang: Vector3 = Quaternion(Vector3.RIGHT, line) * Vector3.DOWN
-	# No turn to straight back is the shortest: close to it, down it is.
-	var near: float = line.angle_to(Vector3.LEFT)
-	if near < BACK:
-		var down: Vector3 = _square(Vector3.DOWN, line).normalized()
-		hang = hang.rotated(line, hang.signed_angle_to(down, line) * smoothstep(BACK, 0.0, near))
+	# No turn to straight back is the shortest: no move holds a hand near there.
+	var hang: Vector3 = Vector3.DOWN
+	if line.x > -0.999:
+		hang = Quaternion(Vector3.RIGHT, line) * Vector3.DOWN
 	hang = chest * hang
 	return [hang, hang.cross(chest * line).normalized() * side]
 

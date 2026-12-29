@@ -43,6 +43,10 @@ func _run() -> void:
 		var start: int = int(move.start)
 		# A move is left before its last ticks, and first seen at its second.
 		var met: Array = _met(strike, name)
+		if not start in met:
+			printerr("%s never shows its first live tick" % name)
+			_missed = true
+			continue
 		var found: Dictionary = {start: _solve(strike, view, name, start, [])}
 		var after: int = met.find(start)
 		for i: int in range(after - 1, -1, -1):
@@ -82,7 +86,8 @@ func _met(strike: RefCounted, name: String) -> Array:
 	for tick: int in int(strike.moves[name].total):
 		strike.k.hold(0, 0)
 		var on: int = int(strike.k.fighter(0).attack_tick)
-		if strike.k.fighter(0).action == "attack" and not on in found:
+		# In the air the action is the jump's; the attack's tick counts all the same.
+		if on > (0 if found.is_empty() else int(found[-1])):
 			found.append(on)
 	return found
 
