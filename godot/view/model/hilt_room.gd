@@ -11,6 +11,21 @@ const TURN_OUT: float = 0.6
 const TURN_PER_METER: float = 4.0
 
 
+# Standing about, what did it last time is tried before anything is placed, and
+# is mostly enough: where the main hand got to, or null.
+static func as_before(arms: Arms, best: Array, behind: float, chest: Basis) -> Variant:
+	if arms.elbows == null or arms.room < 1.0 or arms.cutting or arms.kept.is_empty():
+		return null
+	var round_to: Basis = Basis(Vector3.UP, arms.kept[1]) * chest
+	arms.rig.turn("UpperChest", round_to)
+	var tried: Array = _moved(arms, best, behind, round_to, arms.kept[0])
+	if tried[1] <= arms.ON_HILT and arms.sunk_arm() <= arms.kept[2] + 0.005:
+		arms.gap = tried[1]
+		return tried[0]
+	arms.rig.turn("UpperChest", chest)
+	return null
+
+
 # A second arm that is in the trunk takes the hilt out with it, then turns the
 # chest to bring its shoulder round; one just short of the hilt draws it in. The
 # hilt stays put on a live tick.
@@ -19,17 +34,6 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 		return got
 	var moved := Vector3.ZERO
 	var held: Vector3 = got
-	var still: bool = arms.room >= 1.0 and not arms.cutting
-	# Standing about, what did it last time is tried first, and is mostly enough.
-	if still and not arms.kept.is_empty():
-		var round_to: Basis = Basis(Vector3.UP, arms.kept[1]) * chest
-		arms.rig.turn("UpperChest", round_to)
-		var tried: Array = _moved(arms, best, behind, round_to, arms.kept[0])
-		if tried[1] <= maxf(arms.gap, arms.ON_HILT) and arms.sunk_arm() <= arms.kept[2] + 0.005:
-			arms.gap = tried[1]
-			return tried[0]
-		arms.rig.turn("UpperChest", chest)
-		_moved(arms, best, behind, chest, moved)
 	var furthest: float = SwordElbow.FURTHEST * arms.room
 	if arms.gap > arms.ON_HILT and arms.room > 0.0:
 		var near: Vector3 = ((arms.rig.at("LeftUpperArm") - (held - arms.aimed * behind)).normalized() * arms.gap) \

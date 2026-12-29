@@ -114,6 +114,9 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 	var chest: Basis = Basis(Vector3.UP, best[1]) * trunk
 	rig.turn("UpperChest", chest)
 	aimed = best[3]
+	var before: Variant = HiltRoom.as_before(self, best, behind, chest)
+	if before != null:
+		return before
 	var got: Vector3 = place(1, best[2], best[4], chest)
 	var wanted: Vector3 = got - aimed * behind
 	gap = (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()

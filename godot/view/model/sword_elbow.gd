@@ -37,6 +37,8 @@ var radius: float = 0.0
 var asked_of: int = 0
 var _skull_at := Vector3.ZERO
 var _posed: Array = []
+## cleared()'s last question and answer for each arm.
+var _said: Array = [[], []]
 var _posed_for: Array = []
 
 
@@ -189,6 +191,18 @@ func inside(trunk: Array, elbow: Vector3, hand: Vector3) -> float:
 ## only, so that the elbow never crosses from one side of the arm to the other
 ## between two poses. The forearm near the hand is left to the hand's own place.
 func cleared(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side: float,
+		asked: float, upper: float, lower: float) -> float:
+	# A frame places an arm several times over, mostly in the same spot.
+	var last: Array = _said[0 if side < 0.0 else 1]
+	if not last.is_empty() and is_same(last[0], trunk) and last[1] == shoulder and last[2] == hand \
+			and last[3] == chest and last[4] == asked:
+		return last[5]
+	var found: float = _outward(trunk, shoulder, hand, chest, side, asked, upper, lower)
+	_said[0 if side < 0.0 else 1] = [trunk, shoulder, hand, chest, asked, found]
+	return found
+
+
+func _outward(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side: float,
 		asked: float, upper: float, lower: float) -> float:
 	var at := func(angle_at: float) -> float:
 		var elbow: Vector3 = elbow_at(shoulder, hand, chest, side, angle_at, upper, lower)
