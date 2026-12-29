@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Helpers := preload("res://view/model/helpers.gd")
+const Turns := preload("res://view/model/noto_turns.gd")
 
 ## In the scabbard's space the palm sits this far before its origin at home, and
 ## the point, the palm's distance on, enters this far before it.
@@ -111,20 +112,9 @@ static func _smoothly(model: Node3D, since: float) -> Transform3D:
 	var held: Transform3D = (model.weapon as MeshInstance3D).transform.orthonormalized()
 	var sword: Transform3D = model.stand_in_sword()
 	var back: Vector3 = -sword.basis.x.normalized()
-	var edge: Vector3 = _square(held.basis.y, back)
+	var edge: Vector3 = Turns.square(held.basis.y, back)
 	var raw := Transform3D(Basis(edge.cross(back), edge, back), sword.origin)
 	return held.interpolate_with(raw, smoothstep(HAND_OVER.x, HAND_OVER.y, since))
-
-
-# Part of the way from one hold of the sword to another: the blade swings the
-# short way, and the edge always rolls the same way round, so that it never
-# changes its mind near half a turn.
-static func _swung(from: Transform3D, to: Transform3D, part: float) -> Transform3D:
-	var swing := Quaternion(from.basis.z, to.basis.z)
-	var roll: float = (swing * from.basis.y).signed_angle_to(to.basis.y, to.basis.z)
-	var now: Basis = Basis(Quaternion.IDENTITY.slerp(swing, part)) * from.basis
-	now = Basis(now.z, wrapf(roll, -PI * 1.5, PI * 0.5) * part) * now
-	return Transform3D(now.orthonormalized(), from.origin.lerp(to.origin, part))
 
 
 ## Where the sword lies with its palm this far out of home along the bend.
@@ -162,7 +152,7 @@ static func _sword(model: Node3D, rig: RefCounted, sheath: Transform3D, bring: f
 	var weapon: MeshInstance3D = model.weapon
 	var from_hand: Transform3D = _smoothly(model, since)
 	var to: Transform3D = along_bend(sheath, out)
-	var home: Transform3D = _swung(from_hand, to, bring)
+	var home: Transform3D = Turns.swung(from_hand, to, bring)
 	var held: Basis = home.basis
 	# A shortened blade is sheared so that its point stays on the scabbard's bend.
 	var shear: float = -POINT * (1.0 - length * length) / (2.0 * BEND)
@@ -199,8 +189,9 @@ static func _joints(rig: RefCounted, side: String) -> Array:
 static func _from(rig: RefCounted, side: String, was: Array, part: float) -> void:
 	for k: int in JOINTS.size():
 		var bone: int = rig.id(side + JOINTS[k])
-		rig.skeleton.set_bone_pose_rotation(bone, (was[k] as Quaternion).slerp(
-				rig.skeleton.get_bone_pose_rotation(bone), part))
+		rig.skeleton.set_bone_pose_rotation(bone,
+				Turns.partly(was[k], rig.skeleton.get_bone_pose_rotation(bone), part) if JOINTS[k] == "Hand"
+				else (was[k] as Quaternion).slerp(rig.skeleton.get_bone_pose_rotation(bone), part))
 
 
 # How the thumb's bones turn to lie over the top toward the guard, where a grip
@@ -226,9 +217,9 @@ static func _wrap(rig: RefCounted, arms: RefCounted, i: int, palm: Vector3, hand
 	arms.place(i, palm, rolled, rig.turned("UpperChest"), 0.0, way)
 	for step: int in 3:
 		var forearm: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
-		var more: float = _square(rig.turned(side + "Hand") * fingers, rod).signed_angle_to(
-				_square(forearm, rod), rod)
-		roll = _within(wrapf(roll + more, -PI, PI), limit)
+		var more: float = Turns.square(rig.turned(side + "Hand") * fingers, rod).signed_angle_to(
+				Turns.square(forearm, rod), rod)
+		roll = Turns.within(wrapf(roll + more, -PI, PI), limit)
 		rolled = Basis(rod, roll) * hand
 		arms.place(i, palm, rolled, rig.turned("UpperChest"), 0.0, way)
 	return rolled
@@ -256,8 +247,8 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	# Round the scabbard until the palm faces the body.
 	arms.place(0, palm, gripped, chest)
 	var toward: Vector3 = rig.at("Spine") - palm
-	toward = _square(Vector3(toward.x, 0.0, toward.z), rod)
-	var now: Vector3 = _square(rig.turned("LeftHand") * facing, rod)
+	toward = Turns.square(Vector3(toward.x, 0.0, toward.z), rod)
+	var now: Vector3 = Turns.square(rig.turned("LeftHand") * facing, rod)
 	gripped = Basis(rod, now.signed_angle_to(toward, rod)) * gripped
 	_wrap(rig, arms, 0, palm, gripped, rod, chest * ELBOW_LEFT, ROLL)
 	arms.close("Left", CURL)
@@ -270,15 +261,3 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 		var bone: int = rig.id("Left" + THUMBS[k])
 		rig.skeleton.set_bone_pose_rotation(bone, rig.skeleton.get_bone_pose_rotation(bone).slerp(
 				lain[k], amount))
-
-
-static func _square(vector: Vector3, to: Vector3) -> Vector3:
-	return (vector - to * vector.dot(to)).normalized()
-
-
-# An angle held to the limit, easing back to nothing toward half a turn, so that
-# it never flips from one limit to the other.
-static func _within(angle: float, limit: float) -> float:
-	if absf(angle) <= limit:
-		return angle
-	return signf(angle) * limit * (PI - absf(angle)) / (PI - limit)

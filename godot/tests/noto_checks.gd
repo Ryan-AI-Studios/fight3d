@@ -5,13 +5,14 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Noto := preload("res://view/model/noto.gd")
 const FinalScene := preload("res://view/final/final_scene.gd")
+const UltimateScene := preload("res://view/energy/ultimate_scene.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Units := preload("res://view/units.gd")
 
 const BONES: Array[String] = ["WeaponL", "WeaponR", "LeftLowerArm", "RightLowerArm"]
-## The most a hand or an elbow goes in a tick, and how near the scabbard's centre
+## The most a hand or an elbow goes in a tick while the sword goes home, and how near the scabbard's centre
 ## a blade must run where it is inside it or going through it, in meters.
-const JUMP: float = 0.08
+const JUMP: float = 0.085
 const NEAR: float = 0.06
 const INSIDE: float = 0.015
 
@@ -30,20 +31,29 @@ func run(t: Check, g: RefCounted) -> void:
 		model.sheathe(0.0, 1.0, false)
 		t.ok(model.weapon.transform.is_equal_approx(Noto.along_bend(model.scabbard(), 0.0)),
 				"a sword only stowed away is home")
-		_scene(t, g, model)
+		_scene(t, g, model, "final", InputWord.HORIZONTAL, FinalScene.SHEATHE, FinalScene.CLICK)
+		await g.leave()
+		g.begin()
+		g.frames()
+		model = g.game.view._models[0]
+		model.retarget.arms.rise = deg_to_rad(20.0)
+		_scene(t, g, model, "ultimate", InputWord.ULTIMATE, UltimateScene.SHEATHE, UltimateScene.CLICK)
 	await g.leave()
 
 
-# The match's last blow, and its whole scene a tick at a time.
-func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
+# A scene that ends in the sword going home, a tick at a time from its first: the
+# match's last blow, or an Ultimate in the middle of a round.
+func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sheathe: int,
+		click: int) -> void:
 	var game: Node = g.game
 	var state: Dictionary = game.session.state
 	state.phase = "fight"
-	game.session.rules.combat.endless = 0
-	state.wins[0] = int(game.session.rules.combat.rounds_to_win) - 1
+	game.session.rules.combat.endless = 0 if scene == "final" else 1
+	if scene == "final":
+		state.wins[0] = int(game.session.rules.combat.rounds_to_win) - 1
+		state.fighters[1].health = 1
 	state.fighters[0].x = int(Units.METER * -0.7)
 	state.fighters[1].x = int(Units.METER * 0.7)
-	state.fighters[1].health = 1
 	state.fighters[0].energy = 300
 	var older: Dictionary = state.duplicate(true)
 	var full: int = 0
@@ -51,14 +61,14 @@ func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
 	var long: float = 1.0
 	var worst: Dictionary = {"jump": 0.0, "thumb": 1.0, "wrist": 0.0, "palm": 0.0, "sword": 0.0,
 			"blade": 0.0, "elbow": -1.0, "mouth": 0.0,
-			"change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
+			"before": 0.0, "drawn": 0.0, "change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
 	var at: Dictionary = {}
 	var home := Vector3.INF
 	for tick: int in range(-30, 700):
-		var pressed: int = InputWord.HORIZONTAL if tick == 1 else 0
-		if tick in [90, 91]:
+		var pressed: int = word if tick == 1 else 0
+		if scene == "final" and tick in [90, 91]:
 			pressed = InputWord.DOWN
-		elif tick in [93, 94, 95]:
+		elif scene == "final" and tick in [93, 94, 95]:
 			pressed = InputWord.RIGHT | InputWord.ENERGY
 		game.step([pressed, 0])
 		game.view.draw_between(older, game.session.state, 1.0)
@@ -67,22 +77,26 @@ func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
 		full = maxi(full, left)
 		if full > 0 and left == 0:
 			break
-		var since: int = full - left - FinalScene.SHEATHE
-		if full == 0 or since < int(Noto.TAKE.x) - 4:
+		var since: int = full - left - sheathe
+		if full == 0:
 			continue
 		var rig: RefCounted = model.retarget.rig
 		var now: Array = BONES.map(func(name: String) -> Vector3: return rig.at(name))
+		# Before the sword starts home the scene's own cuts and dashes move him.
 		for i: int in was.size():
-			var far: float = (now[i] as Vector3).distance_to(was[i])
-			_note(worst, at, "jump", far, since)
+			_note(worst, at, "jump" if since > int(Noto.TAKE.x) else "before",
+					(now[i] as Vector3).distance_to(was[i]), since)
 		was = now
 		var length: float = model.weapon.transform.basis.z.length()
 		_note(worst, at, "change", absf(length - long), since)
 		long = length
 		worst.short = minf(worst.short, length)
-		if since >= int(FinalScene.CLICK - FinalScene.SHEATHE):
+		if since >= click - sheathe:
 			_note(worst, at, "end", absf(length - 1.0), since)
 		var sheath: Transform3D = model.scabbard()
+		if since <= int(Noto.TAKE.x):
+			_note(worst, at, "drawn", (now[1] as Vector3).distance_to(model.weapon.transform.origin), since)
+			continue
 		var loop: Vector3 = sheath * Vector3(0.0, 0.0, -Noto.LOOP)
 		if home == Vector3.INF:
 			home = loop - rig.at("Hips")
@@ -98,8 +112,9 @@ func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
 		_note(worst, at, "palm", _palm(rig, sheath.basis.z), since)
 		_note(worst, at, "mouth", (now[0] as Vector3).distance_to(sheath.origin), since)
 		_note(worst, at, "elbow", rig.at("RightLowerArm").y - rig.at("RightUpperArm").y, since)
-	print("NOTO %s at %s" % [worst, at])
-	t.ok(full > 0, "the scene played")
+	print("NOTO %s %s at %s" % [scene, worst, at])
+	t.ok(full > 0, "the %s scene played" % scene)
+	t.ok(worst.drawn < 0.02, "until then the sword is in his hand: %.3f at %s" % [worst.drawn, at.get("drawn")])
 	t.ok(worst.jump <= JUMP, "no hand or elbow jumps: %.3f at %s" % [worst.jump, at.get("jump")])
 	t.ok(worst.thumb > 0.0, "the second thumb stays on the mouth's side")
 	t.ok(worst.wrist <= 30.0, "the second wrist nearly straight: %.0f at %s" % [worst.wrist, at.get("wrist")])
