@@ -7,8 +7,8 @@
 #   --resolution 768x432 ... -- normal  (or reduced)
 # A second word is the moves to run, with commas, or "all"; a third word
 # "shots" saves pictures at contact and 3, 6 and 12 ticks later into the folder
-# of the fourth, in place of counting; a fifth word "counter" meets each in a
-# start-up, and counts or pictures only that.
+# of the fourth, in place of counting; the word "counter" at the end meets
+# each in a start-up, and counts or pictures only that.
 extends SceneTree
 
 const FlashCount := preload("res://tests/flash_count.gd")
@@ -89,11 +89,11 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 		if long:
 			kept = [[InputWord.BUTTONS[int(move.button)], HELD]]
 		if _folder != "":
-			var countered: bool = OS.get_cmdline_user_args().size() > 4
+			var countered: bool = "counter" in OS.get_cmdline_user_args()
 			await _count(attacker, name, name + (" counter" if countered else ""), "near", seat,
 					minf(edge, 1.8), countered, [[0, 0]], [])
 			continue
-		if OS.get_cmdline_user_args().size() > 4:
+		if "counter" in OS.get_cmdline_user_args():
 			if seat == 0:
 				await _count(attacker, name, name, "counter", seat, NEAR, true, [[0, 0]], [])
 			continue

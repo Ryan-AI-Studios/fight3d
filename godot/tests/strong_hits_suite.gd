@@ -23,14 +23,25 @@ func _others_as_before(t: Check) -> void:
 	for kind: String in ["hit", "block", "deflect", "land", "clash", "muzzle", "pierced"]:
 		var effects := Effects.new()
 		effects.play({"kind": kind, "position": Vector3(0.0, 1.0, 0.0), "strength": 0.3})
-		var held: int = 0
-		var pools: Dictionary = effects.layers.get("_pools")
-		for pool: String in pools:
-			for layer: RefCounted in pools[pool]:
-				if layer.get("active") and (layer.get("values") as Dictionary).has("once"):
-					held += 1
-		t.equal(held, 0, "light " + kind + ": moves as it did")
+		t.equal(_once_layers(effects), 0, "light " + kind + ": moves as it did")
 		effects.free()
+	# The staff running out just after a strong blow takes nothing from it.
+	var after := Effects.new()
+	after.play({"kind": "launch", "position": Vector3(0.0, 1.0, 0.0), "strength": 0.8})
+	var strong: int = _once_layers(after)
+	after.play({"kind": "grow", "position": Vector3(0.0, 1.0, 0.0), "strength": 0.3})
+	t.equal(_once_layers(after), strong, "grow after a launch: moves as it did")
+	after.free()
+
+
+func _once_layers(effects: Effects) -> int:
+	var count: int = 0
+	var pools: Dictionary = effects.layers.get("_pools")
+	for pool: String in pools:
+		for layer: RefCounted in pools[pool]:
+			if layer.get("active") and (layer.get("values") as Dictionary).has("once"):
+				count += 1
+	return count
 
 
 func _one_opening(t: Check, kind: String, style: String) -> void:

@@ -260,6 +260,7 @@ func knockdown(s: Spec) -> void:
 # The staff running out: a small glint and a puff of stone off its end. It stays
 # well under what a flash may cover.
 func grow(s: Spec) -> void:
+	_once = {}
 	_flash(s, 0.45, 0.12, Color(1.0, 0.97, 0.9))
 	_sparks(s, s.color, 0.3, 0.3, lean, 1.0, 0.5, {"motes": 1.0, "gravity": 0.8, "thickness": 0.02})
 
