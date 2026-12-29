@@ -41,13 +41,16 @@ func _run() -> void:
 			continue
 		# Out from the first live tick both ways, each tick near the one before.
 		var start: int = int(move.start)
+		# A move is left before its last ticks, and first seen at its second.
+		var met: Array = _met(strike, name)
 		var found: Dictionary = {start: _solve(strike, view, name, start, [])}
-		for tick: int in range(start - 1, 0, -1):
-			found[tick] = _solve(strike, view, name, tick, found[tick + 1])
-		for tick: int in range(start + 1, int(move.total)):
-			found[tick] = _solve(strike, view, name, tick, found[tick - 1])
+		var after: int = met.find(start)
+		for i: int in range(after - 1, -1, -1):
+			found[met[i]] = _solve(strike, view, name, met[i], found[met[i + 1]])
+		for i: int in range(after + 1, met.size()):
+			found[met[i]] = _solve(strike, view, name, met[i], found[met[i - 1]])
 		var keys: Array[String] = []
-		for tick: int in range(1, int(move.total)):
+		for tick: int in met:
 			keys.append("%d,%s" % [tick - start, _said(found[tick])])
 		var rows: Array[String] = []
 		for from: int in range(0, keys.size(), 3):
@@ -70,6 +73,18 @@ func _run() -> void:
 	file.close()
 	print("wrote %d strikes" % lines.size())
 	quit()
+
+
+# The attack ticks a play of the move shows, in order.
+func _met(strike: RefCounted, name: String) -> Array:
+	var found: Array = []
+	strike.begin(name, 16000)
+	for tick: int in int(strike.moves[name].total):
+		strike.k.hold(0, 0)
+		var on: int = int(strike.k.fighter(0).attack_tick)
+		if strike.k.fighter(0).action == "attack" and not on in found:
+			found.append(on)
+	return found
 
 
 # The move played up to an attack tick, and the hand as found at it.
