@@ -43,6 +43,8 @@ const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash
 	"perch": "staff_climb", "hop_off": "staff_hop", "false_step": "false_step",
 	"staff_grow": "staff_grow", "knocked_off": "staff_knocked",
 	"stone_echo": "false_step", "echo": "staff_grow", "echo_gone": "staff_knocked"}
+## The ticks of a spring that are heard.
+const SPRUNG: Dictionary = {10: "swing_kick", 16: "land"}
 ## A throw's slam is a hit and a knockdown by this name, which is no move's.
 const THROW: String = "Throw"
 ## Only the weightiest of these is played for one frame: two hits are not louder.
@@ -100,6 +102,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 				or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - early):
 			_waiting.append([_falling[i], _tick, Units.point(fighter.x, 0, fighter.z)])
 			_falling[i] = ""
+		# Springing up: cloth at the kick, both feet at the landing.
+		if fighter.action == Reactions.SPRING and SPRUNG.has(int(fighter.action_tick)):
+			_waiting.append([SPRUNG[int(fighter.action_tick)], _tick,
+					Units.point(fighter.x, 0, fighter.z)])
 		var part: String = landings.part(i, state)
 		if part != "":
 			_waiting.append(["knockdown" if part == "hip" else "land", _tick,

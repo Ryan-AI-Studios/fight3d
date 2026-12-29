@@ -5,6 +5,7 @@ const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Sounds := preload("res://view/sound/match_sounds.gd")
 const InputWord := preload("res://sim/input_word.gd")
 
 ## A knockdown, a launch and a throw.
@@ -20,6 +21,7 @@ func run(t: Check) -> void:
 	_before_the_rest(t)
 	_not(t)
 	_rewound(t)
+	_heard(t)
 
 
 # Player 2 put down, the given number of ticks run. At 0 the blow has just begun.
@@ -147,6 +149,23 @@ func _not(t: Check) -> void:
 	out.hold(0, 0, _landing("Slide") + 3)
 	out.hold(0, InputWord.JUMP)
 	t.ok(out.fighter(1).action != Reactions.SPRING, "none when knocked out")
+
+
+# Cloth as he kicks and both feet as he lands, once each.
+func _heard(t: Check) -> void:
+	var k: Kit = _struck("Rising Moon")
+	k.hold(0, 0, _landing("Rising Moon") + 3)
+	k.hold(0, InputWord.JUMP)
+	var sounds := Sounds.new()
+	var names: Array[String] = []
+	while k.fighter(1).action == Reactions.SPRING:
+		sounds.observe([], k.state, k.rules)
+		for entry: Array in sounds._waiting:
+			names.append(entry[0])
+		sounds._waiting.clear()
+		k.hold(0)
+	sounds.free()
+	t.equal(names, ["swing_kick", "land"] as Array[String], "what a spring sounds like")
 
 
 # Taken back to before the press and run again, it is the same.

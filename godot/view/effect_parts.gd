@@ -7,6 +7,8 @@ const Units := preload("res://view/units.gd")
 
 ## Ticks before a fall ends at which the body reaches the floor.
 const FLOOR_EARLY: int = 5
+## The tick of a spring at which the feet are down.
+const SPRING_FEET: int = 16
 
 
 ## A point fixed to a part of a body, for a trail to follow.
@@ -51,6 +53,10 @@ static func message_label(owner: Node) -> Label:
 ## and slam hold each fighter's waiting event, or null.
 static func land(effects: Effects, falling: Array, slam_wait: Array, i: int, fighter: Dictionary,
 		rules: Dictionary) -> void:
+	# A small ring of dust where a spring's feet come down.
+	if fighter.action == Reactions.SPRING and int(fighter.action_tick) == SPRING_FEET:
+		effects.play({"kind": "land", "position": Units.point(fighter.x, 0, fighter.z),
+				"strength": 0.0, "who": i})
 	if falling[i] == null and slam_wait[i] == null:
 		return
 	var tick: int = fighter.action_tick if fighter.action == Reactions.FALL else int(rules.combat.fall_ticks)
