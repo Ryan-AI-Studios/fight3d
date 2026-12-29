@@ -99,7 +99,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 				or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - early):
 			_waiting.append([_falling[i], _tick, Units.point(fighter.x, 0, fighter.z)])
 			_falling[i] = ""
-		var part: String = landings.step(i, fighter, int(state.freeze) > 0)
+		var part: String = landings.step(i, fighter, int(state.freeze) > 0, state.tick)
 		if part != "":
 			_waiting.append(["knockdown" if part == "hip" else "land", _tick,
 					Units.point(fighter.x, 0, fighter.z)])

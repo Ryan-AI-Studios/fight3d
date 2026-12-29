@@ -14,6 +14,7 @@ const SHOULDER: int = 23
 var crumples: Array = [false, false]
 var _since: Array[int] = [-1, -1]
 var _blows: Array = [null, null]
+var _at: Array[int] = [0, 0]
 
 
 ## True if this knockdown is a crumple, to be told as it lands. blow is kept for
@@ -24,13 +25,18 @@ func begin(i: int, event: Dictionary, state: Dictionary, blow: Variant = null) -
 			or fighter.action != "fall" or int(fighter.action_tick) != 0:
 		return false
 	_since[i] = 0
+	_at[i] = state.tick
 	_blows[i] = blow if blow != null else event
 	return true
 
 
-## Once a tick: "knee", "hip" or "shoulder" for what lands now, or "".
-func step(i: int, fighter: Dictionary, frozen: bool) -> String:
-	if _since[i] < 0 or frozen:
+## Once a tick: "knee", "hip" or "shoulder" for what lands now, or "". A tick
+## told again, as after a rewind, counts for nothing.
+func step(i: int, fighter: Dictionary, frozen: bool, tick: int) -> String:
+	if _since[i] < 0 or tick <= _at[i]:
+		return ""
+	_at[i] = tick
+	if frozen:
 		return ""
 	if not fighter.action in ["fall", "lie"]:
 		_since[i] = -1
@@ -43,8 +49,8 @@ func step(i: int, fighter: Dictionary, frozen: bool) -> String:
 
 
 ## The dust of it: the blow's own at the hip, a small puff at the other two.
-func dust(effects: Node, i: int, fighter: Dictionary, frozen: bool) -> void:
-	var part: String = step(i, fighter, frozen)
+func dust(effects: Node, i: int, fighter: Dictionary, frozen: bool, tick: int) -> void:
+	var part: String = step(i, fighter, frozen, tick)
 	if part == "":
 		return
 	var blow: Dictionary = (_blows[i] as Dictionary).duplicate()

@@ -13,6 +13,8 @@ const TAKE: float = 7.0
 const LEAVE: float = 10.0
 ## His elbows and knees stay this far up: fur and cloth round them are thick.
 const THICK_UP: float = 0.11
+## And his wrists, for the hands under them.
+const HAND_UP: float = 0.1
 ## How much of the trunk's bend each bone from the hips to the neck has.
 const SPREAD: Array[float] = [0.3, 0.55, 0.8, 1.0]
 ## The staff leaves the hand as the hip lands, and lies still by the second.
@@ -31,16 +33,6 @@ const TAIL_FALL: Vector2 = Vector2(20.0, 34.0)
 
 ## Ticks since the blow, or -1 when he is not falling or lying from a crumple.
 var time_down: float = -1.0
-## Per fall, by the match's tick it started on: whether he tips over his left
-## hip. Null for a fall that is no crumple. Kept, so that a rewind or a turning
-## camera never changes the hip.
-var _falls: Dictionary = {}
-## By the match's tick, the fall whose lying it showed.
-var _seen: Dictionary = {}
-var _current: int = -1
-var _rolled: bool = false
-## The action last drawn: a fall out of a hold is a throw's, and no crumple.
-var _was: String = ""
 var _weight: float = 0.0
 var _last: float = 0.0
 var _kept: Array[Quaternion] = []
@@ -52,87 +44,49 @@ var _trail: float = 0.0
 
 
 func reset() -> void:
-	_falls.clear()
-	_seen.clear()
-	_current = -1
-	_rolled = false
 	_weight = 0.0
 	_kept.clear()
 
 
-## Whether this fighter, falling now, would crumple: struck on his own feet, and
-## no scene laying him down.
-static func fits(fighter: Dictionary, toppled: bool) -> bool:
-	return not toppled and int(fighter.get("y", 0)) <= 0 and not fighter.get("off_perch", false)
-
-
-# The fall this tick belongs to, by the tick it started on, or -1. A blow starts
-# a fall at tick 0; a throw and an Ultimate start it at 1. Hitstop holds his tick
-# while the match's runs on, so one already under way is carried over.
-func _fall(fighter: Dictionary, now: int, fit: bool, left: bool) -> int:
-	var action: String = fighter.action
-	var tick: int = fighter.action_tick
-	if action == "fall":
-		var start: int = now - tick
-		if not _falls.has(start):
-			if tick > 0 and _current >= 0:
-				_falls[start] = _falls[_current]
-			else:
-				_falls[start] = left if fit and _was != "held" else null
-		return start if _falls[start] != null else -1
-	if action == "lie":
-		var start: int = now - tick - Keys.FALL
-		if _falls.get(start) != null:
-			return start
-		# A knockout's lying tick stands still: go by what was drawn before.
-		return _current if _current >= 0 else int(_seen.get(now, -1))
-	return -1
-
-
 ## Poses the whole model and its weapon, and says so; false leaves it alone.
-## rest is the LieRest whose helpers it shares, left whether the camera is on the
-## side of his right, so that he tips over the other hip.
+## rest is the LieRest whose helpers it shares, and record is how he went down:
+## see fall_record.gd.
 func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: float,
-		floor_at: float, rest: RefCounted, toppled: bool, left: bool) -> bool:
+		floor_at: float, rest: RefCounted, record: Dictionary) -> bool:
 	var step: float = clampf(time - _last, 0.0, 6.0)
 	_last = time
-	var now: int = floori(time)
-	var part: float = time - now
+	var part: float = time - floori(time)
 	var action: String = fighter.action
 	var tick: float = float(fighter.action_tick) + part
-	var rising: bool = action in ["roll", "rise"] and _current >= 0
-	var start: int = _current if rising else _fall(fighter, now, fits(fighter, toppled), left)
-	_current = start
-	_was = action
+	var on: bool = record.has("left") and action in ["fall", "lie", "roll", "rise"]
 	var key: Dictionary = {}
 	time_down = -1.0
-	if start < 0:
-		_rolled = false
+	if not on:
 		_weight = move_toward(_weight, 0.0, step / LEAVE)
-	elif rising:
-		var side: bool = _falls[start]
+	elif action in ["roll", "rise"]:
 		var done: float
 		if action == "roll":
-			_rolled = true
 			done = KNEES * smoothstep(0.0, ROLLING, tick)
 			_weight = 1.0
 		else:
 			done = clampf(tick / Keys.RISE, 0.0, 1.0)
-			if _rolled:
+			if record.rolled:
 				done = lerpf(KNEES, 1.0, done)
 			_weight = 1.0 - smoothstep(STAND, 1.0, done)
-		key = Keys.up(minf(done, (Keys.RISING.back() as Dictionary).t), side)
+		key = Keys.up(minf(done, (Keys.RISING.back() as Dictionary).t), record.left)
 		_loose = 1.0 - smoothstep(0.0, 0.4, done)
 		_tail = 1.0 - smoothstep(STAND, 1.0, done)
 		_trail = smoothstep(0.0, KNEES, done)
 	else:
-		_seen[now] = start
-		if action == "lie" and int(fighter.health) <= 0:
-			time_down = time - start - 1.0
+		if action == "fall":
+			time_down = maxf(tick - 1.0, 0.0)
+		elif int(fighter.health) > 0:
+			time_down = Keys.FALL + tick - 1.0
 		else:
-			time_down = maxf(tick - 1.0 + (0 if action == "fall" else Keys.FALL), 0.0)
+			# A knockout's tick stands still; with its start unseen, he is at rest.
+			time_down = Keys.FALL + time - float(record.lie) - 1.0 if record.lie >= 0 else Keys.REST
 		_weight = clampf(time_down / TAKE, 0.0, 1.0)
-		key = Keys.at(minf(time_down, Keys.REST), _falls[start])
+		key = Keys.at(minf(time_down, Keys.REST), record.left)
 		_loose = smoothstep(DROP.x, DROP.y, time_down)
 		_tail = smoothstep(TAIL_FALL.x, TAIL_FALL.y, time_down)
 		_trail = 0.0
@@ -148,7 +102,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		var high: float = rig.rest("Hips").y
 		var solved: Transform3D = _pose(rig, key, high, floor_at, weapon,
 				retarget.has_method("grow"), rest, _loose)
-		_dropped = _lain(solved, high, floor_at, _falls[start], retarget.has_method("grow"), rest)
+		_dropped = _lain(solved, high, floor_at, record.left, retarget.has_method("grow"), rest)
 		_kept = rest.read(rig)
 		_shift = rig.at("Hips")
 	rest.blend(rig, posed, _kept, _weight)
@@ -160,7 +114,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	if _weight < 1.0:
 		LieClear.limbs(rig, floor_at, false, LieClear.JOINT, rig.rest("LeftFoot").y)
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
-	var loose: float = _loose if start >= 0 else _loose * share
+	var loose: float = _loose if on else _loose * share
 	if loose > 0.0:
 		# On the floor it rolls half a turn over as it settles.
 		var rolled: Basis = _dropped.basis * Basis(Vector3.UP, PI * (1.0 - loose))
@@ -247,6 +201,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 	for side: String in ["Left", "Right"]:
 		var out: float = -1.0 if side == "Left" else 1.0
 		var target: Vector3 = place.call(key["hand" + side.left(1)])
+		target.y = maxf(target.y, floor_at + HAND_UP)
 		rig.turn(side + "UpperArm", rig.turned(side + "Shoulder"))
 		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", target,
 				rig.turned("UpperChest") * Vector3(-0.6, -0.4, out), Vector3.LEFT)

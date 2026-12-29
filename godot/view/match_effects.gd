@@ -161,7 +161,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			effects.end_swing(i)
 			_swinging[i] = ""
 		_land_dust(i, fighter, rules)
-		landings.dust(effects, i, fighter, _held)
+		landings.dust(effects, i, fighter, _held, _tick)
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
 		if event.kind == "knockdown":
