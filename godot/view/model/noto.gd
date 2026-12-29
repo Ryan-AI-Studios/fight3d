@@ -23,6 +23,7 @@ const TWIST: float = 0.45
 ## shorten.
 const SHRINK: float = 0.0175
 const SHRINK_FROM: float = -14.0
+const THUMBS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"]
 const JOINTS: Array[String] = ["Shoulder", "UpperArm", "LowerArm", "Hand"]
 ## How far the sword hand reaches from its shoulder.
 const REACH: float = 0.66
@@ -202,16 +203,16 @@ static func _from(rig: RefCounted, side: String, was: Array, part: float) -> voi
 				rig.skeleton.get_bone_pose_rotation(bone), part))
 
 
-# The thumb straight along the top to the guard, where a grip would fold it under.
-static func _thumb(rig: RefCounted, sheath: Transform3D, amount: float) -> void:
+# How the thumb's bones turn to lie over the top toward the guard, where a grip
+# would fold it under.
+static func _thumb(rig: RefCounted, sheath: Transform3D) -> Array:
 	for part: String in ["ThumbProximal", "ThumbDistal"]:
-		var bone: int = rig.id("Left" + part)
-		rig.skeleton.set_bone_pose_rotation(bone, rig.skeleton.get_bone_pose_rotation(bone).slerp(
-				Quaternion.IDENTITY, amount))
+		rig.skeleton.set_bone_pose_rotation(rig.id("Left" + part), Quaternion.IDENTITY)
 	var root: Vector3 = rig.at("LeftThumbMetacarpal")
 	var swing := Quaternion(rig.at("LeftThumbDistal") - root, sheath * THUMB - root)
-	rig.turn("LeftThumbMetacarpal", Basis(Quaternion.IDENTITY.slerp(swing.normalized(), amount))
-			* rig.turned("LeftThumbMetacarpal"))
+	rig.turn("LeftThumbMetacarpal", Basis(swing.normalized()) * rig.turned("LeftThumbMetacarpal"))
+	return THUMBS.map(func(part: String) -> Quaternion:
+		return rig.skeleton.get_bone_pose_rotation(rig.id("Left" + part)))
 
 
 # Places a hand round what it holds, rolled about it as far as the limit toward
@@ -259,11 +260,16 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	var now: Vector3 = _square(rig.turned("LeftHand") * facing, rod)
 	gripped = Basis(rod, now.signed_angle_to(toward, rod)) * gripped
 	_wrap(rig, arms, 0, palm, gripped, rod, chest * ELBOW_LEFT, ROLL)
+	arms.close("Left", CURL)
+	var thumb: Array = _thumb(rig, sheath)
 	# On the way from the hilt each joint goes its own share.
 	if amount < 1.0:
 		_from(rig, "Left", was, amount)
 	arms.close("Left", lerpf(1.0, CURL, amount))
-	_thumb(rig, sheath, amount)
+	for k: int in THUMBS.size():
+		var bone: int = rig.id("Left" + THUMBS[k])
+		rig.skeleton.set_bone_pose_rotation(bone, rig.skeleton.get_bone_pose_rotation(bone).slerp(
+				thumb[k], amount))
 
 
 static func _square(vector: Vector3, to: Vector3) -> Vector3:
