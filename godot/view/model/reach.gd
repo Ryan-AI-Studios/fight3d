@@ -2,6 +2,8 @@
 # before the arm: the chest leans and turns toward it, then the hips move.
 extends RefCounted
 
+## How far a kneeling foot's heel comes up, in radians.
+const HEEL: float = PI / 3.0
 const Rig := preload("res://view/model/rig.gd")
 
 ## The furthest the chest leans beyond the stand-in's, in radians.
@@ -74,3 +76,24 @@ static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
 	var to: Vector3 = wrist - shoulder
 	var over: float = to.length() - arm(rig, "Right") * 0.985
 	return to.normalized() * over if over > 0.0 else Vector3.ZERO
+
+
+## Turns a foot. A kneeling one stands on its toes: its heel comes up as the knee
+## nears the floor and the shin lies along it, the toes staying where they are.
+static func foot(rig: Rig, side: String, flat: Basis, pole: Vector3, knee_low: float) -> void:
+	var turned: Basis = flat
+	if rig.id(side + "Toes") >= 0:
+		var knee: Vector3 = rig.at(side + "LowerLeg")
+		var ankle: Vector3 = rig.at(side + "Foot")
+		var slope: float = asin(clampf((ankle.y - knee.y) / knee.distance_to(ankle), -1.0, 1.0))
+		var up: float = HEEL * (1.0 - smoothstep(knee_low + 0.02, knee_low + 0.14, knee.y)) \
+				* (1.0 - smoothstep(0.35, 0.8, slope)) * smoothstep(0.7, 0.95, flat.y.y)
+		var toes: Vector3 = flat * (rig.rest(side + "Toes") - rig.rest(side + "Foot"))
+		if up > 0.001:
+			var lifted := Basis((-toes).cross(Vector3.UP).normalized(), up)
+			rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
+					ankle + toes - lifted * toes, pole, Vector3.RIGHT)
+			turned = lifted * flat
+	rig.turn(side + "Foot", turned)
+	rig.turn(side + "Toes", flat)
+
