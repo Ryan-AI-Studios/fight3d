@@ -54,7 +54,7 @@ static func put_down(fighter: Dictionary, cause: int, view: int = 0) -> void:
 
 
 static func _up(fighter: Dictionary) -> void:
-	for key: String in ["down_by", "down_left", "down_ticks", "down_rolled"]:
+	for key: String in ["down_by", "down_left", "down_ticks", "down_rolled", "down_turn"]:
 		fighter[key] = 0
 	fighter.reeled_by = ""
 

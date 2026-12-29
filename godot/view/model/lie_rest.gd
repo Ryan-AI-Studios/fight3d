@@ -59,7 +59,7 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 		weight = 0.0
 		_time = -1.0
 		return
-	if Flight.apply(retarget, joints, fighter, self):
+	if Flight.apply(retarget, joints, fighter, time, floor_at, self):
 		weight = 0.0
 		_time = time
 		return
