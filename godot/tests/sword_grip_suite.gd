@@ -63,7 +63,7 @@ func _grip(t: Check) -> void:
 # the hilt on a live tick.
 func _draw(view: MatchView, strike: Strike, word: int, fractions: Array) -> bool:
 	var older: Dictionary = strike.k.state.duplicate(true)
-	strike.k.hold(0, word)
+	strike.k.hold(word, 0)
 	view.observe(strike.k.state)
 	var fighter: Dictionary = strike.k.fighter(0)
 	var off: bool = false

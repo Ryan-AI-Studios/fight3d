@@ -16,6 +16,10 @@ const ON_HILT: float = 0.019
 ## The second shoulder's joint gives this much, in meters: a hand just short of the
 ## hilt on a long cut still holds it, where it would open beside the grip.
 const GIVE: float = 0.03
+## It gives nothing for a gap this small, all of one that would let go, and no
+## faster than this a tick, so that the shoulder never pops.
+const UNFELT: float = 0.01
+const GIVE_TICK: float = 0.012
 ## The furthest the chest turns, and the hilt moves, to meet the second hand.
 ## Which way each elbow bends unless swung, in the chest's space.
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
@@ -71,6 +75,9 @@ var gap: float = 0.0
 var aimed: Vector3 = Vector3.RIGHT
 ## HiltRoom's last answer while standing about.
 var kept: Array = []
+## The ticks since the pose before.
+var since: float = INF
+var _slid := Vector3.ZERO
 
 
 ## Puts both hands on the hilt: the main one at palm, the second at the hilt's
@@ -129,12 +136,14 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 	return got
 
 
-# Slides the second arm at the shoulder over what is left of the gap.
+# Slides the second arm at the shoulder toward its place on the hilt. gap is left
+# as what is out of the joint's reach, not what it is still on its way over.
 func _close_gap(wanted: Vector3) -> void:
 	var short: Vector3 = wanted - rig.at("WeaponL")
-	var by: Vector3 = short.limit_length(GIVE)
-	rig.place("LeftUpperArm", rig.at("LeftUpperArm") + by)
-	gap = short.length() - by.length()
+	var by: Vector3 = short.limit_length(GIVE) * smoothstep(UNFELT, ON_HILT, short.length())
+	_slid = _slid.move_toward(by, GIVE_TICK * since)
+	rig.place("LeftUpperArm", rig.at("LeftUpperArm") + _slid)
+	gap = maxf(short.length() - GIVE, 0.0) if short.length() > ON_HILT else short.length()
 
 
 ## How deep the second arm is in the trunk, as posed, or 0 where it is not minded.

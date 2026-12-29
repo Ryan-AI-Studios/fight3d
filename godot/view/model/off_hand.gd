@@ -41,6 +41,7 @@ static func reaching(joints: Dictionary) -> bool:
 func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Basis, other: Basis,
 		behind: float, trunk: Basis, grip: Vector3, let_go: bool, may_move: bool, lying: float,
 		floor_at: float, step: float, length: float) -> Vector3:
+	arms.since = step
 	if joints.get("thrown", false):
 		return _cast(arms, joints, palm, way, main, other, behind, trunk, grip, may_move, length)
 	var out: bool = reaching(joints)
