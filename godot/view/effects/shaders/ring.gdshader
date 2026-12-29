@@ -35,7 +35,7 @@ void fragment() {
 	vec4 n = texture(noise, vec2(angle / PI2 * 3.0 + seed, r * 0.4 + seed));
 	// Dust rolls out. A ring of light arrives with the burst and only widens a
 	// little as it fades, or every tick of it would light new ground.
-	float radius = style >= 3 ? mix(0.12, 0.88, grow) : mix(0.85, 0.88, grow);
+	float radius = style >= 3 ? mix(0.5, 0.88, grow) : mix(0.85, 0.88, grow);
 	// The stroke keeps its width: thinning and widening at once, both edges move.
 	float wide = thickness * (style >= 3 ? mix(1.0, 0.18, age) : 0.8);
 	float soft = max(fwidth(r), 0.002);

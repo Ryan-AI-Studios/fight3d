@@ -216,13 +216,15 @@ func launch(s: Spec) -> void:
 	layers.flare(s.at, s.color, 2.2, 0.25)
 
 
+## Dim, so that it rolls out after a burst without counting as another one.
 func _dust(at: Vector3, size: float, life: float) -> void:
-	layers.spawn("ring", at, life, 0.0, {"color": Color(0.55, 0.5, 0.45), "size": Vector2.ONE * size,
+	size *= 1.0 if glare else CALM
+	layers.spawn("ring", at, life, 0.0, {"color": Color(0.42, 0.38, 0.34), "size": Vector2.ONE * size,
 			"style": 3, "flat_ground": true, "seed": _next_seed(), "power": 0.0, "thickness": 0.1})
 	# A standing bank reads from the side-on camera, where the floor ring is thin.
 	var tall: float = size * 0.34
 	# Set back along the line of sight, which also sinks it: the camera looks down.
-	layers.spawn("ring", at + Vector3(0.0, tall * 0.5 + BEHIND * 0.25, 0.0), life, 0.0, {"color": Color(0.6, 0.54, 0.48),
+	layers.spawn("ring", at + Vector3(0.0, tall * 0.5 + BEHIND * 0.25, 0.0), life, 0.0, {"color": Color(0.45, 0.4, 0.36),
 			"size": Vector2(size * 1.05, tall), "style": 4, "flat_ground": false, "seed": _next_seed(),
 			"power": 0.0, "turn": 0.0, "thickness": 0.1, "lift": -BEHIND})
 
@@ -231,9 +233,10 @@ func knockdown(s: Spec) -> void:
 	_open_over(s, false)
 	var at := Vector3(s.at.x, 0.0, s.at.z)
 	_dust(at, 2.4, 0.8)
-	layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.36, 0.34, 0.32), "size": Vector2.ONE * 2.2,
-			"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
-			"turn": 0.0, "lift": 0.0})
+	if glare:
+		layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.36, 0.34, 0.32), "size": Vector2.ONE * 2.2,
+				"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
+				"turn": 0.0, "lift": 0.0})
 	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
 			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
 			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028})
