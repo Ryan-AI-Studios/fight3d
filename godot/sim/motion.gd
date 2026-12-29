@@ -95,6 +95,7 @@ static func _travel(fighter: Dictionary, move: Dictionary) -> Array[int]:
 # them, by up to chase_speed a tick beyond the move's own travel, and never closer
 # than the move's reach less a margin. own is what the move would travel; the
 # velocity to use comes back. Only on the ticks it starts.
+# A move that travels backward would be measured wrong here; none does.
 static func _chase(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		move: Dictionary, own: Array[int]) -> Array[int]:
 	var combat: Dictionary = rules.combat

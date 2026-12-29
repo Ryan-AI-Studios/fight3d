@@ -32,12 +32,24 @@ var rig: Rig
 ## Holds the elbows to a person's range and out of the trunk, or null for a
 ## fighter whose elbows go where they are sent.
 var elbows: SwordElbow
-## The rule a sword fighter has. A cast and being struck are not held to it: it
-## would snap the arms as one gave way to the other.
+## The actions of a struck fighter.
+const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "rise"]
+## A dazed fighter stands with his sword: the rule comes back over these ticks.
+const COMES: float = 10.0
+# How far it has come back, from 0 to 1.
+var _share: float = 1.0
+## The rule a sword fighter has. A cast and being struck, in the air or lying
+## are not held to it: it would snap the arms as one gave way to the other.
 var minded: SwordElbow:
 	set(value):
 		minded = value
 		elbows = value
+## Says what the fighter is doing, before he is posed.
+func mind(action: String, ticks: float, move: Dictionary) -> void:
+	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
+	elbows = null if move.has("cast") or action in STRUCK else minded
+
+
 ## How much of the way out of the belly a hilt may be moved: none on live ticks.
 var room: float = 1.0
 ## A cut or thrust is being made: the sword arm's elbow goes round the trunk too.
@@ -185,12 +197,7 @@ func place(i: int, palm: Vector3, hand: Basis, trunk: Basis, swing: float = 0.0,
 func _pole(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) -> Vector3:
 	var side: String = "Left" if i == 0 else "Right"
 	if elbows == null or toward != Vector3.ZERO:
-		var pole: Vector3 = trunk * (POLE_LEFT if i == 0 else POLE_RIGHT) if toward == Vector3.ZERO \
-				else toward
-		if swing != 0.0:
-			var line: Vector3 = (wrist - rig.at(side + "UpperArm")).normalized()
-			pole = (pole - line * pole.dot(line)).normalized().rotated(line, swing)
-		return pole
+		return _free(i, wrist, trunk, swing, toward)
 	var shoulder: Vector3 = rig.at(side + "UpperArm")
 	var outward: float = -1.0 if i == 0 else 1.0
 	var asked: float = rad_to_deg(swing)
@@ -198,7 +205,26 @@ func _pole(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) 
 		asked = lerpf(asked, elbows.cleared(elbows.posed(rig), shoulder, wrist, trunk, outward, asked,
 				rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm")),
 				rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))), 1.0 if i == 0 else room)
-	return SwordElbow.pole(shoulder, wrist, trunk, outward, asked)
+	var pole: Vector3 = SwordElbow.pole(shoulder, wrist, trunk, outward, asked)
+	if _share >= 1.0:
+		return pole
+	var from: Vector3 = _free(i, wrist, trunk, swing, toward).normalized()
+	var to: Vector3 = pole.normalized()
+	# Two opposite ways have no way between them: it goes round the arm's line.
+	if from.dot(to) < -0.999:
+		return from.rotated((wrist - rig.at(side + "UpperArm")).normalized(), PI * _share)
+	return from.slerp(to, _share)
+
+
+# The way an elbow goes under no rule.
+func _free(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) -> Vector3:
+	var pole: Vector3 = trunk * (POLE_LEFT if i == 0 else POLE_RIGHT) if toward == Vector3.ZERO \
+			else toward
+	if swing != 0.0:
+		var side: String = "Left" if i == 0 else "Right"
+		var line: Vector3 = (wrist - rig.at(side + "UpperArm")).normalized()
+		pole = (pole - line * pole.dot(line)).normalized().rotated(line, swing)
+	return pole
 
 
 # Lifts the shoulder by how high the arm has come, as solved without it. Says

@@ -51,9 +51,14 @@ func _landings(t: Check) -> void:
 	t.equal(first, [["knee", 111], ["hip", 114], ["shoulder", 123]], "once each")
 	t.equal(_heard(landings, states.slice(5)), first, "after a rewind, again at the same ticks")
 	for key: String in ["freeze", "scene_left"]:
+		# One that has heard nothing yet, stopped just short of the knee.
+		var fresh := Landings.new()
+		fresh.crumples = [false, true]
+		_heard(fresh, states.slice(0, 11))
 		var held: Dictionary = states[11].duplicate(true)
 		held[key] = 3
-		t.equal(landings.part(1, held), "", "nothing lands while %s holds him" % key)
+		t.equal(fresh.part(1, held), "", "nothing lands while %s holds him" % key)
+		t.equal(fresh.part(1, states[11]), "knee", "and it lands after %s" % key)
 	t.ok(_heard(Landings.new(), states).is_empty(), "without the art nothing lands early")
 
 

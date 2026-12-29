@@ -2,6 +2,7 @@
 # two hits on the same tick both land and neither player goes first.
 extends RefCounted
 
+const Tumble := preload("res://sim/tumble.gd")
 const Fx := preload("res://sim/fx.gd")
 const Deflect := preload("res://sim/deflect.gd")
 const Reactions := preload("res://sim/reactions.gd")
@@ -125,8 +126,20 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		Events.emit(events, tick, "counter", index, at, damage, move.name)
 	Events.emit(events, tick, "hit", index, at, damage, move.name)
 	if target.action == Reactions.LAUNCHED:
+		# Drawing only: the turn the blow found him at, and which blow it was.
+		var turned: int = Tumble.at(target)
+		var twisted: int = Tumble.twist(target)
+		var rate: int = turned - Tumble.at(target, 1)
+		var since: int = target.action_tick
+		var was: String = target.reeled_by if int(target.air_hits) > 0 else ""
 		_air_hit(attacker, target, combat)
 		Reactions.put_down(target, Reactions.LAUNCH)
+		target.down_turn = turned
+		target.down_twist = twisted
+		target.down_rate = rate
+		target.down_since = since
+		target.down_was = was
+		target.reeled_by = move.name
 	elif airborne or before[1 - index][2]:
 		# Off the ground without having been launched: a knockdown.
 		_fall(attacker, target, combat)
@@ -139,6 +152,7 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	elif move.on_hit == "launch":
 		_react(target, Reactions.LAUNCHED)
 		Reactions.put_down(target, Reactions.LAUNCH)
+		target.down_turn = Tumble.LAUNCHED_AT
 		target.rise = move.launch_speed
 		target.gravity = move.gravity
 		target.air_hits = 0

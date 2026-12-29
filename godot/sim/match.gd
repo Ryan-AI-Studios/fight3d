@@ -78,7 +78,7 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		# and the path of a roll round the opponent.
 		# off_perch is how long he had sat when he hopped or was knocked off the
 		# weapon; only the picture reads it.
-		"down_by": 0, "down_left": 0, "down_ticks": 0, "down_rolled": 0, "reeled_by": "",
+		"down_by": 0, "down_left": 0, "down_ticks": 0, "down_rolled": 0, "down_turn": 0, "down_twist": 0, "down_rate": 0, "down_since": 0, "down_was": "", "reeled_by": "",
 		"perch": 0, "long": 0, "rhythm": 0, "opened": 0, "off_perch": 0,
 		"roll_x": 0, "roll_z": 0, "roll_from": 0, "roll_far": 0, "roll_side": 0,
 	}

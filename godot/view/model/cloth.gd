@@ -24,8 +24,6 @@ const LIMP: float = 0.05
 ## A sash's long end lies lower, and on the floor slides out ahead, never under him.
 const END_FLOOR: float = 0.014
 const SLIDE: float = 0.006
-## A trouser's third bone turns with the shin up to this far.
-const KNEE_FOLLOW: float = 1.396
 const Kinds := preload("res://view/model/cloth_kinds.gd")
 const KINDS: Array = Kinds.KINDS
 const LIMBS: Dictionary = Kinds.LIMBS
@@ -65,6 +63,8 @@ var chains: Array[Chain] = []
 var _owed: float = 0.0
 ## How far up the hips point, from 1 upright to -1 upside down.
 var _up: float = 1.0
+## In flight, where a fallen trouser leg would leave the shin and boot alone.
+var _aloft: bool = false
 var _placed: bool = false
 var _root: Vector3
 var _capsules: Dictionary = {}
@@ -155,7 +155,8 @@ func reset() -> void:
 
 
 ## floor_y is the floor's height in the world.
-func update(delta: float, floor_y: float) -> void:
+func update(delta: float, floor_y: float, aloft: bool = false) -> void:
+	_aloft = aloft
 	var to_world: Transform3D = skeleton.global_transform
 	var root: Vector3 = to_world * skeleton.get_bone_global_pose(maxi(skeleton.find_bone("Hips"), 0)).origin
 	var travel: Vector3 = root - _root
@@ -195,15 +196,6 @@ func _basis(chain: Chain, to_world: Transform3D) -> Basis:
 			* skeleton.get_bone_global_rest(chain.parent).basis.inverse()).orthonormalized()
 
 
-# The turn a trouser's lower bones take from the knee.
-func _fold(chain: Chain) -> Basis:
-	var turn: Quaternion = skeleton.get_bone_pose_rotation(chain.knee).normalized()
-	var angle: float = turn.get_angle()
-	if angle > PI:
-		angle = TAU - angle
-	return Basis(Quaternion.IDENTITY.slerp(turn, minf(1.0, KNEE_FOLLOW / maxf(angle, 0.001))))
-
-
 func _place(to_world: Transform3D) -> void:
 	for chain: Chain in chains:
 		var basis: Basis = _basis(chain, to_world)
@@ -218,7 +210,7 @@ func _place(to_world: Transform3D) -> void:
 func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 	var basis: Basis = _basis(chain, to_world)
 	var scale: float = to_world.basis.get_scale().x
-	var folded: Basis = basis * _fold(chain) if chain.knee >= 0 else basis
+	var folded: Basis = basis * Turns.fold(skeleton, chain.knee) if chain.knee >= 0 else basis
 	chain.points[0] = to_world * skeleton.get_bone_global_pose(chain.bones[0]).origin
 	var frame: Basis = basis
 	for k: int in chain.seg.size():
@@ -230,7 +222,11 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		chain.past[k + 1] = now
 		var way: Vector3 = (folded if k >= 2 else basis) * chain.seg[k] * scale
 		# Off its feet a trouser leg keeps little of its shape and falls with its weight.
-		next = next.lerp(from + way, chain.stiffness * (1.0 if _up >= UPRIGHT or chain.knee < 0 else LIMP))
+		var stiff: float = chain.stiffness * (1.0 if _up >= UPRIGHT or chain.knee < 0 else LIMP)
+		# Trousers cover legs with no model of their own: flung over, they hold.
+		if _aloft and chain.knee >= 0:
+			stiff = lerpf(chain.stiffness, 1.0, clampf((UPRIGHT - _up) / UPRIGHT, 0.0, 1.0))
+		next = next.lerp(from + way, stiff)
 		var length: float = way.length()
 		next = from + (next - from).normalized() * length
 		if chain.side != 0 and chain.knee >= 0:

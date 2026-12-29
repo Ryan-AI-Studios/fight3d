@@ -108,5 +108,6 @@ func _launches(t: Check, k: Kit) -> void:
 			var limit: int = int(k.rules.arena.radius) - int(k.rules.movement.body_radius)
 			var out: int = limit - 6000 if player == 0 else 6000 - limit
 			_land(k, player, name, 12000, out)
+			t.equal(k.fighter(1 - player).action, "launched", name + " launches at the wall")
 			k.hold(0, 0, 80)
 			t.ok(absi(k.fighter(1 - player).x) <= limit, name + " keeps him inside the wall")
