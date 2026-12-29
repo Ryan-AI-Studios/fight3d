@@ -99,6 +99,14 @@ func _dress(i: int, name: String, height: float) -> void:
 	_models[i].build(art, height, Bodies.shade(String(_rules.fighters[i].name), i), i, i == 1 and _bodies.size() > 1 and _named[0] == name)
 
 
+## Shows the stone copies to be drawn while the match loads, or takes them down.
+func ready_echoes(on: bool, at: Vector3) -> void:
+	if on:
+		_echoes.make_ready(_rules, _models, at)
+	else:
+		_echoes.put_away()
+
+
 func model(i: int) -> ModelFighter:
 	return _models[i]
 
@@ -232,7 +240,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)
-	_echoes.draw(newer, _rules, into)
+	_echoes.draw(newer, _rules, into, _models)
 	arena.hush(final.floor_calm())
 
 
