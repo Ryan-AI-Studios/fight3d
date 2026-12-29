@@ -1,0 +1,133 @@
+# A body in the air has nothing to stop it: from the blow that sends him up, or
+# meets him there, until he lands, a fighter keeps going back.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Kit := preload("res://tests/sim_kit.gd")
+const Attacks := preload("res://sim/attacks.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const Stance := preload("res://tests/stance_kit.gd")
+
+## The least a fighter in the air goes back in a tick, in the open.
+const LEAST: int = 200
+
+
+func run(t: Check) -> void:
+	_launched(t)
+	_hit_again(t)
+	_out_of_a_jump(t)
+	_off_the_staff(t)
+
+
+func _launched(t: Check) -> void:
+	for case: Array in [["itsuki", "Rising Moon"], ["itsuki", "Drawn Breath"],
+			["shihou", "Skyhook"], ["shihou", "Root and Branch"]]:
+		var k := _begin(case[0], case[1], 14000)
+		_follow(t, k, case[1], Reactions.LAUNCHED)
+
+
+# Met again on the way up, high, and low on the way down.
+func _hit_again(t: Check) -> void:
+	for case: Array in [["itsuki", "Rising Moon", "First Wind"],
+			["shihou", "Skyhook", "Lazy Swing"]]:
+		for wanted: Array in [[1, 6000], [1, 9000], [-1, 9000], [-1, 6000], [-1, 3000]]:
+			var k := _begin(case[0], case[1], 14000)
+			var begun: bool = false
+			var hit: bool = false
+			for i: int in 200:
+				var his: Dictionary = k.fighter(1)
+				if not begun and his.action == Reactions.LAUNCHED \
+						and signi(int(his.rise)) == wanted[0] and (int(his.y) - int(wanted[1])) * wanted[0] >= 0:
+					begun = true
+					_strike(k, case[2])
+				k.hold(0)
+				if int(k.fighter(1).air_hits) == 1:
+					hit = true
+					break
+			var label: String = "%s again %s at %d" % [case[2],
+					"rising" if wanted[0] > 0 else "falling", wanted[1]]
+			t.ok(hit, label + " lands")
+			if hit:
+				_follow(t, k, label, Reactions.LAUNCHED)
+
+
+func _out_of_a_jump(t: Check) -> void:
+	var k := Kit.new()
+	var found: bool = false
+	for late: int in 24:
+		k.reset()
+		k.place(0, -7000, 0)
+		k.place(1, 7000, 0)
+		Attacks.begin(k.fighter(0), k.fighter(1), "First Wind", true)
+		for i: int in 60:
+			k.hold(0, Kit.J if i == late else 0)
+			if k.fighter(1).action == Reactions.FALL:
+				break
+		found = k.fighter(1).action == Reactions.FALL and int(k.fighter(1).y) > 0
+		if found:
+			break
+	t.ok(found, "a jumper is struck out of the air")
+	if found:
+		_follow(t, k, "struck out of a jump", Reactions.FALL)
+
+
+func _off_the_staff(t: Check) -> void:
+	var s := Stance.new("itsuki", 1)
+	s.apart(14000)
+	s.climb()
+	s.attack("Straight Cut")
+	for i: int in 40:
+		if s.me().action == Reactions.FALL:
+			break
+		s.k.hold(0)
+	# His height up there is drawn, not ruled: y stays 0 all the way down.
+	var off: bool = s.me().action == Reactions.FALL and int(s.me().off_perch) > 0
+	t.ok(off, "knocked off the staff")
+	if off:
+		_follow(t, s.k, "off the staff", Reactions.FALL)
+
+
+func _begin(who: String, move: String, distance: int) -> Kit:
+	var k := Kit.new([who, who])
+	k.reset()
+	k.place(0, -distance / 2, 0)
+	k.place(1, distance / 2, 0)
+	k.fighter(0).energy = 30000
+	Attacks.begin(k.fighter(0), k.fighter(1), move, true)
+	for i: int in 60:
+		k.hold(0)
+		if k.fighter(1).action == Reactions.LAUNCHED:
+			break
+	return k
+
+
+# The attacker, set down beside him with the blow about to go live.
+func _strike(k: Kit, move: String) -> void:
+	var mine: Dictionary = k.fighter(0)
+	k.place(0, int(k.fighter(1).x) - 11000, int(k.fighter(1).z))
+	mine.facing = 0
+	mine.action = "idle"
+	mine.attack = ""
+	Attacks.begin(mine, k.fighter(1), move, true)
+	mine.attack_tick = int(k.rules.fighters[0].moves[move].start) - 1
+
+
+# Watches him down: the least and the most he goes back in a tick of the game.
+func _follow(t: Check, k: Kit, label: String, action: String) -> void:
+	var least: int = 1 << 30
+	var ticks: int = 0
+	for i: int in 200:
+		var down: bool = int(k.fighter(1).y) <= 0 and int(k.fighter(1).off_perch) == 0
+		if k.fighter(1).action != action or ticks > 0 and down:
+			break
+		var frozen: bool = k.state.freeze > 0
+		var x: int = k.fighter(1).x
+		k.hold(0)
+		# The tick that lays him down belongs to the lying.
+		if k.fighter(1).action != action:
+			break
+		if not frozen:
+			least = mini(least, int(k.fighter(1).x) - x)
+			ticks += 1
+	t.ok(ticks > 3 and least >= LEAST, "%s: %d ticks down, at least %d back in each" % [label,
+			ticks, least])

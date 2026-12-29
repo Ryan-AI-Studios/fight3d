@@ -147,7 +147,8 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		# Off the ground without having been launched: a knockdown.
 		_fall(attacker, target, combat)
 		# Off the floor nothing stops him: back he goes until he is down.
-		if int(target.y) > 0:
+		# On top of the staff his height is not in y, but he is just as far up.
+		if int(target.y) > 0 or before[1 - index][2]:
 			_drift(target, attacker, combat, combat.fall_ticks)
 		Reactions.put_down(target, Reactions.AIR)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
