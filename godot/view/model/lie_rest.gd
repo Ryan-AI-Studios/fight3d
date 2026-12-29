@@ -60,7 +60,7 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 	_lay(retarget, joints, wanted, time, floor_at, fighter, record, into)
 	Flight.land(retarget, fighter)
 	_join.apply(retarget, String(fighter.get("action", "")),
-			float(fighter.get("action_tick", 0)) + into, time)
+			float(fighter.get("action_tick", 0)) + into, time, joints, floor_at)
 
 
 func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
