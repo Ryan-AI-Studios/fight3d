@@ -6,6 +6,7 @@ extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
+const Crumple := preload("res://view/model/crumple.gd")
 
 ## Ticks to settle once it lies, and to leave the floor again.
 const SETTLE: float = 9.0
@@ -20,6 +21,8 @@ const LIMBS: Array[String] = ["Shoulder", "UpperArm", "LowerArm", "Hand", "Upper
 var weight: float = 0.0
 var way: String = "back"
 var _numbers: Dictionary
+## Struck down on its feet it crumples, where its art asks for that.
+var crumple: Crumple
 var _time: float = -1.0
 var _bones: Array[String] = []
 ## The rest it last had: a turn for each bone, and the hips' way down.
@@ -29,6 +32,8 @@ var _shift := Vector3.ZERO
 
 func _init(numbers: Dictionary) -> void:
 	_numbers = numbers
+	if numbers.has("crumple"):
+		crumple = Crumple.new()
 	_bones.assign(TRUNK)
 	for side: String in ["Left", "Right"]:
 		for part: String in LIMBS:
@@ -40,12 +45,19 @@ func reset() -> void:
 	weight = 0.0
 	_time = -1.0
 	_kept.clear()
+	if crumple != null:
+		crumple.reset()
 
 
 ## wanted is "back", "side" or "" for a fighter not at rest; time is in ticks.
 ## retarget has posed the model from joints; its weapon goes with the hand.
 func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
-		floor_at: float) -> void:
+		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}) -> void:
+	if crumple != null and wanted != "side" and crumple.apply(retarget, joints, fighter, time, floor_at, self,
+			record):
+		weight = 0.0
+		_time = -1.0
+		return
 	var cut: bool = _time < 0.0 or time < _time - 1.0 or time > _time + CUT
 	var step: float = 0.0 if cut else maxf(time - _time, 0.0)
 	_time = time
@@ -57,23 +69,23 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 		return
 	var rig: Rig = retarget.rig
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
-	var weapon: Transform3D = held.affine_inverse() * _weapon(retarget)
+	var weapon: Transform3D = held.affine_inverse() * weapon_of(retarget)
 	var hips: Vector3 = rig.at("Hips")
-	var posed: Array[Quaternion] = _read(rig)
+	var posed: Array[Quaternion] = read(rig)
 	# Leaving, the rest it had is what fades: made anew, it would lie flat under a
 	# body that rolls or rises.
 	if wanted != "" or _kept.is_empty():
-		_rest_on(rig, joints, Vector3(hips.x, floor_at, hips.z), weapon, retarget.has_method("grow"))
-		_kept = _read(rig)
+		var head: Vector3 = (joints.trunk as Transform3D).basis.y
+		head.y = 0.0
+		head = head.normalized() if head.length() > 0.2 else Vector3.LEFT
+		rest_on(rig, way, Vector3(hips.x, floor_at, hips.z), head, weapon, retarget.has_method("grow"))
+		_kept = read(rig)
 		# The hips are the root: theirs is kept as a turn on the pose, to roll with it.
 		_kept[0] = (posed[0].inverse() * _kept[0]).normalized()
 		_shift = rig.at("Hips") - hips
 	var share: float = smoothstep(0.0, 1.0, weight)
-	for i: int in _bones.size():
-		var id: int = rig.id(_bones[i])
-		if id >= 0:
-			rig.skeleton.set_bone_pose_rotation(id, posed[i] * Quaternion.IDENTITY.slerp(_kept[0], share)
-					if i == 0 else posed[i].slerp(_kept[i], share))
+	# The hips' own is a turn on the pose, the others' a place to turn to.
+	blend(rig, posed, _kept, weight, true)
 	rig.place("Hips", hips + _shift * share)
 	var between: bool = share < 1.0
 	if between and wanted != "side":
@@ -82,10 +94,10 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if between:
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
-	_carry(retarget, carried)
+	carry(retarget, carried)
 
 
-func _read(rig: Rig) -> Array[Quaternion]:
+func read(rig: Rig) -> Array[Quaternion]:
 	var turns: Array[Quaternion] = []
 	for bone: String in _bones:
 		var id: int = rig.id(bone)
@@ -94,26 +106,36 @@ func _read(rig: Rig) -> Array[Quaternion]:
 	return turns
 
 
-# Poses the whole model at rest, its hips over this point of the floor.
-func _rest_on(rig: Rig, joints: Dictionary, under: Vector3, weapon: Transform3D,
+## Turns every bone this much of the way between two poses that read() gave,
+## eased. root_on_top takes the hips' as a turn laid on the first.
+func blend(rig: Rig, from: Array[Quaternion], to: Array[Quaternion], part: float,
+		root_on_top: bool = false) -> void:
+	var share: float = smoothstep(0.0, 1.0, part)
+	for i: int in _bones.size():
+		var id: int = rig.id(_bones[i])
+		if id >= 0:
+			rig.skeleton.set_bone_pose_rotation(id, from[i] * Quaternion.IDENTITY.slerp(to[0], share)
+					if root_on_top and i == 0 else from[i].slerp(to[i], share))
+
+
+# Poses the whole model at rest on a side, its hips over this point of the floor
+# and its head this way from them.
+func rest_on(rig: Rig, side: String, under: Vector3, head: Vector3, weapon: Transform3D,
 		staff: bool) -> void:
-	var head: Vector3 = (joints.trunk as Transform3D).basis.y
-	head.y = 0.0
-	head = head.normalized() if head.length() > 0.2 else Vector3.LEFT
-	if way == "side":
+	if side == "side":
 		_side(rig, under, head, weapon, staff)
 	else:
 		_back(rig, under, head, weapon, staff)
 	# The scabbard under it takes the art's own turn for this, as scabbard.gd does.
 	var sheath: int = rig.id("Scabbard")
-	var yxz: Array = _numbers[way].get("scabbard", [])
+	var yxz: Array = _numbers[side].get("scabbard", [])
 	if sheath >= 0 and not yxz.is_empty():
 		rig.skeleton.set_bone_pose_rotation(sheath, Quaternion.from_euler(
 				Vector3(deg_to_rad(yxz[1]), deg_to_rad(yxz[0]), deg_to_rad(yxz[2]))))
 
 
 # The weapon as the retarget holds it: the staff, or the sword from its hand.
-static func _weapon(retarget: RefCounted) -> Transform3D:
+static func weapon_of(retarget: RefCounted) -> Transform3D:
 	if retarget.has_method("grow"):
 		return retarget.staff
 	var along: Vector3 = (retarget.point - retarget.grip).normalized()
@@ -122,7 +144,7 @@ static func _weapon(retarget: RefCounted) -> Transform3D:
 	return Transform3D(Basis(edge.cross(along), edge, along), retarget.grip)
 
 
-static func _carry(retarget: RefCounted, weapon: Transform3D) -> void:
+static func carry(retarget: RefCounted, weapon: Transform3D) -> void:
 	if retarget.has_method("grow"):
 		retarget.staff = weapon
 		return
@@ -134,7 +156,7 @@ static func _carry(retarget: RefCounted, weapon: Transform3D) -> void:
 
 # How the weapon's own axes lie when it runs along, flat on the floor: the
 # sword's edge is level, its flat up.
-static func _laid(along: Vector3, staff: bool) -> Basis:
+static func laid(along: Vector3, staff: bool) -> Basis:
 	var level: Vector3 = Vector3.UP.cross(along).normalized()
 	if staff:
 		return Basis(level, -along, level.cross(-along))
@@ -163,7 +185,7 @@ func _back(rig: Rig, under: Vector3, head: Vector3, weapon: Transform3D, staff: 
 	_free_arm(rig, "Left", (-right * 0.8 - head * 0.6).normalized(),
 			(-right * 0.55 - head * 0.8).normalized(), ground + float(n.elbow), ground + float(n.hand))
 	var along: Vector3 = (-head + right * 0.12 - Vector3.UP * float(n.dip)).normalized()
-	var turned: Basis = _laid(along, staff) * weapon.basis.inverse()
+	var turned: Basis = laid(along, staff) * weapon.basis.inverse()
 	_hold(rig, (right * 0.85 - head * 0.5).normalized(), (right * 0.45 - head * 0.9).normalized(),
 			ground + float(n.elbow), ground + float(n.grip), turned)
 
@@ -185,7 +207,7 @@ func _side(rig: Rig, under: Vector3, head: Vector3, weapon: Transform3D, staff: 
 				ground + float(leg[3]), ground + float(leg[4]), Vector3.RIGHT)
 		rig.turn(side + "Foot", body)
 	var along: Vector3 = (front * 0.55 + head * 0.85 - Vector3.UP * float(n.dip)).normalized()
-	var turned: Basis = _laid(along, staff) * weapon.basis.inverse()
+	var turned: Basis = laid(along, staff) * weapon.basis.inverse()
 	_hold(rig, (front * 0.9 - head * 0.45).normalized(), (front * 0.55 + head * 0.83).normalized(),
 			ground + float(n.elbow), ground + float(n.grip), turned)
 	_free_arm(rig, "Left", (front * 0.7 - head * 0.7).normalized(),
@@ -235,9 +257,9 @@ static func _free_arm(rig: Rig, side: String, first: Vector3, second: Vector3, e
 			Vector3.LEFT)
 	var fingers: Vector3 = (rig.rest(side + "MiddleProximal") - rig.rest(side + "Hand")).normalized()
 	# At rest, arms out, the palms face down.
-	var at_rest := _frame(fingers, Vector3.DOWN)
+	var at_rest := frame(fingers, Vector3.DOWN)
 	var out: Vector3 = Vector3(second.x, 0.0, second.z).normalized()
-	rig.turn(side + "Hand", _frame(out, Vector3.UP) * at_rest.inverse())
+	rig.turn(side + "Hand", frame(out, Vector3.UP) * at_rest.inverse())
 
 
 # The weapon hand, turned as the laid weapon asks, its socket at a height.
@@ -250,6 +272,6 @@ static func _hold(rig: Rig, first: Vector3, second: Vector3, elbow: float, grip:
 	rig.turn("RightHand", turned)
 
 
-static func _frame(along: Vector3, facing: Vector3) -> Basis:
+static func frame(along: Vector3, facing: Vector3) -> Basis:
 	var z: Vector3 = (facing - along * facing.dot(along)).normalized()
 	return Basis(along, z.cross(along), z)

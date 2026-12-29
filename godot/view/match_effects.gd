@@ -51,6 +51,7 @@ var _swinging: Array[String] = ["", ""]
 var _falling: Array = [null, null]
 ## Per fighter: the blow of a throw, which waits for the same moment.
 var _slam: Array = [null, null]
+var landings := preload("res://view/crumple_landings.gd").new()
 # The last tick's blows, waiting for its bodies to be drawn, and the events that
 # came after them in it.
 var _landing: Array = []
@@ -154,16 +155,19 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	_tick = state.tick
 	_held = int(state.freeze) > 0
 	last_kinds = events.map(func(event: Dictionary) -> String: return event.kind)
+	landings.observe(state)
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		if _swinging[i] != "" and fighter.attack != _swinging[i]:
 			effects.end_swing(i)
 			_swinging[i] = ""
 		_land_dust(i, fighter, rules)
+		landings.dust(effects, i, state)
 	for event: Dictionary in Contacts.read(events, state, rules):
 		var who: int = event.who
 		if event.kind == "knockdown":
-			_falling[1 - who] = event
+			if not landings.keep(1 - who, event):
+				_falling[1 - who] = event
 		elif event.get("lands", false):
 			_slam[1 - who] = event
 		elif event.kind != "swing" and event.has("move"):
