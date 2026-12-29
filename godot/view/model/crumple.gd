@@ -14,7 +14,7 @@ const LEAVE: float = 10.0
 ## His elbows and knees stay this far up: fur and cloth round them are thick.
 const THICK_UP: float = 0.11
 ## And his wrists, for the hands under them.
-const HAND_UP: float = 0.1
+const HAND_UP: float = 0.115
 ## How much of the trunk's bend each bone from the hips to the neck has.
 const SPREAD: Array[float] = [0.3, 0.55, 0.8, 1.0]
 ## How much of the head's droop to the side each of those bones, the neck and the
