@@ -14,18 +14,21 @@ const TURN_PER_METER: float = 6.0
 const PUSH: float = 1.5
 const STEPS: int = 2
 const LEFT_IN: float = 0.008
+## An answer taken over from the pose before is looked for afresh after so many.
+const KEPT_FOR: int = 20
 
 
 # Standing about, what did it last time is tried before anything is placed, and
 # is mostly enough: where the main hand got to, or null.
 static func as_before(arms: Arms, best: Array, behind: float, chest: Basis) -> Variant:
-	if arms.elbows == null or arms.room < 1.0 or arms.cutting or arms.kept.is_empty():
+	if arms.elbows == null or arms.room < 1.0 or arms.cutting or arms.kept.is_empty() or int(arms.kept[3]) >= KEPT_FOR:
 		return null
 	var round_to: Basis = Basis(Vector3.UP, arms.kept[1]) * chest
 	arms.rig.turn("UpperChest", round_to)
 	var tried: Array = _moved(arms, best, behind, round_to, arms.kept[0])
 	if tried[1] <= arms.ON_HILT and arms.sunk_arm() <= arms.kept[2] + 0.005:
 		arms.gap = tried[1]
+		arms.kept[3] += 1
 		return tried[0]
 	arms.rig.turn("UpperChest", chest)
 	return null
@@ -83,7 +86,8 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 		held = tried[0]
 		arms.gap = tried[1]
 		deep = now
-	arms.kept = [moved, turned, deep]
+	# A cut's answer is no answer for standing.
+	arms.kept = [moved, turned, deep, 0] if arms.room >= 1.0 and not arms.cutting else []
 	return held
 
 

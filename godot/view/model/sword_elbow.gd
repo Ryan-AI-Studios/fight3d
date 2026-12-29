@@ -231,7 +231,7 @@ func _outward(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side
 	# Where no angle is likely to do, three looks say so.
 	var last: float = at.call(far)
 	if last > 0.0 and at.call((asked + far) * 0.5) > 0.0:
-		return far if last < now else asked
+		return far
 	var was: float = asked
 	while was < far:
 		var next: float = minf(was + 10.0, far)
