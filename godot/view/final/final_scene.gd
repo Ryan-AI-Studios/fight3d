@@ -98,7 +98,8 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	pose[1 - who] = BodyPose.of("stagger", 8.0, rules, heights[1 - who])
 	pose[1 - who].merge({"lean": 0.25, "hip": heights[1 - who] * 0.42, "slack": true}, true)
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "who": who, "glow": 0.0,
-			"final": true, "sheathed": smoothstep(float(SHEATHE), float(CLICK), t)}
+			"final": true, "sheathed": t - SHEATHE,
+			"click": float(CLICK - SHEATHE)}
 
 
 static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -> Dictionary:
@@ -116,8 +117,6 @@ static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
 	upright.hand = mouth + along * ScenePose.SLIDE * (1.0 - smoothstep(float(SHEATHE), float(CLICK), t))
-	# The other hand holds the scabbard's mouth.
-	upright.merge({"off_hand": mouth, "balance": 1.0}, true)
 	if t < float(STEP_FROM):
 		return calm
 	if t < float(STEP_TO):

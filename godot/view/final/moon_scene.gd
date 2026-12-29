@@ -241,7 +241,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 		at[who] = spots.winner
 		turned[who] = facing(spots.side)
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "who": who, "glow": 0.0,
-			"final": true, "sheathed": 0.0, "gone": gone, "stowed": stowed}
+			"final": true, "sheathed": -1000.0, "gone": gone, "stowed": stowed}
 
 
 ## {"from", "to", "fov"}: still pictures joined by cuts. From the side up to the

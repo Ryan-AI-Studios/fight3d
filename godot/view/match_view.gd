@@ -210,9 +210,9 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
-				_models[i].sheathe(scene.sheathed)
+				_models[i].sheathe(scene.get("sheathed", -1000.0), scene.get("click", 54.0))
 			elif final.after.at_ease(i) or not scene.is_empty() and scene.get("stowed", [false, false])[i]:
-				_models[i].sheathe(1.0)
+				_models[i].sheathe()
 		debug.call("show_fighter", i, points[i], yaw, to)
 		# One who is gone leaves no dark spot on the floor behind.
 		arena.back.ground(i, _bodies[i].transform if there

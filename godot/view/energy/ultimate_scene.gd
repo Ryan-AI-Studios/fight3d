@@ -99,7 +99,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 			else ("angry" if t >= 55.0 and t < float(SHEATHE) else "neutral")
 	pose[1 - who] = _struck(t, rules, heights[1 - who])
 	return {"at": at, "yaw": turned, "pose": pose, "face": face,
-			"sheathed": smoothstep(float(SHEATHE) + 8.0, float(CLICK), t)}
+			"sheathed": t - SHEATHE, "click": float(CLICK - SHEATHE)}
 
 
 static func _struck(t: float, rules: Dictionary, height: float) -> Dictionary:
@@ -126,8 +126,6 @@ static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
 	upright.hand = mouth + along * ScenePose.SLIDE * (1.0 - smoothstep(float(SHEATHE) + 8.0, float(CLICK), t))
-	# The other hand holds the scabbard's mouth.
-	upright.merge({"off_hand": mouth, "balance": 1.0}, true)
 	if t < float(SIDE):
 		return calm
 	if t < float(DASH):

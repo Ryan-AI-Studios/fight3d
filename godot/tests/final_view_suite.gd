@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
+const Noto := preload("res://view/model/noto.gd")
 const Game := preload("res://tests/final_game.gd")
 const Events := preload("res://tests/input_events.gd")
 const MatchView := preload("res://view/match_view.gd")
@@ -67,21 +68,44 @@ func _calm_white(t: Check, g: Game) -> void:
 	t.ok(whites[0] == 1.0 and whites[1] < 0.7, "reduced flash keeps less white: %s" % [whites])
 
 
+# The second hand's thumb toward the mouth, its wrist nearly straight.
+func _held(t: Check, model: Node3D, when: String) -> void:
+	var rig: RefCounted = model.rig
+	var rod: Vector3 = model.scabbard().basis.z
+	var thumb: Vector3 = rig.turned("LeftHand") * (rig.rest("LeftThumbMetacarpal") - rig.rest("LeftHand"))
+	var fingers: Vector3 = rig.turned("LeftHand") * (rig.rest("LeftMiddleProximal") - rig.rest("LeftHand"))
+	var bent: float = rad_to_deg(fingers.angle_to(rig.at("LeftHand") - rig.at("LeftLowerArm")))
+	t.ok(thumb.dot(rod) > 0.0, "%s: the thumb is on the mouth's side" % when)
+	t.ok(bent <= 30.0, "%s: the wrist is nearly straight (%.0f degrees)" % [when, bent])
+	t.ok(rig.at("WeaponL").distance_to(model.scabbard().origin) < 0.12, "%s: the hand is at the mouth" % when)
+
+
 # With the finished models, where their art is present.
 func _sheathed(t: Check, g: Game) -> void:
 	g.begin()
 	g.frames()
 	var model: Node3D = g.game.view._models[0]
 	if model != null:
-		model.sheathe(1.0)
-		var home: Transform3D = model._scabbard()
+		model.sheathe()
+		var sheath: Transform3D = model.scabbard()
 		var end := Vector3(0, 0, model.weapon.mesh.get_aabb().position.z)
-		var tip: Vector3 = home.affine_inverse() * model.weapon.transform * end
+		var tip: Vector3 = sheath.affine_inverse() * model.weapon.transform * end
 		var box: AABB = model._sheath.mesh.get_aabb()
 		t.ok(tip.z >= box.position.z and tip.z <= box.end.z,
 				"no blade out of either end of the scabbard: %.3f in %s" % [tip.z, box])
 		t.ok(box.grow(0.01).has_point(tip), "nor out of its side: %s" % tip)
-		t.ok(model.weapon.transform.origin.distance_to(home.origin) < 0.001, "the hilt at its mouth")
+		t.ok(model.weapon.transform.origin.distance_to(sheath * Vector3(0, 0, Noto.HOME)) < 0.001,
+				"the hilt at its mouth")
+		_held(t, model, "at ease")
+		# Sliding home: the point never leaves the scabbard once it is in.
+		for tick: int in range(16, 54, 6):
+			g.frames(1)
+			model.sheathe(float(tick), 54.0)
+			sheath = model.scabbard()
+			tip = sheath.affine_inverse() * model.weapon.transform * end
+			t.ok(tip.z <= Noto.MOUTH + 0.01 and box.grow(0.01).has_point(tip),
+					"tick %d: the blade runs inside the scabbard: %s" % [tick, tip])
+			_held(t, model, "tick %d" % tick)
 	await g.leave()
 
 

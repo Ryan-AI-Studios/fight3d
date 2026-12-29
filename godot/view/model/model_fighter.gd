@@ -16,6 +16,7 @@ const StaffPose := preload("res://view/monkey/model_staff.gd")
 const LieRest := preload("res://view/model/lie_rest.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
+const Noto := preload("res://view/model/noto.gd")
 
 var rig: Rig
 var retarget: Retarget
@@ -223,26 +224,19 @@ func palm() -> Vector3:
 ## Where the scabbard opens, in this node's space: the point, and along the way
 ## out of it. Call after follow().
 func sheath_mouth() -> Array[Vector3]:
-	var opening: Transform3D = _scabbard()
+	var opening: Transform3D = scabbard()
 	return [opening.origin, opening.basis.z]
 
 
-## Takes the sword out of the hand and slides it home, part 0 to 1. Call after
-## follow(), which lays it in the hand again.
-func sheathe(part: float) -> void:
-	if part <= 0.0 or weapon == null:
-		return
-	var home: Transform3D = _scabbard()
-	home.origin += home.basis.z * preload("res://view/scene_pose.gd").SLIDE * (1.0 - part)
-	weapon.transform = weapon.transform.interpolate_with(home, clampf(part * 5.0, 0.0, 1.0))
-	# A blade longer than the scabbard would show at its end.
-	var fit: float = minf(_sheath.mesh.get_aabb().position.z * 0.98 / weapon.mesh.get_aabb().position.z,
-			1.0)
-	weapon.transform.basis.z *= lerpf(1.0, fit, clampf(part, 0.0, 1.0))
+## Puts the sword away: since is the ticks since it started home, and click those
+## it takes. Call after follow(), which lays it in the hand again.
+func sheathe(since: float = 1000.0, click: float = 54.0) -> void:
+	if weapon != null and _sheath != null:
+		Noto.pose(self, since, click)
 
 
-# The scabbard's mouth as the bones are now, in this node's space.
-func _scabbard() -> Transform3D:
+## The scabbard as the bones are now, its mouth opening along z, in this node's space.
+func scabbard() -> Transform3D:
 	var bone: int = skeleton.find_bone("Scabbard")
 	var to_skeleton: Transform3D = global_transform.affine_inverse() * skeleton.global_transform
 	return (to_skeleton * skeleton.get_bone_global_pose(maxi(bone, 0)) \
