@@ -1,0 +1,66 @@
+# Rolling along the floor: he turns over without his head or a limb jumping, and
+# no joint goes into the floor. With the private art only.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Lie := preload("res://tests/lie_rest_suite.gd")
+const Art := preload("res://view/model/art.gd")
+const MatchView := preload("res://view/match_view.gd")
+const Attacks := preload("res://sim/attacks.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const InputWord := preload("res://sim/input_word.gd")
+
+## The furthest each goes in a tick against the model, in meters.
+const MOST: Dictionary = {"Head": 0.25, "Hips": 0.2, "LeftHand": 0.4, "RightHand": 0.4,
+		"LeftFoot": 0.3, "RightFoot": 0.3}
+## No joint of these is lower than this above the floor.
+const LOW: float = 0.02
+
+
+func run(t: Check) -> void:
+	if not Art.manifest("itsuki").has("lie") or not Art.manifest("shihou").has("lie"):
+		t.ok(true, "no private art, nothing to draw")
+		return
+	var models: bool = MatchView.models
+	MatchView.models = true
+	for names: Array in [["shihou", "itsuki"], ["itsuki", "shihou"]]:
+		await _roll(t, names, "Skyhook" if names[0] == "shihou" else "Rising Moon")
+	MatchView.models = models
+
+
+func _roll(t: Check, names: Array, blow: String) -> void:
+	var s: RefCounted = Lie.new()
+	await s._open(names, 1.3)
+	var game: Node = s._game
+	var fighters: Array = game.session.state.fighters
+	Attacks.begin(fighters[0], fighters[1], blow, true)
+	var last: Dictionary = {}
+	var ticks: int = 0
+	var jumps: Array[String] = []
+	var under: Array[String] = []
+	for i: int in 320:
+		var me: Dictionary = game.session.state.fighters[1]
+		s._words[1] = InputWord.UP if me.action == Reactions.LIE and int(me.action_tick) >= 20 else 0
+		await s._tick()
+		me = game.session.state.fighters[1]
+		var model: Node3D = game.view.model(1)
+		var skeleton: Skeleton3D = model.get("skeleton")
+		var now: Dictionary = {}
+		for bone: String in MOST:
+			now[bone] = model.to_local(skeleton.global_transform
+					* skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
+		if me.action == Reactions.ROLL:
+			ticks += 1
+			for bone: String in MOST:
+				var went: float = (now[bone] as Vector3).distance_to(last[bone])
+				if went > MOST[bone]:
+					jumps.append("%s %.2f at %d" % [bone, went, me.action_tick])
+				if (now[bone] as Vector3).y + model.position.y < LOW:
+					under.append("%s at %d, %.3f" % [bone, me.action_tick, (now[bone] as Vector3).y + model.position.y])
+		elif ticks > 0:
+			break
+		last = now
+	t.ok(ticks >= 14, "%s: rolled for %d ticks" % [names[1], ticks])
+	t.ok(jumps.is_empty(), "%s: nothing jumps, but %s" % [names[1], jumps])
+	t.ok(under.is_empty(), "%s: no joint in the floor, but %s" % [names[1], under])
+	await s._close()

@@ -28,7 +28,7 @@ const KEYS: Array[Dictionary] = [
 	{"t": 0.0, "hips": Vector3(-0.27, 0.12, 0.0), "seat": -90.0, "pitch": 0.0, "roll": 0.0, "yaw": 0.0,
 			"neck": 0.0, "toes": 10.0, "footL": Vector3(0.3, 0.09, -0.14), "kneeL": Vector3(0.1, 0.55, -0.14),
 			"footR": Vector3(0.62, 0.07, 0.15), "kneeR": Vector3(0.2, 0.3, 0.14),
-			"handL": Vector3(-0.4, 0.06, -0.48), "handR": Vector3(-0.4, 0.06, 0.48),
+			"handL": Vector3(-0.4, 0.06, -0.48), "handR": Vector3(-0.41, 0.06, 0.25),
 			"staff": Vector3(1.0, 0.0, 0.12)},
 	# Sitting, knees up, chin in; the free hand comes down behind the hip.
 	{"t": 5.0, "hips": Vector3(-0.27, 0.14, 0.0), "seat": -28.0, "pitch": 55.0, "roll": 0.0, "yaw": -8.0,
