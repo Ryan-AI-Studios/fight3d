@@ -29,6 +29,11 @@ const ARMS_LATE: float = 5.0
 const SCABBARD_LATE: float = 3.0
 const TAIL_LATE: float = 9.0
 const THIGH: float = 0.47
+## His head above his middle, how far a hand may rise over it, and the most the
+## weapon may point upward.
+const HEAD: float = 0.75
+const OVER: float = 0.1
+const RAISED: float = 0.3
 ## How far a level blow twists him about his own length.
 const TWIST: float = 70.0
 ## The kind of a segment that began with the launch and not with a blow.
@@ -53,7 +58,7 @@ const LEGS: Array = [[8.0, 6.0, 16.0], [36.0, 34.0, 52.0], [66.0, 84.0, 116.0],
 ## A level blow, by ticks since it landed: [tick, bend, neck, hips back, leading
 ## hip and knee, other hip and knee, left hand, right hand]. He snaps shut round
 ## it, is flung open past any rest, and goes loose.
-const SNAP: Array = [6.0, 72.0, 22.0, -0.22, 100.0, 118.0, 78.0, 100.0,
+const SNAP: Array = [6.0, 72.0, 22.0, -0.1, 100.0, 118.0, 78.0, 100.0,
 		Vector3(0.55, 1.2, -0.34), Vector3(0.52, 1.1, 0.36)]
 const FLUNG: Array = [12.0, -30.0, -18.0, 0.06, 66.0, 78.0, -14.0, 8.0,
 		Vector3(-0.05, 1.36, -0.86), Vector3(-0.08, 1.2, 0.88)]
@@ -73,6 +78,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 			and int(fighter.down_by) == Reactions.LAUNCH
 	if not flying and not landed:
 		return false
+	joints.aloft = flying
 	var rig: Rig = retarget.rig
 	var staff: bool = retarget.has_method("grow")
 	var since: float = maxf(ticks, 0.0) if flying else 0.0
@@ -152,7 +158,7 @@ static func _shape(kind: int, ticks: float, turns: Array, staff: bool, hits: int
 		fold = smoothstep(0.0, STRUCK, ticks) * (1.0 - smoothstep(8.0, 20.0, ticks))
 		out.bend = lerpf(out.bend, -8.0 if kind == Tumble.DOWNWARD else 72.0, fold)
 		out.neck = lerpf(out.neck, 30.0, fold if kind == Tumble.DOWNWARD else 0.0)
-		out.back = -0.16 * fold
+		out.back = -0.08 * fold
 	for side: int in 2:
 		# One leg leads the other all the way.
 		var lead: float = 13.0 if side == 0 else -13.0
@@ -245,8 +251,16 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 	for name: String in ["hips", "footL", "footR", "kneeL", "kneeR", "handL", "handR"]:
 		var over: Basis = trailing if name.begins_with("hand") else back
 		key[name] = over * (spun * ((key[name] as Vector3) - PIVOT)) + PIVOT + sunk
+	# Twisted, an arm held wide would stand straight up: none goes far over the head.
+	var head: float = (back * Vector3(0.0, HEAD, 0.0)).y + PIVOT.y + sunk.y
+	for name: String in ["handL", "handR"]:
+		var hand: Vector3 = key[name]
+		key[name] = Vector3(hand.x, minf(hand.y, maxf(head, PIVOT.y + sunk.y) + OVER), hand.z)
 	# Out from his back and toward his feet: clear of the body, never upright.
-	key.staff = trailing * spun * Vector3(-0.4, -0.62, 0.67).normalized()
+	# As the floor comes up it levels, or its end would go in.
+	var way: Vector3 = trailing * spun * Vector3(-0.4, -0.62, 0.67).normalized()
+	way.y = lerpf(minf(way.y, RAISED), 0.0, low)
+	key.staff = way.normalized()
 	return key
 
 

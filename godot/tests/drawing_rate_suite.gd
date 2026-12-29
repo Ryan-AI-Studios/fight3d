@@ -56,6 +56,10 @@ func _shapes(t: Check) -> void:
 			changed = maxf(changed, absf(float(kept[7][i]) - float(kept[22][i])))
 		t.ok(changed > 0.25, "%s: 7 and 22 ticks after it, two joints are %.2f m further apart"
 				% [case[0], changed])
+		# Driven down he is arched; by the turn alone his knees would be at his head.
+		if case[0] == "downward":
+			var knee: float = kept[5][2] if kept.has(5) else 0.0
+			t.ok(knee > 0.68, "downward: 5 ticks after it his head is %.2f m from his knee" % knee)
 		s._front.queue_free()
 
 

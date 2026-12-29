@@ -13,7 +13,9 @@ static func pose_of(fighter: Dictionary, move: Dictionary) -> String:
 	match String(fighter.action):
 		# Set outright, so that it goes with the hips as they turn over.
 		"launched":
-			return "flight"
+			# Coming down to the floor it begins to turn as a lying one does.
+			var low: bool = int(fighter.rise) <= 0 and int(fighter.y) < 9000
+			return "lying" if low else "flight"
 		"fall", "lie", "roll", "rise":
 			return "lying"
 		"duck":

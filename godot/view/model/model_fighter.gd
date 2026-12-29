@@ -182,7 +182,7 @@ func head_point() -> Vector3:
 func settle(delta: float) -> void:
 	if tail != null and not _joints.is_empty():
 		tail.settle(_joints, delta, -position.y)
-	cloth.update(delta, 0.0)
+	cloth.update(delta, 0.0, _joints.get("aloft", false))
 	Sash.lay(skeleton, -position.y / _size)
 
 

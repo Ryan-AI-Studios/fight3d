@@ -3,6 +3,18 @@ extends RefCounted
 
 const HairLimits := preload("res://view/model/hair_limits.gd")
 
+## A trouser's third bone turns with the shin up to this far.
+const KNEE_FOLLOW: float = 1.396
+
+
+# The turn a trouser's lower bones take from the knee.
+static func fold(skeleton: Skeleton3D, knee: int) -> Basis:
+	var turn: Quaternion = skeleton.get_bone_pose_rotation(knee).normalized()
+	var angle: float = turn.get_angle()
+	if angle > PI:
+		angle = TAU - angle
+	return Basis(Quaternion.IDENTITY.slerp(turn, minf(1.0, KNEE_FOLLOW / maxf(angle, 0.001))))
+
 
 ## A hanging piece's direction, lowered to the least it must drop. One that
 ## points straight up has no side of its own to fall to.
