@@ -12,8 +12,6 @@ const AttackPose := preload("res://view/attack_pose.gd")
 
 const STONE := Color(0.36, 0.38, 0.37)
 const JADE := Color(0.2, 0.85, 0.6)
-## Ticks before the first live one at which a held wind-up waits.
-const WIND_UP: int = 6
 ## Where the cracks are, up the trunk: [height, how far to a side, lean].
 const CRACKS: Array = [[0.5, 0.05, 0.5], [0.58, -0.04, -0.7], [0.68, 0.02, 1.1]]
 
@@ -39,19 +37,9 @@ func draw(state: Dictionary, rules: Dictionary, into: float) -> void:
 		var shown: Dictionary = fighter.duplicate()
 		shown.merge({"action": Attacks.ACTION if striking else "idle",
 				"attack": fighter.echo_move if striking else "", "attack_tick": fighter.echo_tick,
-				"long": 0, "perch": 0, "off_perch": 0, "y": 0,
+				"long": fighter.echo_long, "perch": 0, "off_perch": 0, "y": 0,
 				"facing": fighter.echo_facing, "x": fighter.echo_x, "z": fighter.echo_z}, true)
-		var time: float = 1.0
-		if striking:
-			var tick: int = fighter.echo_tick
-			# His strike was drawn out: the copy holds the wind-up for as long.
-			var move: Dictionary = rules.fighters[i].moves[fighter.echo_move]
-			var more: int = int(move.long.start) - int(move.start) \
-					if int(fighter.echo_long) != 0 else 0
-			var hold: int = maxi(int(move.start) - WIND_UP, 1)
-			var shown_tick: int = tick if tick <= hold else maxi(hold, tick - more)
-			time = float(shown_tick) + (into if more == 0 or tick <= hold or tick - more > hold else 0.0)
-			shown.attack_tick = shown_tick
+		var time: float = float(fighter.echo_tick) + into if striking else 1.0
 		var other: Dictionary = state.fighters[1 - i]
 		var chest: Vector3 = Units.point(other.x, other.y, other.z) + Vector3.UP \
 				* AttackPose.CHEST * float(rules.fighters[1 - i].height) / Units.METER

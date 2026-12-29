@@ -58,8 +58,9 @@ func answer() -> int:
 	if seen.is_empty() or int(seen.echo_tick) == 0:
 		_forget()
 		return -1
-	var move: Dictionary = StoneEcho.repeated(_mind.theirs.moves, seen.echo_move,
-			int(seen.echo_long) != 0)
+	var move: Dictionary = _mind.theirs.moves[seen.echo_move]
+	if int(seen.echo_long) != 0:
+		move = move.long
 	var along: int = int(seen.echo_tick) + _mind.tick - int(seen.tick)
 	var dx: int = int(seen.echo_x) - int(_mind.me.x)
 	var dz: int = int(seen.echo_z) - int(_mind.me.z)
