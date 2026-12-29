@@ -18,7 +18,8 @@ const HILT: float = 0.22
 # Elbows and knees are lifted only while it settles on its back: rolling out,
 # one that points at the floor has two ways round and would flip between them.
 # Going onto its side the limbs are left alone altogether, for the same reason.
-static func limbs(rig: Rig, floor_at: float, settling: bool, thick: float = JOINT) -> void:
+static func limbs(rig: Rig, floor_at: float, settling: bool, thick: float = JOINT,
+		ankle: float = ANKLE) -> void:
 	var joint: float = floor_at + thick if settling else -INF
 	# The weapon hand goes up as far as what it holds would be under.
 	var wrist: float = maxf(floor_at + WRIST,
@@ -28,7 +29,7 @@ static func limbs(rig: Rig, floor_at: float, settling: bool, thick: float = JOIN
 	_bend(rig, ["RightUpperArm", "RightLowerArm", "RightHand"], joint, wrist, Vector3.LEFT)
 	for side: String in ["Left", "Right"]:
 		_bend(rig, [side + "UpperLeg", side + "LowerLeg", side + "Foot"], joint,
-				floor_at + ANKLE, Vector3.RIGHT)
+				floor_at + ankle, Vector3.RIGHT)
 
 
 # The weapon tipped about the hand until neither end is under the floor. weapon

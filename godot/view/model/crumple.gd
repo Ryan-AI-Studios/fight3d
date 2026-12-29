@@ -150,7 +150,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	var carried := Transform3D(rig.turned("RightHand"), socket)
 	carried *= weapon
 	if _weight < 1.0:
-		LieClear.limbs(rig, floor_at, false)
+		LieClear.limbs(rig, floor_at, false, LieClear.JOINT, rig.rest("LeftFoot").y)
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	var loose: float = _loose if start >= 0 else _loose * share
 	if loose > 0.0:
@@ -246,7 +246,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		var flat: Basis = rest.frame(Vector3(along.x, 0.0, along.z).normalized(), Vector3.UP) \
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized().slerp(flat, near))
-	LieClear.limbs(rig, floor_at, true, THICK_UP)
+	LieClear.limbs(rig, floor_at, true, THICK_UP, rig.rest("LeftFoot").y)
 	# The weapon hand turns with what it holds, until it has let go and lies open.
 	var turned: Basis = rest.laid((key.staff as Vector3).normalized(), staff) * weapon.basis.inverse()
 	turned = turned.orthonormalized().slerp(rig.turned("RightHand").orthonormalized(), loose)
