@@ -30,9 +30,9 @@ func run(t: Check) -> void:
 	_heights(t)
 
 
-# Lays player 2 down with Root Splitter and returns when they are lying.
+# Lays player 2 down with Slide and returns when they are lying.
 func _lay() -> void:
-	var began: int = s.begin("Root Splitter", 15000)
+	var began: int = s.begin("Slide", 15000)
 	s.contact(began)
 	while k.fighter(1).action != "lie" and k.state.tick < 80:
 		k.hold(0)
@@ -40,7 +40,7 @@ func _lay() -> void:
 
 # Ticks in each action until player 2 is free, holding the word once lying.
 func _down_times(word: int) -> Dictionary:
-	var began: int = s.begin("Root Splitter", 15000)
+	var began: int = s.begin("Slide", 15000)
 	s.contact(began)
 	var times: Dictionary = {}
 	for i: int in 200:
@@ -107,8 +107,8 @@ func _launch(t: Check) -> void:
 		if k.fighter(1).y > peak:
 			peak = k.fighter(1).y
 			rose = ticks
-	# 1570 up, pulled 64 down each tick: 200 cm after 25, down on tick 51.
-	t.equal([peak, rose, ticks], [20050, 25, 50], "the launch's peak and time in the air")
+	# 980 up, pulled 40 down each tick: 125 cm after 25, down on tick 50.
+	t.equal([peak, rose, ticks], [12500, 25, 49], "the launch's peak and time in the air")
 	t.equal([k.fighter(1).action, k.fighter(1).y], ["lie", 0], "lands lying")
 
 
@@ -130,6 +130,8 @@ func _air_hits(t: Check) -> void:
 		s.apart(12000)
 		var gravity: int = target.gravity
 		var x: int = target.x
+		# What is left of the launch's own push is not this hit's.
+		target.push_ticks = 0
 		k.hold(H)
 		while k.fighter(1).air_hits == hit and k.state.tick < 400:
 			k.hold(0)
@@ -139,7 +141,7 @@ func _air_hits(t: Check) -> void:
 		t.equal(k.fighter(1).rise, 800 - 150 * hit, "upward speed after air hit %d" % (hit + 1))
 		t.equal(k.fighter(1).gravity, gravity + 14, "and gravity rises")
 		_hang()
-		t.equal(k.fighter(1).x - x, 1500, "and it drifts 15 cm away")
+		t.equal(k.fighter(1).x - x, 3000, "and it drifts 30 cm away")
 
 
 func _scaling(t: Check) -> void:

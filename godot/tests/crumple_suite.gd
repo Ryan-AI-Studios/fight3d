@@ -7,96 +7,59 @@ const FallRecord := preload("res://view/fall_record.gd")
 const Landings := preload("res://view/crumple_landings.gd")
 const Keys := preload("res://view/model/crumple_keys.gd")
 const Loader := preload("res://data/loader.gd")
-const Fx := preload("res://sim/fx.gd")
+const Reactions := preload("res://sim/reactions.gd")
 
 
 func run(t: Check) -> void:
 	var rules: Dictionary = Loader.load_rules().rules
-	t.ok(Keys.FALL == int(rules.combat.fall_ticks) and Keys.RISE == int(rules.combat.rise_ticks),
-			"the poses run as long as the rules' fall and rise")
+	t.ok(Keys.RISE == int(rules.combat.rise_ticks), "the poses get up as long as the rules do")
 	_records(t)
 	_landings(t)
 	_mirror(t)
 
 
-# The second fighter's state so many ticks in, doing this.
-static func _state(tick: int, action: String, age: int, extra: Dictionary = {}) -> Dictionary:
-	var fighter: Dictionary = {"action": action, "action_tick": age, "health": 100, "y": 0,
-			"off_perch": 0, "rise": 0, "facing": Fx.HALF_TURN}
-	fighter.merge(extra, true)
-	var other: Dictionary = fighter.duplicate()
-	other.action = "idle"
-	return {"tick": tick, "view": 0, "freeze": 0, "fighters": [other, fighter]}
-
-
-# A strike's knockdown: a freeze on its first tick, the fall, then lying.
-static func _struck(health: int = 100) -> Array[Dictionary]:
-	var states: Array[Dictionary] = [_state(9, "idle", 1)]
-	for i: int in 3:
-		states.append(_state(10 + i, "fall", 0, {"health": health}))
-		states.back().freeze = 2 - i
-	for age: int in range(1, 21):
-		states.append(_state(12 + age, "fall", age, {"health": health}))
-	for age: int in 30:
-		states.append(_state(33 + age, "lie", age if health > 0 else mini(age, 1),
-				{"health": health}))
-	return states
-
-
-static func _told(states: Array, record: FallRecord = FallRecord.new()) -> Dictionary:
-	for state: Dictionary in states:
-		record.observe(state)
-	return record.of(1)
+# The second fighter's state: doing this, so long down, by this.
+static func _state(action: String, ticks: int, cause: int = Reactions.STRIKE,
+		tick: int = 0) -> Dictionary:
+	var fighter: Dictionary = {"action": action, "down_by": cause, "down_left": 0,
+			"down_ticks": ticks, "down_rolled": 0, "x": 0, "z": 0}
+	return {"tick": tick, "freeze": 0, "scene_left": 0, "fighters": [{}, fighter]}
 
 
 func _records(t: Check) -> void:
-	var states: Array[Dictionary] = _struck()
-	var last: Dictionary = _told(states)
-	t.ok(last.has("left") and last.lie == 33, "a struck fighter lies in a crumple: %s" % last)
-	# Facing left with the camera in front, his right is on the far side.
-	t.ok(last.get("left") == false, "he tips over the hip away from the camera")
-	t.ok(_told([_state(9, "idle", 1), _state(10, "fall", 0, {"facing": 0})]).get("left") == true,
-			"over the other hip when he faces the other way")
-	var record := FallRecord.new()
-	_told(states, record)
-	_told(states.slice(8, 20), record)
-	t.ok(_told(states.slice(20), record) == last, "rewound and played again, the same")
-	t.ok(_told(states.slice(40)) == {"left": false, "lie": 33, "rolled": false},
-			"never seen to fall, a lying fighter still lies as struck")
-	t.ok(not _told([_state(9, "held", 5), _state(10, "fall", 1), _state(11, "fall", 2)]).has("left"),
-			"a throw's fall is no crumple, nor a scene's")
-	t.ok(not _told([_state(9, "launched", 30, {"rise": -5}),
-			_state(10, "lie", 0, {"rise": -5})]).has("left"), "nor is a launch's landing")
-	t.ok(not _told([_state(9, "idle", 1), _state(10, "fall", 0, {"y": 500})]).has("left"),
-			"nor a hit off the floor")
-	t.ok(not _told([_state(40, "lie", 7, {"rise": -5})]).has("left"),
-			"never seen, one still falling from a launch is no crumple")
-	var up: Array = states.duplicate()
-	up.append(_state(63, "roll", 1))
-	up.append(_state(64, "rise", 1))
-	var risen: Dictionary = _told(up)
-	t.ok(risen.get("rolled") == true and risen.get("left") == false,
-			"rolling and rising keep the hip: %s" % risen)
+	var fighter: Dictionary = _state("lie", 30).fighters[1]
+	t.equal(FallRecord.of(fighter), {"left": false, "ticks": 30, "rolled": false, "into": 0.0}, "a crumple")
+	for action: String in ["fall", "roll", "rise"]:
+		fighter.action = action
+		t.ok(FallRecord.of(fighter).has("left"), "and in " + action)
+	fighter.action = "idle"
+	t.ok(FallRecord.of(fighter).is_empty(), "nothing on his feet")
+	for cause: int in [Reactions.LAUNCH, Reactions.THROW, Reactions.ULTIMATE, Reactions.FINAL,
+			Reactions.PERCH, Reactions.AIR]:
+		t.equal(FallRecord.of(_state("lie", 30, cause).fighters[1]), {"none": true},
+				"cause %d is no crumple" % cause)
+	t.ok(FallRecord.of(_state("fall", 3, Reactions.BEAM).fighters[1]).has("left"), "a beam's is")
 
 
 func _landings(t: Check) -> void:
-	for health: int in [100, 0]:
-		var states: Array[Dictionary] = _struck(health)
-		var landings := Landings.new()
-		landings.crumples = [false, true]
-		var first: Array = _heard(landings, states)
-		t.ok(first == [["knee", 23], ["hip", 26], ["shoulder", 36]],
-				"health %d: knee, hip and shoulder once each: %s" % [health, first])
-		var again: Array = _heard(landings, states.slice(10))
-		t.ok(again == first, "health %d: after a rewind, again at the same ticks: %s" % [health, again])
-	var plain := Landings.new()
-	t.ok(_heard(plain, _struck()).is_empty(), "without the art nothing lands early")
+	var states: Array[Dictionary] = []
+	for i: int in 40:
+		states.append(_state("fall" if i < 20 else "lie", i, Reactions.STRIKE, 100 + i))
+	var landings := Landings.new()
+	landings.crumples = [false, true]
+	var first: Array = _heard(landings, states)
+	t.equal(first, [["knee", 111], ["hip", 114], ["shoulder", 123]], "once each")
+	t.equal(_heard(landings, states.slice(5)), first, "after a rewind, again at the same ticks")
+	for key: String in ["freeze", "scene_left"]:
+		var held: Dictionary = states[11].duplicate(true)
+		held[key] = 3
+		t.equal(landings.part(1, held), "", "nothing lands while %s holds him" % key)
+	t.ok(_heard(Landings.new(), states).is_empty(), "without the art nothing lands early")
 
 
 static func _heard(landings: Landings, states: Array) -> Array:
 	var heard: Array = []
 	for state: Dictionary in states:
-		landings.observe(state)
 		var part: String = landings.part(1, state)
 		if part != "":
 			heard.append([part, state.tick])

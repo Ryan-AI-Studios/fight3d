@@ -27,7 +27,7 @@ static func _mirror(word: int) -> int:
 
 func _mirrored(t: Check) -> void:
 	k.reset()
-	k.seed_with(14)
+	k.seed_with(15)
 	var bad: int = -1
 	for tick: int in 9000:
 		var word: int = k.fight_word(0)

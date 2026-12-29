@@ -17,11 +17,12 @@ const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost
 	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT,
 	"scene_leaves": TYPE_STRING, "grows": TYPE_INT, "keeps_perch": TYPE_INT, "cancel": TYPE_STRING,
 	"rhythm": TYPE_STRING, "rhythm_ticks": TYPE_INT,
-	"rhythm_early": TYPE_INT}
+	"rhythm_early": TYPE_INT,
+	"launch_speed": TYPE_INT, "gravity": TYPE_INT, "launch_drift_cm": TYPE_INT}
 
 const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
 const HEIGHTS: Array[String] = ["high", "mid", "low"]
-const WORDS: Array[String] = ["knockdown", "launch", "push_back", "runs_past"]
+const WORDS: Array[String] = ["knockdown", "launch", "push_back", "runs_past", "heavy"]
 ## In the order of the input word's button bits.
 const BUTTONS: Array[String] = ["H", "V", "K", "E", "", "U"]
 const ENERGY_BUTTON: int = 3
@@ -31,6 +32,8 @@ const DIRECTIONS: Array[String] = ["toward", "away", "up", "down", "run", "air",
 	"perch"]
 ## A push or a run past is worth this much advantage.
 const PUSH_ADVANTAGE: int = 4
+## A heavy stagger's: less than any strike takes to start.
+const HEAVY_ADVANTAGE: int = 8
 
 
 ## Returns {"moves": {name: move}, "by_input": {input: name}, "easy_combo": [...],
@@ -176,10 +179,15 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		hit_word = on_hit
 		if hit_word == "push_back" or hit_word == "runs_past":
 			hit_stun = PUSH_ADVANTAGE + extra
+		elif hit_word == "heavy":
+			hit_stun = HEAVY_ADVANTAGE + extra
 	else:
 		return {"error": "%s: on_hit must be ticks or one of %s" % [at, ", ".join(WORDS)]}
-	if (hit_word == "stagger" or hit_word == "push_back" or hit_word == "runs_past") and hit_stun < 1:
+	if hit_word in ["stagger", "heavy", "push_back", "runs_past"] and hit_stun < 1:
 		return {"error": at + ": the hit advantage leaves no stun"}
+	for field: String in ["launch_speed", "gravity", "launch_drift_cm"]:
+		if data.has(field) and (hit_word != "launch" or int(data[field]) < 1):
+			return {"error": "%s: %s is at least 1, for a launcher" % [at, field]}
 	var block_stun: int = int(data.on_block) + extra
 	if block_stun < 1:
 		return {"error": at + ": the block advantage leaves no stun"}
@@ -195,6 +203,10 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	return {"error": "", "move": {
 		"name": data.name, "input": data.input, "direction": direction,
 		"button": button, "string": presses.size(),
+		"launch_speed": int(data.get("launch_speed", combat.launch_speed)),
+		"gravity": int(data.get("gravity", combat.gravity)),
+		"launch_drift": int(data.launch_drift_cm) * 100 if data.has("launch_drift_cm") \
+				else int(combat.launch_drift),
 		"energy": int(button == ENERGY_BUTTON), "ultimate": int(button == ULTIMATE_BUTTON),
 		"cost": int(data.get("cost", 0)) * int(combat.energy_segment),
 		"speed": Fx.div_round(int(data.get("speed_cm_s", 0)) * 100, 60),

@@ -8,14 +8,14 @@ const Kit := preload("res://tests/sim_kit.gd")
 
 ## The page's table: name, start, block, hit. A word where there is no number.
 const PAGE: Array = [
-	["First Wind", 14, -4, 6], ["Second Wind", 13, -6, 4], ["Falling Leaf", 20, -13, "knockdown"],
+	["First Wind", 14, -4, 6], ["Second Wind", 13, -6, 4], ["Falling Leaf", 20, -13, "heavy"],
 	["Straight Cut", 17, -8, 5], ["Returning Cut", 18, -10, 7], ["Heel", 12, -3, 7],
 	["Crosswind", 19, -7, 5], ["Long Thrust", 18, -11, 2], ["Gate Kick", 16, -6, "push_back"],
-	["Turning Tide", 24, -9, "knockdown"], ["Rising Moon", 21, -17, "launch"],
-	["Back Heel", 18, -5, 9], ["Reed Cutter", 21, -14, 1], ["Root Splitter", 25, -18, "knockdown"],
-	["Ankle Tap", 15, -9, 1], ["Leaping Arc", 24, -5, 6], ["Heaven Splitter", 28, -7, "knockdown"],
+	["Turning Tide", 24, -9, "heavy"], ["Rising Moon", 21, -17, "launch"],
+	["Back Heel", 18, -5, 9], ["Reed Cutter", 21, -14, 1], ["Root Splitter", 25, -18, "heavy"],
+	["Ankle Tap", 15, -9, 1], ["Leaping Arc", 24, -5, 6], ["Heaven Splitter", 28, -7, "heavy"],
 	["Flying Knee", 20, -4, 8], ["Passing Cut", 18, -8, "runs_past"],
-	["Storm Lunge", 20, -12, "knockdown"], ["Slide", 17, -16, "knockdown"],
+	["Storm Lunge", 20, -12, "heavy"], ["Slide", 17, -16, "knockdown"],
 ]
 ## Air attacks: the page gives only start and damage.
 const AIR: Array = [["Air Cut", 10, 40], ["Air Drop", 14, 65], ["Air Kick", 9, 35]]
@@ -73,12 +73,13 @@ func _move(t: Check, name: String, start: int, block: int, hit: Variant) -> void
 	var measured_start: int = int(seen.tick) - began + 1
 	t.equal([measured_start, seen.kind], [start, "hit"], name + " start")
 	var measured_hit: Variant = hit
-	if typeof(hit) == TYPE_INT or hit == "push_back" or hit == "runs_past":
+	if typeof(hit) == TYPE_INT or hit in ["push_back", "runs_past", "heavy"]:
 		if typeof(hit) != TYPE_INT:
 			t.equal(move.on_hit, hit, name + " on hit")
 		var free: Array[int] = s.free_ticks(0)
 		measured_hit = free[1] - free[0]
-		t.equal(measured_hit, hit if typeof(hit) == TYPE_INT else 4, name + " hit advantage")
+		var wanted: int = hit if typeof(hit) == TYPE_INT else (8 if hit == "heavy" else 4)
+		t.equal(measured_hit, wanted, name + " hit advantage")
 	else:
 		t.equal(move.on_hit, hit, name + " on hit")
 		var wanted: String = "launched" if hit == "launch" else "fall"
