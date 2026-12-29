@@ -11,6 +11,9 @@ const MatchView := preload("res://view/match_view.gd")
 const Units := preload("res://view/units.gd")
 const Art := preload("res://view/model/art.gd")
 const ElbowRange := preload("res://view/model/elbow_range.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+## Away from a blow an elbow may be this much further out, to spare a wrist.
+const GIVE: float = 0.073
 
 ## Half of the stand-in's arm, one bone.
 const BONE: float = 0.33
@@ -197,6 +200,9 @@ func _model(t: Check) -> void:
 	var faults: Dictionary = {}
 	for case: Array in _cases():
 		model.reset()
+		var move: Dictionary = _rules.fighters[0].moves.get(case[0], {})
+		if case[1] == 1:
+			move = move.long
 		var older: Dictionary = _state(base, case, 1)
 		for tick: int in range(1, int(case[2]) + 1):
 			var state: Dictionary = _state(base, case, tick)
@@ -217,6 +223,8 @@ func _model(t: Check) -> void:
 				var far: float = _far(shoulder, elbow, hand, chest, sign_of) - _best(shoulder, hand,
 						chest, sign_of, shoulder.distance_to(elbow), elbow.distance_to(hand))
 				var name: String = "%s%s %s" % ["long " if case[1] == 1 else "", case[0], side]
+				if not move.is_empty():
+					far -= GIVE * MonkeyStaff.phase(move, float(tick) - 1.0).y
 				if far > FAULT and far > float(faults.get(name, [0.0])[0]):
 					faults[name] = [far, tick]
 	var listed: PackedStringArray = []

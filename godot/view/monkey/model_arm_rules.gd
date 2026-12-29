@@ -1,0 +1,139 @@
+# What his arms may do on the way to the staff: the elbow kept where a living
+# one could be, the front arm all but straight in a thrust, and a wrist eased
+# that would be bent too far.
+extends "res://view/model/retarget.gd"
+
+const ElbowRange := preload("res://view/model/elbow_range.gd")
+
+## How bent the front arm is in a thrust, in radians.
+const FRONT_BEND: float = PI / 9.0
+## How far an elbow may leave its range away from a blow, in meters (15 degrees
+## of the upper arm), and the wrist it gives way to spare, in radians.
+const GIVE: float = 0.073
+## How far the staff may lie slantwise in a fist, and the wrist that brings it to.
+const TILT: float = PI * 28.0 / 180.0
+const EASY: float = PI * 68.0 / 180.0
+const WRIST: float = PI * 75.0 / 180.0
+## The most an elbow turns about its arm in a tick, in radians.
+const ELBOW_TICK: float = PI * 0.75
+var _gripped: bool = false
+var _passed: float = 1.0
+## What the attack asks of the arms, as MonkeyStaff.phase has it.
+var _blow := Vector2.ZERO
+## Per arm: the way its elbow went last and this time, as the chest has it.
+var _went: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _goes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+
+
+# As arms.place, with the elbow kept where an elbow can be, judged from where
+# the shoulder and the wrist came to.
+func _place(i: int, palm: Vector3, hand: Basis, trunk: Basis, toward: Vector3) -> Vector3:
+	var side: String = "Left" if i == 0 else "Right"
+	arms.place(i, palm, hand, trunk, 0.0, toward)
+	var kept: Vector3 = ElbowRange.pole(rig.at(side + "UpperArm"), rig.at(side + "Hand"), trunk,
+			-1.0 if i == 0 else 1.0, toward, _upper(side), _lower(side))
+	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, kept, trunk))
+
+
+# The nearest way into the range can change sides at once; the elbow does not.
+# The way it goes is turned about the arm's line only so far in a tick.
+func _steady(i: int, asked: Vector3, trunk: Basis) -> Vector3:
+	var side: String = "Left" if i == 0 else "Right"
+	var line: Vector3 = (rig.at(side + "Hand") - rig.at(side + "UpperArm")).normalized()
+	var way: Vector3 = asked - line * asked.dot(line)
+	if way.length_squared() < 1e-8:
+		return asked
+	way = way.normalized()
+	if _gripped:
+		var was: Vector3 = trunk * _went[i]
+		was -= line * was.dot(line)
+		# An arm come round to where its elbow was has nothing to go on.
+		if was.length() > 0.2:
+			var turn: float = was.signed_angle_to(way, line)
+			var most: float = ELBOW_TICK * _passed
+			if absf(turn) > most:
+				way = was.normalized().rotated(line, signf(turn) * most)
+	_goes[i] = trunk.inverse() * way
+	return way
+
+
+# In a thrust the front hand goes to where on the staff its arm is all but
+# straight, found by trying: the shoulder rises and reaches as the arm does.
+func _straighten(middle: Vector3, along: Vector3, on: float, hand: Basis, trunk: Basis,
+		bent: Vector3, least: float, most: float) -> Vector3:
+	var upper: float = _upper("Left")
+	var lower: float = _lower("Left")
+	var span: float = sqrt(upper * upper + lower * lower + 2.0 * upper * lower * cos(FRONT_BEND))
+	var at: float = on
+	var got: Vector3 = _place(0, middle + along * at, hand, trunk, bent)
+	for attempt: int in 4:
+		var arm: Vector3 = rig.at("LeftHand") - rig.at("LeftUpperArm")
+		var more: float = (span - arm.length()) / maxf(along.dot(arm.normalized()), 0.4)
+		at = clampf(at + more, least, most)
+		got = _place(0, middle + along * lerpf(on, at, _blow.x), hand, trunk, bent)
+	return got
+
+
+# A wrist bent far is first eased by the staff lying a little slantwise in the
+# fist, the palm where it was.
+func _slant(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Basis:
+	var side: String = "Left" if i == 0 else "Right"
+	var knuckles: Vector3 = Rig.QUARTER.inverse() \
+			* (rig.rest(side + "MiddleProximal") - rig.rest(side + "Hand")).normalized()
+	var turned: Basis = hand
+	var by: float = 0.0
+	for attempt: int in 3:
+		var forearm: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
+		var axis: Vector3 = (turned * knuckles).cross(forearm)
+		var more: float = minf((turned * knuckles).angle_to(forearm) - EASY, TILT - by)
+		if more <= 0.001 or axis.length_squared() < 1e-8:
+			break
+		turned = Basis(axis.normalized(), more) * turned
+		by += more
+		_place(i, palm, turned, trunk, trunk * _goes[i])
+	return turned
+
+
+# Away from a blow a wrist bent too far is eased by turning the elbow about the
+# arm's line, no further out of its range than it may go. got is where the palm
+# is now.
+func _spare(i: int, palm: Vector3, hand: Basis, trunk: Basis, got: Vector3) -> Vector3:
+	var side: String = "Left" if i == 0 else "Right"
+	var shoulder: Vector3 = rig.at(side + "UpperArm")
+	var wrist: Vector3 = rig.at(side + "Hand")
+	var knuckles: Vector3 = hand * (Rig.QUARTER.inverse()
+			* (rig.rest(side + "MiddleProximal") - rig.rest(side + "Hand"))).normalized()
+	var line: Vector3 = (wrist - shoulder).normalized()
+	var middle: Vector3 = shoulder + line * (rig.at(side + "LowerArm") - shoulder).dot(line)
+	var off: Vector3 = rig.at(side + "LowerArm") - middle
+	var bend: float = (wrist - middle - off).angle_to(knuckles)
+	if bend <= WRIST:
+		return got
+	var best: float = 0.0
+	var least: float = bend
+	for sign_of: float in [1.0, -1.0]:
+		for step: int in range(1, 17):
+			var turn: float = sign_of * step * 0.1
+			var elbow: Vector3 = middle + off.rotated(line, turn)
+			var over: Vector3 = ElbowRange.outside(shoulder, elbow, wrist, trunk, -1.0 if i == 0 else 1.0)
+			if maxf(over.x, maxf(over.y, over.z)) > maxf(GIVE * _blow.y, 0.005):
+				break
+			var now: float = (wrist - elbow).angle_to(knuckles)
+			# The least turn that brings it within, and else the one nearest to it.
+			var cost: float = maxf(now, WRIST) + absf(turn) * 0.01
+			if cost < maxf(least, WRIST) + absf(best) * 0.01:
+				least = now
+				best = turn
+			if now <= WRIST:
+				break
+	if best == 0.0:
+		return got
+	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, off.rotated(line, best), trunk))
+
+
+func _upper(side: String) -> float:
+	return rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm"))
+
+
+func _lower(side: String) -> float:
+	return rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))

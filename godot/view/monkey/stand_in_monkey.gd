@@ -31,7 +31,6 @@ var _striker_root: Node3D
 var _striker: Node3D
 var _by: String = "staff"
 var _rules: Dictionary
-## The staff's middle and both hands' places on it, as last posed.
 var _middle := Vector3.ZERO
 var _grips := Vector2.ZERO
 var _free: float = 0.0
@@ -40,10 +39,10 @@ var _tail_shape := Vector3.ZERO
 var _tuck: float = 0.0
 ## Riding the grown staff, with none in his hands.
 var _rides: bool = false
-## The staff's half length as last posed, and how far Long Staff has run out.
 var _half: float = MonkeyPose.HALF
 var _grown: float = 0.0
 var _striking: float = 0.0
+var _blow := Vector2.ZERO
 var _rod: MeshInstance3D
 var _caps: Array[MeshInstance3D] = []
 var _stance_data: Dictionary = {}
@@ -97,10 +96,10 @@ func build(height: float, color: Color) -> void:
 
 func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_time: float,
 		walking: Dictionary = {}) -> void:
-	# The last frame of a move on the floor keeps its last pose: without one his
-	# legs would flick to another stance for that frame.
+	# A move on the floor keeps its last pose on its last frame: no other stance.
 	_grown = 0.0
 	_striking = 0.0
+	_blow = Vector2.ZERO
 	_stance_data = rules.fighters[fighter.who].get("perch", {})
 	var sat: int = int(fighter.perch) if int(fighter.perch) > 0 else int(fighter.off_perch)
 	# Once off the staff the count stands still, so nothing is added to it.
@@ -112,6 +111,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 			attack_time = minf(attack_time, float(move.total) - 0.01)
 		_grown = MonkeyStaff.grown(move, attack_time)
 		_striking = MonkeyStaff.striking(move, attack_time)
+		_blow = MonkeyStaff.phase(move, attack_time)
 	super(fighter, rules, action_time, attack_time, walking)
 	_jade.show(fighter, rules, get_process_delta_time())
 
@@ -208,7 +208,7 @@ func _hold(shape: Dictionary) -> void:
 		# The elbow hangs out and down, and straightens as the arm reaches.
 		var to_hand: Vector3 = at - shoulder
 		var way: Vector3 = to_hand.normalized()
-		var hang := Vector3(-0.3, -0.7, sign_of * 0.65).lerp(Vector3(-1.0, -0.6, 0.0), shape.get("elbow_low", 0.0) * i)
+		var hang := Vector3(-0.3, -0.7, sign_of * 0.65).lerp(Vector3(-0.7, -1.0, 0.0), shape.get("elbow_low", 0.0) * i)
 		hang = (hang - way * hang.dot(way)).normalized()
 		var bent: float = sqrt(maxf(ARM * ARM * 0.25 - to_hand.length_squared() * 0.25, 0.0))
 		_elbows[i] = shoulder + to_hand * 0.5 + hang * bent
@@ -286,6 +286,7 @@ func joints() -> Dictionary:
 	out.shoulders = [_body.transform * _shoulders[0], _body.transform * _shoulders[1]]
 	out.grips = _grips
 	out.free = _free
+	out.blow = _blow
 	out.tail = _tail_shape
 	out.tuck = _tuck
 	out.jade = _jade.level

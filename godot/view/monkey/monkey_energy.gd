@@ -16,7 +16,7 @@ const Jade := preload("res://view/monkey/jade_glow.gd")
 const FLING: float = 5.0
 ## How far the staff's near end is behind the right hand when it is thrust out,
 ## and where that hand is, forward of his middle.
-const PILLAR_HAND: float = -0.1
+const PILLAR_HAND: float = -0.02
 const PILLAR_GRIP: float = -0.72
 ## How far the live pillar pushes his hands back, in meters.
 const PUSH: float = 0.07
@@ -80,9 +80,9 @@ static func _spit(move: Dictionary, time: float, height: float) -> Dictionary:
 	return Strike._blend(done, ready, back, "straight")
 
 
-# A thrust of the whole body: drawn straight back over the rear leg, then the
-# rear hand drives it from beside the hip to the ribs, the front arm all but
-# straight along it. He stands tall enough for it to leave at his chest.
+# A spear thrust of the whole body: drawn straight back over the rear leg, then
+# driven side-on, the rear hand just before its shoulder and the front arm all
+# but straight along the staff. He stands tall enough for it to leave at his chest.
 static func _pillar(move: Dictionary, time: float) -> Dictionary:
 	var ready: Dictionary = Strike._ready_pose()
 	var level: float = MonkeyPose.TALL * Cast.BEAM_HEIGHT
@@ -92,13 +92,14 @@ static func _pillar(move: Dictionary, time: float) -> Dictionary:
 			"glance": 0.6, "tail": Vector3(0.5, 0.3, 1.2),
 			"feet": [Vector3(0.3, 0.031, -0.24), Vector3(-0.45, 0.031, 0.28)]}, true)
 	var thrust: Dictionary = ready.merged({"hand": Vector3(PILLAR_HAND, level, 0.04),
-			"dir": Vector3.RIGHT, "grip": PILLAR_GRIP, "grip2": -0.22, "free": 0.0, "hip": 0.66,
-			"drive": -0.07, "lean": 0.21, "yaw": 0.5, "twist": 0.25, "elbow_low": 1.0, "glance": 0.0,
+			"dir": Vector3.RIGHT, "grip": PILLAR_GRIP, "grip2": -0.06, "free": 0.0, "hip": 0.66,
+			"drive": -0.15, "lean": 0.0, "recline": -0.2, "yaw": -0.8, "twist": -0.15,
+			"elbow_low": 1.0, "glance": 0.0,
 			"tail": Vector3(-0.3, 0.0, 0.7),
 			"feet": [Vector3(0.24, 0.031, -0.24), Vector3(-0.4, 0.031, 0.26)]}, true)
 	# The pillar's weight comes back through both arms into the rear foot.
 	var pushed: Dictionary = thrust.merged({"hand": Vector3(PILLAR_HAND - PUSH, level, 0.04),
-			"drive": -0.13, "lean": 0.18, "hip": 0.63}, true)
+			"drive": -0.21, "recline": -0.17, "hip": 0.64}, true)
 	var start: float = float(move.start) - 1.0
 	var end: float = start + float(move.live)
 	var swing: float = start - FLING

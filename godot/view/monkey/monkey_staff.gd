@@ -15,6 +15,23 @@ const THICKER: float = 0.15
 const FRONT_ARM: float = 0.64
 
 
+## The blows with the end of the staff, whose front arm is all but straight.
+const THRUSTS: Array[String] = ["Jade Pillar", "Stone Poke", "Stone Rhythm", "Toe Crusher"]
+
+
+## What an attack asks of the arms at this time of it: x, how much it is a thrust
+## being struck, and y, how far it is from its blow, where an elbow may give way
+## to spare a wrist.
+static func phase(move: Dictionary, time: float) -> Vector2:
+	var first: float = float(move.start) - 1.0
+	var last: float = first + float(move.live)
+	var thrust: float = 0.0
+	if move.name in THRUSTS:
+		thrust = smoothstep(first - 5.0, first, time) * (1.0 - smoothstep(last + 2.0, last + 10.0, time))
+	return Vector2(thrust, maxf(1.0 - smoothstep(first - 3.0, first, time),
+			smoothstep(last, last + 3.0, time)))
+
+
 ## How far out the staff is at this time of a move, from 0 to 1. It draws back
 ## as the move ends.
 static func grown(move: Dictionary, time: float) -> float:
