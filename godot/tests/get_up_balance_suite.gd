@@ -22,6 +22,11 @@ const BENT: float = 15.0
 ## The planted foot, from this tick of getting up, in meters a tick.
 const PLANTED: int = 6
 const SLID: float = 0.03
+## The staff turns no further than this in a tick, in degrees, from getting up
+## into the first ticks of standing.
+const TURNED: float = 25.0
+## The ticks of the staff's get-up in which the free hand carries, palm down.
+const CARRIES := Vector2i(6, 9)
 
 
 func run(t: Check) -> void:
@@ -44,6 +49,8 @@ func _ways(t: Check, way: Array) -> void:
 		t.ok(found.over.is_empty(), "%s: its middle is over what holds it, but %s" % [label, found.over])
 		t.ok(found.board.is_empty(), "%s: never a leaning board, but %s" % [label, found.board])
 		t.ok(found.slid <= SLID, "%s: the planted foot moves %.3f m a tick" % [label, found.slid])
+		t.ok(found.turned.is_empty(), "%s: no jump of the staff, but degrees %s" % [label, found.turned])
+		t.ok(found.palm.is_empty(), "%s: the palm that carries him is down, but %s" % [label, found.palm])
 
 
 ## The second fighter's way up after the blow: the ticks seen, the ticks its
@@ -55,7 +62,9 @@ static func rise(names: Array, blow: String, roll: int) -> Dictionary:
 	var game: Node = s._game
 	var fighters: Array = game.session.state.fighters
 	Attacks.begin(fighters[0], fighters[1], blow, true)
-	var found: Dictionary = {"ticks": 0, "over": [], "board": [], "slid": 0.0, "rolled": false}
+	var found: Dictionary = {"ticks": 0, "over": [], "board": [], "slid": 0.0, "rolled": false,
+			"turned": [], "palm": []}
+	var way := Vector3.ZERO
 	var foot: Variant = null
 	var up: bool = false
 	for i: int in 320:
@@ -65,8 +74,25 @@ static func rise(names: Array, blow: String, roll: int) -> Dictionary:
 		await s._tick()
 		me = game.session.state.fighters[1]
 		found.rolled = found.rolled or me.action == Reactions.ROLL
+		var retarget: RefCounted = game.view.model(1).get("retarget")
+		if retarget.has_method("grow") and (me.action == Reactions.RISE
+				or up and me.action == "idle" and me.action_tick <= 6):
+			var now: Vector3 = retarget.staff.basis.y.normalized()
+			if way != Vector3.ZERO:
+				var degrees: float = rad_to_deg(now.angle_to(way))
+				if degrees > TURNED:
+					found.turned.append("%.0f at %s %d" % [degrees, me.action, me.action_tick])
+			way = now
+			var tick_now: int = me.action_tick
+			if me.action == Reactions.RISE and tick_now >= CARRIES.x and tick_now <= CARRIES.y:
+				# Down, the thumb's side of a left hand's fingers says.
+				var wrist: Vector3 = retarget.rig.at("LeftHand")
+				var palm: Vector3 = (retarget.rig.at("LeftMiddleProximal") - wrist) \
+						.cross(retarget.rig.at("LeftThumbProximal") - wrist).normalized()
+				if palm.y > -0.8:
+					found.palm.append("%.1f at %d" % [palm.y, tick_now])
 		if me.action != Reactions.RISE:
-			if up:
+			if up and (me.action != "idle" or me.action_tick >= 6):
 				break
 			continue
 		up = true

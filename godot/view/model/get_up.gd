@@ -23,8 +23,19 @@ const TAKES := Vector2(11.0, 14.0)
 const HAND_UP: float = 0.07
 ## The ticks in which the staff's end comes to the floor and leaves it, the hand
 ## sliding along it: held by the middle it would not reach, or go under.
-const PLANTS := Vector2(4.0, 6.0)
-const LIFTS := Vector2(9.0, 11.5)
+const PLANTS := Vector2(3.0, 6.0)
+const LIFTS := Vector2(10.0, 13.5)
+## The hand slides no nearer an end of the staff than this share of its half.
+const GRIPS: float = 0.85
+## His free hand stays where it carried until the first of these and is back at
+## the second.
+const FREED := Vector2(10.0, 13.0)
+## The ticks in which that hand turns palm down and lifts off again, and how far
+## its fingers spread, in degrees about straight up.
+const PRESSES := Vector2(3.0, 6.0)
+const UNPRESSES := Vector2(10.0, 12.0)
+const SPREAD: Dictionary = {"LeftThumbProximal": -30.0, "LeftIndexProximal": -14.0,
+		"LeftRingProximal": 12.0, "LeftLittleProximal": 24.0}
 
 # As in crumple_keys, but seat is how far the hips and all above them lean
 # forward and pitch how far the back curls on top of that. The first is the rest
@@ -76,31 +87,36 @@ const STAFF: Array[Dictionary] = [
 			"footR": Vector3(0.36, 0.079, 0.216), "kneeR": Vector3(0.144, 0.36, 0.252),
 			"handL": Vector3(-0.216, 0.072, -0.432), "handR": Vector3(-0.216, 0.072, 0.36),
 			"staff": Vector3(1.0, 0.0, 0.1), "tail": Vector3(-0.6, 0.0, 0.3)},
+	{"t": 2.0, "hips": Vector3(-0.194, 0.115, 0.0), "seat": -82.0, "pitch": 34.0, "roll": 0.0, "yaw": 0.0,
+			"neck": 40.0, "toes": 14.0, "footL": Vector3(0.26, 0.079, -0.238), "kneeL": Vector3(0.14, 0.53, -0.27),
+			"footR": Vector3(0.18, 0.079, 0.238), "kneeR": Vector3(0.18, 0.46, 0.28),
+			"handL": Vector3(-0.12, 0.14, -0.42), "handR": Vector3(-0.14, 0.18, 0.37),
+			"staff": Vector3(0.87, -0.49, 0.09), "tail": Vector3(-0.5, 0.15, 0.3)},
 	{"t": 4.0, "hips": Vector3(-0.194, 0.137, 0.0), "seat": -45.0, "pitch": 55.0, "roll": 0.0, "yaw": 0.0,
 			"neck": 15.0, "toes": 20.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.288, 0.54, -0.288),
 			"footR": Vector3(-0.058, 0.079, 0.238), "kneeR": Vector3(0.216, 0.54, 0.324),
 			"handL": Vector3(0.108, 0.396, -0.324), "handR": Vector3(0.0, 0.396, 0.36),
-			"staff": Vector3(0.3, 1.0, 0.1), "tail": Vector3(-0.4, 0.3, 0.3)},
+			"staff": Vector3(0.55, -0.83, 0.06), "tail": Vector3(-0.4, 0.3, 0.3)},
 	{"t": 7.0, "hips": Vector3(-0.058, 0.274, 0.0), "seat": 20.0, "pitch": 38.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.36),
 			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.432, 0.396),
-			"handL": Vector3(0.36, 0.05, -0.108), "handR": Vector3(0.2, 0.446, 0.42),
-			"staff": Vector3(0.1, 1.0, 0.12), "tail": Vector3(-0.1, 0.7, 0.3)},
+			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.446, 0.42),
+			"staff": Vector3(-0.1, -1.0, -0.12), "tail": Vector3(-0.1, 0.7, 0.3)},
 	{"t": 9.0, "hips": Vector3(-0.043, 0.302, 0.0), "seat": 18.0, "pitch": 36.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.446, -0.36),
 			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.446, 0.396),
-			"handL": Vector3(0.36, 0.05, -0.108), "handR": Vector3(0.2, 0.461, 0.42),
-			"staff": Vector3(0.1, 1.0, 0.12), "tail": Vector3(0.0, 0.8, 0.5)},
+			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.461, 0.42),
+			"staff": Vector3(-0.1, -1.0, -0.12), "tail": Vector3(0.0, 0.8, 0.5)},
 	{"t": 11.5, "hips": Vector3(-0.029, 0.49, 0.0), "seat": 10.0, "pitch": 22.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -20.0, "toes": 20.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.288),
 			"footR": Vector3(-0.274, 0.101, 0.238), "kneeR": Vector3(0.144, 0.36, 0.324),
 			"handL": Vector3(0.346, 0.576, -0.086), "handR": Vector3(0.036, 0.59, 0.259),
-			"staff": Vector3(-0.15, 1.0, 0.15), "tail": Vector3(0.4, 0.5, 1.4)},
+			"staff": Vector3(0.42, -0.86, -0.3), "tail": Vector3(0.4, 0.5, 1.4)},
 	{"t": 14.0, "hips": Vector3(-0.036, 0.598, 0.0), "seat": 0.0, "pitch": 10.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -4.0, "toes": 15.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.396, -0.259),
 			"footR": Vector3(-0.302, 0.079, 0.238), "kneeR": Vector3(0.072, 0.36, 0.288),
 			"handL": Vector3(0.324, 0.842, -0.065), "handR": Vector3(-0.022, 0.662, 0.202),
-			"staff": Vector3(-0.4, 0.89, 0.22), "tail": Vector3(-0.3, 0.57, 1.42)},
+			"staff": Vector3(0.82, -0.3, -0.45), "tail": Vector3(-0.3, 0.57, 1.42)},
 ]
 
 
@@ -117,6 +133,11 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var high: float = rig.rest("Hips").y
 	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
+	if staff and tick > FREED.x:
+		# The curve would take it off the floor early and all at once.
+		var free: float = clampf((tick - FREED.x) / (FREED.y - FREED.x), 0.0, 1.0)
+		key.handL = (STAFF[4].handL as Vector3).lerp(STAFF.back().handL,
+				lerpf(free, smoothstep(0.0, 1.0, free), 0.4))
 	for name: String in key:
 		if key[name] is Vector3 and name not in ["staff", "tail"]:
 			key[name] /= high
@@ -133,12 +154,16 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		rest.blend(rig, lain, up, part)
 		rig.place("Hips", from.lerp(at, smoothstep(0.0, 1.0, part)))
 		LieClear.limbs(rig, floor_at, false)
+	if staff:
+		_press(rig, rest, smoothstep(PRESSES.x, PRESSES.y, tick)
+				* (1.0 - smoothstep(UNPRESSES.x, UNPRESSES.y, tick)))
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if staff:
 		var plant: float = smoothstep(PLANTS.x, PLANTS.y, tick) \
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, tick))
-		carried = _planted(carried, joints, floor_at, plant)
+		var clear: float = smoothstep(0.0, TAKE, tick)
+		carried = _planted(carried, joints, floor_at, plant, clear)
 	carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	HeldWeapon.carry(retarget, carried)
 	var takes: float = smoothstep(TAKES.x, TAKES.y, tick)
@@ -152,15 +177,35 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	return true
 
 
-## The staff slid along itself until its lower end is on the floor, by this much.
+## The free hand laid on the floor, palm down and fingers spread, by this much.
+## The art's hands hang at rest, so the palm is found from the thumb's side.
+static func _press(rig: Rig, rest: RefCounted, part: float) -> void:
+	if part <= 0.0 or rig.id("LeftThumbProximal") < 0:
+		return
+	var wrist: Vector3 = rig.rest("LeftHand")
+	var fingers: Vector3 = (rig.rest("LeftMiddleProximal") - wrist).normalized()
+	var palm: Vector3 = fingers.cross(rig.rest("LeftThumbProximal") - wrist).normalized()
+	var flat: Basis = rest.frame(Vector3.RIGHT, Vector3.DOWN) \
+			* (rest.frame(fingers, palm) as Basis).inverse()
+	rig.turn("LeftHand", rig.turned("LeftHand").orthonormalized().slerp(flat.orthonormalized(), part))
+	for bone: String in SPREAD:
+		if rig.id(bone) >= 0:
+			rig.turn(bone, Basis(Vector3.UP, deg_to_rad(float(SPREAD[bone]) * part))
+					* rig.turned(bone).orthonormalized())
+
+
+## The staff slid along itself toward its lower end's being on the floor: by
+## plant from above it, and by clear from under it, where turning it level
+## instead would jerk it round.
 static func _planted(carried: Transform3D, joints: Dictionary, floor_at: float,
-		plant: float) -> Transform3D:
+		plant: float, clear: float) -> Transform3D:
 	var along: Vector3 = carried.basis.y.normalized()
 	along *= 1.0 if along.y > 0.0 else -1.0
 	var half: float = MonkeyStaff.half(joints.get("grown", 0.0))
 	var short: float = floor_at + LieClear.HELD - (carried.origin.y - along.y * half)
 	var out: Transform3D = carried
-	out.origin += along * (short / maxf(along.y, 0.5)) * plant
+	var slide: float = clampf(short / maxf(along.y, 0.3), -half * GRIPS, half * GRIPS)
+	out.origin += along * slide * (clear if short > 0.0 else plant)
 	return out
 
 
