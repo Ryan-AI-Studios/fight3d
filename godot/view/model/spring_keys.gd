@@ -13,7 +13,7 @@ const SWORD: Array[Dictionary] = [
 	{"t": 2.0, "hips": Vector3(-0.3, 0.18, 0.0), "seat": -108.0, "pitch": 20.0, "roll": 0.0, "yaw": 0.0,
 			"neck": 35.0, "toes": 12.0, "footL": Vector3(-0.05, 0.4, -0.13), "kneeL": Vector3(-0.25, 0.75, -0.18),
 			"footR": Vector3(-0.05, 0.4, 0.13), "kneeR": Vector3(-0.25, 0.75, 0.18),
-			"handL": Vector3(-0.65, 0.1, -0.34), "handR": Vector3(-0.36, 0.07, 0.6),
+			"handL": Vector3(-0.65, 0.14, -0.34), "handR": Vector3(-0.36, 0.07, 0.6),
 			"staff": Vector3(0.3, 0.0, 1.0)},
 	{"t": 4.0, "hips": Vector3(-0.42, 0.34, 0.0), "seat": -158.0, "pitch": 48.0, "roll": 0.0, "yaw": 0.0,
 			"neck": 45.0, "toes": 12.0, "footL": Vector3(-0.75, 0.5, -0.13), "kneeL": Vector3(-0.7, 0.8, -0.18),

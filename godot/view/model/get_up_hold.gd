@@ -4,6 +4,7 @@ extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
+const ElbowRange := preload("res://view/model/elbow_range.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 
 ## The hand slides no nearer an end of the staff than this share of its half.
@@ -28,7 +29,7 @@ static func pin(rig: Rig, key: Dictionary, high: float, floor_at: float, amount:
 	var low: float = INF
 	for bone: String in CONTACT:
 		low = minf(low, rig.at(bone).y - floor_at - float(CONTACT[bone])
-				- (0.0 if held or bone != "Hips" else FUR))
+				- (0.0 if held or bone not in ["Hips", "Spine"] else FUR))
 	var along: float = 0.0
 	if held:
 		along = SHOULDERS - (rig.at("LeftUpperArm").x + rig.at("RightUpperArm").x) * 0.5
@@ -59,6 +60,25 @@ static func press(rig: Rig, rest: RefCounted, part: float,
 		if rig.id(bone) >= 0:
 			rig.turn(bone, Basis(Vector3.UP, deg_to_rad(float(SPREAD[bone]) * part))
 					* rig.turned(bone).orthonormalized())
+
+
+## Swings each elbow round its arm's line until it is where an elbow can be; the
+## hands stay as they are.
+static func elbows(rig: Rig) -> void:
+	var chest: Basis = rig.turned("UpperChest").orthonormalized()
+	for side: float in [-1.0, 1.0]:
+		var arm: String = "Left" if side < 0.0 else "Right"
+		var shoulder: Vector3 = rig.at(arm + "UpperArm")
+		var elbow: Vector3 = rig.at(arm + "LowerArm")
+		var hand: Vector3 = rig.at(arm + "Hand")
+		var out: Vector3 = ElbowRange.outside(shoulder, elbow, hand, chest, side)
+		if maxf(out.x, maxf(out.y, out.z)) <= 0.0:
+			continue
+		var turned: Basis = rig.turned(arm + "Hand")
+		rig.reach(arm + "UpperArm", arm + "LowerArm", arm + "Hand", hand, ElbowRange.pole(shoulder,
+				hand, chest, side, elbow - shoulder, shoulder.distance_to(elbow),
+				elbow.distance_to(hand)), Vector3.LEFT)
+		rig.turn(arm + "Hand", turned)
 
 
 ## The staff slid along itself toward its lower end's being on the floor: by

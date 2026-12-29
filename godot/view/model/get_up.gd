@@ -231,6 +231,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var have: Vector3 = (rig.turned("RightHand") * weapon.basis.y).normalized()
 		var keyed: Vector3 = -(key.staff as Vector3).normalized()
 		rig.turn("RightHand", Basis(Quaternion(have, keyed)) * rig.turned("RightHand"))
+	if staff and spring:
+		Hold.elbows(rig)
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if staff:
