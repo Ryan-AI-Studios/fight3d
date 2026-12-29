@@ -58,9 +58,10 @@ func see(body: Transform3D, move: Dictionary, time: float, clock: float,
 	elif winding:
 		gone -= float(move.travel) / Units.METER / float(move.start) * passed
 	# Another strike, or this one's wind-up over: what stance there is stays put.
-	# Reeling, time is the attack tick, which stands still: only the fraction
-	# drawn on it goes back, and that is no new strike.
-	if _covered > 0.0 and (not winding or not back and time < _time - 0.5 or (_way < 0.0) != back):
+	# Reeling, time is the attack tick, which stands still: the fraction drawn on
+	# it may go back, and that is no new strike.
+	var again: bool = time < _time - (1.0 if back else 0.5)
+	if _covered > 0.0 and (not winding or again or (_way < 0.0) != back):
 		_left = [_offset(0), _offset(1)]
 		_keep = 1.0
 		_covered = 0.0

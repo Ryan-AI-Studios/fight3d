@@ -129,7 +129,6 @@ func _air_hits(t: Check) -> void:
 		target.y = 8000
 		s.apart(12000)
 		var gravity: int = target.gravity
-		var x: int = target.x
 		# What is left of the launch's own push is not this hit's.
 		target.push_ticks = 0
 		k.hold(H)
@@ -140,8 +139,9 @@ func _air_hits(t: Check) -> void:
 				k.fighter(1).rise = 0
 		t.equal(k.fighter(1).rise, 800 - 150 * hit, "upward speed after air hit %d" % (hit + 1))
 		t.equal(k.fighter(1).gravity, gravity + 14, "and gravity rises")
-		_hang()
-		t.equal(k.fighter(1).x - x, 3000, "and it drifts 30 cm away")
+		var push: Array = [k.fighter(1).push_left, k.fighter(1).push_ticks]
+		t.ok(push[1] > 8 and push[0] == 300 * int(push[1]),
+				"and it drifts away at 3 cm a tick until it lands: %s" % [push])
 
 
 func _scaling(t: Check) -> void:

@@ -87,7 +87,8 @@ func _staggers(t: Check, k: Kit) -> void:
 				[Reactions.FALL, Reactions.STRIKE], last + " ends a round with a fall")
 
 
-# Top, distance back and time in the air of each launch, in the open.
+# Top, distance back and time in the air of each launch, in the open. He goes
+# back at the launch's speed until he lands, a little past its drift.
 func _launches(t: Check, k: Kit) -> void:
 	for player: int in 2:
 		for name: String in LAUNCHERS[["itsuki", "shihou"][player]]:
@@ -102,7 +103,7 @@ func _launches(t: Check, k: Kit) -> void:
 			var back: int = absi(int(k.fighter(1 - player).x) - from)
 			var low: bool = name == "Root and Branch"
 			t.ok(absi(top - (9000 if low else 12500)) <= 700, "%s: %d cm up" % [name, top / 100])
-			t.ok(absi(back - (14000 if low else 12000)) <= 300, "%s: %d cm back" % [name, back / 100])
+			t.ok(absi(back - (14500 if low else 12500)) <= 300, "%s: %d cm back" % [name, back / 100])
 			t.ok(absi(air - 50) <= 3, "%s: %d ticks in the air" % [name, air])
 			# At the wall he is stopped there.
 			var limit: int = int(k.rules.arena.radius) - int(k.rules.movement.body_radius)

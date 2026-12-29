@@ -93,8 +93,11 @@ static func _run_past(attacker: Dictionary, target: Dictionary, combat: Dictiona
 	var dx: int = int(target.x) - int(attacker.x)
 	var dz: int = int(target.z) - int(attacker.z)
 	attacker.push_dir = Fx.angle_of(dx, dz) if dx != 0 or dz != 0 else int(attacker.facing)
-	# A target already launched only drifts.
-	var moved: int = combat.air_drift if target.action == Reactions.LAUNCHED else combat.stagger_push
+	# A target already launched goes on at the drift's speed for as long as it is up.
+	var moved: int = combat.stagger_push
+	if target.action == Reactions.LAUNCHED:
+		moved = int(combat.air_drift_speed) * mini(int(combat.run_past_ticks), _air_ticks(
+				target.y, _air_rise(target, combat), int(target.gravity) + int(combat.air_hit_gravity)))
 	attacker.push_left = Fx.isqrt(dx * dx + dz * dz) + moved + int(combat.run_past_gap)
 	attacker.push_ticks = combat.run_past_ticks
 	attacker.pass_ticks = combat.run_past_ticks
@@ -156,6 +159,10 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		var twisted: int = Tumble.twist(target)
 		var rate: int = turned - Tumble.at(target, 1)
 		var since: int = target.action_tick
+		# The ticks past the top. Struck again before the last blow's was drawn out
+		# of him (8 ticks, flight.gd), what is left of that goes on.
+		var fell: int = maxi(maxi(-int(target.rise), 0) / maxi(int(target.gravity), 1),
+				mini(int(target.down_fell), 8) - since)
 		var was: String = target.reeled_by if int(target.air_hits) > 0 else ""
 		_air_hit(attacker, target, combat)
 		Reactions.put_down(target, Reactions.LAUNCH)
@@ -164,10 +171,14 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		target.down_rate = rate
 		target.down_since = since
 		target.down_was = was
+		target.down_fell = fell
 		target.reeled_by = move.name
 	elif airborne or before[1 - index][2]:
 		# Off the ground without having been launched: a knockdown.
 		_fall(attacker, target, combat)
+		# Off the floor nothing stops him: back he goes until he is down.
+		# On top of the staff his height is not in y, but he is just as far up.
+		_drift(target, attacker, combat, combat.fall_ticks)
 		Reactions.put_down(target, Reactions.AIR)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
 		if before[1 - index][2]:
@@ -181,7 +192,9 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		target.rise = move.launch_speed
 		target.gravity = move.gravity
 		target.air_hits = 0
-		_push(target, attacker, move.launch_drift, combat.launch_drift_ticks)
+		# At its own speed for the whole flight, where that is the longer.
+		var up: int = maxi(_air_ticks(0, move.launch_speed, move.gravity), int(combat.launch_drift_ticks))
+		_push(target, attacker, Fx.div_round(int(move.launch_drift) * up, combat.launch_drift_ticks), up)
 		Events.emit(events, tick, "launch", index, at, damage, move.name)
 	elif move.on_hit == "knockdown" or int(target.health) == 0 and int(combat.endless) == 0:
 		_fall(attacker, target, combat)
@@ -208,8 +221,32 @@ static func _fall(attacker: Dictionary, target: Dictionary, combat: Dictionary) 
 # Each further hit in the air keeps the target up less and pulls it down harder.
 static func _air_hit(attacker: Dictionary, target: Dictionary, combat: Dictionary) -> void:
 	_react(target, Reactions.LAUNCHED)
-	target.rise = maxi(int(combat.air_hit_speed)
-			- int(combat.air_hit_speed_step) * int(target.air_hits), 0)
+	target.rise = _air_rise(target, combat)
 	target.gravity = int(target.gravity) + int(combat.air_hit_gravity)
 	target.air_hits = int(target.air_hits) + 1
-	_push(target, attacker, combat.air_drift, combat.push_ticks)
+	_drift(target, attacker, combat, _air_ticks(target.y, target.rise, target.gravity))
+
+
+# What the next blow in the air throws him up at.
+static func _air_rise(target: Dictionary, combat: Dictionary) -> int:
+	return maxi(int(combat.air_hit_speed)
+			- int(combat.air_hit_speed_step) * int(target.air_hits), 0)
+
+
+# The ticks until one this high and rising this fast is on the floor, as
+# motion.gd moves him.
+static func _air_ticks(y: int, rise: int, gravity: int) -> int:
+	var ticks: int = 0
+	while true:
+		y += maxi(rise, -y)
+		rise -= gravity
+		ticks += 1
+		if y <= 0 and rise < 0:
+			break
+	return ticks
+
+
+# Back at an even speed for this many ticks. Only a wall stops him.
+static func _drift(target: Dictionary, attacker: Dictionary, combat: Dictionary,
+		ticks: int) -> void:
+	_push(target, attacker, int(combat.air_drift_speed) * ticks, ticks)
