@@ -4,6 +4,7 @@
 # either player. His copy stands a metre ahead of him, as his hop leaves it, and
 # at the edge also near enough for it to reach. Not a suite. It needs a window:
 #   --resolution 768x432 ... -- normal  (or reduced)
+# With MIRROR in the environment he fights himself.
 # With ONLY in the environment, "label|where|p1" and so on parted by ";", only
 # those cases of the moves counted.
 extends "res://tests/flash_blows.gd"
@@ -48,7 +49,8 @@ func _run(args: PackedStringArray) -> void:
 
 
 func _strikes(seat: int) -> void:
-	await _open("shihou" if seat == 0 else "itsuki", "itsuki" if seat == 0 else "shihou")
+	var other: String = "shihou" if OS.has_environment("MIRROR") else "itsuki"
+	await _open("shihou" if seat == 0 else other, other if seat == 0 else "shihou")
 	var rules: Dictionary = _scene.session.rules
 	var moves: Dictionary = rules.fighters[seat].moves
 	var wanted: PackedStringArray = OS.get_environment("MOVES").split(",", false)

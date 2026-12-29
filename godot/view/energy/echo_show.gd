@@ -140,5 +140,7 @@ func _finish(rules: Dictionary, i: int) -> StoneCopy:
 		(shape as GeometryInstance3D).visible = false
 	var model := StoneCopy.new()
 	add_child(model)
-	model.build(art, float(rules.fighters[i].height) / Units.METER)
+	var mirrored: bool = rules.fighters[i].name == rules.fighters[1 - i].name
+	var line: Color = StoneCopy.BONE_LINE if mirrored and i == 1 else StoneCopy.JADE_LINE
+	model.build(art, float(rules.fighters[i].height) / Units.METER, i, line)
 	return model

@@ -6,6 +6,7 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Echoes := preload("res://tests/echo_kit.gd")
 const EchoShow := preload("res://view/energy/echo_show.gd")
+const StoneCopy := preload("res://view/monkey/stone_copy.gd")
 const StoneRubble := preload("res://view/monkey/stone_rubble.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
 const Art := preload("res://view/model/art.gd")
@@ -95,6 +96,7 @@ func _statue(t: Check, s: Echoes, show: Node3D, model: ModelFighter, models: Arr
 			out = maxf(out, Vector2(at.x - copy.global_position.x,
 					at.z - copy.global_position.z).length())
 	t.ok(out > 0.0 and out < CLOSE, "the tail lies close: %.2f m" % out)
+	t.ok(copy._lines.size() > 0 and _line(copy) > 0.0, "a line round it, steady")
 	_breaks(t, s, show, models)
 
 
@@ -105,6 +107,11 @@ func _breaks(t: Check, s: Echoes, show: Node3D, models: Array) -> void:
 	s.k.state.tick += 1
 	show.draw(s.k.state, s.k.rules, BACK, models)
 	var rubble: StoneRubble = show._rubble[s.who]
+	show.draw(s.k.state, s.k.rules, 0.0, models)
+	s.k.state.tick += 2
+	show.draw(s.k.state, s.k.rules, 0.0, models)
+	t.ok(_line(copy) < 0.8 * StoneCopy.LINE_STRENGTH, "the line goes out as it crumbles")
+	s.k.state.tick -= 2
 	t.ok(rubble != null and rubble.visible and rubble.get_child_count() > 20, "it breaks into pieces")
 	var finite: bool = true
 	var lowest: float = INF
@@ -123,3 +130,7 @@ func _breaks(t: Check, s: Echoes, show: Node3D, models: Array) -> void:
 	s.k.state.tick += int(StoneRubble.TICKS) + 1
 	show.draw(s.k.state, s.k.rules, BACK, models)
 	t.ok(not copy.visible and not rubble.visible, "and in the end nothing is left")
+
+
+func _line(copy: Node3D) -> float:
+	return (copy._lines[0] as ShaderMaterial).get_shader_parameter("strength")

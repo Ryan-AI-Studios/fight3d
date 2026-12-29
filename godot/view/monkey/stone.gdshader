@@ -13,7 +13,9 @@ uniform float tufts = 0.0; // 1 for fur: its tufts show only where the coat turn
 uniform float detail = 1.0; // how much of the painting's light and dark is kept
 uniform float grow_up = 0.0;
 uniform float grow_down = 0.0;
-uniform vec3 stone : source_color = vec3(0.38);
+// A jade grey as light as a plain one, so that the copy stands apart from the
+// warm floor by its hue: lighter would add to the flashing.
+uniform vec3 stone : source_color = vec3(0.345, 0.387, 0.385);
 uniform vec3 jade : source_color = vec3(0.08, 0.62, 0.44);
 uniform vec3 sky : source_color = vec3(0.62);
 uniform vec3 ground : source_color = vec3(0.40);

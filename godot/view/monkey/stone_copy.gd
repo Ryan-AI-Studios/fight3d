@@ -10,6 +10,13 @@ const Helpers := preload("res://view/model/helpers.gd")
 const StaffPose := preload("res://view/monkey/model_staff.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Stone := preload("res://view/monkey/stone.gdshader")
+const Team := preload("res://view/model/team.gd")
+
+## The line round it: Energy, which it is made of. Too dim to bloom.
+const JADE_LINE := Color(0.16, 0.58, 0.42)
+## The second player's of two alike, to tell them apart, as that one's pale bar.
+const BONE_LINE := Color(0.55, 0.52, 0.44)
+const LINE_STRENGTH: float = 0.8
 
 ## The stone tail lies close: down behind him and round one leg. See tail.gd.
 const CURL := Vector3(-0.9, 3.3, 0.5)
@@ -38,10 +45,11 @@ var _stone: Array = []
 ## The pose it was left in, per bone, and where the staff was then.
 var _left: Array[Transform3D] = []
 var _left_staff := Transform3D.IDENTITY
+var _lines: Array[ShaderMaterial] = []
 
 
 ## For art of a fighter with a staff; height is the fighter's in meters.
-func build(art: Dictionary, height: float) -> void:
+func build(art: Dictionary, height: float, number: int = 0, line: Color = JADE_LINE) -> void:
 	var holder := Node3D.new()
 	holder.transform = Transform3D(Rig.QUARTER.scaled(Vector3.ONE * (height / float(art.height))),
 			Vector3.ZERO)
@@ -53,6 +61,9 @@ func build(art: Dictionary, height: float) -> void:
 		material.set_shader_parameter("top", TOP)
 		# The staff is lit wherever it is held.
 		material.set_shader_parameter("top_from", -10.0 if name == "Staff" else TOP_FROM * height)
+	_lines = Team.ring(stones, 2 + number, line)
+	for material: ShaderMaterial in _lines:
+		material.set_shader_parameter("strength", LINE_STRENGTH)
 	for part: Dictionary in art.parts:
 		var scene: Node3D = (load(art.folder + part.file) as PackedScene).instantiate()
 		var found: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
@@ -140,6 +151,8 @@ func rise(part: float) -> void:
 func crumble(part: float) -> void:
 	for material: ShaderMaterial in _stone:
 		material.set_shader_parameter("crumble", clampf(part, 0.0, 1.0))
+	for material: ShaderMaterial in _lines:
+		material.set_shader_parameter("strength", LINE_STRENGTH * clampf(1.0 - part, 0.0, 1.0))
 
 
 ## Where its pieces come from as it breaks, in the world: [place, size in meters].
