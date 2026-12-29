@@ -28,8 +28,21 @@ static func is_live(fighter: Dictionary, rules: Dictionary) -> bool:
 
 ## The strike the copy has taken up.
 static func move_of(fighter: Dictionary, rules: Dictionary) -> Dictionary:
-	var move: Dictionary = rules.fighters[fighter.who].moves[fighter.echo_move]
-	return move.long if int(fighter.echo_long) != 0 else move
+	return repeated(rules.fighters[fighter.who].moves, fighter.echo_move,
+			int(fighter.echo_long) != 0)
+
+
+## What the copy makes of this move. A stone staff cannot grow: of one he drew
+## out it makes the ordinary strike, held in its wind-up so that it still begins
+## to hit as late as his did.
+static func repeated(moves: Dictionary, name: String, drawn_out: bool) -> Dictionary:
+	var move: Dictionary = moves[name]
+	if not drawn_out:
+		return move
+	var held: Dictionary = move.duplicate()
+	held.start = move.long.start
+	held.total = int(move.total) + int(move.long.start) - int(move.start)
+	return held
 
 
 ## Appearing, taking up a strike and striking, one tick for both fighters. Only

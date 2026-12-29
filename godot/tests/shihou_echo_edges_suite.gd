@@ -70,16 +70,28 @@ func _late(t: Check) -> void:
 
 
 func _long(t: Check) -> void:
-	# Out of the short staff's reach, within the long one's.
+	# Out of the short staff's reach, within the long one's: the stone has not grown.
 	s.stand(26000)
 	var full: int = s.foe().health
 	s.hold(H, 0, 12)
-	s.run_out(60)
-	t.ok(int(s.foe().health) < full, "a staff drawn out is drawn out for the copy too")
-	s.stand(26000)
-	s.hold(H)
 	s.run_out(70)
-	t.equal(s.foe().health, full, "and one that was not is not")
+	t.equal([s.foe().health, s.me().echo], [full, 0], "a drawn out strike is repeated at ordinary reach")
+
+	s.stand()
+	full = s.foe().health
+	var move: Dictionary = s.moves()["Lazy Swing"]
+	var late: int = int(move.long.start)
+	t.ok(late > int(move.start), "the long one starts later")
+	s.hold(H, 0, 12)
+	s.run_out(20 + late - 13)
+	t.equal(s.foe().health, full, "not before 20 ticks after his long one would")
+	var saved: Dictionary = s.k.state.duplicate(true)
+	s.run_out(1)
+	t.equal([full - int(s.foe().health), s.events("hit").back().move], [22, "Lazy Swing"],
+			"then exactly, for half the ordinary damage")
+	var after: Dictionary = s.k.state.duplicate(true)
+	_play(saved, [0, 0])
+	t.ok(Check.same(saved, after), "a state restored in mid-strike goes on the same")
 
 
 func _edge(t: Check) -> void:
