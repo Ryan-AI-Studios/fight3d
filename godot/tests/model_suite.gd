@@ -20,6 +20,10 @@ const TurnPlan := preload("res://view/model/turn_plan.gd")
 const Units := preload("res://view/units.gd")
 
 ## Bone, parent, where it rests: front +z, the left side +x.
+## The ticks either side of the first live one where a swing may turn as it likes,
+## and the least turn a tick that is seen as shaking, in degrees.
+const SWING: int = 3
+const SHAKE: float = 4.0
 const BONES: Array = [
 	["Hips", "", 0.0, 0.96, 0.0], ["Spine", "Hips", 0.0, 1.07, 0.0], ["Chest", "Spine", 0.0, 1.19, 0.0],
 	["UpperChest", "Chest", 0.0, 1.31, 0.0], ["Neck", "UpperChest", 0.0, 1.48, 0.0],
@@ -36,6 +40,7 @@ const BONES: Array = [
 
 
 func run(t: Check) -> void:
+	_turns(t)
 	t.ok(Art.manifest("nobody").is_empty(), "a fighter without art keeps its stand-in")
 	var strike := Strike.new()
 	var height: float = 1.75
@@ -119,6 +124,25 @@ func run(t: Check) -> void:
 	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()
+
+
+# Outside the swing itself the sword hand never goes to a turn and straight back:
+# two answers equally easy, taken in turn, shake the whole body through a hold.
+func _turns(t: Check) -> void:
+	var back: Array[String] = []
+	for name: String in TurnPlan.TURNS:
+		var rows: Array = TurnPlan.TURNS[name][1]
+		var held: Array = []
+		for i: int in range(0, rows.size(), TurnPlan.WIDE):
+			held.append(Quaternion(rows[i + 1], rows[i + 2], rows[i + 3], rows[i + 4]).normalized())
+		for i: int in range(1, held.size() - 1):
+			var tick: int = rows[i * TurnPlan.WIDE]
+			var first: float = rad_to_deg((held[i - 1] as Quaternion).angle_to(held[i]))
+			var next: float = rad_to_deg((held[i] as Quaternion).angle_to(held[i + 1]))
+			var apart: float = rad_to_deg((held[i - 1] as Quaternion).angle_to(held[i + 1]))
+			if absi(tick) > SWING and minf(first, next) > SHAKE and apart < 0.4 * maxf(first, next):
+				back.append("%s %d" % [name, tick])
+	t.ok(back.is_empty(), "no sword hand turns back and forth: %s" % ", ".join(back))
 
 
 func _face(t: Check) -> void:

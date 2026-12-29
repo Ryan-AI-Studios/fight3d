@@ -208,6 +208,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 					float(newer.tick) + into, _models[i].retarget.lunge.reel.kind != "")
 			var home: float = float(scene.get("sheathed", -1000.0)) \
 					if not scene.is_empty() and i == scene.who else -1000.0
+			_models[i].retarget.arms.sheathing = home > -1000.0
 			_models[i].retarget.arms.firm = smoothstep(Noto.TAKE.x + 12.0, Noto.TAKE.x + 20.0, home)
 			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 					else ViewMoves.for_body(move), float(newer.tick) + into,

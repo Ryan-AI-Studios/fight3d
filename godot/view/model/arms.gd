@@ -8,20 +8,21 @@ const ThrustPose := preload("res://view/thrust_pose.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
 const HiltRoom := preload("res://view/model/hilt_room.gd")
 
-## A shoulder comes this far to help an arm reach, in radians.
+## How far a shoulder comes to help a reach, in radians.
 const SHRUG: float = 0.6
-## The furthest the second hand turns round the hilt from the modelled grip.
+## The furthest the second hand turns round the hilt.
 const ROUND: float = 1.3
 ## A second hand left further than this from its place lets go.
 const ON_HILT: float = 0.019
-## The furthest the chest turns, and the hilt moves, to meet the second hand.
-## Which way each elbow bends unless swung, in the chest's space.
+## The furthest the chest turns and the hilt moves for the second hand, and which way each elbow bends unless swung, in the chest's space.
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
 const POLE_RIGHT := Vector3(-0.45, -1.0, 0.6)
 const CHEST: float = 0.7
 ## How far the chest is kept from turning or leaning to find room, 0 to 1: as the
 ## sword goes home its choices would jerk the trunk from one tick to the next.
 var firm: float = 0.0
+## In a scene with a sheathing, which carries each pose on from the last.
+var sheathing: bool = false
 const HILT_MOVE: float = 0.22
 ## A shoulder starts to rise with its arm this far from hanging, and has risen
 ## all the way here, in radians: from 30 degrees to 150, as a person's does.
@@ -67,6 +68,12 @@ func mind(action: String, ticks: float, move: Dictionary, step: float = INF) -> 
 	_fresh = false
 	_had = _risen.duplicate()
 	_risen = [0.0, 0.0]
+	# The trunk and second hand go by where the shoulders are: left risen by the
+	# last pose, they would change every other tick.
+	if rise > 0.0 and not sheathing:
+		for side: String in ["Left", "Right"]:
+			var bone: int = rig.id(side + "Shoulder")
+			rig.skeleton.set_bone_pose_rotation(bone, rig.skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())
 	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
 	elbows = null if move.has("cast") or action in STRUCK else minded
 	# A thrust holds no arm high, and its chest turn is chosen so finely that a part

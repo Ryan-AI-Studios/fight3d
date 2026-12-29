@@ -224,7 +224,7 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 						+ absf(wrapf(turned, -180.0, 180.0)) * 0.1 + absf(swung) * (0.08 if elbows == null else 0.3)
 				if not planned.is_empty():
 					cost += (absf(angle_difference(deg_to_rad(centre.x), deg_to_rad(turned))) * 57.3
-							+ absf(swung - centre.y)) * 0.25
+							+ absf(swung - centre.y)) * 0.5
 				elif not _fresh:
 					cost += (absf(angle_difference(deg_to_rad(roll), deg_to_rad(turned))) * 57.3
 							+ absf(swung - swing)) * 0.25
