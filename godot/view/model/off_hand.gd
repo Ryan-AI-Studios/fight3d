@@ -71,17 +71,20 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 		to.y += 0.06
 	# A free arm in the trunk goes out to its own side of it.
 	var deep: float = arms.sunk_arm()
-	for attempt: int in 4:
-		if deep <= 0.0 or lying > 0.0:
-			break
-		var side: Vector3 = to + chest * Vector3(0.5, 0.0, -1.0) * deep
-		arms.place(0, side, Basis.IDENTITY, chest)
-		var now: float = arms.sunk_arm()
-		if now >= deep or arms.rig.at("LeftLowerArm").y < floor_at + ELBOW:
+	if deep > 0.0 and lying <= 0.0:
+		# A step may go deeper before the next comes out: the best of them is kept.
+		var least: float = deep
+		var best: Vector3 = to
+		for attempt: int in 4:
+			to += chest * Vector3(0.5, 0.0, -1.0) * deep
 			arms.place(0, to, Basis.IDENTITY, chest)
-			break
-		to = side
-		deep = now
+			deep = arms.sunk_arm()
+			if deep < least and arms.rig.at("LeftLowerArm").y >= floor_at + ELBOW:
+				least = deep
+				best = to
+			if deep <= 0.0:
+				break
+		arms.place(0, best, Basis.IDENTITY, chest)
 	return grip
 
 
