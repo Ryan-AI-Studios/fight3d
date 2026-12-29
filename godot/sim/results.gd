@@ -128,9 +128,13 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	if target.action == Reactions.LAUNCHED:
 		# Drawing only: the turn the blow found him at, and which blow it was.
 		var turned: int = Tumble.at(target)
+		var since: int = target.action_tick
+		var was: String = target.reeled_by if int(target.air_hits) > 0 else ""
 		_air_hit(attacker, target, combat)
 		Reactions.put_down(target, Reactions.LAUNCH)
 		target.down_turn = turned
+		target.down_since = since
+		target.down_was = was
 		target.reeled_by = move.name
 	elif airborne or before[1 - index][2]:
 		# Off the ground without having been launched: a knockdown.

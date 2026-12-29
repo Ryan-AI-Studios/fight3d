@@ -10,9 +10,9 @@ const Fx := preload("res://sim/fx.gd")
 enum { LEVEL, RISING, DOWNWARD }
 const UPWARD: Array[String] = ["Rising Moon", "Skyhook", "Drawn Breath", "Returning Cut",
 		"Flying Knee", "Root and Branch"]
-const OVERHEAD: Array[String] = ["Falling Leaf", "Heaven Splitter", "Straight Cut",
-		"Storm Lunge", "Air Drop", "Double Drop", "Mountain Fall", "Felled Tree", "Pole Drop",
-		"Two-Foot Stamp", "Vaulting Kick", "Air Smash", "Five Finger Mountain", "Stone Rhythm"]
+const OVERHEAD: Array[String] = ["Falling Leaf", "Heaven Splitter", "Straight Cut", "Air Drop",
+		"Double Drop", "Mountain Fall", "Felled Tree", "Pole Drop", "Two-Foot Stamp", "Air Smash",
+		"Five Finger Mountain"]
 
 const LAUNCHED_AT: int = 8
 ## Flat on the back with the shoulders a little low: how a flight comes down.

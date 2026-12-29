@@ -110,7 +110,7 @@ func _way(t: Check, cause: int) -> void:
 	t.ok(told and (recorded > 0 or cause == Reactions.LAUNCH),
 			"cause %d: the fields say how he falls, %d records" % [cause, recorded])
 	t.ok(rewound >= 0.0, "cause %d: and was rewound" % cause)
-	if cause in Reactions.CRUMPLES:
+	if cause in Reactions.CRUMPLES or cause == Reactions.LAUNCH:
 		t.ok(worst < APART, "cause %d: a new view draws him the same: %.3f" % [cause, worst])
 		t.ok(rewound < APART, "cause %d: and after a rewind: %.3f" % [cause, rewound])
 	else:

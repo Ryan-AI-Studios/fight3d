@@ -54,9 +54,10 @@ static func put_down(fighter: Dictionary, cause: int, view: int = 0) -> void:
 
 
 static func _up(fighter: Dictionary) -> void:
-	for key: String in ["down_by", "down_left", "down_ticks", "down_rolled", "down_turn"]:
+	for key: String in ["down_by", "down_left", "down_ticks", "down_rolled", "down_turn", "down_since"]:
 		fighter[key] = 0
 	fighter.reeled_by = ""
+	fighter.down_was = ""
 
 
 static func is_reaction(action: String) -> bool:

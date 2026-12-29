@@ -1,0 +1,115 @@
+# A screen may draw more pictures than the match has ticks. Drawn at 144 a
+# second, the steps of a chase and of a reel are the ones taken at 60, and with
+# the private art no joint moves further from one picture to the next.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Lie := preload("res://tests/lie_rest_suite.gd")
+const Art := preload("res://view/model/art.gd")
+const MatchView := preload("res://view/match_view.gd")
+const ChaseStep := preload("res://view/model/chase_step.gd")
+const Attacks := preload("res://sim/attacks.gd")
+const Reactions := preload("res://sim/reactions.gd")
+
+const FAST: float = 144.0
+const SPARE: float = 0.02
+
+
+func run(t: Check) -> void:
+	_steps(t, "a chase", 0.08, false)
+	_steps(t, "a reel", -0.05, true)
+	if not Art.manifest("itsuki").has("lie") or not Art.manifest("shihou").has("lie"):
+		return
+	var models: bool = MatchView.models
+	MatchView.models = true
+	for case: Array in [["a reel", "Turning Tide", 40], ["a flight", "Skyhook", 110]]:
+		var slow: float = await _largest(case[1], case[2], 60.0)
+		var fast: float = await _largest(case[1], case[2], FAST)
+		t.ok(fast <= slow + SPARE, "%s: %.3f m at most from picture to picture, %.3f at 60"
+				% [case[0], fast, slow])
+	MatchView.models = models
+
+
+# Sixteen ticks of a body going this far a tick, drawn this many times a second.
+# What the steps covered, how often they began again, and the furthest an ankle
+# went between two pictures.
+static func _walk(speed: float, back: bool, rate: float) -> Array:
+	var steps := ChaseStep.new()
+	var move: Dictionary = {} if back else {"start": 16, "travel": 0}
+	var covered: float = 0.0
+	var began: int = 0
+	var furthest: float = 0.0
+	var last: Array = []
+	var before: float = 0.0
+	var clock: float = 1.0
+	while clock <= 14.0:
+		# As match_view draws: the newer tick, and how far short of it we are.
+		var newer: int = ceili(clock - 0.0001)
+		var into: float = clock - newer
+		var x: float = speed * (clock - 1.0)
+		steps.see(Transform3D(Basis.IDENTITY, Vector3(x, 0.0, 0.0)), move,
+				(0.0 if back else float(newer)) + into, clock, back)
+		var joints: Dictionary = {}
+		for key: String in ["hips", "trunk", "head", "sword"]:
+			joints[key] = Transform3D.IDENTITY
+		joints.off_hand = Vector3.ZERO
+		joints.ankles = [Vector3(0.2, 0.1, -0.12), Vector3(-0.15, 0.1, 0.12)]
+		joints.knees = [Vector3.ZERO, Vector3.ZERO]
+		joints.legs = [Vector3.ZERO, Vector3.ZERO]
+		steps.into(joints)
+		var now: Array = [joints.ankles[0] + Vector3(x, 0.0, 0.0),
+				joints.ankles[1] + Vector3(x, 0.0, 0.0)]
+		if not last.is_empty():
+			for i: int in 2:
+				furthest = maxf(furthest, (now[i] as Vector3).distance_to(last[i]))
+		last = now
+		var so_far: float = steps.get("_covered")
+		began += int(so_far > 0.0 and (before == 0.0 or so_far < before))
+		covered += so_far - before if so_far >= before else so_far
+		before = so_far
+		clock += 60.0 / rate
+	return [covered, began, furthest]
+
+
+func _steps(t: Check, what: String, speed: float, back: bool) -> void:
+	var slow: Array = _walk(speed, back, 60.0)
+	var fast: Array = _walk(speed, back, FAST)
+	t.ok(slow[1] == 1 and fast[1] == 1, "%s begins once: %d at 60, %d at 144"
+			% [what, slow[1], fast[1]])
+	t.ok(absf(float(fast[0]) - float(slow[0])) <= absf(speed), "%s steps as far: %.2f and %.2f m"
+			% [what, fast[0], slow[0]])
+	t.ok(float(fast[2]) <= float(slow[2]) + SPARE, "%s: an ankle goes %.3f m a picture, %.3f at 60"
+			% [what, fast[2], slow[2]])
+
+
+# The furthest any joint of player 2 moves from one picture to the next as this
+# blow of player 1 lands on him; a flight gets one blow in the air.
+static func _largest(blow: String, ticks: int, rate: float) -> float:
+	var s: RefCounted = Lie.new()
+	await s._open(["shihou", "itsuki"] if blow == "Skyhook" else ["itsuki", "shihou"], 1.2)
+	var game: Node = s._game
+	var fighters: Array = game.session.state.fighters
+	Attacks.begin(fighters[0], fighters[1], blow, true)
+	var last: Array[Vector3] = []
+	var furthest: float = 0.0
+	var picture: float = 0.0
+	var tick: int = 0
+	var older: Dictionary = game.session.state.duplicate(true)
+	while picture < float(ticks):
+		picture += 60.0 / rate
+		while tick < ceili(picture - 0.0001):
+			older = game.session.state.duplicate(true)
+			var his: Dictionary = game.session.state.fighters[1]
+			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 0 and int(his.rise) < 0 \
+					and int(his.y) < 9000:
+				Attacks.begin(game.session.state.fighters[0], his, "Lazy Swing", true)
+			game.step([0, 0])
+			game.view.observe(game.session.state)
+			tick += 1
+		game.view.draw_between(older, game.session.state, 1.0 - (tick - picture))
+		var now: Array[Vector3] = Lie._joints(game.view.model(1))
+		for i: int in last.size():
+			furthest = maxf(furthest, now[i].distance_to(last[i]))
+		last = now
+	s._front.queue_free()
+	return furthest

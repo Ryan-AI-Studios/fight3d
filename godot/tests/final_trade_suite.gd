@@ -72,14 +72,17 @@ func _asked_while_staggered(t: Check) -> void:
 		t.equal(mine.action, "stagger", "still reeling as it is offered, %d" % winner)
 		kit.input(winner)
 		var left: int = 999
+		var after: int = 0
 		for i: int in 200:
 			mine = kit.state.fighters[winner]
 			left = int(mine.stun) - int(mine.action_tick) if mine.action == "stagger" else 0
+			after += int(mine.action != "stagger")
 			kit.tick(winner)
 			if kit.kinds("final_stroke") > 0:
 				break
-		t.ok(kit.kinds("final_stroke") == 1 and left <= 1,
-				"the stroke begins as the stagger ends: %d ticks of it left, %d" % [left, winner])
+		t.ok(kit.kinds("final_stroke") == 1 and left <= 1 and after <= 1,
+				"the stroke begins as the stagger ends: %d ticks of it left, %d after, %d"
+				% [left, after, winner])
 
 
 static func _trade(winner: int, theirs: String, action: String) -> Kit:

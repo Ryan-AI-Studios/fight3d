@@ -10,6 +10,7 @@ const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Fx := preload("res://sim/fx.gd")
+const Tumble := preload("res://sim/tumble.gd")
 const Landings := preload("res://view/crumple_landings.gd")
 
 const FIELDS: Array[String] = ["down_by", "down_left", "down_ticks", "down_rolled"]
@@ -24,6 +25,7 @@ func run(t: Check) -> void:
 	_meaty(t)
 	_landings_frozen(t)
 	_reeling(t)
+	_named(t)
 
 
 # Player 1 starts a move on a player 2 standing this far off. Returns once they
@@ -240,3 +242,11 @@ func _reeling(t: Check) -> void:
 				"%s: what he reels from" % case[0])
 		k.hold(0, 0, 90)
 		t.equal([k.fighter(1).action, k.fighter(1).reeled_by], ["idle", ""], "gone once he is up")
+
+
+# The turn of a blow in the air goes by its name: a renamed move would fall out.
+func _named(t: Check) -> void:
+	var rules: Dictionary = Kit.new(["itsuki", "shihou"]).rules
+	for name: String in Tumble.UPWARD + Tumble.OVERHEAD:
+		t.ok(rules.fighters[0].moves.has(name) or rules.fighters[1].moves.has(name),
+				name + " is a move")
