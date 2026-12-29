@@ -15,6 +15,8 @@ const LEAVE: float = 10.0
 const THICK_UP: float = 0.11
 ## And his wrists, for the hands under them.
 const HAND_UP: float = 0.115
+## Higher while he gets up, or the weapon hand's knuckles dip as he rolls.
+const HAND_UP_RISING: float = 0.13
 ## How much of the trunk's bend each bone from the hips to the neck has.
 const SPREAD: Array[float] = [0.3, 0.55, 0.8, 1.0]
 ## How much of the head's droop to the side each of those bones, the neck and the
@@ -104,7 +106,8 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	if not key.is_empty():
 		var high: float = rig.rest("Hips").y
 		var solved: Transform3D = _pose(rig, key, high, floor_at, weapon,
-				retarget.has_method("grow"), rest, _loose)
+				retarget.has_method("grow"), rest, _loose,
+				HAND_UP_RISING if action in ["roll", "rise"] else HAND_UP)
 		_dropped = _lain(solved, high, floor_at, record.left, retarget.has_method("grow"), rest)
 		_kept = rest.read(rig)
 		_shift = rig.at("Hips")
@@ -174,7 +177,7 @@ static func _wag(rig: Rig, joints: Dictionary, part: float, trail: float) -> voi
 
 
 static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapon: Transform3D,
-		staff: bool, rest: RefCounted, loose: float) -> Transform3D:
+		staff: bool, rest: RefCounted, loose: float, low: float) -> Transform3D:
 	var yaw := Basis(Vector3.UP, deg_to_rad(key.yaw))
 	var roll := Basis(Vector3.RIGHT, deg_to_rad(key.roll))
 	var place: Callable = func(at: Vector3) -> Vector3: return at * high + Vector3.UP * floor_at
@@ -204,7 +207,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 	for side: String in ["Left", "Right"]:
 		var out: float = -1.0 if side == "Left" else 1.0
 		var target: Vector3 = place.call(key["hand" + side.left(1)])
-		target.y = maxf(target.y, floor_at + HAND_UP)
+		target.y = maxf(target.y, floor_at + low)
 		rig.turn(side + "UpperArm", rig.turned(side + "Shoulder"))
 		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", target,
 				rig.turned("UpperChest") * Vector3(-0.6, -0.4, out), Vector3.LEFT)
