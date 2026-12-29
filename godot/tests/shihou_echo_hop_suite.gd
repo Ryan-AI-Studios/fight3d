@@ -26,6 +26,7 @@ func run(t: Check) -> void:
 	s = Echoes.new("itsuki", 0)
 	_when(t)
 	_after(t)
+	_flying(t)
 	_through(t)
 	_next_strike(t)
 	_shot_and_copy(t)
@@ -132,6 +133,15 @@ func _after(t: Check) -> void:
 		var word: int = use.follow()
 		t.equal([word >= 0, use._mind.hands.busy()], [true, case[2] == 1],
 				"a strike is begun only at one up and in the copy's reach: %s %d" % [case[1], case[0]])
+
+
+func _flying(t: Check) -> void:
+	var use: EchoUse = _use()
+	_sees(use, 15000, "launched")
+	s.me().echo = 30
+	s.me().echo_x = s.me().x
+	s.me().echo_z = s.me().z
+	t.equal([use.follow(), use._mind.hands.busy()], [0, false], "one still flying is waited for")
 
 
 func _through(t: Check) -> void:

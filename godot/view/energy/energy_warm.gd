@@ -25,6 +25,7 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 		var model: Node3D = view.model(i)
 		if model != null:
 			model.energy(1.0)
+	view.ready_echoes(true, at)
 	for frame: int in FRAMES:
 		effects.get("screen").call("hold_drain", 1.0 - frame * 0.1, Color.BLUE)
 		effects.call("advance", 1.0 / 60.0)
@@ -33,6 +34,7 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 			return
 	effects.get("screen").call("hold_drain", 0.0, Color.BLUE)
 	effects.get("screen").call("clear")
+	view.ready_echoes(false, at)
 	for i: int in 2:
 		var model: Node3D = view.model(i)
 		if model != null:

@@ -124,13 +124,17 @@ func _play_out(node: Dictionary) -> void:
 		var events: Array = Match.advance(state, k.rules, [0, 0])
 		# Gone, or a new combo begun on the very tick the old one ended.
 		var now: int = int(state.fighters[1].combo_hits)
-		if now == 0 or now < hits:
+		if now == 0 or now < hits or now == hits and events.any(_hit):
 			break
 		hits = now
 		node.damage = maxi(int(node.damage), int(state.fighters[1].combo_damage))
 		copied = copied or events.any(_echo_hit)
 	if copied:
 		_copied = maxi(_copied, int(node.damage))
+
+
+static func _hit(event: Dictionary) -> bool:
+	return event.kind == "hit" and event.who == 0
 
 
 static func _echo_hit(event: Dictionary) -> bool:

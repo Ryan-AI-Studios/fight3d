@@ -1,6 +1,8 @@
 # Times a real busy match with and without the effects at each quality, with
 # vertical sync off. Not a suite. Run Godot in a window with --resolution
 # 1920x1080 --disable-vsync, and pass: -- <seconds per case> [shihou,itsuki]
+# With COPY in the environment the first fighter's stone copy is kept standing,
+# for one who has it.
 extends SceneTree
 
 const Busy := preload("res://tests/busy_match.gd")
@@ -18,7 +20,19 @@ func _initialize() -> void:
 func _word(player: int) -> int:
 	if player == 0:
 		_words = _busy.words(_scene.session.state)
+		if OS.has_environment("COPY"):
+			_keep_copy(_scene.session.state.fighters[0])
 	return _words[player]
+
+
+# A metre ahead of him, where his hop back would leave it, whenever it has gone.
+func _keep_copy(fighter: Dictionary) -> void:
+	if int(fighter.echo) != 0:
+		return
+	fighter.echo = 1
+	fighter.echo_x = int(fighter.x) + (10000 if int(fighter.x) <= 0 else -10000)
+	fighter.echo_z = fighter.z
+	fighter.echo_facing = fighter.facing
 
 
 func _compiled() -> String:

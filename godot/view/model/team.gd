@@ -86,6 +86,26 @@ static func copies(lines: Array[Array], mesh: MeshInstance3D, bare: bool,
 				list.append(own)
 
 
+## A line of this color round the outside of a figure all in these materials, on
+## from the start, as the stone copy wears it. number is past the players' own, so
+## that its marks are apart from theirs. Returns the line's materials.
+static func ring(materials: Dictionary, number: int, color: Color) -> Array[ShaderMaterial]:
+	var lines: Array[ShaderMaterial] = []
+	for name: String in materials:
+		var material: ShaderMaterial = materials[name]
+		var mask: ShaderMaterial = _pass(MASK, number, material)
+		mask.render_priority = 1
+		# Not round hair cards or eyes, as on a fighter.
+		if name != "Hair" and name != "Eyes":
+			var line: ShaderMaterial = _pass(OUTLINE, number, material)
+			line.render_priority = 2
+			line.set_shader_parameter("line", color)
+			mask.next_pass = line
+			lines.append(line)
+		material.next_pass = mask
+	return lines
+
+
 ## The outline is off in play; a fighter using Energy gets it.
 static func outline(lines: Array[Array], on: bool) -> void:
 	for pair: Array in lines:

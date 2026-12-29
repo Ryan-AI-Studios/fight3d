@@ -3,10 +3,13 @@
 # Not a suite. Needs a window.
 # Run: Godot --path godot --resolution 960x540 --script res://tests/shot_shihou_stances.gd --
 #      <folder> [page ...]
+# With CLOSE in the environment the camera stands close to player one, and to his
+# stone copy while there is one.
 extends SceneTree
 
 const InputWord := preload("res://sim/input_word.gd")
 const Match := preload("res://sim/match.gd")
+const Units := preload("res://view/units.gd")
 
 const CELL := Vector2i(640, 360)
 ## Player one starts on the left.
@@ -49,8 +52,15 @@ const RUNS: Array = [
 			"at": [2, 6, 9, 12, 15, 18, 22, 27]},
 	{"page": "echo_cast", "words": [[AWAY_E, 1]], "gap": 1.8, "energy": true,
 			"at": [4, 12, 19, 20, 26, 34, 40, 52]},
-	{"page": "echo_strike", "words": ECHO, "gap": 1.8, "energy": true,
+	{"page": "echo_strike", "copy": true, "words": ECHO, "gap": 1.8, "energy": true,
 			"at": [80, 92, 100, 106, 110, 114, 122, 134]},
+	# Left alone, the copy stands and then crumbles at the end of its time.
+	{"page": "echo_stand", "copy": true, "words": [[AWAY_E, 1], [0, 40], [InputWord.LEFT, 30]], "gap": 1.8,
+			"energy": true, "at": [60, 90, 110, 113, 116, 119, 123, 130]},
+	# Struck before the copy has anything to repeat, and it crumbles.
+	{"page": "echo_crumble", "copy": true, "words": [[AWAY_E, 1]], "gap": 1.8, "energy": true,
+			"other": [[0, 42], [InputWord.LEFT, 22], [H, 1]],
+			"at": [52, 66, 76, 80, 84, 88, 94, 104]},
 ]
 
 
@@ -135,6 +145,8 @@ func _strip(run: Dictionary, label: Label) -> Array[Image]:
 				(scene.view.model(1) as Node3D).visible = false
 			camera.look_at_from_position(here + toward * 7.0 + Vector3.UP * 2.0,
 					here + Vector3.UP * 1.9)
+		if OS.has_environment("CLOSE"):
+			_close(scene, run.get("copy", false))
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var shot: Image = root.get_texture().get_image()
@@ -144,6 +156,23 @@ func _strip(run: Dictionary, label: Label) -> Array[Image]:
 	scene.queue_free()
 	await process_frame
 	return shots
+
+
+# Beside player one and his copy, or the copy alone and then where it stood, from
+# the side the match camera is on.
+func _close(scene: Node, alone: bool) -> void:
+	var camera: Camera3D = root.get_camera_3d()
+	var fighter: Dictionary = scene.session.state.fighters[0]
+	var at: Vector3 = (scene.view.body(0) as Node3D).position
+	if int(fighter.echo) != 0:
+		var copy: Vector3 = Units.point(fighter.echo_x, 0, fighter.echo_z)
+		scene.set_meta("copy", copy)
+		at = copy if alone else (at + copy) * 0.5
+	elif alone:
+		at = scene.get_meta("copy", at)
+	var side: Vector3 = (camera.position - at) * Vector3(1.0, 0.0, 1.0)
+	camera.look_at_from_position(at + side.normalized() * 3.0 + Vector3.UP * 1.5,
+			at + Vector3.UP * 0.8)
 
 
 func _save(shots: Array[Image], path: String) -> void:
