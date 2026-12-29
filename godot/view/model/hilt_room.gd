@@ -26,7 +26,9 @@ static func as_before(arms: Arms, best: Array, behind: float, chest: Basis) -> V
 	var round_to: Basis = Basis(Vector3.UP, arms.kept[1]) * chest
 	arms.rig.turn("UpperChest", round_to)
 	var tried: Array = _moved(arms, best, behind, round_to, arms.kept[0])
-	if tried[1] <= arms.ON_HILT and arms.sunk_arm() <= arms.kept[2] + 0.005:
+	# The sword hand falls no further short of its place than it did then.
+	if tried[1] <= arms.ON_HILT and arms.sunk_arm() <= arms.kept[2] + 0.005 \
+			and (tried[0] as Vector3).distance_to(best[2] + arms.kept[0]) <= arms.kept[4] + 0.005:
 		arms.gap = tried[1]
 		arms.kept[3] += 1
 		return tried[0]
@@ -87,7 +89,8 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 		arms.gap = tried[1]
 		deep = now
 	# A cut's answer is no answer for standing.
-	arms.kept = [moved, turned, deep, 0] if arms.room >= 1.0 and not arms.cutting else []
+	arms.kept = [moved, turned, deep, 0, start.distance_to(best[2] + moved)] \
+			if arms.room >= 1.0 and not arms.cutting else []
 	return held
 
 

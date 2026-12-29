@@ -71,6 +71,8 @@ func reset() -> void:
 	_fresh = true
 	shown = []
 	planned = []
+	_looked = false
+	_looking = false
 	pull = Vector3.ZERO
 	lean = Vector3.ZERO
 
@@ -229,9 +231,23 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 		moved = best != was
 	if follow:
 		# The trunk and head are asked only of the winner, which moves out of them.
-		var wrist: Vector3 = palm - Basis(way, deg_to_rad(best.x)) * hand * offset
-		best.y = elbows.cleared(body, shoulder, wrist, trunk, 1.0, best.y, upper, lower)
-		if out_of.bent > HARD and not _looked and not _looking:
+		var held: Basis = Basis(way, deg_to_rad(best.x)) * hand
+		var wrist: Vector3 = palm - held * offset
+		var low_elbow: bool = false
+		var cleared: float = elbows.cleared(body, shoulder, wrist, trunk, 1.0, best.y, upper, lower)
+		if cleared != best.y:
+			# The wrist and the floor are asked again of where the elbow now is.
+			best.y = cleared
+			var reach: Vector3 = wrist - shoulder
+			var end: Vector3 = shoulder + reach.normalized() \
+					* clampf(reach.length(), absf(upper - lower) + 0.001, upper + lower - 0.0005)
+			var elbow: Vector3 = SwordElbow.elbow_at(shoulder, wrist, trunk, 1.0, cleared, upper, lower)
+			var forearm: Vector3 = (end - elbow).normalized()
+			var fingers: Vector3 = held * along_hand
+			out_of.bent = rad_to_deg(forearm.angle_to(fingers))
+			out_of.axis = fingers.cross(forearm).normalized()
+			low_elbow = elbow.y < floor_at + LOW
+		if (out_of.bent > HARD or low_elbow) and not _looked and not _looking:
 			_looking = true
 			return _search(rig, palm, way, hand, trunk, floor_at, true)
 	out_of.at = best
