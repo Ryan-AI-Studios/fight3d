@@ -233,7 +233,7 @@ func sheathe(part: float) -> void:
 	if part <= 0.0 or weapon == null:
 		return
 	var home: Transform3D = _scabbard()
-	home.origin += home.basis.z * 0.75 * (1.0 - part)
+	home.origin += home.basis.z * preload("res://view/scene_pose.gd").SLIDE * (1.0 - part)
 	weapon.transform = weapon.transform.interpolate_with(home, clampf(part * 5.0, 0.0, 1.0))
 	# A blade longer than the scabbard would show at its end.
 	var fit: float = minf(_sheath.mesh.get_aabb().position.z * 0.98 / weapon.mesh.get_aabb().position.z,

@@ -4,6 +4,10 @@ extends RefCounted
 
 const AttackPose := preload("res://view/attack_pose.gd")
 
+## How far up the scabbard's line the hilt is when a blade starts home, in meters:
+## no further, or the hands come up before the chest.
+const SLIDE: float = 0.3
+
 
 # hand and hip are in fractions of the height where they go up.
 static func key(height: float, hand: Vector3, blade: Vector3, hip: float, lean: float,
@@ -23,6 +27,10 @@ static func mix(from: Dictionary, to: Dictionary, part: float) -> Dictionary:
 		pose[key] = lerpf(from[key], to[key], part)
 	pose.legs = [(from.legs[0] as Vector2).lerp(to.legs[0], part),
 			(from.legs[1] as Vector2).lerp(to.legs[1], part)]
+	# The second hand leaves the hilt for where the pose has it.
+	if to.has("off_hand"):
+		pose.off_hand = (from.get("off_hand", to.off_hand) as Vector3).lerp(to.off_hand, part)
+		pose.balance = lerpf(from.get("balance", 0.0), to.balance, part)
 	return pose
 
 

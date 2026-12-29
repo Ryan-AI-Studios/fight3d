@@ -125,7 +125,9 @@ static func _striking(t: float, height: float, mouth: Vector3, along: Vector3) -
 	var upright: Dictionary = ScenePose.key(height, Vector3.ZERO, along * -1.0, 0.45, 0.04, 0.0,
 			Vector2(0.14, -0.2), Vector2(-0.1, -0.16))
 	# The hilt comes down the scabbard's own line.
-	upright.hand = mouth + along * 0.75 * (1.0 - smoothstep(float(SHEATHE) + 8.0, float(CLICK), t))
+	upright.hand = mouth + along * ScenePose.SLIDE * (1.0 - smoothstep(float(SHEATHE) + 8.0, float(CLICK), t))
+	# The other hand holds the scabbard's mouth.
+	upright.merge({"off_hand": mouth, "balance": 1.0}, true)
 	if t < float(SIDE):
 		return calm
 	if t < float(DASH):
