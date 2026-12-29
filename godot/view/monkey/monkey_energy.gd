@@ -53,11 +53,13 @@ static func _leaping(move: Dictionary, time: float, height: float, base: Diction
 	return out
 
 
-# Gathered behind him in the free hand, then flung low and forward.
+# Gathered behind him in the free hand, then flung low and forward. The staff
+# stands on the floor beside him meanwhile.
 static func _spit(move: Dictionary, time: float, height: float) -> Dictionary:
 	var ready: Dictionary = Strike._ready_pose()
-	var held: Dictionary = {"hand": Vector3(-0.22, 0.68, 0.42),
-			"dir": Vector3(-0.72, -0.4, 0.55).normalized(), "grip": -0.1, "grip2": 0.3, "free": 1.0}
+	var held: Dictionary = {"hand": Vector3(0.02, 0.7, 0.46),
+			"dir": Vector3(0.04, 1.0, 0.08).normalized(), "grip": 0.62 - MonkeyPose.HALF,
+			"grip2": 0.3, "free": 1.0, "elbow_low": 1.0}
 	var drawn: Dictionary = ready.merged(held, true).merged({"claw": Vector3(-0.42, 0.72, -0.34),
 			"hip": 0.5, "lean": 0.12, "yaw": 0.6, "glance": 0.7,
 			"tail": Vector3(0.4, -0.7, 1.4)}, true)
