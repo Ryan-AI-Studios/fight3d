@@ -11,6 +11,8 @@ const TurnPlan := preload("res://view/model/turn_plan.gd")
 
 const INTO: String = "res://view/model/turns.gd"
 
+var _missed: bool = false
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -46,7 +48,7 @@ func _run() -> void:
 			found[tick] = _solve(strike, view, name, tick, found[tick - 1])
 		var keys: Array[String] = []
 		for tick: int in range(1, int(move.total)):
-			keys.append("[%d, %s]" % [tick - start, _said(found[tick])])
+			keys.append("%d,%s" % [tick - start, _said(found[tick])])
 		var rows: Array[String] = []
 		for from: int in range(0, keys.size(), 3):
 			rows.append(", ".join(keys.slice(from, from + 3)))
@@ -56,8 +58,13 @@ func _run() -> void:
 		print(name)
 	var arms: Vector2 = view.model(0).retarget.wrist.plan.arms
 	var text: String = FileAccess.get_file_as_string(INTO)
-	var file: FileAccess = FileAccess.open(INTO, FileAccess.WRITE)
-	file.store_string(text.substr(0, text.find("const ARMS")) + "const ARMS: Array = [%.4f, %.4f]\n" % [arms.x, arms.y]
+	var cut: int = text.find("const ARMS")
+	var file: FileAccess = FileAccess.open(INTO, FileAccess.WRITE) if cut >= 0 and not _missed else null
+	if file == null:
+		printerr("turns.gd was not written: no place in it to write, or a tick was never met")
+		quit(1)
+		return
+	file.store_string(text.substr(0, cut) + "const ARMS: Array = [%.4f, %.4f]\n" % [arms.x, arms.y]
 			+ "const REST: Array = [%s]\n" % _said(rest)
 			+ "const TURNS: Dictionary = {\n%s\n}\n" % "\n".join(lines))
 	file.close()
@@ -83,9 +90,11 @@ func _solve(strike: RefCounted, view: Node, name: String, at: int, near: Array) 
 		view.draw_between(older, strike.k.state, 1.0)
 		if on == at:
 			return wrist.shown
+	printerr("%s never reaches tick %d" % [name, at])
+	_missed = true
 	return near
 
 
 func _said(held: Array) -> String:
 	var hand: Quaternion = held[0]
-	return "Quaternion(%.4f, %.4f, %.4f, %.4f), %.1f" % [hand.x, hand.y, hand.z, hand.w, held[1]]
+	return "%.3f,%.3f,%.3f,%.3f,%.1f" % [hand.x, hand.y, hand.z, hand.w, held[1]]
