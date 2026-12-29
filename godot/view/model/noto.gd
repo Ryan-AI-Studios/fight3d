@@ -10,17 +10,18 @@ const POINT: float = 1.10
 const MOUTH: float = 0.037
 ## The blade and the scabbard bend alike: the radius of the bend, in meters.
 const BEND: float = 20.0
-## The way the levelled mouth opens, and where the hand draws it back to.
-const LEVEL := Vector3(0.5, 0.17, 0.85)
-const DRAWN := Vector3(-0.1, 0.0, 0.0)
+## The way the levelled mouth opens, out to his right so that the sword hand stays
+## before the belly and in reach, and where the other hand holds it.
+const LEVEL := Vector3(0.25, 0.17, 0.95)
+const DRAWN := Vector3(0.02, 0.0, 0.0)
 ## How far the sword hand reaches from its shoulder.
-const REACH: float = 0.57
+const REACH: float = 0.6
 ## How far the second hand's palm is from the mouth, along the scabbard.
 const BEHIND: float = 0.055
 ## How far closed the fingers are round the scabbard, which is thicker than a hilt.
 const CURL: float = 0.85
 ## The most the second hand rolls round the scabbard from palm-to-body, radians.
-const ROLL: float = 0.8
+const ROLL: float = 1.0
 ## Ticks of each part, from the tick the sword starts home: the hand takes the
 ## scabbard, levels it, the point is brought to the mouth; after the click the
 ## scabbard eases back.
@@ -121,9 +122,9 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	var best := Vector3.ZERO
 	var held: Basis = gripped
 	var least: float = INF
-	for step: int in 24:
-		var angle: float = step * TAU / 24.0
-		var way: Vector3 = chest * Vector3(-0.35, sin(angle), -cos(angle))
+	for step: int in 48:
+		var angle: float = step % 24 * TAU / 24.0
+		var way: Vector3 = chest * Vector3(-0.35 if step < 24 else 0.5, sin(angle), -cos(angle))
 		arms.place(0, palm, gripped, chest, 0.0, way)
 		var forearm: Vector3 = rig.at("LeftHand") - rig.at("LeftLowerArm")
 		var roll: float = clampf(_square(rig.turned("LeftHand") * fingers, rod).signed_angle_to(
