@@ -11,8 +11,8 @@ const Keys := preload("res://view/model/crumple_keys.gd")
 ## Ticks in which the pose takes over from the blow's, and gives way again.
 const TAKE: float = 6.0
 const LEAVE: float = 10.0
-## His knees' joints stay this far up: the cloth round them is thick.
-const KNEE_UP: float = 0.11
+## His elbows and knees stay this far up: fur and cloth round them are thick.
+const THICK_UP: float = 0.11
 ## How much of the trunk's bend each bone from the hips to the neck has.
 const SPREAD: Array[float] = [0.3, 0.55, 0.8, 1.0]
 ## The staff leaves the hand as the hip lands, and lies still by the second.
@@ -226,7 +226,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		var flat: Basis = rest.frame(Vector3(along.x, 0.0, along.z).normalized(), Vector3.UP) \
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized().slerp(flat, near))
-	LieClear.limbs(rig, floor_at, true, KNEE_UP)
+	LieClear.limbs(rig, floor_at, true, THICK_UP)
 	var turned: Basis = rest.laid((key.staff as Vector3).normalized(), staff) * weapon.basis.inverse()
 	rig.turn("RightHand", turned)
 	return Transform3D(turned, rig.at("WeaponR")) * weapon
