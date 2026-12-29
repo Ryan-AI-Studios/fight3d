@@ -153,9 +153,11 @@ func pieces() -> Array:
 		if bone >= 0:
 			found.append([skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin,
 					piece[1]])
-	var along: Vector3 = staff.global_basis.y.normalized()
-	for at: float in [-0.68, -0.23, 0.23, 0.68]:
-		found.append([staff.global_position + along * at, 0.055])
+	# While it rides the staff the copy has none to break.
+	if staff.visible:
+		var along: Vector3 = staff.global_basis.y.normalized()
+		for at: float in [-0.68, -0.23, 0.23, 0.68]:
+			found.append([staff.global_position + along * at, 0.055])
 	return found
 
 

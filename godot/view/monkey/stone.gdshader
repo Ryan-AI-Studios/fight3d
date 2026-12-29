@@ -47,7 +47,7 @@ void fragment() {
 	}
 	ALPHA = alpha;
 	ALPHA_SCISSOR_THRESHOLD = 0.30;
-	ALPHA_ANTIALIASING_EDGE = 0.35;
+	ALPHA_ANTIALIASING_EDGE = 0.25;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(base_tex, 0));
 	// Taken before the relief: a crack seen edge on would draw a line down an outline.
 	float facing = abs(dot(normalize(NORMAL), VIEW));
