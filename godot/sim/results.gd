@@ -12,6 +12,7 @@ const Combo := preload("res://sim/combo.gd")
 const Energy := preload("res://sim/energy.gd")
 const Ultimate := preload("res://sim/ultimate.gd")
 const Perch := preload("res://sim/perch.gd")
+const StoneEcho := preload("res://sim/stone_echo.gd")
 
 
 static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: int,
@@ -23,14 +24,18 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 	for contact: Dictionary in contacts:
 		var attacker: Dictionary = state.fighters[contact.attacker]
 		var move: Dictionary = contact.move
-		# A projectile's contact leaves what its thrower is doing alone.
-		if not contact.has("shot"):
+		# A projectile's contact leaves what its thrower is doing alone, as a
+		# copy's leaves its owner.
+		if contact.has("echo"):
+			attacker.echo_hit = 1
+		elif not contact.has("shot"):
 			attacker.hit = 1
 			if not contact.deflected:
 				# What may follow a move that reached: a timed blow, or a climb.
 				attacker.rhythm = move.rhythm_ticks
 				attacker.opened = int(not contact.blocked and move.cancel != "")
-		if not contact.blocked and not contact.deflected and move.on_hit == "runs_past":
+		if not contact.blocked and not contact.deflected and move.on_hit == "runs_past" \
+				and not contact.has("echo"):
 			_run_past(attacker, state.fighters[1 - int(contact.attacker)], combat)
 		var freeze: int = combat.freeze_light
 		if contact.deflected:
@@ -42,15 +47,22 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 		state.freeze = maxi(int(state.freeze), freeze)
 	for contact: Dictionary in contacts:
 		var index: int = contact.attacker
-		var attacker: Dictionary = state.fighters[index]
+		var echo: bool = contact.has("echo")
+		# What strikes: the fighter, or its copy where that stands.
+		var attacker: Dictionary = StoneEcho.stand(state.fighters[index]) if echo \
+				else state.fighters[index]
 		var target: Dictionary = state.fighters[1 - index]
+		var first: int = events.size()
 		var at: Array = [target.x, int(target.y) + (int(rules.fighters[target.who].height) >> 1),
 				target.z]
-		if contact.deflected and contact.has("shot"):
+		if contact.deflected and echo:
+			# It shatters, its owner is untouched, and nobody's bar moves.
+			_free(target)
+			Events.emit(events, tick, "deflected", 1 - index, at, contact.move.damage, contact.move.name)
+			StoneEcho.clear(state, index, tick, events, true)
+		elif contact.deflected and contact.has("shot"):
 			# It is gone, and whoever threw it is too far off to stagger.
-			Reactions.clear(target)
-			target.action = "idle"
-			target.action_tick = 1
+			_free(target)
 			Energy.gain(target, combat, combat.energy_deflect)
 			Events.emit(events, tick, "shot_deflected", 1 - index, at, contact.move.damage,
 					contact.move.name)
@@ -61,7 +73,8 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 			Events.emit(events, tick, "deflected", 1 - index, at, contact.move.damage, contact.move.name)
 		elif contact.blocked:
 			_block(attacker, target, combat, contact.move)
-			Energy.gain(target, combat, combat.energy_hurt)
+			if not echo:
+				Energy.gain(target, combat, combat.energy_hurt)
 			if contact.move.energy != 0:
 				Energy.chip(target, combat, contact.move.damage)
 			Events.emit(events, tick, "block", index, at, contact.move.damage, contact.move.name)
@@ -69,6 +82,10 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 			Ultimate.begin(state, contact, tick, events)
 		else:
 			_hit(rules, attacker, target, contact, tick, events, at, before, state.view)
+		# The picture and the sounds must not take these for its owner's own.
+		if echo:
+			for i: int in range(first, events.size()):
+				events[i].echo = true
 
 
 # The attacker goes through to a gap behind where the target will be pushed to.
@@ -81,6 +98,12 @@ static func _run_past(attacker: Dictionary, target: Dictionary, combat: Dictiona
 	attacker.push_left = Fx.isqrt(dx * dx + dz * dz) + moved + int(combat.run_past_gap)
 	attacker.push_ticks = combat.run_past_ticks
 	attacker.pass_ticks = combat.run_past_ticks
+
+
+static func _free(fighter: Dictionary) -> void:
+	Reactions.clear(fighter)
+	fighter.action = "idle"
+	fighter.action_tick = 1
 
 
 static func _push(target: Dictionary, attacker: Dictionary, distance: int, ticks: int) -> void:
@@ -119,9 +142,11 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	if lived and int(target.health) == 0 and int(combat.endless) == 0 and before[1 - index][1] == 0 \
 			and before[1 - index][0] != Reactions.LAUNCHED and before[index][0] != Actions.AIR \
 			and not before[1 - index][2] \
-			and not contact.has("shot") and move.kind in ["horizontal", "vertical", "kick"]:
+			and not contact.has("shot") and not contact.has("echo") \
+			and move.kind in ["horizontal", "vertical", "kick"]:
 		attacker.felled = 1
-	Energy.landed(attacker, target, combat)
+	if not contact.has("echo"):
+		Energy.landed(attacker, target, combat)
 	if contact.counter:
 		Events.emit(events, tick, "counter", index, at, damage, move.name)
 	Events.emit(events, tick, "hit", index, at, damage, move.name)

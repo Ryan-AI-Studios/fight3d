@@ -75,6 +75,9 @@ func _straighten(middle: Vector3, along: Vector3, on: float, hand: Basis, trunk:
 		var arm: Vector3 = rig.at("LeftHand") - rig.at("LeftUpperArm")
 		var more: float = (span - arm.length()) / maxf(along.dot(arm.normalized()), 0.4)
 		at = clampf(at + more, least, most)
+		got = _place(0, middle + along * at, hand, trunk, bent)
+	# Solved where the arm would be straight, and only then blended toward it.
+	if _blow.x < 1.0:
 		got = _place(0, middle + along * lerpf(on, at, _blow.x), hand, trunk, bent)
 	return got
 
@@ -116,17 +119,26 @@ func _spare(i: int, palm: Vector3, hand: Basis, trunk: Basis, got: Vector3) -> V
 		return got
 	var best: float = 0.0
 	var least: float = bend
+	var side_of: float = -1.0 if i == 0 else 1.0
+	var limit: float = maxf(GIVE * _blow.y, 0.005)
+	var here: float = _beyond(shoulder, middle + off, wrist, trunk, side_of)
 	for sign_of: float in [1.0, -1.0]:
+		var last: float = here
 		for step: int in range(1, 17):
 			var turn: float = sign_of * step * 0.1
 			var elbow: Vector3 = middle + off.rotated(line, turn)
-			var over: Vector3 = ElbowRange.outside(shoulder, elbow, wrist, trunk, -1.0 if i == 0 else 1.0)
-			if maxf(over.x, maxf(over.y, over.z)) > maxf(GIVE * _blow.y, 0.005):
-				break
+			var out: float = _beyond(shoulder, elbow, wrist, trunk, side_of)
+			# An elbow that starts outside its range may still be turned into it.
+			if out > limit:
+				if out >= last:
+					break
+				last = out
+				continue
+			last = out
 			var now: float = (wrist - elbow).angle_to(knuckles)
 			# The least turn that brings it within, and else the one nearest to it.
-			var cost: float = maxf(now, WRIST) + absf(turn) * 0.01
-			if cost < maxf(least, WRIST) + absf(best) * 0.01:
+			var better: bool = now <= WRIST and (least > WRIST or absf(turn) < absf(best))
+			if better or (now > WRIST and least > WRIST and now < least):
 				least = now
 				best = turn
 			if now <= WRIST:
@@ -134,6 +146,12 @@ func _spare(i: int, palm: Vector3, hand: Basis, trunk: Basis, got: Vector3) -> V
 	if best == 0.0:
 		return got
 	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, off.rotated(line, best), trunk))
+
+
+static func _beyond(shoulder: Vector3, elbow: Vector3, wrist: Vector3, trunk: Basis,
+		side: float) -> float:
+	var over: Vector3 = ElbowRange.outside(shoulder, elbow, wrist, trunk, side)
+	return maxf(over.x, maxf(over.y, over.z))
 
 
 func _upper(side: String) -> float:
