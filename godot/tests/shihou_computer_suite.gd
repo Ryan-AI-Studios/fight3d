@@ -7,6 +7,11 @@ const Kit := preload("res://tests/computer_kit.gd")
 const Scripts := preload("res://tests/script_players.gd")
 const Relative := preload("res://modes/relative_words.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const Loader := preload("res://data/loader.gd")
+const Mind := preload("res://modes/computer/mind.gd")
+const Stances := preload("res://modes/computer/stances.gd")
+
+const WINDOWS: int = 200
 
 const ROUNDS: int = 4
 
@@ -16,6 +21,8 @@ var _sat: int = 0
 
 
 func run(t: Check) -> void:
+	_one_throw(t)
+	_hop_first(t)
 	var easy: int = _climbed("easy", "H")
 	var under: int = _climbed("hard", "H")
 	var over: int = _climbed("hard", "V")
@@ -26,6 +33,59 @@ func run(t: Check) -> void:
 		_brings_down(name)
 		t.ok(_sat > 0 and _fell * 2 >= _sat,
 				"Hard's %s brings a perched one down: %d of %d times up" % [name, _fell, _sat])
+
+
+# A mind whose numbers are these, and Shihou's own stances with it.
+func _mind(numbers: Dictionary) -> Mind:
+	var names: Array[String] = ["shihou", "itsuki"]
+	var level: Dictionary = {"reaction_ticks": 12, "chain_percent": 50, "defend_percent": 50}
+	level.merge(numbers, true)
+	return Mind.new(Loader.load_rules(names).rules, level, 7, 0)
+
+
+# A window stays open for some ticks: the dice are thrown once in it, not on
+# every tick, or half the windows would become nearly all of them.
+func _one_throw(t: Check) -> void:
+	for case: Array in [["Stone Poke", "rhythm", 3], ["Root and Branch", "opened", 20]]:
+		var mind: Mind = _mind({})
+		var stances := Stances.new(mind)
+		var move: Dictionary = mind.rules.fighters[0].moves[case[0]]
+		var taken: int = 0
+		var wavered: int = 0
+		for window: int in WINDOWS:
+			mind.me = {"rhythm": 0, "opened": 0, "word": 0, "attack_tick": 30}
+			stances.attacking(move, false)
+			mind.me[case[1]] = 1
+			var first: int = stances.attacking(move, false)
+			for i: int in int(case[2]) - 1:
+				wavered += int(stances.attacking(move, false) != first)
+			taken += int(first != 0)
+		t.ok(wavered == 0 and taken > WINDOWS * 0.35 and taken < WINDOWS * 0.65,
+				"%s: %d of %d windows taken, %d changes of mind" % [case[0], taken, WINDOWS, wavered])
+
+
+# A blow is seen coming as soon as he has sat down, before he has settled on a
+# move of his own.
+func _hop_first(t: Check) -> void:
+	for case: Array in [[100, WINDOWS, WINDOWS], [50, WINDOWS * 0.35, WINDOWS * 0.65]]:
+		var mind: Mind = _mind({"defend_percent": case[0]})
+		var stances := Stances.new(mind)
+		mind.me = {"who": 0, "action": "perch", "action_tick": 40, "perch": 40, "word": 0}
+		mind.sight.seen = {"attack": "Ankle Tap", "action": "lie"}
+		var hopped: int = 0
+		var wavered: int = 0
+		for blow: int in WINDOWS:
+			stances.reset() if int(case[0]) == 100 else null
+			mind.tick = 100 + blow * 100
+			mind.sight.serial = blow + 1
+			mind.sight.began = mind.tick
+			var first: int = stances.perched()
+			for i: int in 5:
+				mind.tick += 1
+				wavered += int((stances.perched() == InputWord.GUARD) != (first == InputWord.GUARD))
+			hopped += int(first == InputWord.GUARD)
+		t.ok(wavered == 0 and hopped >= case[1] and hopped <= case[2],
+				"at %d percent: hops at once from %d of %d blows" % [case[0], hopped, WINDOWS])
 
 
 # Times Shihou climbed against one move repeated.

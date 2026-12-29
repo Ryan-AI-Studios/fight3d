@@ -156,7 +156,11 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		return {"error": at + ": a horizontal covers at most 180 degrees to each side"}
 	if data.has("cancel") and String(data.cancel) != "perch":
 		return {"error": at + ": cancel is \"perch\""}
-	if data.has("rhythm") != data.has("rhythm_ticks") or int(data.get("rhythm_ticks", 1)) < 1 \
+	for flag: String in ["grows", "keeps_perch"]:
+		if not int(data.get(flag, 0)) in [0, 1]:
+			return {"error": "%s: %s must be 0 or 1" % [at, flag]}
+	if (data.has("rhythm") and String(data.rhythm) == "") \
+			or data.has("rhythm") != data.has("rhythm_ticks") or int(data.get("rhythm_ticks", 1)) < 1 \
 			or data.has("rhythm") != data.has("rhythm_early") or int(data.get("rhythm_early", 0)) < 0:
 		return {"error": at + ": rhythm names a move and needs rhythm_ticks of at least 1 and rhythm_early"}
 	for name: Variant in data.get("follow", []):
@@ -213,14 +217,17 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 static func _check_follows(moves: Dictionary, label: String, combat: Dictionary) -> String:
 	for move: Dictionary in moves.values():
 		var buttons: Array[int] = []
-		var after: Array = (move.follow as Array) + ([move.rhythm] if move.rhythm != "" else [])
-		for name: String in after:
+		# A timed second may share its button with a follow-up, or be listed as one.
+		var timed: bool = move.rhythm != "" and not (move.follow as Array).has(move.rhythm)
+		var after: Array = (move.follow as Array) + ([move.rhythm] if timed else [])
+		for i: int in after.size():
+			var name: String = after[i]
 			if not moves.has(name):
 				return "%s: %s follows into no move %s" % [label, move.name, name]
 			var next: Dictionary = moves[name]
 			if next.input != "%s %s" % [move.input, BUTTONS[next.button]]:
 				return "%s: %s needs the input of %s and one button" % [label, name, move.name]
-			if buttons.has(next.button) and name != move.rhythm:
+			if buttons.has(next.button) and i < (move.follow as Array).size():
 				return "%s: %s has two follow-ups on one button" % [label, move.name]
 			buttons.append(next.button)
 		if not move.follow.is_empty() and int(move.rest) < int(combat.follow_window):

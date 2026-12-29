@@ -39,23 +39,25 @@ func run(t: Check) -> void:
 		for i: int in int(part[2]):
 			script.append([part[0], part[1]])
 	var trail: Array[int] = []
+	# Looked at on every tick: a stance may come and go between two samples.
+	var used: int = 0
 	for tick: int in TICKS:
 		var words: Array = script[tick] if tick < script.size() else [k.fight_word(0), k.fight_word(1)]
 		k.hold(words[0], words[1])
+		for fighter: Dictionary in k.state.fighters:
+			for key: String in STANCE_KEYS:
+				used += absi(int(fighter[key]))
 		if tick % 10 == 9:
-			trail.append(StateHash.of(_without_stances(t, k.state)))
+			trail.append(StateHash.of(_without_stances(k.state)))
+	t.ok(used == 0, "no stance is used in the scripted match")
 	var result: int = StateHash.of(trail)
 	print("Match fingerprint: %d (%d events)" % [result, k.events.size()])
 	t.equal(result, EXPECTED, "scripted match fingerprint")
 
 
-func _without_stances(t: Check, state: Dictionary) -> Dictionary:
+func _without_stances(state: Dictionary) -> Dictionary:
 	var copy: Dictionary = state.duplicate(true)
-	var used: int = 0
 	for fighter: Dictionary in copy.fighters:
 		for key: String in STANCE_KEYS:
-			used += absi(int(fighter[key]))
 			fighter.erase(key)
-	if used != 0:
-		t.ok(false, "no stance is used in the scripted match")
 	return copy

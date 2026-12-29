@@ -72,8 +72,12 @@ func _rhythm(t: Check) -> void:
 	s.hold(s.toward() | Stance.V)
 	s.hold(0, 0, 20)
 	s.hold(Stance.V)
-	s.run_out(40)
-	t.equal([s.me().attack, s.me().action], ["", "idle"], "a poke that misses has no second")
+	var seconds: int = 0
+	for i: int in 40:
+		s.hold(0)
+		seconds += int(s.me().attack == "Stone Rhythm")
+	t.equal([seconds, s.me().attack, s.me().action], [0, "", "idle"],
+			"a poke that misses has no second")
 
 
 func _branch(t: Check) -> void:
@@ -140,10 +144,11 @@ func _room(opponent: String, place: int) -> Array[int]:
 		var longest: int = 0
 		for delay: int in 30:
 			s.k.state = saved.duplicate(true)
-			s.hold(0, 0, delay)
+			# The other guards as soon as it can: only a true combo counts.
+			s.hold(0, InputWord.GUARD, delay)
 			var health: int = s.foe().health
-			s.hold(Stance.K)
-			s.run_out(60)
+			s.hold(Stance.K, InputWord.GUARD)
+			s.hold(0, InputWord.GUARD, 60)
 			run = run + 1 if int(s.foe().health) < health else 0
 			longest = maxi(longest, run)
 		best = maxi(best, longest)
@@ -214,12 +219,17 @@ func _step_edges(t: Check) -> void:
 	# The dummy's back near the wall on his left: the roll goes the other way.
 	for wall: int in [1, -1]:
 		s.apart(14000)
-		s.k.place(0, -7000, wall * 82000)
-		s.k.place(1, 7000, wall * 82000)
+		# Facing +x his left is -z, so for the wall at +z he stands facing -x.
+		s.k.place(0, wall * 7000, wall * 82000)
+		s.k.place(1, -wall * 7000, wall * 82000)
+		# A tick for him to see which way he faces now.
+		s.hold(0)
 		s.hold(Kit.D)
 		s.hold(s.toward() | Stance.K)
 		s.hold(0, 0, 25)
-		t.ok(absi(int(s.me().z)) < 82000, "it keeps off the wall at %d: %d" % [wall, s.me().z])
+		var aside: int = (int(s.me().z) - int(s.foe().z)) * wall
+		t.ok(absi(int(s.me().z)) < 82000 and aside < -6500,
+				"round the other side of him from the wall at %d: %d" % [wall, s.me().z])
 
 
 func _rewinds(t: Check) -> void:

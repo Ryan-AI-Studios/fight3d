@@ -136,7 +136,8 @@ func _fall(t: Check) -> void:
 			t.ok(Vector2(foot.x - top.x, foot.z - top.z).length() <= 0.25 and foot.y >= top.y - 0.05
 					and foot.y <= top.y + 0.2, "frozen at %.2f, his foot %v is on the tip %v" % [part, foot, top])
 	var landed: int = int(_rules.combat.fall_ticks) - 5
-	t.ok(lofts[landed] <= 0.01 and lofts[-1] <= 0.01, "and down by the time the floor is heard")
+	t.ok(absf(lofts[landed]) <= 0.01 and absf(lofts[-1]) <= 0.01,
+			"on the floor, not under it, by the time it is heard")
 	var steepest: float = 0.0
 	for i: int in lofts.size() - 1:
 		t.ok(lofts[i + 1] <= lofts[i] + 0.001, "he only falls, tick %d" % i)
@@ -226,7 +227,8 @@ func _sweep(t: Check) -> void:
 	scene.view.draw_between(state, state, 1.0)
 	scene.effects.frame(0.0, false, state, rules)
 	var at: Vector3 = event.position
-	t.ok(at.y <= 0.7 and Vector2(at.x, at.z).length() <= 0.05, "%s shows low on the staff: %v" % [name, at])
+	t.ok(waiting.is_empty() and event.get("on_staff", false) and at.y > 0.1 and at.y <= 0.7
+			and Vector2(at.x, at.z).length() <= 0.05, "%s shows low on the staff: %v" % [name, at])
 	scene.free()
 
 

@@ -162,7 +162,8 @@ static func _dive(move: Dictionary, time: float, start: float, after: float, hei
 	var reach: float = float(move.reach) / 10000.0
 	var mark := Vector3(reach, 0.95, 0.0)
 	if chest != Vector3.INF:
-		mark.x = minf(chest.x - 0.2, reach)
+		# Never behind where he sat, however close the other stands.
+		mark.x = minf(maxf(chest.x - 0.2, 0.2), reach)
 		mark.z = clampf(chest.z, -0.25, 0.25)
 	mark /= scale
 	var fall: float = clampf(time / maxf(start, 1.0), 0.0, 1.0)
@@ -224,8 +225,9 @@ static func knocked(shape: Dictionary, time: float, floored: float, height: floa
 	var turn: float = time * 0.8
 	var hand := Vector3(0.05 + 0.3 * cos(turn), 1.2 + 0.28 * sin(turn), 0.42) * scale
 	var claw := Vector3(0.05 + 0.34 * cos(turn + PI), 1.22 + 0.34 * sin(turn + PI), -0.52) * scale
-	shape.hand = (shape.hand as Vector3).lerp(hand, rowing)
-	shape.off_hand = (shape.get("off_hand", shape.hand) as Vector3).lerp(claw, rowing)
+	var held: Vector3 = shape.hand
+	shape.hand = held.lerp(hand, rowing)
+	shape.off_hand = (shape.get("off_hand", held) as Vector3).lerp(claw, rowing)
 	shape.balance = lerpf(float(shape.get("balance", 0.0)), 1.0, rowing)
 	shape.lean = float(shape.lean) - 0.25 * rowing
 	# Through the freeze, when the time is under one tick, it still stands upright.

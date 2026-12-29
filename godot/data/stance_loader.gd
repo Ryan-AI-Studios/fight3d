@@ -10,6 +10,10 @@ const BLOCKS: Dictionary = {
 }
 
 
+## The one way into Perch that the cancel out of a move and the computer know.
+const PERCH_INPUT: String = "away K"
+
+
 ## Puts each block the file has into result and returns "", or what is wrong.
 ## taken holds the inputs that moves already use, and gains those of the blocks.
 static func read(data: Dictionary, taken: Dictionary, result: Dictionary) -> String:
@@ -26,6 +30,8 @@ static func read(data: Dictionary, taken: Dictionary, result: Dictionary) -> Str
 				return "%s: %s is missing or of the wrong type" % [name, field]
 			if wanted == TYPE_INT and int(block[field]) < 1:
 				return "%s: %s must be at least 1" % [name, field]
+		if name == "perch" and block.input != PERCH_INPUT:
+			return "perch: input must be %s" % PERCH_INPUT
 		if block.has("input"):
 			if taken.has(block.input):
 				return "%s: a move already uses the input %s" % [name, block.input]

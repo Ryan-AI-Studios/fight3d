@@ -103,7 +103,8 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	_striking = 0.0
 	_stance_data = rules.fighters[fighter.who].get("perch", {})
 	var sat: int = int(fighter.perch) if int(fighter.perch) > 0 else int(fighter.off_perch)
-	_sat = float(sat) + action_time - floorf(action_time)
+	# Once off the staff the count stands still, so nothing is added to it.
+	_sat = float(sat) + (action_time - floorf(action_time) if int(fighter.perch) > 0 else 0.0)
 	_knocked = fighter.action == "fall" and int(fighter.off_perch) > 0
 	if fighter.attack != "":
 		var move: Dictionary = Attacks.move_of(fighter, rules)
@@ -145,7 +146,6 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
 	_by = MonkeyStrike.by(move)
 	if move.direction == "perch":
-		_by = "staff" if move.kind == "vertical" else "feet"
 		return MonkeyPerch.attack(move, time, _height, chest, _sat)
 	# His hands aim from where the flight will have the body.
 	if Travel.FLIGHTS.has(move.name) and chest != Vector3.INF:

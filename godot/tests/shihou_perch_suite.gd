@@ -206,7 +206,9 @@ func _moves(t: Check) -> void:
 	s.k.place(1, int(s.me().x) + 9000, 0)
 	s.hold(Stance.V)
 	s.run_out(30)
-	t.equal(s.me().perch, 0, "a low knocks him off while he starts a move up there")
+	# Felled Tree leaves the staff of itself, so the blow has to be seen to land.
+	t.ok(int(s.me().health) < 1000 and s.me().action in ["fall", "lie"] and s.me().perch == 0,
+			"a low knocks him off while he starts a move up there: %s" % s.me().action)
 
 
 # Dive Kick's sole reaches 220 cm from the foot of the staff, travel included.
@@ -266,8 +268,13 @@ func _rewinds(t: Check) -> void:
 		s.hold(word)
 		trail.append(StateHash.of(s.k.state))
 	var seen: Array = saved.map(func(state: Dictionary) -> String: return state.fighters[0].action)
-	for from: int in [seen.find(Perch.ACTION), seen.find("attack") + 3, seen.find(Perch.HOP) + 2]:
-		t.ok(from > 0, "the rewind starts inside the stance")
+	for case: Array in [[Perch.ACTION, 0], ["attack", 3], [Perch.HOP, 2]]:
+		var first: int = seen.find(case[0])
+		var from: int = first + int(case[1])
+		var inside: bool = first >= 0 and from < seen.size() and seen[from] == case[0]
+		t.ok(inside, "the rewind starts inside %s" % case[0])
+		if not inside:
+			continue
 		s.k.state = (saved[from] as Dictionary).duplicate(true)
 		for i: int in range(from, words.size()):
 			s.hold(words[i])

@@ -72,6 +72,6 @@ func attack(name: String) -> void:
 	Attacks.begin(foe(), me(), name, true)
 
 
-## Ticks until an attack of anyone and its freeze are over, or at most these.
+## Nothing held for this many ticks, enough for what was started to be over.
 func run_out(ticks: int = 90) -> void:
 	hold(0, 0, ticks)

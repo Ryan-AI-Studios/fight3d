@@ -56,7 +56,8 @@ func run(t: Check) -> void:
 func _not_yet(t: Check) -> void:
 	var k: Kit = s.k
 	for case: Array in [[Kit.L | InputWord.ENERGY, "", "away E does nothing yet"],
-			[InputWord.KICK, "Scratch", "a plain K still scratches"]]:
+			[InputWord.KICK, "Scratch", "a plain K still scratches"],
+			[InputWord.ENERGY, "Spat Pebble", "a plain E still spits a pebble"]]:
 		k.reset()
 		k.hold(int(case[0]))
 		k.hold(0)

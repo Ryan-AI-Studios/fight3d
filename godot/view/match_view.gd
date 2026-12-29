@@ -116,6 +116,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	# Both are back at their places for a new round: nothing is drawn between.
 	if newer.phase == "opening" and older.phase != "opening":
 		older = newer
+		_lofted = 0.0
 		_gaits = [Gait.new(), Gait.new()]
 		for model: ModelFighter in _models:
 			if model != null:
@@ -206,7 +207,10 @@ func _loft(tick: float) -> float:
 	var wanted: float = 0.0
 	for body: Node3D in _bodies:
 		wanted = maxf(wanted, float((body.call("joints") as Dictionary).get("lofted", 0.0)) * 0.5)
-	_lofted = move_toward(_lofted, wanted, LOFT_PACE * clampf(absf(tick - _lofted_tick), 0.0, 6.0))
+	# Time gone back is another moment altogether: nothing is eased from.
+	if tick < _lofted_tick:
+		_lofted = wanted
+	_lofted = move_toward(_lofted, wanted, LOFT_PACE * clampf(tick - _lofted_tick, 0.0, 6.0))
 	_lofted_tick = tick
 	return _lofted
 

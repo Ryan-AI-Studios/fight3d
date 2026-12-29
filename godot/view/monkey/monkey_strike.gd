@@ -31,10 +31,10 @@ const CLAW: float = 0.74
 const SHIN: float = 0.2
 ## What strikes: "staff", "claw", "foot", "feet" or "body".
 static func by(move: Dictionary) -> String:
-	# Swung from the top of the staff, it is the legs that hit, whatever the
-	# rules call the move.
-	if move.direction == "perch" and int(move.keeps_perch) != 0:
-		return "feet"
+	# From the top only a Vertical brings the staff down. Swung round the top of
+	# it or diving off it, it is the legs that hit.
+	if move.direction == "perch":
+		return "staff" if move.kind == "vertical" else "feet"
 	return Moves.of(move).get("by", "staff")
 
 

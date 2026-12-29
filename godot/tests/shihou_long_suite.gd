@@ -49,7 +49,7 @@ func _long_holding(t: Check) -> void:
 		t.equal([s.me().attack, s.me().long], ["Pole Drop", 1], "V grows a Vertical")
 		s.apart(60000)
 		s.hold(Stance.K, 0, 11)
-		t.equal(s.me().long, 0, "a kick does not grow")
+		t.equal([s.me().attack, s.me().long], ["Scratch", 0], "a kick does not grow")
 		# The next of a string is grown by its own press.
 		for case: Array in [[1, 0], [30, 1]]:
 			s.apart(60000)
