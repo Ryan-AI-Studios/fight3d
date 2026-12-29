@@ -40,6 +40,7 @@ func _shapes(t: Check) -> void:
 		var game: Node = s._game
 		_begin(game, "Skyhook")
 		var kept: Dictionary = {}
+		var ends: Dictionary = {}
 		for i: int in 120:
 			var his: Dictionary = game.session.state.fighters[1]
 			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 0 \
@@ -51,11 +52,13 @@ func _shapes(t: Check) -> void:
 			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 1 \
 					and int(game.session.state.freeze) == 0:
 				kept[int(his.action_tick)] = _shape(game.view.model(1))
+				ends[int(his.action_tick)] = _ends(game.view.model(1))
 		var changed: float = 0.0
 		for i: int in 21 if kept.has(7) and kept.has(22) else 0:
 			changed = maxf(changed, absf(float(kept[7][i]) - float(kept[22][i])))
 		t.ok(changed > 0.25, "%s: 7 and 22 ticks after it, two joints are %.2f m further apart"
 				% [case[0], changed])
+		_moving(t, case[0], ends)
 		# Driven down he is arched; by the turn alone his knees would be at his head.
 		if case[0] == "downward":
 			var knee: float = kept[5][2] if kept.has(5) else 0.0
@@ -79,6 +82,31 @@ static func _shape(model: Node3D) -> Array[float]:
 		for j: int in range(i + 1, at.size()):
 			far.append(at[i].distance_to(at[j]))
 	return far
+
+
+# Nothing holds still in the air: from 14 ticks after a blow each hand and foot
+# goes on moving against his hips.
+static func _moving(t: Check, kind: String, ends: Dictionary) -> void:
+	var gone: Array[float] = [0.0, 0.0, 0.0, 0.0]
+	var ticks: int = 0
+	for tick: int in ends:
+		if tick > 14 and ends.has(tick - 1):
+			ticks += 1
+			for i: int in gone.size():
+				gone[i] += (ends[tick][i] as Vector3).distance_to(ends[tick - 1][i])
+	var least: float = (gone.min() / ticks) if ticks > 0 else 0.0
+	t.ok(least >= 0.01, "%s: the stillest hand or foot goes %.1f cm a tick over %d ticks"
+			% [kind, least * 100.0, ticks])
+
+
+static func _ends(model: Node3D) -> Array[Vector3]:
+	var sk: Skeleton3D = model.get("skeleton")
+	var inside: Transform3D = sk.get_bone_global_pose(sk.find_bone("Hips")).orthonormalized().affine_inverse()
+	var found: Array[Vector3] = []
+	for name: String in ["LeftHand", "RightHand", "LeftFoot", "RightFoot"]:
+		var at: Vector3 = inside * sk.get_bone_global_pose(sk.find_bone(name)).origin
+		found.append(at * sk.global_transform.basis.get_scale().x)
+	return found
 
 
 # Sixteen ticks of a body going this far a tick, drawn this many times a second.

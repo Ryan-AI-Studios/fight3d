@@ -17,7 +17,13 @@ const OVERHEAD: Array[String] = ["Falling Leaf", "Heaven Splitter", "Straight Cu
 const LAUNCHED_AT: int = 8
 ## Flat on the back with the shoulders a little low: how a flight comes down.
 const LANDS: int = 96
-const DROPPED: int = 150
+## Driven down he goes head over heels this far, and comes back to touch down on
+## his upper back and not his head.
+const DROPPED: int = 140
+const DOWN_LANDS: int = 112
+## A level blow twists him about his own length this far, then a little more.
+const TWIST: int = 70
+const CREEP: int = 10
 ## Never more upright than this after a hit in the air.
 const LEAST: int = 75
 const FASTEST: int = 6
@@ -32,15 +38,11 @@ static func kind(by: String) -> int:
 
 ## The turn of a launched fighter, this many ticks before the state given.
 static func at(fighter: Dictionary, ago: int = 0) -> int:
-	var pull: int = maxi(int(fighter.gravity), 1)
-	var back: int = mini(ago, int(fighter.action_tick))
-	var rise: int = int(fighter.rise) + pull * back
-	var height: int = maxi(int(fighter.y) - int(fighter.rise) * back - ((pull * back * back) >> 1), 0)
-	var falls: int = Fx.isqrt(rise * rise + 2 * pull * height)
+	var f: Dictionary = _flight(fighter, ago)
 	if int(fighter.air_hits) == 0:
-		return _tracked(clampi((falls - rise) * 500 / maxi(falls, 1), 0, 1000))
-	var since: int = int(fighter.action_tick) - back
-	var whole: int = maxi(since + (rise + falls) / pull, 1)
+		return _tracked(clampi((f.falls - f.rise) * 500 / maxi(f.falls, 1), 0, 1000))
+	var since: int = f.since
+	var whole: int = f.whole
 	var from: int = fighter.down_turn
 	var wanted: int = from
 	match kind(fighter.reeled_by):
@@ -55,8 +57,44 @@ static func at(fighter: Dictionary, ago: int = 0) -> int:
 			wanted = held if since <= 12 \
 					else held + (LANDS - held) * (since - 12) / maxi(whole - 12, 1)
 		DOWNWARD:
-			wanted = mini(DROPPED, maxi(from, LEAST) + 4 * since)
+			wanted = mini(mini(DROPPED, maxi(from, LEAST) + 4 * since),
+					DOWN_LANDS + 2 * (whole - since))
 	return clampi(wanted, from - FASTEST * since, from + FASTEST * since)
+
+
+## How far a blow in the air has twisted him about his own length, in whole
+## degrees. A level one twists him out and a little on, and from the top of the
+## flight he comes back, to land on his back.
+static func twist(fighter: Dictionary, ago: int = 0) -> int:
+	var hits: int = fighter.air_hits
+	if hits == 0:
+		return 0
+	var f: Dictionary = _flight(fighter, ago)
+	var since: int = f.since
+	var left: int = f.whole - since
+	var from: int = fighter.down_twist
+	var wanted: int = from - signi(from) * mini(3 * since, absi(from))
+	if kind(fighter.reeled_by) == LEVEL:
+		var side: int = 1 if hits % 2 == 1 else -1
+		var back: int = maxi(since + maxi(f.rise, 0) / f.pull, 14)
+		var held: int = side * (TWIST + clampi(mini(since, back) - 12, 0, CREEP))
+		wanted = held if since <= back \
+				else held * maxi(left - 4, 0) / maxi(f.whole - 4 - back, 1)
+	wanted = clampi(wanted, -FASTEST * left, FASTEST * left)
+	return clampi(wanted, from - FASTEST * since, from + FASTEST * since)
+
+
+# The flight from the last blow as it was so many ticks ago: the ticks since the
+# blow and from it to the floor, and what he rose and would fall at.
+static func _flight(fighter: Dictionary, ago: int) -> Dictionary:
+	var pull: int = maxi(int(fighter.gravity), 1)
+	var back: int = mini(ago, int(fighter.action_tick))
+	var rise: int = int(fighter.rise) + pull * back
+	var height: int = maxi(int(fighter.y) - int(fighter.rise) * back - ((pull * back * back) >> 1), 0)
+	var falls: int = Fx.isqrt(rise * rise + 2 * pull * height)
+	var since: int = int(fighter.action_tick) - back
+	return {"since": since, "whole": maxi(since + (rise + falls) / pull, 1), "rise": rise,
+			"falls": falls, "pull": pull}
 
 
 static func _tracked(done: int) -> int:

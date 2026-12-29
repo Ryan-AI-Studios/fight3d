@@ -6,6 +6,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Intent := preload("res://sim/intent.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Fx := preload("res://sim/fx.gd")
+const Tumble := preload("res://sim/tumble.gd")
 
 const STAGGER: String = "stagger"
 const BLOCKSTUN: String = "blockstun"
@@ -54,7 +55,8 @@ static func put_down(fighter: Dictionary, cause: int, view: int = 0) -> void:
 
 
 static func _up(fighter: Dictionary) -> void:
-	for key: String in ["down_by", "down_left", "down_ticks", "down_rolled", "down_turn", "down_since"]:
+	for key: String in ["down_by", "down_left", "down_ticks", "down_rolled", "down_turn", "down_since",
+			"down_twist", "down_rate"]:
 		fighter[key] = 0
 	fighter.reeled_by = ""
 	fighter.down_was = ""
@@ -75,7 +77,9 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 	var combat: Dictionary = rules.combat
 	var tick: int = fighter.action_tick
 	# Unlike action_tick, this goes on while a knocked out fighter lies.
-	if int(fighter.down_by) in CRUMPLES and String(fighter.action) in [FALL, LIE]:
+	# After a launch it counts from the floor until he is up, for his slide.
+	if int(fighter.down_by) in CRUMPLES and String(fighter.action) in [FALL, LIE] \
+			or int(fighter.down_by) == LAUNCH and String(fighter.action) in [LIE, ROLL, RISE]:
 		fighter.down_ticks = mini(int(fighter.down_ticks) + 1, COUNTED)
 	match String(fighter.action):
 		STAGGER, BLOCKSTUN:
@@ -92,6 +96,8 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 		LAUNCHED:
 			# It lands once it is on the ground and no longer rising.
 			if int(fighter.y) == 0 and int(fighter.rise) < 0:
+				# The turn he touched down with is the one he lies from.
+				fighter.down_turn = Tumble.at(fighter)
 				return LIE
 			fighter.action_tick = tick + 1
 			return ""

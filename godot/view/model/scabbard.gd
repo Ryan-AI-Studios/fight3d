@@ -4,6 +4,8 @@ extends RefCounted
 
 ## Frames are eased toward the pose's turn by this much.
 const EASE: float = 0.2
+## Faster on the way down to the floor, which its end would go into.
+const LANDING: float = 0.45
 
 
 ## Which of the turns suits this state. move is the attack's data, or {}.
@@ -15,7 +17,7 @@ static func pose_of(fighter: Dictionary, move: Dictionary) -> String:
 		"launched":
 			# Coming down to the floor it begins to turn as a lying one does.
 			var low: bool = int(fighter.rise) <= 0 and int(fighter.y) < 9000
-			return "lying" if low else "flight"
+			return "landing" if low else "flight"
 		"fall", "lie", "roll", "rise":
 			return "lying"
 		"duck":
@@ -29,9 +31,9 @@ static func pose_of(fighter: Dictionary, move: Dictionary) -> String:
 
 static func turn(skeleton: Skeleton3D, turns: Dictionary, pose: String) -> void:
 	var bone: int = skeleton.find_bone("Scabbard")
-	var named: String = "tuck" if pose == "flight" else pose
+	var named: String = {"flight": "tuck", "landing": "lying"}.get(pose, pose)
 	if bone < 0 or not turns.has(named):
 		return
 	var yxz: Array = turns[named]
 	var wanted := Quaternion.from_euler(Vector3(deg_to_rad(yxz[1]), deg_to_rad(yxz[0]), deg_to_rad(yxz[2])))
-	skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(wanted, 1.0 if pose == "flight" else EASE))
+	skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(wanted, {"flight": 1.0, "landing": LANDING}.get(pose, EASE)))

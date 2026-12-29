@@ -54,6 +54,12 @@ func reset() -> void:
 ## retarget has posed the model from joints; its weapon goes with the hand.
 func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}, into: float = 0.0) -> void:
+	_lay(retarget, joints, wanted, time, floor_at, fighter, record, into)
+	Flight.land(retarget, fighter)
+
+
+func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
+		floor_at: float, fighter: Dictionary, record: Dictionary, into: float) -> void:
 	if crumple != null and wanted != "side" and crumple.apply(retarget, joints, fighter, time, floor_at, self,
 			record):
 		weight = 0.0
