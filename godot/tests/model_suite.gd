@@ -17,7 +17,6 @@ const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
-const Turns := preload("res://view/model/turns.gd")
 const Units := preload("res://view/units.gd")
 
 ## Bone, parent, where it rests: front +z, the left side +x.

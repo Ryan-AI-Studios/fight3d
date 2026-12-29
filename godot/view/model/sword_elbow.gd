@@ -13,8 +13,6 @@ const HIGH_ANGLES := Vector3(45.0, 65.0, 100.0)
 const UP: float = 0.25
 ## Where along the forearm the trunk is minded; nearer the hand is the hilt's own place.
 const ALONG: Array[float] = [0.0, 0.2, 0.4, 0.6, 0.75]
-## Farther than this from the trunk's middle, nothing can be inside it.
-const AWAY: float = 0.27
 ## Half an arm's thickness: how close a bone's middle comes to the trunk.
 const ARM: float = 0.03
 ## An elbow nearer the line than this has no direction: the arm is straight.
@@ -116,7 +114,7 @@ static func _spread(shoulder: Vector3, hand: Vector3, upper: float, lower: float
 ## many points, and again only when the body has moved.
 func posed(rig: Rig) -> Array:
 	var now: Array = [rig, rig.at("Hips"), rig.turned("Hips"), rig.at("Neck"),
-			rig.turned("UpperChest"), rig.turned("Head"), slices.size()]
+			rig.turned("UpperChest"), rig.at("Head"), rig.turned("Head"), slices.size()]
 	if now == _posed_for:
 		return _posed
 	_posed_for = now
@@ -124,7 +122,7 @@ func posed(rig: Rig) -> Array:
 	for name: String in BONES:
 		var rest: Vector3 = rig.rest(name)
 		var back: Basis = rig.turned(name).inverse()
-		result.append([Transform3D(back, rest - back * rig.at(name)), [], rest.y])
+		result.append([Transform3D(back, rest - back * rig.at(name)), [], rest.y, 0.0])
 	# Which bone carries which slice never changes: it is worked out once.
 	if _carried.is_empty() or _count != slices.size():
 		_count = slices.size()
@@ -137,6 +135,10 @@ func posed(rig: Rig) -> Array:
 			(_carried[bone] as Array).append(slice)
 	for i: int in BONES.size():
 		result[i][1] = _carried[i]
+		# Farther than this from the bone's middle line, nothing is inside its slices.
+		for slice: Array in _carried[i]:
+			result[i][3] = maxf(result[i][3], absf(float(slice[1]))
+					+ maxf(float(slice[2]), float(slice[3])) + ARM)
 	if radius > 0.0:
 		_skull_at = rig.at("Head") + rig.turned("Head") * skull
 	_posed = result
@@ -151,7 +153,7 @@ func depth(trunk: Array, point: Vector3) -> float:
 		if (bone[1] as Array).is_empty():
 			continue
 		var local: Vector3 = (bone[0] as Transform3D) * point
-		if Vector2(local.x, local.z).length_squared() > AWAY * AWAY:
+		if Vector2(local.x, local.z).length_squared() > float(bone[3]) * float(bone[3]):
 			continue
 		for slice: Array in bone[1]:
 			if local.y < float(slice[0]) or local.y >= float(slice[0]) + SLICE:
@@ -221,18 +223,20 @@ func _outward(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side
 		return maxf(maxf(depth(trunk, elbow), depth(trunk, elbow.lerp(hand, 0.35))),
 				headed(shoulder, elbow, hand, 0.5))
 	var far: float = rad_to_deg(float(arm[3]) - float(arm[4]))
+	# An angle asked below the least stands at the least: the look starts there.
+	var from: float = maxf(asked, rad_to_deg(float(arm[2]) - float(arm[4])))
 	var now: float = at.call(asked)
 	if now <= 0.0 or asked >= far:
 		return asked
 	# The last answer, where it is still about the first way out.
-	if before > asked and before <= far and at.call(before) <= 0.0 \
-			and at.call(maxf(before - STICKS, asked)) > 0.0:
+	if before > from and before <= far and at.call(before) <= 0.0 \
+			and at.call(maxf(before - STICKS, from)) > 0.0:
 		return before
 	# Where no angle is likely to do, three looks say so.
 	var last: float = at.call(far)
-	if last > 0.0 and at.call((asked + far) * 0.5) > 0.0:
+	if last > 0.0 and at.call((from + far) * 0.5) > 0.0:
 		return far
-	var was: float = asked
+	var was: float = from
 	while was < far:
 		var next: float = minf(was + 10.0, far)
 		if at.call(next) <= 0.0:
@@ -254,6 +258,10 @@ func measure(rig: Rig) -> void:
 	var head: Array = BodyShape.head_of(rig)
 	skull = head[0]
 	radius = head[1]
+	# Nothing answered for the body before this one holds.
+	_posed_for = []
+	_carried = []
+	_said = [[], []]
 
 
 static func _square(vector: Vector3, to: Vector3) -> Vector3:

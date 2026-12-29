@@ -10,6 +10,9 @@ const MatchView := preload("res://view/match_view.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 
 const INTO: String = "res://view/model/turns.gd"
+## The strikes that no longer fit under one prompt of a review go here.
+const MORE: String = "res://view/model/turns_more.gd"
+const MOST: int = 14000
 
 var _missed: bool = false
 
@@ -64,19 +67,32 @@ func _run() -> void:
 				",\n\t\t".join(rows)])
 		print(name)
 	var arms: Vector2 = view.model(0).retarget.wrist.plan.arms
-	var text: String = FileAccess.get_file_as_string(INTO)
-	var cut: int = text.find("const ARMS")
-	var file: FileAccess = FileAccess.open(INTO, FileAccess.WRITE) if cut >= 0 and not _missed else null
-	if file == null:
-		printerr("turns.gd was not written: no place in it to write, or a tick was never met")
+	var first: int = 0
+	var length: int = 0
+	while first < lines.size() and length + lines[first].length() < MOST:
+		length += lines[first].length()
+		first += 1
+	if _missed or not _write(INTO, "const ARMS", "const ARMS: Array = [%.4f, %.4f]\n" % [arms.x, arms.y]
+			+ "const REST: Array = [%s]\n" % _said(rest), lines.slice(0, first)) \
+			or not _write(MORE, "const TURNS", "", lines.slice(first)):
+		printerr("the turns were not written: no place to write, or a tick was never met")
 		quit(1)
 		return
-	file.store_string(text.substr(0, cut) + "const ARMS: Array = [%.4f, %.4f]\n" % [arms.x, arms.y]
-			+ "const REST: Array = [%s]\n" % _said(rest)
-			+ "const TURNS: Dictionary = {\n%s\n}\n" % "\n".join(lines))
-	file.close()
 	print("wrote %d strikes" % lines.size())
 	quit()
+
+
+# Replaces a file's numbers, from the line that starts them; its head stays.
+func _write(path: String, start: String, before: String, lines: Array[String]) -> bool:
+	var text: String = FileAccess.get_file_as_string(path)
+	var cut: int = text.find(start)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE) if cut >= 0 else null
+	if file == null:
+		return false
+	file.store_string(text.substr(0, cut) + before
+			+ "const TURNS: Dictionary = {\n%s\n}\n" % "\n".join(lines))
+	file.close()
+	return true
 
 
 # The attack ticks a play of the move shows, in order.
