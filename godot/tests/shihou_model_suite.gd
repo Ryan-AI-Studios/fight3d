@@ -3,6 +3,8 @@
 # measure_shihou.gd, with the art.
 extends RefCounted
 
+## An arm just past where a shoulder starts to rise, in radians.
+const LIFTED: float = 0.9
 const Check := preload("res://tests/check.gd")
 const ModelSuite := preload("res://tests/model_suite.gd")
 const Loader := preload("res://data/loader.gd")
@@ -103,6 +105,42 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 		shoulders.append(rig.at("RightUpperArm").y)
 	t.ok(shoulders[1] - shoulders[0] > 0.02, "a shoulder rises with a high arm")
 	t.ok(palms[1].distance_to(palms[0]) < 0.02, "the palm stays where it was as the shoulder rises")
+	var out := Vector3(sin(LIFTED), -cos(LIFTED), 0.0) * rig.rest("RightUpperArm") \
+			.distance_to(rig.rest("RightHand"))
+	model.arms.place(1, rig.at("RightUpperArm") + out + rig.rest("WeaponR") - rig.rest("RightHand"),
+			Basis.IDENTITY, Basis.IDENTITY)
+	var up: float = (rig.at("RightLowerArm") - rig.at("RightUpperArm")).angle_to(Vector3.DOWN)
+	t.ok(up > PI / 6.0 and absf(rig.at("RightUpperArm").y - shoulders[0]) < 0.0005,
+			"an arm barely lifted, %.0f degrees, raises nothing" % rad_to_deg(up))
+	# Struck or guarding, his arms are not up by his own will: no rise.
+	for action: String in ["stagger", "blockstun", "guard", "idle"]:
+		model.arms.mind(action, 0.0, {})
+		model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+		var by: float = rig.at("RightUpperArm").y - shoulders[0]
+		t.ok(by > 0.02 if action == "idle" else by < 0.005, "the shoulder's rise in %s: %.3f" % [action, by])
+	model.arms.mind("attack", 0.0, {"name": "Long Thrust"})
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	t.ok(rig.at("RightUpperArm").y - shoulders[0] < 0.005, "nor does a thrust raise it")
+	model.arms.mind("idle", 0.0, {})
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	# Left risen, it would be read by the next pose's trunk and second hand.
+	var joint: int = rig.id("RightShoulder")
+	model.arms.rise = 0.0
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	var bare: Quaternion = rig.skeleton.get_bone_pose_rotation(joint)
+	model.arms.rise = deg_to_rad(24.0)
+	model.arms.mind("idle", 0.0, {})
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	model.arms.mind("idle", 0.0, {})
+	t.ok(rig.skeleton.get_bone_pose_rotation(joint).angle_to(bare) < 0.001,
+			"a pose starts with its shoulders not risen")
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	# And a tick changes it only so far: struck with his arm up, it comes down.
+	model.arms.mind("stagger", 0.0, {}, 1.0)
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	var left: float = rig.at("RightUpperArm").y - shoulders[0]
+	t.ok(left > 0.02 and left < shoulders[1] - shoulders[0] - 0.005,
+			"a shoulder comes down a tick's worth: %.3f" % left)
 
 
 # The swordsman's made-up skeleton with knuckles, a tail and a sash end.

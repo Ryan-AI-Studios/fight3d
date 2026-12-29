@@ -1,6 +1,16 @@
 # The directions a swinging piece may take, at the edges of what a turn can do.
 extends RefCounted
 
+## How far behind the elbow a tucked strip stays, in meters.
+const TUCK: float = 0.05
+## The front hem stays this far under the knee, and the cloth above it may rise
+## this far over it.
+const HEM_UNDER: float = 0.05
+const BILLOW: float = 0.12
+## The back hem stays this far off the floor and behind the knee's line.
+const HEM_CLEAR: float = 0.08
+const CALF: float = 0.04
+
 const HairLimits := preload("res://view/model/hair_limits.gd")
 
 ## A trouser's third bone turns with the shin up to this far.
@@ -93,3 +103,33 @@ static func at_height(from: Vector3, next: Vector3, length: float, height: float
 	flat = flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT
 	flat *= sqrt(1.0 - drop * drop)
 	return from + Vector3(flat.x, drop, flat.y) * length
+
+
+# A point brought back to behind the second arm's elbow.
+static func behind(skeleton: Skeleton3D, to_world: Transform3D, point: Vector3) -> Vector3:
+	var elbow: Vector3 = to_world * skeleton.get_bone_global_pose(skeleton.find_bone("LeftLowerArm")).origin
+	var back: Vector3 = -(to_world.basis * skeleton.get_bone_global_pose(
+			skeleton.find_bone("UpperChest")).basis.z).normalized()
+	return point + back * maxf(TUCK - (point - elbow).dot(back), 0.0)
+
+
+# The front hem hangs below the knee and only the cloth above it billows; the
+# back one stays off the floor and behind the calf.
+static func kept(skeleton: Skeleton3D, side: int, joint: int, k: int, last: bool,
+		to_world: Transform3D, from: Vector3, next: Vector3, length: float, floor_y: float) -> Vector3:
+	var knee: Vector3 = to_world * skeleton.get_bone_global_pose(joint).origin
+	if side > 0:
+		var highest: float = knee.y - HEM_UNDER if last else knee.y + BILLOW
+		if next.y > highest:
+			return at_height(from, next, length, highest)
+		return next
+	if next.y < floor_y + HEM_CLEAR:
+		next = at_height(from, next, length, floor_y + HEM_CLEAR)
+	if k > 0 and next.y < knee.y:
+		# Behind is against the way the hips face.
+		var back: Vector3 = -(to_world.basis * skeleton.get_bone_global_pose(
+				maxi(skeleton.find_bone("Hips"), 0)).basis.z).normalized()
+		var short: float = CALF - (next - knee).dot(back)
+		if short > 0.0:
+			next = from + (next + back * short - from).normalized() * length
+	return next
