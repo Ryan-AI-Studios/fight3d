@@ -139,7 +139,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	if not key.is_empty():
 		var high: float = rig.rest("Hips").y
 		var solved: Transform3D = _pose(rig, key, high, floor_at, weapon,
-				retarget.has_method("grow"), rest)
+				retarget.has_method("grow"), rest, _loose)
 		_dropped = _lain(solved, high, floor_at, _falls[start], retarget.has_method("grow"), rest)
 		_kept = rest.read(rig)
 		_shift = rig.at("Hips")
@@ -161,8 +161,28 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	else:
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	rest.carry(retarget, carried)
+	_open(rig, loose * share)
 	_wag(rig, joints, _tail * share)
 	return true
+
+
+# The weapon hand's fingers, let go of the grip the pose gave them.
+static func _open(rig: Rig, part: float) -> void:
+	if part <= 0.0:
+		return
+	var skeleton: Skeleton3D = rig.skeleton
+	for bone: int in skeleton.get_bone_count():
+		if _finger(skeleton.get_bone_name(bone)):
+			var rest: Quaternion = skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(bone,
+					skeleton.get_bone_pose_rotation(bone).slerp(rest, part))
+
+
+static func _finger(bone: String) -> bool:
+	for name: String in ["Thumb", "Index", "Middle", "Ring", "Little"]:
+		if bone.begins_with("Right" + name):
+			return true
+	return false
 
 
 # Where the dropped weapon lies.
@@ -186,7 +206,7 @@ static func _wag(rig: Rig, joints: Dictionary, part: float) -> void:
 
 
 static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapon: Transform3D,
-		staff: bool, rest: RefCounted) -> Transform3D:
+		staff: bool, rest: RefCounted, loose: float) -> Transform3D:
 	var yaw := Basis(Vector3.UP, deg_to_rad(key.yaw))
 	var roll := Basis(Vector3.RIGHT, deg_to_rad(key.roll))
 	var place: Callable = func(at: Vector3) -> Vector3: return at * high + Vector3.UP * floor_at
@@ -227,6 +247,8 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized().slerp(flat, near))
 	LieClear.limbs(rig, floor_at, true, THICK_UP)
+	# The weapon hand turns with what it holds, until it has let go and lies open.
 	var turned: Basis = rest.laid((key.staff as Vector3).normalized(), staff) * weapon.basis.inverse()
+	turned = turned.orthonormalized().slerp(rig.turned("RightHand").orthonormalized(), loose)
 	rig.turn("RightHand", turned)
 	return Transform3D(turned, rig.at("WeaponR")) * weapon
