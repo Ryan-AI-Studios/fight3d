@@ -110,7 +110,7 @@ void fragment() {
 				shade = paper * white * 0.7;
 			}
 			float edge = fibre(high, 3.0) * torn;
-			if (in_high < edge) {
+			if (in_high < edge && foot >= 0.0) {
 				shade = paper * white * (0.86 + 0.2 * noise(high * vec2(260.0, 340.0)));
 			}
 		} else {
@@ -122,7 +122,7 @@ void fragment() {
 				} else if (head < fibre(low.yx, 41.0) * 0.6 * torn) {
 					shade = paper * white * 0.7;
 				}
-				if (in_low < fibre(low, 17.0) * 0.55 * torn) {
+				if (in_low < fibre(low, 17.0) * 0.55 * torn && head >= 0.0) {
 					shade = paper * white * (0.7 + 0.2 * noise(low * vec2(280.0, 300.0)));
 				}
 			} else {

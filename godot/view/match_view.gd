@@ -155,7 +155,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var to: Dictionary = final.after.shown(newer.fighters[i], i)
 		var from: Dictionary = older.fighters[i]
 		var at: Vector3 = drawn[i].at
-		var yaw: float = drawn[i].yaw
+		var yaw: float = final.after.yaw(newer, _rules, i, drawn[i].yaw)
 		var body := Transform3D(Basis(Vector3.UP, yaw), at)
 		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body)
 		# What an attack in the air is aimed at: the opponent's chest.
@@ -173,7 +173,15 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			to = SceneView.idle(to, scene.pose[i])
 			move = {}
 			shape = {"over": scene.pose[i]}
+			# A stand-in has no scabbard: its blade is taken as put away.
+			if scene.get("stowed", [false, false])[i] and _models[i] == null:
+				scene.pose[i].length = 0.01
 			lit[i] = scene.get("glow", 1.0) if i == scene.who else 0.0
+		var there: bool = not (scene.get("gone", [false, false])[i] if not scene.is_empty() \
+				else final.after.gone(newer, _rules, i))
+		(_bodies[i] as Node3D).visible = there
+		if _models[i] != null:
+			_models[i].visible = there
 		_bodies[i].position = at
 		_bodies[i].rotation.y = yaw
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
@@ -188,10 +196,12 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.sheathed)
-			elif final.after.at_ease(i):
+			elif final.after.at_ease(i) or not scene.is_empty() and scene.get("stowed", [false, false])[i]:
 				_models[i].sheathe(1.0)
 		debug.call("show_fighter", i, points[i], yaw, to)
-		arena.back.ground(i, _bodies[i].transform, _bodies[i].call("joints"))
+		# One who is gone leaves no dark spot on the floor behind.
+		arena.back.ground(i, _bodies[i].transform if there
+				else Transform3D(Basis(), Vector3.UP * 100.0), _bodies[i].call("joints"))
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	var room := Vector3.UP * _loft(float(older.tick) + blend)
 	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU)
