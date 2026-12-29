@@ -142,6 +142,7 @@ func _openings() -> Array:
 				k.reset()
 				if _spending:
 					k.fighter(0).energy = 300
+				_prepare()
 				s.apart(distance + int(_move(name).travel))
 				if counter:
 					# The dummy is in the start of a slow move.
@@ -154,9 +155,19 @@ func _openings() -> Array:
 	return _keep(found)
 
 
+## Anything set up before an opening, on the fresh match.
+func _prepare() -> void:
+	pass
+
+
 func _standing(name: String) -> bool:
 	var move: Dictionary = _move(name)
 	return move.string == 1 and move.direction != "air" and move.direction != "run"
+
+
+# Ticks something else already under way may yet hold the target for.
+func _more_stun(_state: Dictionary) -> int:
+	return 0
 
 
 # From the state just after a hit, tries each move and keeps those that combo.
@@ -180,7 +191,8 @@ func _children(node: Dictionary) -> Array:
 		# A staggered target is free before a slow move could reach it.
 		var wait: int = (live if follows else busy) + _lead(name)
 		if target.action == "stagger" \
-				and wait + int(move.start) > int(target.stun) - int(target.action_tick):
+				and wait + int(move.start) > int(target.stun) - int(target.action_tick) \
+				+ _more_stun(node.state):
 			continue
 		for delay: int in DELAYS:
 			k.state = (node.state as Dictionary).duplicate(true)
@@ -190,7 +202,8 @@ func _children(node: Dictionary) -> Array:
 				child = _until_hit(name, node.hits, node.route + [name])
 			# A link that fails must not have swung anything else either.
 			for event: Dictionary in k.events:
-				if event.kind == "swing" and event.who == 0 and event.move != _real(name):
+				if event.kind == "swing" and event.who == 0 and event.move != _real(name) \
+						and not event.get("echo", false):
 					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])
 			if not child.is_empty():
 				_tally(child)
@@ -208,6 +221,9 @@ func _press_after(name: String, delay: int) -> bool:
 		k.hold(0, 0, delay)
 		return _tap(name)
 	var last: Dictionary = s.moves[f.attack]
+	# Drawn out, its window closes later.
+	if int(f.long) != 0:
+		last = last.long
 	if last.rhythm != name and not (last.follow as Array).has(_real(name)):
 		# A follow-up on the same button would take the press, so hold back until
 		# its window has closed. The buffer still starts this move in time.
@@ -260,6 +276,7 @@ func _landed(name: String, thrown: bool) -> bool:
 func _at(kind: String, name: String) -> int:
 	for i: int in range(k.events.size() - 1, -1, -1):
 		var event: Dictionary = k.events[i]
-		if event.kind == kind and event.who == 0 and event.move == name:
+		if event.kind == kind and event.who == 0 and event.move == name \
+				and not event.get("echo", false):
 			return i
 	return -1

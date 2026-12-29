@@ -22,6 +22,12 @@ var wins: Array[int] = [0, 0]
 ## Per side: health taken from the other, by the move that took it.
 var damage: Array[Dictionary] = [{}, {}]
 var draws: int = 0
+## Per side: copies cast, blows of its copy that landed, those that landed while it
+## was staggered by a Deflect, and rounds such a blow ended.
+var copies: Array[int] = [0, 0]
+var copy_hits: Array[int] = [0, 0]
+var covered: Array[int] = [0, 0]
+var decided: Array[int] = [0, 0]
 var rounds: int = 0
 ## Per side: downward swings at it that ended without contact while it dashed.
 var dodged: Array[int] = [0, 0]
@@ -61,6 +67,7 @@ func play(first: Callable, second: Callable, log: Array = []) -> Dictionary:
 		var health: Array = [state.fighters[0].health, state.fighters[1].health]
 		var events: Array = Match.advance(state, rules, words)
 		_tally_damage(state, health, events)
+		_tally_copies(state, events)
 		ticks += 1
 		for event: Dictionary in events:
 			if event.kind == "hit":
@@ -122,6 +129,19 @@ func _tally_damage(state: Dictionary, health: Array, events: Array) -> void:
 				var by: Dictionary = damage[1 - i]
 				by[event.move] = int(by.get(event.move, 0)) + lost
 				break
+
+
+func _tally_copies(state: Dictionary, events: Array) -> void:
+	for event: Dictionary in events:
+		if event.kind == "echo":
+			copies[event.who] += 1
+		elif event.kind == "hit" and event.get("echo", false):
+			var owner: int = event.who
+			copy_hits[owner] += 1
+			var fighter: Dictionary = state.fighters[owner]
+			if fighter.action == "stagger" and int(fighter.parried) != 0:
+				covered[owner] += 1
+				decided[owner] += int(state.fighters[1 - owner].health == 0)
 
 
 ## Rounds between two levels, each round seeded differently.

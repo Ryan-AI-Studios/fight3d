@@ -6,6 +6,7 @@ extends "res://tests/search_suite.gd"
 
 const InputWord := preload("res://sim/input_word.gd")
 const Perch := preload("res://sim/perch.gd")
+const Match := preload("res://sim/match.gd")
 
 const Easy: Array = ["Skyhook", "Lazy Swing", "Other Way"]
 const Advanced: Array = ["Root and Branch", "Dive Kick"]
@@ -13,8 +14,16 @@ const Advanced: Array = ["Root and Branch", "Dive Kick"]
 const HELD: String = "long "
 ## Ticks on top of Perch before the blow, for each tick of a later press.
 const PATIENT: int = 3
+## How far from the dummy Stone Echo is cast before a combo is opened.
+const CAST_FROM: Array[int] = [9000, 19000]
+## The most a copy's blow still on its way is taken to add to a stagger.
+const COPY_STUN: int = 60
 
 var _wait: int = 0
+## How far off the copy was cast in this search, or 0 for none.
+var _cast_from: int = 0
+## The best combo found with a copy's blow in it.
+var _copied: int = 0
 
 
 func run(t: Check) -> void:
@@ -47,6 +56,75 @@ func run(t: Check) -> void:
 		s.moves = all
 		_search(t, k.rules.combat.combo_damage_limit_energy)
 		t.ok(_best.damage > best, "Energy adds to the best combo: %d over %d" % [_best.damage, best])
+		# A copy's search takes as long again, so one small one is run here, and
+		# all of them when asked for by name.
+		if other == "itsuki":
+			var full: bool = OS.has_environment("FULL_SEARCH")
+			_beam = BEAM if full else BEAM / 3
+			_with_a_copy(t, other, all, [false, true] if full else [false],
+					CAST_FROM if full else CAST_FROM.slice(0, 1))
+
+
+# A copy left standing before the combo, its blow among the others. It was paid
+# for outside the combo, so the limit is the lower one unless Energy is spent
+# inside it.
+func _with_a_copy(t: Check, other: String, all: Dictionary, bars: Array,
+		casts: Array) -> void:
+	for spending: bool in bars:
+		_spending = spending
+		s.moves = all.duplicate()
+		if not spending:
+			for name: String in all:
+				if int(all[name].energy) != 0 or int(all[name].ultimate) != 0:
+					s.moves.erase(name)
+		var limit: int = k.rules.combat.combo_damage_limit_energy if spending \
+				else k.rules.combat.combo_damage_limit
+		for distance: int in casts:
+			_cast_from = distance
+			_copied = 0
+			_search(t, limit)
+			t.ok(_copied > 0, "the copy's blow is in some combo, cast at %d" % distance)
+			print("  with a copy cast %d off, on %s: best with its blow %d" % [distance, other, _copied])
+	_cast_from = 0
+
+
+func _prepare() -> void:
+	if _cast_from == 0:
+		return
+	k.fighter(0).energy = 300
+	s.apart(_cast_from)
+	k.hold(Kit.L | InputWord.ENERGY)
+	k.hold(0, 0, 40)
+
+
+func _more_stun(state: Dictionary) -> int:
+	return COPY_STUN if state.fighters[0].echo_move != "" else 0
+
+
+# The copy's blow may still be on its way as a move's own hit is counted.
+func _tally(node: Dictionary) -> void:
+	if _cast_from != 0:
+		_play_out(node)
+	super(node)
+
+
+func _play_out(node: Dictionary) -> void:
+	var state: Dictionary = (node.state as Dictionary).duplicate(true)
+	var copied: bool = k.events.any(_echo_hit)
+	for tick: int in 150:
+		if state.fighters[0].echo_move == "":
+			break
+		var events: Array = Match.advance(state, k.rules, [0, 0])
+		if int(state.fighters[1].combo_hits) == 0:
+			break
+		node.damage = maxi(int(node.damage), int(state.fighters[1].combo_damage))
+		copied = copied or events.any(_echo_hit)
+	if copied:
+		_copied = maxi(_copied, int(node.damage))
+
+
+static func _echo_hit(event: Dictionary) -> bool:
+	return event.kind == "hit" and event.who == 0 and event.get("echo", false)
 
 
 func _names() -> Array:
