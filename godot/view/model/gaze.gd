@@ -12,11 +12,24 @@ const RATE: float = 1.5
 const RESTING: Array[String] = ["dazed", "pain"]
 const SHUT: float = 0.8
 const EYES: Array[String] = ["LeftEye", "RightEye"]
+## What a shader that draws the eyeballs calls each eye's turn. One that shades
+## them by the lid must know how far they have turned, or the shade turns along.
+const TOLD: Array[String] = ["eye_turn_left", "eye_turn_right"]
 
 var turns: Dictionary = {}
 ## Each eye's turn now: x up or down, y to the side, z roll, in degrees.
 var now: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _time: float = -1.0
+var _paint: ShaderMaterial
+
+
+## The material of this fighter's eyes, told each turn if its shader asks.
+func paint(material: ShaderMaterial) -> void:
+	if material == null or material.shader == null:
+		return
+	for uniform: Dictionary in material.shader.get_shader_uniform_list():
+		if uniform.name == TOLD[0]:
+			_paint = material
 
 
 ## target is in the skeleton's own space; time is in ticks.
@@ -37,6 +50,8 @@ func look(skeleton: Skeleton3D, target: Vector3, expression: String, lids: float
 		now[i] = now[i].move_toward(wanted, step)
 		skeleton.set_bone_pose_rotation(bone,
 				Quaternion.from_euler(now[i] * (PI / 180.0)))
+		if _paint != null:
+			_paint.set_shader_parameter(TOLD[i], now[i])
 
 
 # The turn that faces a point, held to the limits. A point behind is not looked at.

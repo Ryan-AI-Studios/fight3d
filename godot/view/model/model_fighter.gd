@@ -96,6 +96,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	if face.has_table():
 		_gaze = Gaze.new()
 		_gaze.turns = art.face.get("gaze", {})
+		_gaze.paint(materials.get("Eyes"))
 	cloth.limit(art.get("hair", {}))
 	rig = Rig.new(skeleton, _size)
 	var fingers: Dictionary = {}

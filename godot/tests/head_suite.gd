@@ -29,6 +29,7 @@ func run(t: Check) -> void:
 	_eyes(t)
 	_locks(t)
 	_unlined(t)
+	_told(t)
 	_missing(t)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
@@ -229,6 +230,37 @@ func _unlined(t: Check) -> void:
 	t.ok(hair != fur and hair.next_pass == lines[1][1], "hair is drawn with its own material")
 	t.ok((hair.next_pass as ShaderMaterial).next_pass == null, "marked, with no line round it")
 	t.ok((fur.next_pass as ShaderMaterial).next_pass != null, "and the rest keeps its line")
+
+
+# Two alike share a shader but not a material: each is told its own eyes' turn.
+func _told(t: Check) -> void:
+	var shader := Shader.new()
+	shader.code = "shader_type spatial; uniform vec3 eye_turn_left; uniform vec3 eye_turn_right;"
+	var made: Array[ShaderMaterial] = []
+	for aside: float in [1.0, -1.0]:
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		made.append(material)
+		var skeleton: Skeleton3D = _head()
+		var gaze := Gaze.new()
+		gaze.paint(material)
+		gaze.look(skeleton, Vector3(aside * 9.0, 1.6, 2.0), "neutral", 0.0, 0.0)
+		t.ok(material.get_shader_parameter("eye_turn_left") == gaze.now[0]
+				and material.get_shader_parameter("eye_turn_right") == gaze.now[1],
+				"the eyes' material is told the turn of each")
+		skeleton.free()
+	t.ok((made[0].get_shader_parameter("eye_turn_left") as Vector3).y > 1.0
+			and (made[1].get_shader_parameter("eye_turn_left") as Vector3).y < -1.0,
+			"and the other of two alike keeps its own")
+	var plain := ShaderMaterial.new()
+	plain.shader = Shader.new()
+	plain.shader.code = "shader_type spatial;"
+	var skeleton: Skeleton3D = _head()
+	var gaze := Gaze.new()
+	gaze.paint(plain)
+	gaze.look(skeleton, Vector3(9.0, 1.6, 2.0), "neutral", 0.0, 0.0)
+	t.ok(plain.get_shader_parameter("eye_turn_left") == null, "one that does not ask is not told")
+	skeleton.free()
 
 
 func _missing(t: Check) -> void:
