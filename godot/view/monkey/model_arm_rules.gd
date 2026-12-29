@@ -15,7 +15,7 @@ const TILT: float = PI * 28.0 / 180.0
 const EASY: float = PI * 68.0 / 180.0
 const WRIST: float = PI * 75.0 / 180.0
 ## The most an elbow turns about its arm in a tick, in radians.
-const ELBOW_TICK: float = PI * 0.75
+const ELBOW_TICK: float = PI * 0.85
 var _gripped: bool = false
 var _passed: float = 1.0
 ## What the attack asks of the arms, as MonkeyStaff.phase has it.
