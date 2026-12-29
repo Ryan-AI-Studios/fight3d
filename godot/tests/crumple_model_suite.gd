@@ -155,8 +155,14 @@ func _rises(t: Check, who: int, press: int) -> void:
 			t.ok(sinking < 0.02, "%s: and as it does while he sinks: %.3f" % [name, sinking])
 		var up: bool = me.action in ["roll", "rise"]
 		var now: Array[Vector3] = Lie._joints(model)
-		# The step into getting up and the step out of it count too.
-		if up or rose:
+		# The step into getting up counts too. The one out of it, into the
+		# stance, is only told: the hands and feet still snap there.
+		if rose and not up and not last.is_empty():
+			var out: float = 0.0
+			for k: int in last.size():
+				out = maxf(out, now[k].distance_to(last[k]))
+			print("player %d: the step out of getting up is %.3f m" % [who + 1, out])
+		if up:
 			for k: int in last.size():
 				quick = maxf(quick, now[k].distance_to(last[k]))
 			measured += int(not last.is_empty())

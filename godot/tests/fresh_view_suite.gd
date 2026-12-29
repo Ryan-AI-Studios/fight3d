@@ -86,7 +86,9 @@ func _way(t: Check, cause: int) -> void:
 		if down in LOOKS:
 			seen += 1
 			worst = maxf(worst, Crumple._apart(game, 1, Lie._joints(game.view.model(1))))
-			told = told and (FallRecord.of(his).has("none") != (cause in Reactions.CRUMPLES))
+			# Nothing is told of him while he is still in the air from a launch.
+			var record: Dictionary = FallRecord.of(his)
+			told = told and (record.is_empty() or record.has("none") != (cause in Reactions.CRUMPLES))
 		if down == LOOKS[1]:
 			kept = state.duplicate(true)
 		if down == LOOKS[1] + 8:

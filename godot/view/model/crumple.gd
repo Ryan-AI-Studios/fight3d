@@ -30,6 +30,8 @@ const DROP: Vector2 = Vector2(13.0, 19.0)
 const KNEES: float = 0.6
 const ROLLING: float = 6.0
 const STAND: float = 0.7
+## How much higher he comes early in a roll, in meters.
+const HEAVE: float = 0.015
 ## The tail as it lies, falling last: see monkey/tail.gd.
 const TAIL: Vector3 = Vector3(-0.3, 0.0, -2.8)
 ## And as it trails behind him while he gets up.
@@ -110,6 +112,10 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	rest.blend(rig, posed, _kept, _weight)
 	var share: float = smoothstep(0.0, 1.0, _weight)
 	rig.place("Hips", hips.lerp(_shift, share))
+	if action == "roll":
+		# As he heaves over, an arm would pass under the floor between two keys.
+		rig.place("Hips", rig.at("Hips")
+				+ Vector3.UP * HEAVE * sin(PI * clampf(tick / ROLLING, 0.0, 1.0)))
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried := Transform3D(rig.turned("RightHand"), socket)
 	carried *= weapon
@@ -210,6 +216,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		# Near the floor the hand lies flat on it, or its fingers go through.
 		var near: float = clampf((0.45 - float(key["hand" + side.left(1)].y)) / 0.25, 0.0, 1.0)
 		if near <= 0.0:
+			rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized())
 			continue
 		var along: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
 		var ahead := Vector3(along.x, 0.0, along.z)
