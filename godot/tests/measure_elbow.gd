@@ -28,6 +28,9 @@ var _rows: Dictionary = {}
 var _last: Array = [null, null]
 var _hands: Array = [Vector3.ZERO, Vector3.ZERO]
 var _last_name: String = ""
+## The nearest any arm's line comes to straight back, in degrees: the carried
+## frame's one bad direction.
+var _back: float = 180.0
 
 
 func _initialize() -> void:
@@ -87,12 +90,14 @@ func _states() -> void:
 	for state: Array in Models.STATES:
 		_strike.k.reset()
 		_settle(_strike.k.state)
+		var older: Dictionary = {}
 		for tick: int in int(state[1]):
 			var newer: Dictionary = _strike.k.state.duplicate(true)
 			newer.fighters[0].action = state[0]
 			newer.tick += tick
 			newer.fighters[0].action_tick = tick + 1
-			_ticks(_view, newer, newer, state[0], tick, false)
+			_ticks(_view, newer if older.is_empty() else older, newer, state[0], tick, false)
+			older = newer
 
 
 func _plays() -> void:
@@ -168,7 +173,7 @@ func _sample(model: Node, name: String, tick: int, live: bool) -> void:
 	var rig: RefCounted = model.retarget.rig
 	var chest: Basis = rig.turned("UpperChest")
 	var trunk: Array = _range.posed(rig)
-	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, {}, 0.0, 0])
+	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, {}, 0.0, 0, 0.0])
 	# Sub-ticks with the second hand off the hilt.
 	row[9] += 1 if model.retarget.off_hand.free else 0
 	for i: int in 2:
@@ -185,6 +190,11 @@ func _sample(model: Node, name: String, tick: int, live: bool) -> void:
 				maxf((elbow - shoulder).dot(chest.y), 0.0) * held * 100.0,
 				_before(shoulder, elbow, hand, chest) * held * 100.0, 0.0]
 		found[3] = _range.inside(trunk, elbow, hand) * 100.0
+		var head: float = _range.headed(shoulder, elbow, hand) * 100.0
+		if head > float(row[10]) + 0.001:
+			row[10] = head
+			(row[7] as Dictionary)[10] = "%s t%d" % [side.to_lower(), tick]
+		_back = minf(_back, rad_to_deg((chest.inverse() * (hand - shoulder)).angle_to(Vector3.LEFT)))
 		for k: int in 4:
 			if found[k] > float(row[k]) + 0.001:
 				row[k] = found[k]
@@ -224,22 +234,24 @@ func _before(shoulder: Vector3, elbow: Vector3, hand: Vector3, chest: Basis) -> 
 
 func _report() -> void:
 	print("worst over all ticks: degrees past the elbow's range, cm the elbow is above the shoulder,"
-			+ " cm before the line from shoulder to hand, cm inside the trunk; wrist degrees; cm in a tenth of a tick")
+			+ " cm before the line from shoulder to hand, cm inside the trunk; wrist degrees; cm in a tenth of a tick;"
+			+ " cm inside the head")
+	print("nearest an arm comes to straight back: %.0f degrees" % _back)
 	print("%-24s %6s %6s %6s %6s %6s %6s %6s %6s %6s  %s" % ["", "range", "above", "before", "inside",
-			"wr.live", "wrist", "jump", "over", "loose", "where"])
+			"wr.live", "wrist", "jump", "over", "loose", "head  where"])
 	var names: Array = _rows.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return _score(a) > _score(b))
 	for name: String in names:
 		var row: Array = _rows[name]
-		print("%-24s %6.0f %6.1f %6.1f %6.1f %6.0f %6.0f %6.1f %6.1f %6d  %s" % [name, row[0], row[1],
-				row[2], row[3], row[4], row[5], row[6], row[8], row[9], _where(row[7])])
+		print("%-24s %6.0f %6.1f %6.1f %6.1f %6.0f %6.0f %6.1f %6.1f %6d %5.1f  %s" % [name, row[0], row[1],
+				row[2], row[3], row[4], row[5], row[6], row[8], row[9], row[10], _where(row[7])])
 
 
 func _where(found: Dictionary) -> String:
 	var said: Array = []
-	for column: int in 9:
+	for column: int in 11:
 		if found.has(column):
-			said.append("%s: %s" % [["range", "above", "before", "inside", "live", "wrist", "jump", "", "over"][column],
+			said.append("%s: %s" % [["range", "above", "before", "inside", "live", "wrist", "jump", "", "over", "", "head"][column],
 					found[column]])
 	return ", ".join(said)
 
@@ -247,4 +259,4 @@ func _where(found: Dictionary) -> String:
 # A hand's breadth of clipping or of lifting weighs as much as fifty degrees.
 func _score(name: String) -> float:
 	var row: Array = _rows[name]
-	return float(row[0]) + (float(row[1]) + float(row[3])) * 5.0 + float(row[2]) * 2.0
+	return float(row[0]) + (float(row[1]) + float(row[3]) + float(row[10])) * 5.0 + float(row[2]) * 2.0

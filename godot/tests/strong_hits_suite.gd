@@ -53,7 +53,9 @@ func _one_opening(t: Check, kind: String, style: String) -> void:
 	var label: String = "%s %s" % [style, kind]
 	t.ok(full.rings > 0, label + ": a ring of light in full")
 	t.equal(calm.rings, 0, label + ": none with reduced flash")
-	t.ok((full.heart == 0.0 or calm.heart > 0.0) and calm.heart <= full.heart * Hits.CALM + 0.001,
+	# A knockdown is dust and sparks alone.
+	var burst: bool = full.heart > 0.0 and calm.heart > 0.0 and calm.heart <= full.heart * Hits.CALM + 0.001
+	t.ok(full.heart == 0.0 if kind == "knockdown" else burst,
 			label + ": the burst at two thirds, %.2f of %.2f" % [calm.heart, full.heart])
 	t.ok(calm.layers < full.layers, label + ": fewer layers, %d of %d" % [calm.layers, full.layers])
 
