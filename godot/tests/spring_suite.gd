@@ -22,6 +22,10 @@ func run(t: Check) -> void:
 	_not(t)
 	_rewound(t)
 	_heard(t)
+	_every_fall(t, ["itsuki", "shihou"])
+	_every_fall(t, ["shihou", "itsuki"])
+	_at_the_edge(t)
+	_as_a_rise(t)
 
 
 # Player 2 put down, the given number of ticks run. At 0 the blow has just begun.
@@ -149,6 +153,73 @@ func _not(t: Check) -> void:
 	out.hold(0, 0, _landing("Slide") + 3)
 	out.hold(0, InputWord.JUMP)
 	t.ok(out.fighter(1).action != Reactions.SPRING, "none when knocked out")
+
+
+# Every move of either fighter that knocks down or launches can be sprung up
+# from, struck from either side of the camera.
+func _every_fall(t: Check, names: Array[String]) -> void:
+	var moves: Dictionary = Kit.new(names).rules.fighters[0].moves
+	var tried: int = 0
+	for move: String in moves:
+		if not String(moves[move].get("on_hit", "")) in ["knockdown", "launch"]:
+			continue
+		for facing: int in [-1, 1]:
+			var k := Kit.new(names)
+			k.place(0, -7000 * facing, 0)
+			k.place(1, 7000 * facing, 0)
+			Attacks.begin(k.fighter(0), k.fighter(1), move, true)
+			for i: int in 900:
+				k.hold(0)
+				# A scene may hold him lying while it plays.
+				if k.fighter(1).action == Reactions.LIE and k.state.scene_left == 0 and k.state.freeze == 0:
+					break
+			# A move the loser cannot reach from here, or one that wins the round.
+			if k.fighter(1).action != Reactions.LIE or k.fighter(1).health <= 0:
+				continue
+			k.hold(0, InputWord.JUMP)
+			tried += 1
+			t.equal(k.fighter(1).action, Reactions.SPRING, "%s on %s: springs up" % [move, names[1]])
+	t.ok(tried >= 8, "%s's falls tried: %d" % [names[0], tried])
+
+
+# At the wall he springs up where he lies.
+func _at_the_edge(t: Check) -> void:
+	var k := Kit.new()
+	var far: int = k.rules.arena.radius
+	k.place(0, far - 14000, 0)
+	k.place(1, far, 0)
+	Attacks.begin(k.fighter(0), k.fighter(1), "Slide", true)
+	for i: int in 300:
+		k.hold(0)
+		if k.fighter(1).action == Reactions.LIE:
+			break
+	var at := Vector2i(k.fighter(1).x, k.fighter(1).z)
+	k.hold(0, InputWord.JUMP)
+	t.equal(k.fighter(1).action, Reactions.SPRING, "at the wall: springs up")
+	_through(k, Reactions.SPRING)
+	t.equal(Vector2i(k.fighter(1).x, k.fighter(1).z), at, "at the wall: where he lay")
+
+
+# What is left of a spring is what is left of getting up: only the time differs.
+func _as_a_rise(t: Check) -> void:
+	var left: Array[Dictionary] = []
+	for word: int in [InputWord.GUARD, InputWord.JUMP]:
+		var k: Kit = _struck("Slide")
+		k.hold(0, 0, _landing("Slide") + 3)
+		k.hold(0, word)
+		for i: int in 120:
+			if k.fighter(1).action == "idle":
+				break
+			k.hold(0)
+		left.append(k.fighter(1).duplicate(true))
+	var differ: Array[String] = []
+	for key: String in left[0]:
+		# The buttons remembered are the ones pressed to get up: they differ.
+		if key == "presses":
+			continue
+		if left[0][key] != left[1][key]:
+			differ.append("%s %s %s" % [key, left[0][key], left[1][key]])
+	t.ok(differ.is_empty(), "as after getting up, but %s" % [differ])
 
 
 # Cloth as he kicks and both feet as he lands, once each.
