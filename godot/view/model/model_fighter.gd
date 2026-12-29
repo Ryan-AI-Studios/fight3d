@@ -11,6 +11,7 @@ const Helpers := preload("res://view/model/helpers.gd")
 const Scabbard := preload("res://view/model/scabbard.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const Face := preload("res://view/model/face.gd")
+const Gaze := preload("res://view/model/gaze.gd")
 const StaffPose := preload("res://view/monkey/model_staff.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
@@ -28,6 +29,9 @@ var cloth: Cloth
 var face: Face
 ## An expression to show in place of what the state calls for, or "".
 var face_wanted: String = ""
+## The names that suit this moment, for a head with its own table.
+var moments: Array[String] = []
+var _gaze: Gaze
 var _lit: Array[ShaderMaterial] = []
 ## How bright painted jade is left at an empty bar.
 const EMPTY_JADE: float = 0.04
@@ -46,7 +50,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	_outlines = Team.dress(materials, color, number, tinted)
 	# The cloth, then the sword; null where a model has no such material.
 	_lit.assign([materials.get("Cloth"), materials.get("Weapon")])
-	_jade.assign([materials.get("Fur"), materials.get("Staff")].filter(
+	_jade.assign([materials.get("Fur"), materials.get("HeadFur"), materials.get("Staff")].filter(
 			func(paint: Variant) -> bool: return paint != null))
 	_size = height / float(art.height)
 	_turns = art.get("scabbard", {}).get("turns_yxz", {})
@@ -65,12 +69,11 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		for mesh: MeshInstance3D in meshes:
 			_paint(mesh, materials)
 			mesh.visible = not (part.get("hide", []) as Array).has(String(mesh.name))
-			if not art.get("meshes", {}).get(String(mesh.name), {}).get("shadow", true):
+			var how: Dictionary = art.get("meshes", {}).get(String(mesh.name), {})
+			if not how.get("shadow", true):
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				# Its own material, so that no outline swells every tuft.
-				for surface: int in mesh.mesh.get_surface_count():
-					mesh.set_surface_override_material(surface,
-							mesh.get_surface_override_material(surface).duplicate())
+			if not (how.get("line", true) and how.get("shadow", true)):
+				Team.copies(_outlines, mesh, not how.get("line", true), [_lit, _jade])
 		if skeleton == null:
 			skeleton = found
 			holder.add_child(scene)
@@ -80,7 +83,13 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 			scene.free()
 	cloth = Cloth.new(skeleton)
 	face = Face.new(skeleton.find_children("*", "MeshInstance3D", true, false),
-			materials.get("Skin"), 97.0 * number)
+			materials.get("Skin"), 97.0 * number, art.get("face", {}).get("table", {}))
+	face.brow_lift = art.get("face", {}).get("brow_lift", Face.BROW_LIFT)
+	# Only a head with its own table has eyes that move.
+	if face.has_table():
+		_gaze = Gaze.new()
+		_gaze.fit(art, skeleton)
+	cloth.limit(art.get("hair", {}))
 	rig = Rig.new(skeleton, _size)
 	var fingers: Dictionary = {}
 	for bone: String in art.fingers:
@@ -138,8 +147,24 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 		staff.visible = not joints.get("rides", false)
 	else:
 		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
-	face.show(face_wanted if face_wanted != "" \
-			else Face.expression_of(fighter.action, move, attack_time), time)
+	var shown: String = face_wanted
+	if shown == "":
+		shown = face.first_of(moments) if face.has_table() \
+				else Face.expression_of(fighter.action, move, attack_time)
+	face.show(shown, time)
+
+
+## Turns the eyes towards a point in the world. Call after follow().
+func look(point: Vector3, time: float) -> void:
+	if _gaze != null:
+		_gaze.look(skeleton, skeleton.global_transform.affine_inverse() * point,
+				face.showing, face.lids, time)
+
+
+## The head's joint in the world.
+func head_point() -> Vector3:
+	return skeleton.global_transform \
+			* skeleton.get_bone_global_pose(maxi(skeleton.find_bone("Head"), 0)).origin
 
 
 # Long Staff runs out at both ends of the same staff, the wraps and the hands
@@ -184,7 +209,8 @@ func outline(on: bool) -> void:
 func energy(amount: float, blade: bool = true) -> void:
 	for i: int in _lit.size():
 		if _lit[i] != null:
-			_lit[i].set_shader_parameter("energy", amount if blade or i == 0 else 0.0)
+			# The sword is the second; the cloth is first, and any copies of it last.
+			_lit[i].set_shader_parameter("energy", amount if blade or i != 1 else 0.0)
 	outline(amount > 0.0)
 
 
