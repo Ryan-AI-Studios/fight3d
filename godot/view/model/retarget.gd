@@ -133,7 +133,7 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	if not kicking:
 		var socket: Vector3 = Rig.QUARTER.inverse() * (rig.rest("WeaponR") - rig.rest("RightHand"))
 		var wrist: Vector3 = palm - _hand(along) * socket
-		more = Reach.lean(rig, wrist)
+		more = Reach.lean(rig, wrist).slerp(Basis.IDENTITY, arms.firm)
 		_trunk(joints, more, shift)
 		shift = _within_legs(joints, Reach.shift(rig, wrist), floor_at)
 		_trunk(joints, more, shift)

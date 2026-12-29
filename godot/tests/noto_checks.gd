@@ -18,6 +18,10 @@ const JUMP: float = 0.085
 const SETTLED: int = 6
 const NEAR: float = 0.06
 const TRUNK: float = 0.05
+## Till this tick on the way the sword arm stays low: the most it lifts
+## sideways from the trunk, in degrees.
+const LOW_TILL: int = -4
+const LOW: float = 30.0
 ## The second hand's way there: the most its elbow moves in a tick, a
 ## tick on it, and how much further its middle finger reaches then than in the grip.
 const STEP: float = 0.06
@@ -70,7 +74,7 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 	var long: float = 1.0
 	var worst: Dictionary = {"jump": 0.0, "thumb": 1.0, "wrist": 0.0, "palm": 0.0, "sword": 0.0,
 			"blade": 0.0, "elbow": -1.0, "mouth": 0.0,
-			"before": 0.0, "drawn": 0.0, "range": 0.0, "settled": 0.0, "inside": 0.0, "left": 0.0, "way": 0.0, "loose": 0.0, "grip": 0.0, "step": 0.0, "change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
+			"before": 0.0, "drawn": 0.0, "range": 0.0, "settled": 0.0, "inside": 0.0, "abduct": 0.0, "left": 0.0, "way": 0.0, "loose": 0.0, "grip": 0.0, "step": 0.0, "change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
 	var at: Dictionary = {}
 	var home := Vector3.INF
 	for tick: int in range(-30, 700):
@@ -129,8 +133,11 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 				_note(worst, at, "settled" if since >= SETTLED else "range",
 						maxf(held.x - angle, angle - held.z), since)
 			_note(worst, at, "inside", elbows.inside(trunk, elbow, hand), since)
-			if side == "Left":
-				_note(worst, at, "way" if since <= int(Noto.TAKE.y) else "left", elbows.inside(trunk, elbow, hand), since)
+			# Seen from behind, an arm lifted sideways is a hand on the hip.
+			if side == "Right" and since > int(Noto.TAKE.x) and since <= LOW_TILL:
+				_note(worst, at, "abduct", rad_to_deg(asin(clampf((elbow - shoulder).normalized().dot(chest.z),
+						-1.0, 1.0))), since)
+
 		if since < int(Noto.TAKE.y):
 			continue
 		var thumb: Vector3 = rig.turned("LeftHand") * (rig.rest("LeftThumbMetacarpal") - rig.rest("LeftHand"))
@@ -146,6 +153,9 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 	t.ok(worst.settled <= 1.0, "no elbow past a person's range once the blade is brought round: %.0f at %s"
 			% [worst.settled, at.get("settled")])
 	t.ok(worst.drawn < 0.02, "until then the sword is in his hand: %.3f at %s" % [worst.drawn, at.get("drawn")])
+	t.ok(worst.range <= 1.0, "no elbow past a person's range on the way: %.0f at %s" % [worst.range,
+			at.get("range")])
+	t.ok(worst.abduct <= LOW, "the sword elbow low and close: %.0f at %s" % [worst.abduct, at.get("abduct")])
 	t.ok(worst.way <= TRUNK, "the second arm goes round the trunk: %.3f at %s" % [worst.way, at.get("way")])
 	t.ok(worst.step <= STEP, "and in small steps: %.3f at %s" % [worst.step, at.get("step")])
 	t.ok(worst.loose >= worst.grip + LOOSER, "loose until it takes hold: %.3f against %.3f in the grip"

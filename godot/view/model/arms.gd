@@ -19,6 +19,9 @@ const ON_HILT: float = 0.019
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
 const POLE_RIGHT := Vector3(-0.45, -1.0, 0.6)
 const CHEST: float = 0.7
+## How far the chest is kept from turning or leaning to find room, 0 to 1: as the
+## sword goes home its choices would jerk the trunk from one tick to the next.
+var firm: float = 0.0
 const HILT_MOVE: float = 0.22
 ## A shoulder starts to rise with its arm this far from hanging, and has risen
 ## all the way here, in radians: from 30 degrees to 150, as a person's does.
@@ -145,7 +148,7 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 		var now: Vector3 = rig.at("LeftUpperArm") - middle
 		var toward: Vector3 = wanted - middle
 		var turn: float = Vector2(now.x, -now.z).angle_to(Vector2(toward.x, -toward.z))
-		yaw = clampf(yaw + clampf(turn, -0.14, 0.14), -CHEST, CHEST)
+		yaw = clampf(yaw + clampf(turn, -0.14, 0.14), -CHEST, CHEST) * (1.0 - firm)
 		if may_move and attempt > 0:
 			target = palm + (target + short * 0.8 - palm).limit_length(HILT_MOVE)
 	# Again as the best try had it.

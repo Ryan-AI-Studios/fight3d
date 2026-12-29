@@ -14,21 +14,6 @@ static func swung(from: Transform3D, to: Transform3D, part: float) -> Transform3
 	return Transform3D(now.orthonormalized(), from.origin.lerp(to.origin, part))
 
 
-# Part of the way between two turns of a hand, always the same way round: near
-# half a turn the short way changes from one tick to the next.
-static func partly(from: Quaternion, to: Quaternion, part: float) -> Quaternion:
-	var by: Quaternion = from.inverse() * to
-	if by.w < 0.0:
-		by = -by
-	var angle: float = by.get_angle()
-	if absf(angle) < 0.001:
-		return to
-	var axis: Vector3 = by.get_axis().normalized()
-	if axis.y > 0.0:
-		axis = -axis
-		angle = -angle
-	return from * Quaternion(axis, wrapf(angle, -PI * 0.5, PI * 1.5) * part)
-
 
 # An angle held to the limit, easing back to nothing toward half a turn, so that
 # it never flips from one limit to the other.

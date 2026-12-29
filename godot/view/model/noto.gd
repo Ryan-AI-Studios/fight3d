@@ -44,7 +44,9 @@ const CURL: float = 0.85
 const ROLL: float = 1.03
 ## Where the second elbow goes, from the chest: beside the body and back.
 const ELBOW_LEFT := Vector3(-0.7, -0.1, -0.1)
-const ELBOW_DOWN := Vector3(0.0, -0.2, 1.0)
+const ELBOW_DOWN := Vector3(0.3, -1.0, 0.2)
+## Where the sword hand is while the blade is brought round, from the spine.
+const AHEAD := Vector3(0.3, -0.18, 0.06)
 const SETTLE := Vector2(-6.0, 6.0)
 ## How far out from its usual place the sword elbow goes, in degrees: all a
 ## person's does.
@@ -163,13 +165,16 @@ static func _sword(model: Node3D, rig: RefCounted, sheath: Transform3D, bring: f
 	var weapon: MeshInstance3D = model.weapon
 	var from_hand: Transform3D = _smoothly(model, since)
 	var to: Transform3D = along_bend(sheath, out)
+	# Across to before the belt on the way, the forearm forward and in: from the
+	# spine, which the retargeting's search for room does not turn.
+	var chest: Basis = rig.turned("Spine")
+	from_hand.origin = from_hand.origin.lerp(rig.at("Spine") + chest * AHEAD, over)
 	var home: Transform3D = Turns.swung(from_hand, to, bring)
 	var held: Basis = home.basis
 	# A shortened blade is sheared so that its point stays on the scabbard's bend.
 	var shear: float = -POINT * (1.0 - length * length) / (2.0 * BEND)
 	weapon.transform = Transform3D(Basis(held.x, held.y, held.z * length + held.y * shear),
 			home.origin)
-	var chest: Basis = rig.turned("UpperChest")
 	var arms: RefCounted = model.retarget.arms
 	var elbow_was: Vector3 = rig.at("RightLowerArm") - rig.at("RightUpperArm")
 	# Down and out while it is brought round; then as far out as a person's goes.
@@ -203,8 +208,7 @@ static func _from(rig: RefCounted, side: String, was: Array, part: float) -> voi
 	for k: int in JOINTS.size():
 		var bone: int = rig.id(side + JOINTS[k])
 		rig.skeleton.set_bone_pose_rotation(bone,
-				Turns.partly(was[k], rig.skeleton.get_bone_pose_rotation(bone), part) if JOINTS[k] == "Hand"
-				else (was[k] as Quaternion).slerp(rig.skeleton.get_bone_pose_rotation(bone), part))
+				(was[k] as Quaternion).slerp(rig.skeleton.get_bone_pose_rotation(bone), part))
 
 
 # How the thumb's bones turn to lie over the top toward the guard, where a grip
@@ -281,7 +285,7 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 		var way: Vector3 = elbow_was.slerp((chest * ELBOW_LEFT).normalized(), amount)
 		way = way.slerp(-chest.z, round_it * OUT)
 		arms.place(0, from.lerp(palm, amount) + chest.x * FRONT * round_it, rolled, chest, 0.0, way)
-		rig.turn("LeftHand", Basis(Turns.partly(was, there, amount)))
+		rig.turn("LeftHand", Basis(was.slerp(there, amount)))
 	arms.close("Left", lerpf(loose, CURL, hold))
 	for k: int in THUMBS.size():
 		var bone: int = rig.id("Left" + THUMBS[k])
