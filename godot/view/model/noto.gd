@@ -26,6 +26,13 @@ const TWIST: float = 0.45
 const SHRINK: float = 0.0175
 const SHRINK_FROM: float = -14.0
 const THUMBS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"]
+## The second hand's way: how far before the body it swings, in meters, how far
+## its elbow goes out on the way (a share of a quarter turn), how far closed it is
+## while loose, and the ticks it takes to loosen and to take hold.
+const FRONT: float = 0.14
+const OUT: float = 0.5
+const LOOSE: float = 0.45
+const GRASP: float = 6.0
 const JOINTS: Array[String] = ["Shoulder", "UpperArm", "LowerArm", "Hand"]
 ## How far the sword hand reaches from its shoulder.
 const REACH: float = 0.66
@@ -81,7 +88,7 @@ static func pose(model: Node3D, since: float, click: float, hands: bool = true) 
 	_twist(rig, TWIST * bring * (1.0 - smoothstep(click + BACK.x, click + BACK.y, since)))
 	var sheath: Transform3D = model.scabbard()
 	_sword(model, rig, sheath, bring, smoothstep(BRING.y, click, since), since)
-	_hand(model, rig, sheath, take)
+	_hand(model, rig, sheath, take, since)
 	_hang(model, rig, smoothstep(click + LET_GO.x, click + LET_GO.y, since))
 	# The sleeves and wrists follow the arms as they are now.
 	Helpers.drive(model.skeleton)
@@ -233,7 +240,8 @@ static func _wrap(rig: RefCounted, arms: RefCounted, i: int, palm: Vector3, hand
 
 # The second hand round the scabbard behind its mouth, the thumb on the mouth's
 # side and the palm toward his body; this much of the way there from the hilt.
-static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: float) -> void:
+static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: float,
+		since: float) -> void:
 	var arms: RefCounted = model.retarget.arms
 	var chest: Basis = rig.turned("UpperChest")
 	var mouth: Vector3 = sheath * Vector3(0.0, 0.0, MOUTH)
@@ -249,21 +257,31 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	var facing: Vector3 = fingers.cross(thumb).normalized()
 	if facing.dot(rig.rest("WeaponL") - rig.rest("LeftHand")) < 0.0:
 		facing = -facing
-	var was: Array = _joints(rig, "Left")
+	var from: Vector3 = rig.at("WeaponL")
+	var was: Quaternion = rig.turned("LeftHand").get_rotation_quaternion()
+	var elbow_was: Vector3 = (rig.at("LeftLowerArm") - rig.at("LeftUpperArm")).normalized()
 	# Round the scabbard until the palm faces the body.
 	arms.place(0, palm, gripped, chest)
 	var toward: Vector3 = rig.at("Spine") - palm
 	toward = Turns.square(Vector3(toward.x, 0.0, toward.z), rod)
 	var now: Vector3 = Turns.square(rig.turned("LeftHand") * facing, rod)
 	gripped = Basis(rod, now.signed_angle_to(toward, rod)) * gripped
-	_wrap(rig, arms, 0, palm, gripped, rod, chest * ELBOW_LEFT, ROLL)
+	var rolled: Basis = _wrap(rig, arms, 0, palm, gripped, rod, chest * ELBOW_LEFT, ROLL)
+	# The hand stays loose on its way and takes hold over the last ticks.
+	var hold: float = smoothstep(TAKE.y - GRASP, TAKE.y, since)
+	var loose: float = lerpf(1.0, LOOSE, smoothstep(TAKE.x, TAKE.x + GRASP, since))
 	arms.close("Left", CURL)
 	var lain: Array = _thumb(rig, sheath)
-	# On the way from the hilt each joint goes its own share.
+	# On the way from the hilt the hand swings out before the sash, its elbow out.
 	if amount < 1.0:
-		_from(rig, "Left", was, amount)
-	arms.close("Left", lerpf(1.0, CURL, amount))
+		var there: Quaternion = rig.turned("LeftHand").get_rotation_quaternion()
+		var round_it: float = sin(PI * amount)
+		var way: Vector3 = elbow_was.slerp((chest * ELBOW_LEFT).normalized(), amount)
+		way = way.slerp(-chest.z, round_it * OUT)
+		arms.place(0, from.lerp(palm, amount) + chest.x * FRONT * round_it, rolled, chest, 0.0, way)
+		rig.turn("LeftHand", Basis(Turns.partly(was, there, amount)))
+	arms.close("Left", lerpf(loose, CURL, hold))
 	for k: int in THUMBS.size():
 		var bone: int = rig.id("Left" + THUMBS[k])
 		rig.skeleton.set_bone_pose_rotation(bone, rig.skeleton.get_bone_pose_rotation(bone).slerp(
-				lain[k], amount))
+				lain[k], hold))
