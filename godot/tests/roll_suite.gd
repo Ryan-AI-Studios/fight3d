@@ -16,7 +16,7 @@ const MOST: Dictionary = {"Head": 0.25, "Hips": 0.2, "LeftHand": 0.4, "RightHand
 ## No joint of these is lower than this above the floor.
 const LOW: float = 0.02
 ## His lowest point is this near the floor at every tick, or he hovers.
-const NEAR: float = 0.035
+const NEAR: float = 0.03
 ## Cloth, hair and what he carries may hang or lie anywhere.
 const LOOSE: Array[String] = ["weapon", "other", "hair"]
 
