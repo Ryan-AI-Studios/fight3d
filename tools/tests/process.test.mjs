@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { problems, run } from '../process.mjs';
+import { missedSuites, problems, run } from '../process.mjs';
 
 const result = (output, code = 0) => ({code, timedOut: false, output});
 const passed = /^Checks: [1-9]\d*, failures: 0$/;
@@ -17,6 +17,14 @@ test('errors and missing results fail even with exit code 0', () => {
     assert.equal(problems(result(output), passed).length, 1, output);
   }
   assert.equal(problems(result('Checks: 3, failures: 0', 1), passed).length, 1);
+});
+
+test('the parts of the test run must add up to every suite', () => {
+  assert.equal(missedSuites(['x\nSuites: 2 of 3\r\ny', 'Suites: 1 of 3\n']), null);
+  for (const outputs of [['Suites: 2 of 3'], ['Suites: 2 of 3', ''], ['Suites: 2 of 3', 'Suites: 1 of 4'],
+    ['Suites: 2 of 3', 'Suites: 2 of 3']]) {
+    assert.notEqual(missedSuites(outputs), null, outputs.join());
+  }
 });
 
 test('a process that runs too long is stopped', async () => {
