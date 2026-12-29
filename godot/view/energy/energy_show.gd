@@ -15,12 +15,17 @@ const PalmGlow := preload("res://view/energy/palm_glow.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const Units := preload("res://view/units.gd")
 const Cast := preload("res://view/cast_pose.gd")
+const Look := preload("res://view/effects/look.gd")
 
 const ORB := preload("res://view/effects/shaders/orb.gdshader")
 ## Ticks a wind takes from the palm onto the rules' line.
 const LEAVES: float = 8.0
 ## Ticks the lane takes to run out from the fighter as the aim locks.
 const IGNITE: float = 7.0
+## A pillar of stone starts this far before his hand, and at most this much
+## further out than the rules' beam, so that both hands can reach forward.
+const HAND: float = 0.08
+const STONE_FURTHER: float = 0.2
 
 var beams := Beams.new()
 var _lanes: Array[Flat] = []
@@ -118,9 +123,13 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, heat: flo
 	else:
 		# Back with the palm as the recoil pushes it, and still on the rules' line.
 		var palm: Vector3 = view.palm(i)
-		var back: float = clampf((palm - from[0]).dot(from[1]), -0.08, 0.0)
+		# Stone grows from in front of his front hand, never over it.
+		var style: int = Contacts.style(i, state, rules)
+		var further: float = STONE_FURTHER if style == Look.Style.DONGHUA else 0.0
+		var back: float = clampf((palm - from[0]).dot(from[1]) + (HAND if further > 0.0 else 0.0),
+				-0.08, further)
 		beams.start(Spec.read({"position": from[0] + from[1] * back, "direction": from[1], "who": i,
-				"color": color, "style": Contacts.style(i, state, rules), "length": length - back,
+				"color": color, "style": style, "length": length - back,
 				"width": width,
 				"duration": float(move.live) / 60.0}), heat * 0.4, true, start / 60.0)
 		# From further back by as much, so that its end stays where the rules have it.

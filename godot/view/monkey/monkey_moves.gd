@@ -55,7 +55,7 @@ const DROPPED: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16), 
 
 const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"over": -0.22, "aim": -0.05, "apart": 0.46, "sink": 0.1,
-	"wound": {"hand": Vector3(0.0, 1.4, -0.08), "dir": Vector3(-0.3, 0.95, -0.12), "grip": -0.3,
+	"wound": {"hand": Vector3(0.0, 1.4, 0.2), "dir": Vector3(-0.3, 0.95, 0.05), "grip": -0.3,
 		"grip2": 0.0, "hip": 0.66, "lean": -0.1, "yaw": 0.2, "glance": 0.6,
 		"tail": Vector3(-0.5, 0.5, 0.7)},
 	"hit": {"lean": 0.9, "yaw": -0.3, "tail": Vector3(0.6, -0.4, 1.0)},

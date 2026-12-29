@@ -211,6 +211,10 @@ static func knocked(shape: Dictionary, time: float, floored: float, height: floa
 	var up: float = TOP * (1.0 - fallen * fallen) * scale
 	shape.lift = float(shape.get("lift", 0.0)) + up
 	shape.lofted = up
+	# Feet are placed from the floor, so any the fall brings are raised with him.
+	if shape.has("feet"):
+		shape.feet = [(shape.feet[0] as Vector3) + Vector3.UP * up,
+				(shape.feet[1] as Vector3) + Vector3.UP * up]
 	# Struck, he is still squatting where he sat; the legs open as he drops.
 	var squatting: float = 1.0 - smoothstep(2.0, 8.0, time)
 	if squatting > 0.0:
@@ -218,7 +222,9 @@ static func knocked(shape: Dictionary, time: float, floored: float, height: floa
 		shape.lean = lerpf(float(shape.lean), 0.55, squatting)
 		var spread := Vector3(0.0, 0.0, 0.14 + 0.16 * (1.0 - squatting)) * scale
 		var soles := Vector3(0.02 * scale, up + 0.031 * scale, 0.0)
-		shape.feet = [soles - spread, soles + spread]
+		# Held there, and let go of a little each tick into the legs of the fall.
+		shape.pinned = [soles - spread, soles + spread]
+		shape.pinned_by = squatting
 	var rowing: float = 1.0 - smoothstep(floored - 5.0, floored, time)
 	if rowing <= 0.0:
 		return

@@ -16,8 +16,10 @@ const Jade := preload("res://view/monkey/jade_glow.gd")
 const FLING: float = 5.0
 ## How far the staff's near end is behind the right hand when it is thrust out,
 ## and where that hand is, forward of his middle.
-const PILLAR_HAND: float = -0.1
+const PILLAR_HAND: float = -0.02
 const PILLAR_GRIP: float = -0.72
+## How far the live pillar pushes his hands back, in meters.
+const PUSH: float = 0.07
 ## The hop of the Ultimate's first strike, in meters.
 const HOP: float = 0.5
 
@@ -51,11 +53,13 @@ static func _leaping(move: Dictionary, time: float, height: float, base: Diction
 	return out
 
 
-# Gathered behind him in the free hand, then flung low and forward.
+# Gathered behind him in the free hand, then flung low and forward. The staff
+# stands on the floor beside him meanwhile.
 static func _spit(move: Dictionary, time: float, height: float) -> Dictionary:
 	var ready: Dictionary = Strike._ready_pose()
-	var held: Dictionary = {"hand": Vector3(-0.22, 0.68, 0.42),
-			"dir": Vector3(-0.72, -0.4, 0.55).normalized(), "grip": -0.1, "grip2": 0.3, "free": 1.0}
+	var held: Dictionary = {"hand": Vector3(0.02, 0.7, 0.46),
+			"dir": Vector3(0.04, 1.0, 0.08).normalized(), "grip": 0.62 - MonkeyPose.HALF,
+			"grip2": 0.3, "free": 1.0, "elbow_low": 1.0}
 	var drawn: Dictionary = ready.merged(held, true).merged({"claw": Vector3(-0.42, 0.72, -0.34),
 			"hip": 0.5, "lean": 0.12, "yaw": 0.6, "glance": 0.7,
 			"tail": Vector3(0.4, -0.7, 1.4)}, true)
@@ -78,20 +82,26 @@ static func _spit(move: Dictionary, time: float, height: float) -> Dictionary:
 	return Strike._blend(done, ready, back, "straight")
 
 
-# Drawn back to the hip, thrust out level and held while it is long.
+# A spear thrust of the whole body: drawn straight back over the rear leg, then
+# driven side-on, the rear hand just before its shoulder and the front arm all
+# but straight along the staff. He stands tall enough for it to leave at his chest.
 static func _pillar(move: Dictionary, time: float) -> Dictionary:
 	var ready: Dictionary = Strike._ready_pose()
 	var level: float = MonkeyPose.TALL * Cast.BEAM_HEIGHT
-	var drawn: Dictionary = ready.merged({"hand": Vector3(-0.42, level - 0.14, 0.22),
+	var drawn: Dictionary = ready.merged({"hand": Vector3(-0.44, level - 0.22, 0.42),
 			"dir": Vector3(1.0, 0.04, -0.06).normalized(), "grip": -0.5, "grip2": -0.08,
-			"free": 0.0, "hip": 0.44, "drive": -0.1, "lean": 0.05, "yaw": -0.7, "glance": 0.6,
-			"tail": Vector3(0.5, 0.3, 1.2),
+			"free": 0.0, "elbow_low": 1.0, "hip": 0.62, "drive": -0.14, "lean": 0.08, "yaw": -0.3, "twist": -0.05,
+			"glance": 0.6, "tail": Vector3(0.5, 0.3, 1.2),
 			"feet": [Vector3(0.3, 0.031, -0.24), Vector3(-0.45, 0.031, 0.28)]}, true)
-	var thrust: Dictionary = ready.merged({"hand": Vector3(PILLAR_HAND, level, 0.0),
-			"dir": Vector3.RIGHT, "grip": PILLAR_GRIP, "grip2": -0.3, "free": 0.0, "hip": 0.46,
-			"drive": 0.08, "lean": 0.3, "yaw": -0.45, "glance": 0.0,
+	var thrust: Dictionary = ready.merged({"hand": Vector3(PILLAR_HAND, level, 0.04),
+			"dir": Vector3.RIGHT, "grip": PILLAR_GRIP, "grip2": -0.06, "free": 0.0, "hip": 0.66,
+			"drive": -0.15, "lean": 0.0, "recline": -0.2, "yaw": -0.8, "twist": -0.15,
+			"elbow_low": 1.0, "glance": 0.0,
 			"tail": Vector3(-0.3, 0.0, 0.7),
-			"feet": [Vector3(0.45, 0.031, -0.24), Vector3(-0.42, 0.031, 0.28)]}, true)
+			"feet": [Vector3(0.24, 0.031, -0.24), Vector3(-0.4, 0.031, 0.26)]}, true)
+	# The pillar's weight comes back through both arms into the rear foot.
+	var pushed: Dictionary = thrust.merged({"hand": Vector3(PILLAR_HAND - PUSH, level, 0.04),
+			"drive": -0.21, "recline": -0.17, "hip": 0.64}, true)
 	var start: float = float(move.start) - 1.0
 	var end: float = start + float(move.live)
 	var swing: float = start - FLING
@@ -101,9 +111,9 @@ static func _pillar(move: Dictionary, time: float) -> Dictionary:
 		pose.hip = float(pose.hip) - 0.04 * clampf(time / swing, 0.0, 1.0)
 		return pose
 	if time < start:
-		var coiled: Dictionary = drawn.merged({"hip": 0.4}, true)
+		var coiled: Dictionary = drawn.merged({"hip": 0.58}, true)
 		return Strike._blend(coiled, thrust, pow((time - swing) / FLING, 1.3), "straight")
 	if time < end + 8.0:
-		return thrust
+		return Strike._blend(thrust, pushed, smoothstep(start, start + 6.0, time), "straight")
 	var back: float = smoothstep(end + 8.0, float(move.total) - 1.0, time)
-	return Strike._blend(thrust, ready, back, "straight")
+	return Strike._blend(pushed, ready, back, "straight")

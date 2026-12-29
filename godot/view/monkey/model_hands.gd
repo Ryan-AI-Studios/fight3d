@@ -1,6 +1,6 @@
 # His two hands on the staff: each palm on it where the stand-in's is, turned so
 # that the wrist bends least, the chest turning after a hand that falls short.
-extends "res://view/model/retarget.gd"
+extends "res://view/monkey/model_arm_rules.gd"
 
 ## The palm keeps this far inside the ends.
 const INSIDE: float = 0.06
@@ -24,12 +24,14 @@ var _held_left: Basis
 ## Per hand: the socket's orientation and which way the thumb runs along the staff.
 var _turned: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
 var _thumb: Array[float] = [1.0, 1.0]
-var _gripped: bool = false
 var _swung: Array[float] = [0.0, 0.0]
-var _passed: float = 1.0
 
 
 func _hands(joints: Dictionary, floor_at: float) -> void:
+	# Toppled, the hands owe nothing to how they came there.
+	if resting:
+		_gripped = false
+	_blow = joints.get("blow", Vector2.ZERO)
 	var placed: Transform3D = joints.staff
 	var along: Vector3 = placed.basis.x.normalized()
 	var grips: Vector2 = joints.grips
@@ -51,6 +53,13 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		var on: float = grips.x if i == 1 else clampf((shown - placed.origin).dot(along),
 				-half + INSIDE, half - INSIDE)
 		var palm: Vector3 = placed.origin + along * on
+		# The hand is turned about an elbow already where one can be, or the wrist
+		# would be eased for an elbow that then moves.
+		rig.turn(side + "Shoulder", trunk)
+		var socket: Vector3 = Rig.QUARTER.inverse() * (rig.rest("Weapon" + side.left(1)) - rig.rest(side + "Hand"))
+		if not resting:
+			pole = ElbowRange.pole(rig.at(side + "UpperArm"), palm - _turned[i] * socket, trunk,
+					-1.0 if i == 0 else 1.0, pole, _upper(side), _lower(side))
 		var hand: Basis = _orient(i, palm, pole, trunk)
 		if i == 1:
 			trunk = _lean_to(joints, palm, trunk)
@@ -59,9 +68,9 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			# The free hand goes where the stand-in's claw is, and hangs off its arm.
 			palm = palm.lerp(shown, free)
 			bent = bent.lerp(pole, free)
-			arms.place(0, palm, Basis.IDENTITY, trunk, 0.0, bent)
+			_place(0, palm, Basis.IDENTITY, trunk, bent)
 			hand = hand.slerp(rig.turned("LeftHand") * Rig.QUARTER, free)
-		var got: Vector3 = arms.place(i, palm, hand, trunk, 0.0, bent)
+		var got: Vector3 = _place(i, palm, hand, trunk, bent)
 		# An elbow that would go under the floor bends upward, a free hand with it.
 		var under: float = floor_at + HAND_FLOOR - rig.at(side + "LowerArm").y
 		if under > 0.0:
@@ -75,10 +84,25 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 				break
 			on = clampf((got - placed.origin).dot(along), -half + INSIDE, half - INSIDE)
 			palm = placed.origin + along * on
-			got = arms.place(i, palm, hand, trunk, 0.0, bent)
+			got = arms.place(i, palm, hand, trunk, 0.0, bent) if under > 0.0 \
+					else _place(i, palm, hand, trunk, bent)
+		if under <= 0.0 and not resting and not (i == 0 and free > 0.0):
+			hand = _slant(i, palm, hand, trunk)
+			got = rig.at(side + "Hand") + rig.turned(side + "Hand") * (rig.rest("Weapon" + side.left(1))
+					- rig.rest(side + "Hand"))
+			if i == 0 and _blow.x > 0.0:
+				# The hand's slant and its place on the staff each move the other.
+				var upright: Basis = _turned[0]
+				for pass_of: int in 2:
+					palm = _straighten(placed.origin, along, on, hand, trunk, bent, grips.x + 0.2,
+							half - INSIDE)
+					hand = _slant(0, palm, upright, trunk)
+				got = palm
+			got = _spare(i, palm, hand, trunk, got)
 		if i == 1:
 			grip = got
 	_gripped = true
+	_went.assign(_goes)
 	point = placed.origin + along * half
 	missing = 0.0
 	arms.close("Right", 1.0)
@@ -144,8 +168,9 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 	var was: Basis = _turned[i]
 	rig.turn(side + "Shoulder", trunk)
 	var shoulder: Vector3 = rig.at(side + "UpperArm")
-	var upper: float = rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm"))
-	var lower: float = rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))
+	var upper: float = _upper(side)
+	var lower: float = _lower(side)
+	var sign_of: float = -1.0 if i == 0 else 1.0
 	var best: Basis = was
 	var swung: float = _swung[i]
 	var way: float = _thumb[i]
@@ -174,6 +199,10 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 				var cost: float = bent * 0.3 + maxf(bent - 50.0, 0.0) * 3.0 + maxf(bent - 70.0, 0.0) * 20.0 \
 						+ maxf(reach.length() - upper - lower, 0.0) * 500.0 + (0.0 if thumb > 0.0 else 12.0) \
 						+ absf(swing) * 40.0 + absf(swing - _swung[i]) * 20.0 + turn
+				# An elbow that would have to be moved is no way to spare a wrist.
+				var over: Vector3 = ElbowRange.outside(shoulder, shoulder + elbow, shoulder + reach,
+						trunk, sign_of)
+				cost += maxf(over.x + over.y + over.z - GIVE * _blow.y, 0.0) * 1000.0
 				if cost < least:
 					least = cost
 					best = hand

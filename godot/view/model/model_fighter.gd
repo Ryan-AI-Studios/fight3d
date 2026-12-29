@@ -135,6 +135,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: float,
 		attack_time: float, chest: Vector3 = Vector3.INF) -> void:
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
+	retarget.set("resting", toppled)
 	retarget.apply(joints, -position.y)
 	_joints = joints
 	for paint: ShaderMaterial in _jade:

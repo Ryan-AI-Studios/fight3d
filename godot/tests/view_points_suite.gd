@@ -20,6 +20,11 @@ func run(t: RefCounted) -> void:
 	var notice: Label = scene.hud._notice
 	var message: Label = scene.effects._message
 	t.ok(message.offset_bottom <= notice.offset_top, "a setting's line is above the notice")
+	scene.hud.set_lines("help", "one\ntwo\nthree", "a\nb\nc")
+	t.ok(notice.offset_bottom <= message.offset_top,
+			"a long notice over move names stands above the setting's line too")
+	scene.hud.set_lines("help", "one", "")
+	t.ok(message.offset_bottom <= notice.offset_top, "and a short one goes back")
 	scene.free()
 
 

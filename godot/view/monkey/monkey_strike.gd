@@ -22,6 +22,8 @@ const THROUGH: float = 4.0
 const STEP: float = 0.9
 ## Along the staff from the hand, the nearest and furthest a blow is met.
 const NEAR: float = 0.95
+## Blows that would otherwise lay the staff along his cheek.
+const UNDER_ARM: Array[String] = ["Toe Crusher", "Pole Drop", "Double Drop", "Felled Tree"]
 const FAR: float = 1.55
 ## How far the free hand reaches from the left shoulder, its claws included.
 const CLAW: float = 0.74
@@ -146,6 +148,9 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	# A long sweep is struck with the rear elbow low, never up beside his face.
 	if int(move.get("grown", 0)) != 0 and move.kind == "horizontal":
 		hand.y = minf(hand.y, float(pose.hip) + 0.22)
+	# The low stab and the drops are struck with the staff beside the ribs.
+	if move.name in UNDER_ARM:
+		hand = Vector3(hand.x, minf(hand.y, float(pose.hip) + 0.1), hand.z + 0.08)
 	var span: float = hand.distance_to(mark)
 	# A grown staff meets the blow that much further out.
 	var grown: float = MonkeyStaff.FRONT if int(move.get("grown", 0)) != 0 else 0.0
@@ -200,7 +205,7 @@ static func _clawed(pose: Dictionary, target: Vector3, creep: float) -> Dictiona
 static func _blend(from: Dictionary, to: Dictionary, part: float, how: String) -> Dictionary:
 	var result: Dictionary = to.duplicate()
 	for key: String in ["grip", "grip2", "free", "hip", "drive", "sway", "lean", "yaw", "twist",
-			"look", "recline", "tilt", "glance"]:
+			"look", "recline", "tilt", "glance", "elbow_low"]:
 		result[key] = lerpf(from.get(key, 0.0), to.get(key, 0.0), part)
 	for key: String in ["claw", "tail"]:
 		result[key] = (from[key] as Vector3).lerp(to[key], part)

@@ -133,8 +133,10 @@ func _shot(i: int, state: Dictionary, rules: Dictionary, view: Node3D, facing: V
 	var now := Units.point(shot.x, shot.y, shot.z)
 	var flown: Vector3 = now - _seen
 	var on: float = flown.dot(velocity.normalized())
-	var same: bool = (flown - velocity.normalized() * on).length() < 0.01 and on > -0.01 \
-			and on < velocity.length() * (int(state.tick) - _seen_at) + 0.01
+	# Time stepped back within its flight keeps it on its line.
+	var back: bool = int(state.tick) < _seen_at
+	var same: bool = (flown - velocity.normalized() * on).length() < 0.01 and (back or (on > -0.01
+			and on < velocity.length() * (int(state.tick) - _seen_at) + 0.01))
 	_seen = now
 	_seen_at = state.tick
 	if _thrown_at < 0 or _thrown_at > int(state.tick) or not same:

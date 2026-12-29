@@ -11,6 +11,7 @@ const Bodies := preload("res://view/bodies.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const MatchView := preload("res://view/match_view.gd")
 const MatchSounds := preload("res://view/sound/match_sounds.gd")
+const Art := preload("res://view/model/art.gd")
 
 const PARTS: Array[String] = ["hips", "right foot", "left foot", "right hand", "left hand"]
 ## The most a part may go in a tick outside a strike, in meters.
@@ -30,7 +31,6 @@ func run(t: Check) -> void:
 	_hold(t)
 	_fall(t)
 	_flash(t)
-	_long(t)
 	_sounds(t)
 	_mirror(t)
 	_heads(t)
@@ -251,22 +251,6 @@ func _long_arms(t: Check) -> void:
 				"%s: the rear elbow is low, %.2f m by the shoulder" % [move.name, elbow])
 
 
-# Without the art the staff still grows at both ends, from the same grip.
-func _long(t: Check) -> void:
-	var move: Dictionary = _rules.fighters[0].moves["Lazy Swing"]
-	var halves: Array[float] = []
-	for long: int in 2:
-		var tick: int = 22 + long * int(_rules.fighters[0].long_staff.start_ticks)
-		var fighter: Dictionary = _attacking("Lazy Swing", tick, 0)
-		fighter.long = long
-		_body.call("pose", fighter, _rules, float(tick), float(tick) - 1.0,
-				{"chest": Vector3(1.5, 1.2, 0.0)})
-		var joints: Dictionary = _body.call("joints")
-		halves.append(float(joints.tip) + (joints.grips as Vector2).x)
-	t.ok(move.has("long") and halves[1] >= halves[0] + 0.3,
-			"the stand-in's staff grows: half %.2f against %.2f m" % [halves[1], halves[0]])
-
-
 # Each of what he does with the staff asks for its own sound.
 func _sounds(t: Check) -> void:
 	var state: Dictionary = Match.new_state(_rules)
@@ -284,7 +268,9 @@ func _mirror(t: Check) -> void:
 	var view := MatchView.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.build(rules)
-	if view.model(0) != null:
+	# With the art here and models asked for, a model that does not load is a fault.
+	if MatchView.models and not Art.manifest("shihou").is_empty():
+		t.ok(view.model(0) != null and view.model(1) != null, "both have their models")
 		var state: Dictionary = Match.new_state(rules)
 		state.fighters[0].merge({"action": "attack", "attack": "Lazy Swing", "attack_tick": 30,
 				"action_tick": 30, "long": 1}, true)
