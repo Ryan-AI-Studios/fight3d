@@ -35,9 +35,7 @@ const PUSH_ADVANTAGE: int = 4
 
 ## Returns {"moves": {name: move}, "by_input": {input: name}, "easy_combo": [...],
 ## "final_ticks": how long the fighter's Final Stroke is held, 0 for none,
-## "error": ""}. combat is the loaded combat.json. A file may also list not_yet:
-## inputs whose move is not in the game, so that they do nothing rather than give
-## the plain attack. It is returned only if the file has it.
+## "error": ""}. combat is the loaded combat.json.
 static func load_file(path: String, combat: Dictionary) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return _refuse(path + ": file not found")
@@ -54,7 +52,7 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 			and (typeof(scene) != TYPE_INT or int(scene) < 1):
 		return _refuse(label + ": final_scene_ticks must be at least 1")
 	if typeof(data) != TYPE_DICTIONARY \
-			or data.size() != 2 + int(data.has("final_scene_ticks")) + int(data.has("not_yet")) \
+			or data.size() != 2 + int(data.has("final_scene_ticks")) \
 			+ StanceLoader.count(data) \
 			or typeof(data.get("moves")) != TYPE_ARRAY or typeof(data.get("easy_combo")) != TYPE_ARRAY:
 		return _refuse(label + ": expected exactly the lists moves and easy_combo")
@@ -87,25 +85,7 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 		return _refuse("%s: %s" % [label, error])
 	if result.has("long_staff"):
 		StanceLoader.grow(moves, result.long_staff)
-	if data.has("not_yet"):
-		if typeof(data.not_yet) != TYPE_ARRAY or not _unused(data.not_yet, inputs):
-			return _refuse(label + ": not_yet must list, once each, inputs that no move uses")
-		result.not_yet = data.not_yet
 	return result
-
-
-# Whether each is one button, with or without a direction, that no move has.
-static func _unused(list: Array, inputs: Dictionary) -> bool:
-	var seen: Array = []
-	for input: Variant in list:
-		if typeof(input) != TYPE_STRING or inputs.has(input) or seen.has(input):
-			return false
-		seen.append(input)
-		var words: PackedStringArray = (input as String).split(" ")
-		if words.size() > 2 or (words.size() == 2 and not DIRECTIONS.has(words[0])) \
-				or not ["H", "V", "K", "E"].has(words[-1] if words.size() > 0 else ""):
-			return false
-	return true
 
 
 static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictionary:

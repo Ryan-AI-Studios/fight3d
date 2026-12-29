@@ -7,6 +7,8 @@ const BLOCKS: Dictionary = {
 	"perch": ["input", "enter_ticks", "up_from", "stay_ticks", "hop_ticks"],
 	"false_step": ["input", "ticks", "reach_cm"],
 	"long_staff": ["at_tick", "reach_cm", "start_ticks", "rest_ticks"],
+	"stone_echo": ["input", "cost", "cast_ticks", "rest_ticks", "last_ticks", "delay_ticks",
+			"damage_percent"],
 }
 
 

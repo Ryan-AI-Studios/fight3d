@@ -44,6 +44,9 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 	var result: Array = []
 	for event: Dictionary in events:
 		var kind: String = event.kind
+		# A copy's blow trails no weapon of its owner's.
+		if kind == "swing" and event.get("echo", false):
+			continue
 		match kind:
 			"swing", "block", "counter":
 				result.append(_blow(event, state, rules))
@@ -161,12 +164,16 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	var move: Dictionary = THROWN if event.move == "Throw" \
 			else rules.fighters[attacker.who].moves[event.move]
 	var height: float = float(rules.fighters[target.who].height) / Units.METER
-	var from: Vector3 = Units.point(attacker.x, attacker.y, attacker.z)
+	# A copy strikes from where it stands, with nothing of its owner's weapon.
+	var copied: bool = event.get("echo", false) and int(attacker.echo) != 0
+	var from: Vector3 = Units.point(attacker.echo_x, 0, attacker.echo_z) if copied \
+			else Units.point(attacker.x, attacker.y, attacker.z)
 	var stands: Vector3 = Units.point(target.x, target.y, target.z)
 	var forward := Vector3(stands.x - from.x, 0.0, stands.z - from.z)
 	forward = forward.normalized() if forward.length() > 0.001 else Vector3.RIGHT
 	var result: Dictionary = _base(event, state, rules)
 	result.move = event.move
+	result.echo = event.get("echo", false)
 	if move.kind == "beam" and event.kind in ["hit", "counter"]:
 		result.kind = "pierced"
 	elif int(move.get("scene", 0)) > 0 and event.kind in ["hit", "counter"]:

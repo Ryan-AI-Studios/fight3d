@@ -15,6 +15,8 @@ const Throwing := preload("res://modes/computer/throwing.gd")
 const Finishing := preload("res://modes/computer/finishing.gd")
 const EnergyUse := preload("res://modes/computer/energy_use.gd")
 const Stances := preload("res://modes/computer/stances.gd")
+const EchoUse := preload("res://modes/computer/echo_use.gd")
+const EchoCast := preload("res://sim/echo_cast.gd")
 const Perch := preload("res://sim/perch.gd")
 const FalseStep := preload("res://sim/false_step.gd")
 
@@ -24,6 +26,7 @@ var _neutral: Neutral
 var _throwing: Throwing
 var _energy: EnergyUse
 var _stances: Stances
+var _echo: EchoUse
 var _frozen: bool = false
 var _staggered: bool = false
 ## The name of its own attack on the last tick, to notice a new one.
@@ -46,6 +49,7 @@ func _init(rules: Dictionary, level: String, seed_value: int, who: int) -> void:
 	_finishing = Finishing.new(mind)
 	_energy = EnergyUse.new(mind)
 	_stances = Stances.new(mind)
+	_echo = EchoUse.new(mind)
 
 
 ## Call when a new round begins.
@@ -57,6 +61,7 @@ func reset() -> void:
 	_finishing.reset()
 	_energy.reset()
 	_stances.reset()
+	_echo.reset()
 	_staggered = false
 	_attack = ""
 	_follow = ""
@@ -126,6 +131,11 @@ func _decide() -> int:
 	if shot > 0 and not _energy.gives_way(shot, _defence.lands_in()):
 		return shot
 	var guard: int = _defence.answer()
+	# The opponent's copy, unless the opponent's own blow is being met.
+	if guard <= 0 and shot <= 0:
+		var copied: int = _echo.answer()
+		if copied >= 0:
+			return copied
 	# Nothing is pressed while waiting to deflect, unless a blow comes first.
 	if guard < 0 and shot == 0:
 		return 0
@@ -140,7 +150,7 @@ func _decide() -> int:
 	if not spend.is_empty():
 		mind.hands.start(spend)
 		return mind.hands.next(me, mind.rules, mind.tick)
-	if _stances.start():
+	if _stances.start() or _echo.start():
 		return mind.hands.next(me, mind.rules, mind.tick)
 	if _jumps():
 		return Relative.TOWARD | InputWord.JUMP

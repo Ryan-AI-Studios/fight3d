@@ -3,11 +3,7 @@
 extends "res://tests/moves_suite.gd"
 
 const InputWord := preload("res://sim/input_word.gd")
-const MoveLoader := preload("res://data/move_loader.gd")
-const Attacks := preload("res://sim/attacks.gd")
-const Intent := preload("res://sim/intent.gd")
 const Computers := preload("res://tests/computer_kit.gd")
-const Practice := preload("res://modes/practice_match.gd")
 const Front := preload("res://modes/front.gd")
 
 ## The page's table: name, start, block, hit.
@@ -44,80 +40,7 @@ func run(t: Check) -> void:
 	air = OWN_AIR
 	body = OWN_BODY
 	super(t)
-	_not_yet(t)
-	_not_held_up(t)
-	_says_so(t)
-	_names(t)
 	_lessons(t)
-
-
-# Away and Energy is Stone Echo, which is not in the game: it must not become a
-# Spat Pebble.
-func _not_yet(t: Check) -> void:
-	var k: Kit = s.k
-	for case: Array in [[Kit.L | InputWord.ENERGY, "", "away E does nothing yet"],
-			[InputWord.KICK, "Scratch", "a plain K still scratches"],
-			[InputWord.ENERGY, "Spat Pebble", "a plain E still spits a pebble"]]:
-		k.reset()
-		k.hold(int(case[0]))
-		k.hold(0)
-		t.equal(k.fighter(0).attack, case[1], case[2])
-
-
-# A press that does nothing does not hold up another remembered with it.
-func _not_held_up(t: Check) -> void:
-	var k: Kit = s.k
-	k.reset()
-	var own: Dictionary = k.rules.fighters[0]
-	var lacked: Array = own.not_yet
-	own.not_yet = ["away E"]
-	# Energy comes first in the order and was pressed last, away.
-	k.fighter(0).aimed[Attacks.PRIORITY[0]] = Intent.AWAY
-	k.fighter(0).buffers[Attacks.PRIORITY[0]] = 2
-	k.fighter(0).buffers[InputWord.BUTTONS.find(InputWord.HORIZONTAL)] = 5
-	Attacks.try_start(k.fighter(0), k.fighter(1), k.rules, false)
-	t.equal(k.fighter(0).attack, "Lazy Swing", "the other press is taken at once")
-	own.not_yet = lacked
-
-
-func _says_so(t: Check) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	var practice := Practice.new()
-	practice.fighters.assign(["shihou", "itsuki"])
-	tree.root.add_child(practice)
-	var side: int = practice.session.state.fighters[0].side
-	var away: int = InputWord.LEFT if side > 0 else InputWord.RIGHT
-	t.equal(practice.status_text(), "", "nothing to say at first")
-	practice.step([away | InputWord.ENERGY, 0])
-	t.equal(practice.status_text(), "Away and Energy does nothing yet",
-			"Free Practice says why nothing happened")
-	# In the air there is no such move to miss.
-	practice.reset_positions()
-	practice.step([0, 0])
-	practice._missing = 0.0
-	for tick: int in 12:
-		practice.step([InputWord.JUMP if tick == 0 else 0, 0])
-	t.ok(int(practice.session.state.fighters[0].y) > 0, "he is off the floor")
-	practice.step([away | InputWord.ENERGY, 0])
-	t.equal(practice.status_text(), "", "nothing said in the air")
-	# What is pressed for a recording is not said once it is over.
-	for tick: int in 90:
-		practice.step([0, 0])
-	practice.recorder.state = Practice.Recorder.RECORDING
-	practice.step([away | InputWord.ENERGY, 0])
-	t.equal(practice._missing, 0.0, "nothing kept while recording")
-	practice.recorder.state = Practice.Recorder.PLAYING
-	practice._pressing = 0
-	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.ENERGY)
-	t.equal(practice._missing, 0.0, "nothing kept while a recording plays")
-	practice.recorder.state = Practice.Recorder.IDLE
-	# The last tick of a full recording is recorded, though it has already stopped.
-	practice._pressing = 0
-	practice._recorded = true
-	practice._notice_missing(0, Practice.Relative.AWAY | InputWord.ENERGY)
-	t.equal(practice._missing, 0.0, "nor on the last tick of a recording")
-	tree.root.remove_child(practice)
-	practice.queue_free()
 
 
 # Lessons are Itsuki's alone so far: picking Shihou does not carry into them.
@@ -134,14 +57,3 @@ func _lessons(t: Check) -> void:
 	front.back()
 	tree.root.remove_child(front)
 	front.queue_free()
-
-
-# A slip in not_yet would let the plain attack back without a word.
-func _names(t: Check) -> void:
-	var text: String = FileAccess.get_file_as_string("res://data/moves/shihou.json")
-	var combat: Dictionary = s.k.rules.combat
-	t.equal(MoveLoader.read_text(text, "shihou", combat).error, "", "the file is taken")
-	for wrong: String in ['"back E"', '"away e"', '""', '"away E", "away E"']:
-		var changed: String = text.replace('"away E"', wrong)
-		t.ok(changed != text and MoveLoader.read_text(changed, "shihou", combat).error != "",
-				"not_yet %s is refused" % wrong)

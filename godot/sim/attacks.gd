@@ -7,6 +7,7 @@ const Intent := preload("res://sim/intent.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Perch := preload("res://sim/perch.gd")
 const FalseStep := preload("res://sim/false_step.gd")
+const EchoCast := preload("res://sim/echo_cast.gd")
 
 const ACTION: String = "attack"
 ## Buffer positions in the order of priority: Energy, Vertical, Horizontal, Kick.
@@ -58,10 +59,14 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 			clear(fighter)
 			FalseStep.begin(fighter, opponent, rules)
 			return true
+		if not air and EchoCast.of(fighter, rules).get("input", "") == key:
+			# One copy at a time.
+			if int(fighter.echo) != 0:
+				return false
+			consume(buffers, button)
+			clear(fighter)
+			return EchoCast.begin(fighter, opponent, rules)
 		if not book.has(key):
-			if (rules.fighters[fighter.who].get("not_yet", []) as Array).has(key):
-				consume(buffers, button)
-				continue
 			# A direction with no move of its own gives the plain attack.
 			if air or not book.has(plain):
 				continue

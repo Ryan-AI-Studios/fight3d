@@ -22,6 +22,8 @@ const Beams := preload("res://sim/beams.gd")
 const Ultimate := preload("res://sim/ultimate.gd")
 const Perch := preload("res://sim/perch.gd")
 const FalseStep := preload("res://sim/false_step.gd")
+const StoneEcho := preload("res://sim/stone_echo.gd")
+const EchoCast := preload("res://sim/echo_cast.gd")
 
 
 static func new_state(rules: Dictionary) -> Dictionary:
@@ -80,6 +82,9 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		# weapon; only the picture reads it.
 		"perch": 0, "long": 0, "rhythm": 0, "opened": 0, "off_perch": 0,
 		"roll_x": 0, "roll_z": 0, "roll_from": 0, "roll_far": 0, "roll_side": 0,
+		# A stone copy left standing: see stone_echo.gd.
+		"echo": 0, "echo_x": 0, "echo_z": 0, "echo_facing": 0, "echo_move": "",
+		"echo_wait": 0, "echo_tick": 0, "echo_long": 0, "echo_hit": 0,
 	}
 
 
@@ -135,6 +140,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		# 4. Projectiles fly, and new ones appear.
 		Projectiles.advance(state, rules, tick, events)
 		_swings(state, rules, tick, events)
+		StoneEcho.advance(state, rules, tick, events)
 		Projectiles.collide(state, rules, tick, events)
 		Beams.clash(state, rules, tick, events)
 		# 5. Find every contact for both fighters from the same positions.
@@ -147,6 +153,8 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 			grabbed[i] = Throws.grabs(state, rules, i)
 		var shots: Array = Projectiles.contacts(state, rules) if fighting else []
 		contacts.append_array(shots)
+		if fighting:
+			contacts.append_array(StoneEcho.contacts(state, rules))
 		# 6. Resolve them together.
 		Results.apply(state, rules, contacts, tick, events)
 		Throws.apply(state, rules, grabbed, contacts, tick, events)
@@ -162,6 +170,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		ViewAngle.follow(state, rules.movement.view_turn_rate)
 	state.tick = tick
 	Rounds.advance(state, rules, inputs, _fighter, tick, events)
+	StoneEcho.settle(state, rules, tick, events, state.phase == Rounds.FIGHT)
 	return events
 
 
@@ -188,7 +197,8 @@ static func _stances(fighter: Dictionary, rules: Dictionary, who: int, tick: int
 	var kind: String = ""
 	if fighter.action == Perch.ACTION and int(fighter.perch) == 1:
 		kind = "perch"
-	elif fighter.action in [Perch.HOP, FalseStep.ACTION] and int(fighter.action_tick) == 1:
+	elif fighter.action in [Perch.HOP, FalseStep.ACTION, EchoCast.ACTION] \
+			and int(fighter.action_tick) == 1:
 		kind = fighter.action
 	elif int(fighter.long) != 0 \
 			and int(fighter.attack_tick) == int(rules.fighters[fighter.who].long_staff.at_tick):

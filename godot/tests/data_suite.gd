@@ -37,7 +37,6 @@ func run(t: Check) -> void:
 	t.equal(other.error, "", "both fighters load")
 	t.equal([other.rules.fighters[1].name, other.rules.fighters[1].moves.size(),
 			other.rules.fighters[1].height], ["Shihou", 31, 15500], "Shihou has his moves, stances and Energy")
-	t.ok(not other.rules.fighters[0].has("not_yet"), "Itsuki lacks none")
 	_impossible(t, rules)
 	_strict(t)
 
