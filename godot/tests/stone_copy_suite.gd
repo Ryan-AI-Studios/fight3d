@@ -38,6 +38,7 @@ func run(t: Check) -> void:
 		else:
 			_statue(t, s, show, model, models)
 		show.queue_free()
+	_mirror(t)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
@@ -52,6 +53,22 @@ func _model(s: Echoes, show: Node3D) -> ModelFighter:
 	model.skeleton.set_bone_pose_rotation(model.skeleton.find_bone("Head"),
 			Quaternion(Vector3.UP, 0.7))
 	return model
+
+
+# Two alike: the line tells whose copy it is.
+func _mirror(t: Check) -> void:
+	var s := Echoes.new("shihou")
+	var show := EchoShow.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(show)
+	var models: Array = [_model(s, show), _model(s, show)]
+	if models[0] != null:
+		show.make_ready(s.k.rules, models, Vector3.ZERO)
+		var colors: Array = [StoneCopy.JADE_LINE, StoneCopy.BONE_LINE]
+		for seat: int in 2:
+			var line: ShaderMaterial = show._models[seat]._lines[0]
+			t.ok(line.get_shader_parameter("line") == colors[seat],
+					"in a mirror match player %d's copy has its own line" % (seat + 1))
+	show.queue_free()
 
 
 # Built and drawn while the match loads, so that the first cast builds nothing.

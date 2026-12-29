@@ -23,11 +23,6 @@ const CURL := Vector3(-0.9, 3.3, 0.5)
 ## The art's materials whose relief map marks in blue where jade is painted.
 const PAINTED_JADE: Array[String] = ["Fur", "HeadFur", "Staff"]
 
-## The upper faces of head and shoulders, from this share of the height up, and
-## of the whole staff are lighter by this much: they stand out from the floor and
-## move too little to add to the flashing.
-const TOP: float = 0.6
-const TOP_FROM: float = 0.6
 
 ## Bones a piece of rubble comes from, and its size.
 const PIECES: Array = [["Head", 0.13], ["Chest", 0.16], ["Spine", 0.13], ["Hips", 0.15],
@@ -56,11 +51,6 @@ func build(art: Dictionary, height: float, number: int = 0, line: Color = JADE_L
 	add_child(holder)
 	var stones: Dictionary = _stones(art)
 	_stone = stones.values()
-	for name: String in stones:
-		var material: ShaderMaterial = stones[name]
-		material.set_shader_parameter("top", TOP)
-		# The staff is lit wherever it is held.
-		material.set_shader_parameter("top_from", -10.0 if name == "Staff" else TOP_FROM * height)
 	_lines = Team.ring(stones, 2 + number, line)
 	for material: ShaderMaterial in _lines:
 		material.set_shader_parameter("strength", LINE_STRENGTH)
