@@ -1,7 +1,9 @@
 # Counts flashing around each strong blow on its own, as flash_match.gd does
 # over a busy match: every knockdown, launcher and heavy blow of both fighters,
 # near and at the edge of its reach, struck by either player, and met in the
-# other's start-up as a counter. Not a suite. It needs a window:
+# other's start-up as a counter; the long versions with the button held; and by
+# their buttons, the blow from the perch and the one that knocks off it.
+# Not a suite. It needs a window:
 #   --resolution 768x432 ... -- normal  (or reduced)
 # A second word is the moves to run, with commas, or "all"; a third word
 # "shots" saves pictures at contact and 3, 6 and 12 ticks later into the folder
@@ -11,6 +13,7 @@ extends SceneTree
 const FlashCount := preload("res://tests/flash_count.gd")
 const Match := preload("res://sim/match.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const InputWord := preload("res://sim/input_word.gd")
 
 ## The share of the picture this project limits.
 const AREA: float = 0.025
@@ -23,6 +26,18 @@ const SHOT_AFTER: Array[int] = [0, 3, 6, 12]
 const AFTER: int = 45
 ## A slow cut to be countered in.
 const SLOW: Dictionary = {"itsuki": "Heaven Splitter", "shihou": "Mountain Fall"}
+## Ticks a button is held to draw a move out.
+const HELD: int = 14
+## Onto the staff: back and Kick, as the player on the left presses it.
+const CLIMB: int = InputWord.LEFT | InputWord.KICK
+## Blows only buttons can bring: who strikes, their presses and the other's as
+## [word, ticks], and the meters apart, near and far.
+const SCRIPTED: Array[Dictionary] = [
+	{"name": "Felled Tree", "who": "shihou", "own": [[CLIMB, 1], [0, 29], [InputWord.VERTICAL, 1]],
+			"other": [], "gaps": [1.8, 2.6]},
+	{"name": "Knocked off", "who": "itsuki", "own": [[0, 20], [InputWord.DOWN | InputWord.HORIZONTAL, 1]],
+			"other": [[CLIMB, 1]], "gaps": [1.2, 1.8]},
+]
 
 var _scene: Node
 var _mode: String = ""
@@ -57,20 +72,54 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 	var rules: Dictionary = _scene.session.rules
 	var moves: Dictionary = rules.fighters[_fresh().fighters[seat].who].moves
 	for name: String in moves:
-		if not _strong(moves[name], rules) or (not wanted.is_empty() and not name in wanted):
+		var move: Dictionary = moves[name]
+		if _scripted(name) or (not wanted.is_empty() and not name in wanted):
+			continue
+		var long: bool = move.has("long") and _strong(move.long, rules)
+		if not _strong(move, rules) and not long:
 			continue
 		var edge: float = _edge(name, seat)
 		if edge < 0.0:
 			print("MISSED %s never lands" % name)
-		elif _folder != "":
-			await _count(attacker, name, "near", seat, minf(edge, 1.8), false)
-		else:
-			await _count(attacker, name, "near", seat, NEAR, false)
-			await _count(attacker, name, "edge", seat, edge, false)
+			continue
+		var kept: Array = [[0, 0]]
+		if long:
+			kept = [[InputWord.BUTTONS[int(move.button)], HELD]]
+		var shown_as: String = name + (" long" if long else "")
+		if _folder != "":
+			await _count(attacker, name, shown_as, "near", seat, minf(edge, 1.8), false, kept, [])
+			continue
+		for own: Array in ([[[0, 0]], kept] if long and _strong(move, rules) else [kept]):
+			var label: String = name + (" long" if long and own == kept else "")
+			await _count(attacker, name, label, "near", seat, NEAR, false, own, [])
+			await _count(attacker, name, label, "edge", seat, edge, false, own, [])
 			if seat == 0:
-				await _count(attacker, name, "counter", seat, NEAR, true)
+				await _count(attacker, name, label, "counter", seat, NEAR, true, own, [])
+	for script: Dictionary in SCRIPTED:
+		if script.who != attacker or (not wanted.is_empty() and not str(script.name) in wanted):
+			continue
+		for i: int in (1 if _folder != "" else 2):
+			await _count(attacker, "", str(script.name), "near" if i == 0 else "far", seat,
+					float(script.gaps[i]), false, script.own, script.other)
 	_scene.queue_free()
 	await process_frame
+
+
+static func _scripted(name: String) -> bool:
+	return SCRIPTED.any(func(script: Dictionary) -> bool: return script.name == name)
+
+
+# The word pressed on a tick, mirrored for the player on the right.
+static func _word(presses: Array, tick: int, mirrored: bool) -> int:
+	var passed: int = 0
+	for press: Array in presses:
+		passed += int(press[1])
+		if tick < passed:
+			var word: int = press[0]
+			if mirrored and word & (InputWord.LEFT | InputWord.RIGHT) != 0:
+				word ^= InputWord.LEFT | InputWord.RIGHT
+			return word
+	return 0
 
 
 static func _strong(move: Dictionary, rules: Dictionary) -> bool:
@@ -127,8 +176,9 @@ func _edge(name: String, by: int) -> float:
 	return -1.0
 
 
-func _count(attacker: String, name: String, where: String, by: int, gap: float,
-		countered: bool) -> void:
+# move_name is the move to force, or empty for one the presses bring by themselves.
+func _count(attacker: String, move_name: String, name: String, where: String, by: int,
+		gap: float, countered: bool, own: Array, other: Array) -> void:
 	var shown := FlashCount.new(AREA)
 	var plain := FlashCount.new(AREA)
 	var effects: Node3D = _scene.effects.effects
@@ -141,18 +191,24 @@ func _count(attacker: String, name: String, where: String, by: int, gap: float,
 	for i: int in 30:
 		await _tick()
 	var state: Dictionary = _scene.session.state
-	var move: Dictionary = _scene.session.rules.fighters[state.fighters[by].who].moves[name]
+	var total: int = 90
 	if countered:
 		Attacks.begin(state.fighters[1 - by], state.fighters[by],
 				SLOW[NAMES[1 - NAMES.find(attacker)]], true)
-	Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
+	if move_name != "":
+		var forced: Dictionary = _scene.session.rules.fighters[state.fighters[by].who].moves[move_name]
+		total = int(forced.total) + (HELD if forced.has("long") else 0)
+		Attacks.begin(state.fighters[by], state.fighters[1 - by], move_name, true)
 	var contact: int = -1
 	var kinds: Array = []
 	var health: Array = state.fighters.map(func(fighter: Dictionary) -> int: return fighter.health)
 	# Who lost health: a countered move may be met by the other's blow first.
 	var struck: Array = []
-	for i: int in int(move.total) + AFTER:
-		await _tick()
+	for i: int in total + AFTER:
+		var words: Array = [0, 0]
+		words[by] = _word(own, i, by == 1)
+		words[1 - by] = _word(other, i, by == 0)
+		await _tick(words)
 		for who: int in 2:
 			var left: int = _scene.session.state.fighters[who].health
 			if left < health[who]:
@@ -192,8 +248,8 @@ static func _after(changes: PackedInt32Array, contact: int) -> PackedInt32Array:
 	return after
 
 
-func _tick() -> void:
-	_scene.step([0, 0])
+func _tick(words: Array = [0, 0]) -> void:
+	_scene.step(words)
 	_scene.view.draw_between(_scene._older, _scene.session.state, 1.0)
 	_scene.effects.frame(1.0 / 60.0, false, _scene.session.state, _scene.session.rules)
 	await process_frame
