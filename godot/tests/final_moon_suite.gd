@@ -175,17 +175,24 @@ func _no_jumps(t: Check, state: Dictionary, rules: Dictionary, label: String) ->
 		heights.append(float(rules.fighters[state.fighters[i].who].height) / Units.METER)
 	var jumps: Array[String] = []
 	var before: Dictionary = {}
+	var winner: int = Line.striker(state)
+	var seen: Array[int] = [0, 0]
 	for tick: int in Moon.END + 1:
 		var now: Dictionary = Moon.bodies(tick, state, rules, heights, Vector3.ZERO, Vector3.ZERO)
-		# At a cut, and as the beaten one is taken away unseen, they may be anywhere.
-		if not before.is_empty() and not tick in [Moon.AWAY, Moon.CLOUDS, Moon.MOON, Moon.GROUND]:
+		# At a cut they may be anywhere, and so may the beaten one's as he is taken
+		# away unseen. Once gone he is not looked at.
+		if not before.is_empty() and not tick in [Moon.CLOUDS, Moon.MOON, Moon.GROUND]:
 			for i: int in 2:
+				if i != winner and (tick == Moon.AWAY or now.gone[i]):
+					continue
 				for hand: String in ["hand", "off_hand"]:
 					if now.pose[i].has(hand) and before.pose[i].has(hand):
 						var moved: float = (now.pose[i][hand] as Vector3).distance_to(before.pose[i][hand])
+						seen[i] += 1
 						if moved > HAND_STEP:
 							jumps.append("%d %d %s %.2f" % [tick, i, hand, moved])
 		before = now
+	t.ok(seen[0] > 300 and seen[1] > 300, label + ": both bodies' hands are compared %s" % [seen])
 	t.equal(jumps, [] as Array[String], label + ": no hand jumps (tick, body, hand, meters)")
 
 
