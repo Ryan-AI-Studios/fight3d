@@ -3,6 +3,8 @@
 # the mouth and slides the blade home along the scabbard's own curve.
 extends RefCounted
 
+const Helpers := preload("res://view/model/helpers.gd")
+
 ## In the scabbard's space the palm sits this far before its origin at home, and
 ## the point, the palm's distance on, enters this far before it.
 const HOME: float = 0.093
@@ -11,35 +13,42 @@ const MOUTH: float = 0.037
 ## The blade and the scabbard bend alike: the radius of the bend, in meters.
 const BEND: float = 20.0
 ## The way the levelled mouth opens, forward and to his right, so that the far end
-## rises behind him; the other hand draws it back this far along that line.
+## rises behind him. The scabbard turns about the middle of the sash's loop, which
+## sits this far behind its origin, and never leaves it.
 const LEVEL := Vector3(0.5, 0.17, 0.85)
-const DRAW: float = 0.1
+const LOOP: float = 0.01
 ## How far the trunk turns the right shoulder forward to reach, radians.
-const TWIST: float = 0.3
+const TWIST: float = 0.45
+## The most of its length a blade changes in a tick, and the tick it starts to
+## shorten.
+const SHRINK: float = 0.0175
+const SHRINK_FROM: float = -14.0
+const JOINTS: Array[String] = ["Shoulder", "UpperArm", "LowerArm", "Hand"]
 ## How far the sword hand reaches from its shoulder.
-const REACH: float = 0.6
+const REACH: float = 0.66
 ## How far the second hand's palm is from the mouth, along the scabbard.
 const BEHIND: float = 0.055
 ## How far closed the fingers are round the scabbard, which is thicker than a hilt.
 const CURL: float = 0.85
 ## The most the second hand rolls round the scabbard from palm-to-body, radians.
-const ROLL: float = 1.0
+const ROLL: float = 1.03
 ## Where each elbow goes, from the chest: beside the body and back for the second
 ## arm, down and out for the sword arm.
-const ELBOW_LEFT := Vector3(-1.0, -0.2, -0.3)
+const ELBOW_LEFT := Vector3(-0.7, -0.1, -0.1)
 const ELBOW_RIGHT := Vector3(0.0, -0.2, 1.0)
+## When the hilt goes over to the scene's own, before it is brought home.
+const HAND_OVER := Vector2(-26.0, -14.0)
 ## Ticks of each part, from the tick the sword starts home: the hand takes the
 ## scabbard, levels it, the point is brought to the mouth; after the click the
 ## scabbard eases back.
-const TAKE := Vector2(-24.0, -10.0)
+const TAKE := Vector2(-34.0, 0.0)
 const TILT := Vector2(-12.0, 2.0)
-const BRING := Vector2(-2.0, 14.0)
+const BRING := Vector2(-14.0, 14.0)
 const BACK := Vector2(4.0, 22.0)
 
 
-## Whether, at ease, the sword hand lets go of the hilt and hangs, and the ticks
-## after the click it takes to.
-static var loose: bool = false
+## At ease the sword hand lets go of the hilt and hangs: the ticks after the click
+## it takes to.
 const LET_GO := Vector2(8.0, 32.0)
 
 
@@ -53,6 +62,8 @@ static func pose(model: Node3D, since: float, click: float, hands: bool = true) 
 	if since <= TAKE.x:
 		return
 	var rig: RefCounted = model.retarget.rig
+	# The strip of coat behind the second arm stays there.
+	model.cloth.tucked = true
 	var take: float = smoothstep(TAKE.x, TAKE.y, since)
 	var tilt: float = smoothstep(TILT.x, TILT.y, since) \
 			* (1.0 - smoothstep(click + BACK.x, click + BACK.y, since))
@@ -60,10 +71,11 @@ static func pose(model: Node3D, since: float, click: float, hands: bool = true) 
 	var bring: float = smoothstep(BRING.x, BRING.y, since)
 	_twist(rig, TWIST * bring * (1.0 - smoothstep(click + BACK.x, click + BACK.y, since)))
 	var sheath: Transform3D = model.scabbard()
-	_sword(model, rig, sheath, bring, smoothstep(BRING.y, click, since))
+	_sword(model, rig, sheath, bring, smoothstep(BRING.y, click, since), since)
 	_hand(model, rig, sheath, take)
-	if loose:
-		_hang(model, rig, smoothstep(click + LET_GO.x, click + LET_GO.y, since))
+	_hang(model, rig, smoothstep(click + LET_GO.x, click + LET_GO.y, since))
+	# The sleeves and wrists follow the arms as they are now.
+	Helpers.drive(model.skeleton)
 
 
 # Turns the scabbard in the sash and draws it back, this much of the way.
@@ -72,11 +84,12 @@ static func _level(model: Node3D, rig: RefCounted, amount: float) -> void:
 		return
 	var opening: Transform3D = model.scabbard()
 	var turn := Quaternion(opening.basis.z, LEVEL.normalized())
-	var drawn: Vector3 = LEVEL.normalized() * -DRAW * amount
+	var pivot: Vector3 = opening.origin - opening.basis.z * LOOP
 	var bone: int = rig.id("Scabbard")
 	rig.skeleton.set_bone_pose_position(bone, rig.skeleton.get_bone_rest(bone).origin)
-	rig.place("Scabbard", rig.at("Scabbard") + drawn)
-	rig.turn("Scabbard", Basis(Quaternion.IDENTITY.slerp(turn, amount)) * rig.turned("Scabbard"))
+	var round_it := Basis(Quaternion.IDENTITY.slerp(turn, amount))
+	rig.place("Scabbard", pivot + round_it * (rig.at("Scabbard") - pivot))
+	rig.turn("Scabbard", round_it * rig.turned("Scabbard"))
 
 
 # Turns everything above the hips, the head staying as it looks.
@@ -88,6 +101,28 @@ static func _twist(rig: RefCounted, angle: float) -> void:
 	rig.turn("Neck", turn.inverse() * rig.turned("Neck"))
 
 
+# The sword as the model holds it, easing to the scene's own hilt before it is
+# brought home: the model's moves out of the trunk in steps.
+static func _smoothly(model: Node3D, since: float) -> Transform3D:
+	var held: Transform3D = (model.weapon as MeshInstance3D).transform.orthonormalized()
+	var sword: Transform3D = model.stand_in_sword()
+	var back: Vector3 = -sword.basis.x.normalized()
+	var edge: Vector3 = _square(held.basis.y, back)
+	var raw := Transform3D(Basis(edge.cross(back), edge, back), sword.origin)
+	return held.interpolate_with(raw, smoothstep(HAND_OVER.x, HAND_OVER.y, since))
+
+
+# Part of the way from one hold of the sword to another: the blade swings the
+# short way, and the edge always rolls the same way round, so that it never
+# changes its mind near half a turn.
+static func _swung(from: Transform3D, to: Transform3D, part: float) -> Transform3D:
+	var swing := Quaternion(from.basis.z, to.basis.z)
+	var roll: float = (swing * from.basis.y).signed_angle_to(to.basis.y, to.basis.z)
+	var now: Basis = Basis(Quaternion.IDENTITY.slerp(swing, part)) * from.basis
+	now = Basis(now.z, wrapf(roll, -PI * 1.5, PI * 0.5) * part) * now
+	return Transform3D(now.orthonormalized(), from.origin.lerp(to.origin, part))
+
+
 ## Where the sword lies with its palm this far out of home along the bend.
 static func along_bend(sheath: Transform3D, out: float) -> Transform3D:
 	var centre := Vector3(0.0, -BEND, MOUTH)
@@ -97,34 +132,33 @@ static func along_bend(sheath: Transform3D, out: float) -> Transform3D:
 
 
 static func _sword(model: Node3D, rig: RefCounted, sheath: Transform3D, bring: float,
-		slide: float) -> void:
-	if bring <= 0.0:
+		slide: float, since: float) -> void:
+	var over: float = smoothstep(HAND_OVER.x, HAND_OVER.y, since)
+	if over <= 0.0:
 		return
 	# The furthest out the hand reaches: the point enters from there.
 	var shoulder: Vector3 = rig.at("RightUpperArm")
 	var full: float = POINT + MOUTH - HOME
 	var from: float = full
-	while from > 0.3 and along_bend(sheath, from).origin.distance_to(shoulder) > REACH:
-		from -= 0.02
+	if along_bend(sheath, full).origin.distance_to(shoulder) > REACH:
+		var near: float = 0.3
+		for step: int in 12:
+			var middle: float = (near + from) * 0.5
+			if along_bend(sheath, middle).origin.distance_to(shoulder) > REACH:
+				from = middle
+			else:
+				near = middle
 	# A blade longer than the arm can draw out is shortened to reach the mouth, and
 	# is itself again once its point is out of sight.
 	var short: float = (HOME + from - MOUTH) / POINT
 	var out: float = lerpf(from, 0.0, slide)
-	var length: float = lerpf(1.0, short, bring) if slide <= 0.0 \
-			else lerpf(short, 1.0, minf(slide * 2.0, 1.0))
+	var length: float = maxf(short, 1.0 - SHRINK * maxf(since - SHRINK_FROM, 0.0))
+	if slide > 0.0:
+		length = lerpf(short, 1.0, minf(slide / 0.92, 1.0))
 	var weapon: MeshInstance3D = model.weapon
-	var from_hand: Transform3D = weapon.transform.orthonormalized()
+	var from_hand: Transform3D = _smoothly(model, since)
 	var to: Transform3D = along_bend(sheath, out)
-	var home: Transform3D = to
-	if bring < 1.0:
-		# The point goes straight to the mouth, so that it never passes through.
-		var palm: Vector3 = from_hand.origin.lerp(to.origin, bring)
-		var point: Vector3 = (from_hand.origin - from_hand.basis.z * POINT).lerp(
-				to.origin - to.basis.z * POINT * short, bring)
-		var back: Vector3 = (palm - point).normalized()
-		length = clampf(palm.distance_to(point) / POINT, 0.2, 1.0)
-		var edge: Vector3 = _square(from_hand.basis.y.lerp(to.basis.y, bring), back)
-		home = Transform3D(Basis(edge.cross(back), edge, back), palm)
+	var home: Transform3D = _swung(from_hand, to, bring)
 	var held: Basis = home.basis
 	# A shortened blade is sheared so that its point stays on the scabbard's bend.
 	var shear: float = -POINT * (1.0 - length * length) / (2.0 * BEND)
@@ -135,7 +169,7 @@ static func _sword(model: Node3D, rig: RefCounted, sheath: Transform3D, bring: f
 	var elbow_was: Vector3 = rig.at("RightLowerArm") - rig.at("RightUpperArm")
 	var way: Vector3 = chest * ELBOW_RIGHT
 	_wrap(rig, arms, 1, home.origin, held * (model.retarget.held as Basis).inverse(), held.z,
-			elbow_was.normalized().slerp(way.normalized(), bring), PI * minf(bring * 6.0, 1.0))
+			elbow_was.normalized().slerp(way.normalized(), over), PI * over)
 
 
 # The sword hand off the hilt, down by his side.
@@ -144,17 +178,25 @@ static func _hang(model: Node3D, rig: RefCounted, part: float) -> void:
 		return
 	var arms: RefCounted = model.retarget.arms
 	var chest: Basis = rig.turned("UpperChest")
-	var gripping: Basis = rig.turned("RightHand")
-	var palm: Vector3 = rig.at("WeaponR")
-	var elbow: Vector3 = rig.at("RightLowerArm") - rig.at("RightUpperArm")
+	var gripping: Array = _joints(rig, "Right")
 	var down: Vector3 = rig.at("RightUpperArm") + Vector3(0.03, -0.53, 0.08)
-	var way: Vector3 = elbow.normalized().slerp((chest * arms.POLE_RIGHT).normalized(), part)
-	arms.place(1, down, Basis.IDENTITY, chest, 0.0, way)
-	var hanging: Basis = rig.turned("RightHand")
-	if part < 1.0:
-		arms.place(1, palm.lerp(down, part), Basis(gripping.get_rotation_quaternion().slerp(
-				hanging.get_rotation_quaternion(), part)), chest, 0.0, way)
+	arms.place(1, down, Basis.IDENTITY, chest, 0.0, chest * arms.POLE_RIGHT)
+	_from(rig, "Right", gripping, part)
 	arms.close("Right", lerpf(1.0, 0.35, part))
+
+
+# An arm's four joints as they are turned now.
+static func _joints(rig: RefCounted, side: String) -> Array:
+	return JOINTS.map(func(joint: String) -> Quaternion:
+		return rig.skeleton.get_bone_pose_rotation(rig.id(side + joint)))
+
+
+# Turns an arm's joints back toward how they were, leaving this part of the change.
+static func _from(rig: RefCounted, side: String, was: Array, part: float) -> void:
+	for k: int in JOINTS.size():
+		var bone: int = rig.id(side + JOINTS[k])
+		rig.skeleton.set_bone_pose_rotation(bone, (was[k] as Quaternion).slerp(
+				rig.skeleton.get_bone_pose_rotation(bone), part))
 
 
 # Places a hand round what it holds, rolled about it as far as the limit toward
@@ -170,7 +212,7 @@ static func _wrap(rig: RefCounted, arms: RefCounted, i: int, palm: Vector3, hand
 		var forearm: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
 		var more: float = _square(rig.turned(side + "Hand") * fingers, rod).signed_angle_to(
 				_square(forearm, rod), rod)
-		roll = clampf(roll + more, -limit, limit)
+		roll = _within(wrapf(roll + more, -PI, PI), limit)
 		rolled = Basis(rod, roll) * hand
 		arms.place(i, palm, rolled, rig.turned("UpperChest"), 0.0, way)
 	return rolled
@@ -194,25 +236,27 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	var facing: Vector3 = fingers.cross(thumb).normalized()
 	if facing.dot(rig.rest("WeaponL") - rig.rest("LeftHand")) < 0.0:
 		facing = -facing
-	var from: Vector3 = rig.at("WeaponL")
-	var was: Basis = rig.turned("LeftHand")
-	var elbow_was: Vector3 = rig.at("LeftLowerArm") - rig.at("LeftUpperArm")
+	var was: Array = _joints(rig, "Left")
 	# Round the scabbard until the palm faces the body.
 	arms.place(0, palm, gripped, chest)
 	var toward: Vector3 = rig.at("Spine") - palm
 	toward = _square(Vector3(toward.x, 0.0, toward.z), rod)
 	var now: Vector3 = _square(rig.turned("LeftHand") * facing, rod)
 	gripped = Basis(rod, now.signed_angle_to(toward, rod)) * gripped
-	var way: Vector3 = chest * ELBOW_LEFT
-	gripped = _wrap(rig, arms, 0, palm, gripped, rod, way, ROLL)
+	_wrap(rig, arms, 0, palm, gripped, rod, chest * ELBOW_LEFT, ROLL)
+	# On the way from the hilt each joint goes its own share.
 	if amount < 1.0:
-		var there: Basis = rig.turned("LeftHand")
-		var elbow_way: Vector3 = elbow_was.normalized().slerp(way.normalized(), amount)
-		arms.place(0, from.lerp(palm, amount), gripped, chest, 0.0, elbow_way)
-		rig.turn("LeftHand", Basis(was.get_rotation_quaternion().slerp(
-				there.get_rotation_quaternion(), amount)))
+		_from(rig, "Left", was, amount)
 	arms.close("Left", lerpf(1.0, CURL, amount))
 
 
 static func _square(vector: Vector3, to: Vector3) -> Vector3:
 	return (vector - to * vector.dot(to)).normalized()
+
+
+# An angle held to the limit, easing back to nothing toward half a turn, so that
+# it never flips from one limit to the other.
+static func _within(angle: float, limit: float) -> float:
+	if absf(angle) <= limit:
+		return angle
+	return signf(angle) * limit * (PI - absf(angle)) / (PI - limit)

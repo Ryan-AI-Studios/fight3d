@@ -149,6 +149,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 		paint.set_shader_parameter("energy", lit * 1.5)
 		# A shader without it takes no notice.
 		paint.set_shader_parameter("hidden_cracks", 0.0)
+	cloth.tucked = false
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	if _lie != null:
 		_lie.apply(retarget, joints, "side" if toppled else ("back" if fighter.action == "lie" else ""),
@@ -235,6 +236,10 @@ func sheathe(since: float = 1000.0, click: float = 54.0, hands: bool = true) -> 
 	if weapon != null and _sheath != null:
 		Noto.pose(self, since, click, hands)
 
+
+## Where the stand-in last held its sword, the blade along x.
+func stand_in_sword() -> Transform3D:
+	return _joints.sword
 
 ## The scabbard as the bones are now, its mouth opening along z, in this node's space.
 func scabbard() -> Transform3D:

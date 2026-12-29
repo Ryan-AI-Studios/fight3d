@@ -11,7 +11,7 @@ const Units := preload("res://view/units.gd")
 const BONES: Array[String] = ["WeaponL", "WeaponR", "LeftLowerArm", "RightLowerArm"]
 ## The most a hand or an elbow goes in a tick, and how near the scabbard's centre
 ## a blade must run where it is inside it or going through it, in meters.
-const JUMP: float = 0.11
+const JUMP: float = 0.08
 const NEAR: float = 0.06
 const INSIDE: float = 0.015
 
@@ -48,9 +48,12 @@ func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
 	var older: Dictionary = state.duplicate(true)
 	var full: int = 0
 	var was: Array = []
+	var long: float = 1.0
 	var worst: Dictionary = {"jump": 0.0, "thumb": 1.0, "wrist": 0.0, "palm": 0.0, "sword": 0.0,
-			"blade": 0.0, "elbow": -1.0, "mouth": 0.0}
+			"blade": 0.0, "elbow": -1.0, "mouth": 0.0,
+			"change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
 	var at: Dictionary = {}
+	var home := Vector3.INF
 	for tick: int in range(-30, 700):
 		var pressed: int = InputWord.HORIZONTAL if tick == 1 else 0
 		if tick in [90, 91]:
@@ -73,7 +76,17 @@ func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
 			var far: float = (now[i] as Vector3).distance_to(was[i])
 			_note(worst, at, "jump", far, since)
 		was = now
+		var length: float = model.weapon.transform.basis.z.length()
+		_note(worst, at, "change", absf(length - long), since)
+		long = length
+		worst.short = minf(worst.short, length)
+		if since >= int(FinalScene.CLICK - FinalScene.SHEATHE):
+			_note(worst, at, "end", absf(length - 1.0), since)
 		var sheath: Transform3D = model.scabbard()
+		var loop: Vector3 = sheath * Vector3(0.0, 0.0, -Noto.LOOP)
+		if home == Vector3.INF:
+			home = loop - rig.at("Hips")
+		_note(worst, at, "loop", (loop - rig.at("Hips")).distance_to(home), since)
 		_note(worst, at, "blade", _astray(model, sheath), since)
 		if since < int(Noto.TAKE.y):
 			continue
@@ -94,6 +107,11 @@ func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
 	t.ok(worst.mouth < 0.12, "it stays at the mouth: %.3f at %s" % [worst.mouth, at.get("mouth")])
 	t.ok(worst.sword <= 70.0, "the sword wrist in range: %.0f at %s" % [worst.sword, at.get("sword")])
 	t.ok(worst.elbow < 0.0, "the sword elbow below its shoulder: %.3f at %s" % [worst.elbow, at.get("elbow")])
+	t.ok(worst.short >= 0.6 and worst.change <= 0.02,
+			"the blade shortens little and slowly: to %.2f, %.3f a tick at %s" % [worst.short,
+			worst.change, at.get("change")])
+	t.ok(worst.end < 0.001, "and is whole again when the hilt is home: %.3f" % worst.end)
+	t.ok(worst.loop < 0.015, "the scabbard stays in the sash's loop: %.3f at %s" % [worst.loop, at.get("loop")])
 	t.ok(worst.blade <= INSIDE, "no blade through the scabbard's side: %.3f at %s" % [worst.blade, at.get("blade")])
 
 
