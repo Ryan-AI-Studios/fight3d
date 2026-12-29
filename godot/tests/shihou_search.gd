@@ -1,7 +1,8 @@
-# The combo search over Shihou's moves, with and without Energy, against himself
-# and against Itsuki, and the page's two combos performed. Everything a player
-# can do is tried: a press held for Long Staff, Down then Toward, the timed
-# second poke, and a climb into Perch with a blow from the top.
+# The combo search over Shihou's moves, run by the shihou_search_*_suite.gd files,
+# against himself and against Itsuki, with and without Energy, and the page's two
+# combos performed. Everything a player can do is tried: a press held for Long
+# Staff, Down then Toward, the timed second poke, and a climb into Perch with a
+# blow from the top.
 extends "res://tests/search_suite.gd"
 
 const InputWord := preload("res://sim/input_word.gd")
@@ -17,36 +18,44 @@ const PATIENT: int = 3
 var _wait: int = 0
 
 
-func run(t: Check) -> void:
+## The best each search without Energy may reach. The Energy search, in a suite
+## of its own, must beat it.
+const PLAIN_BEST: int = 229
+
+
+# One opponent, without Energy or with it on a full bar. Each of the four is a
+# suite of its own, so that no share of the tests carries all of them.
+func search(t: Check, other: String, spending: bool) -> void:
 	# More ways to begin than the other fighter has, so more are carried on.
 	_beam = BEAM * 4
-	for other: String in ["shihou", "itsuki"]:
-		var names: Array[String] = ["shihou", other]
-		s = Strike.new(names)
-		k = s.k
-		var hits: Array = s.route(Easy, 15000)
-		t.equal([hits.size(), s.error], [3, ""], "the easy combo lands on " + other)
-		var all: Dictionary = k.rules.fighters[0].moves
-		s.moves = {}
-		for name: String in all:
-			if int(all[name].energy) == 0 and int(all[name].ultimate) == 0:
-				s.moves[name] = all[name]
-		_least = 1
-		_spending = false
-		_routes.clear()
-		_search(t, k.rules.combat.combo_damage_limit)
-		t.ok(_routes.has(" > ".join(PackedStringArray(Easy))), "the search finds the easy combo too")
-		t.ok(_routes.has(" > ".join(PackedStringArray(Advanced))),
-				"and the advanced one, through Perch")
-		var strongest: Array = _routes.keys()
-		strongest.sort_custom(func(a: String, b: String) -> bool: return _routes[a] > _routes[b])
-		for route: String in strongest.slice(0, 5):
-			print("  Shihou on %s: %d  %s" % [other, _routes[route], route])
-		var best: int = _best.damage
-		_spending = true
+	var names: Array[String] = ["shihou", other]
+	s = Strike.new(names)
+	k = s.k
+	var all: Dictionary = k.rules.fighters[0].moves
+	_least = 1
+	_spending = spending
+	if spending:
 		s.moves = all
 		_search(t, k.rules.combat.combo_damage_limit_energy)
-		t.ok(_best.damage > best, "Energy adds to the best combo: %d over %d" % [_best.damage, best])
+		t.ok(_best.damage > PLAIN_BEST, "Energy adds to the best combo: %d over %d" % [
+				_best.damage, PLAIN_BEST])
+		return
+	var hits: Array = s.route(Easy, 15000)
+	t.equal([hits.size(), s.error], [3, ""], "the easy combo lands on " + other)
+	s.moves = {}
+	for name: String in all:
+		if int(all[name].energy) == 0 and int(all[name].ultimate) == 0:
+			s.moves[name] = all[name]
+	_search(t, k.rules.combat.combo_damage_limit)
+	t.ok(_routes.has(" > ".join(PackedStringArray(Easy))), "the search finds the easy combo too")
+	t.ok(_routes.has(" > ".join(PackedStringArray(Advanced))),
+			"and the advanced one, through Perch")
+	var strongest: Array = _routes.keys()
+	strongest.sort_custom(func(a: String, b: String) -> bool: return _routes[a] > _routes[b])
+	for route: String in strongest.slice(0, 5):
+		print("  Shihou on %s: %d  %s" % [other, _routes[route], route])
+	t.ok(_best.damage <= PLAIN_BEST,
+			"the best without Energy is at most %d, got %d" % [PLAIN_BEST, _best.damage])
 
 
 func _names() -> Array:
