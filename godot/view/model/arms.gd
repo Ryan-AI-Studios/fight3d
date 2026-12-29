@@ -14,18 +14,18 @@ const SHRUG: float = 0.6
 const ROUND: float = 1.3
 ## A second hand left further than this from its place lets go.
 const ON_HILT: float = 0.019
-## The furthest the chest turns and the hilt moves for the second hand, and which way each elbow bends unless swung, in the chest's space.
+## Which way each elbow bends unless swung, in the chest's space.
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
 const POLE_RIGHT := Vector3(-0.45, -1.0, 0.6)
+## The furthest the chest turns, and the hilt moves, to meet the second hand.
 const CHEST: float = 0.7
-## How far the chest is kept from turning or leaning to find room, 0 to 1: as the
-## sword goes home its choices would jerk the trunk from one tick to the next.
-var firm: float = 0.0
-## In a scene with a sheathing, which carries each pose on from the last.
-var sheathing: bool = false
 const HILT_MOVE: float = 0.22
-## A shoulder starts to rise with its arm this far from hanging, and has risen
-## all the way here, in radians: from 30 degrees to 150, as a person's does.
+## How far the chest is kept from turning or leaning for room, 0 to 1, as the sword
+## goes home.
+var firm: float = 0.0
+## In a scene that sheathes, whose poses go on from one another.
+var sheathing: bool = false
+## A shoulder rises from 30 degrees of the arm's lift to 150, as a person's does.
 const RISE_FROM: float = PI / 6.0
 const RISE_FULL: float = PI * 5.0 / 6.0
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
@@ -52,9 +52,8 @@ var _risen: Array[float] = [0.0, 0.0]
 var _had: Array[float] = [0.0, 0.0]
 var _may: float = INF
 var _fresh: bool = true
-## A dazed fighter stands with his sword: the rule comes back over these ticks.
+## The ticks over which the rule comes back to a dazed fighter.
 const COMES: float = 10.0
-# How far it has come back, from 0 to 1.
 var _share: float = 1.0
 ## The rule a sword fighter has. A cast and being struck, in the air or lying
 ## are not held to it: it would snap the arms as one gave way to the other.
@@ -68,8 +67,7 @@ func mind(action: String, ticks: float, move: Dictionary, step: float = INF) -> 
 	_fresh = false
 	_had = _risen.duplicate()
 	_risen = [0.0, 0.0]
-	# The trunk and second hand go by where the shoulders are: left risen by the
-	# last pose, they would change every other tick.
+	# Trunk and second hand go by the shoulders: left risen, they swap every tick.
 	if rise > 0.0 and not sheathing:
 		for side: String in ["Left", "Right"]:
 			var bone: int = rig.id(side + "Shoulder")
