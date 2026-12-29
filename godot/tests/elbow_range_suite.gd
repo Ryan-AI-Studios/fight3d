@@ -21,7 +21,8 @@ const BONE: float = 0.33
 const FAULT: float = 0.03
 const ACTIONS: Array[String] = ["idle", "walk", "run", "dash", "guard", "duck", "blockstun",
 		"takeoff", "air", "land", "throw", "holding", "held", "toss", "broke", "deflect", "stagger",
-		"launched", "fall", "lie", "roll", "rise", "dazed", "perch", "hop_off", "false_step"]
+		"launched", "fall", "lie", "roll", "rise", "dazed", "perch", "hop_off", "false_step",
+		"stone_echo"]
 var _rules: Dictionary
 
 

@@ -20,7 +20,8 @@ const MEETS: float = 0.27
 ## Every action a fighter is drawn in, but an attack.
 const ACTIONS: Array[String] = ["idle", "walk", "guard", "duck", "blockstun", "stagger",
 	"takeoff", "air", "land", "launched", "fall", "lie", "roll", "rise", "dash", "run", "throw",
-	"holding", "held", "toss", "broke", "deflect", "perch", "hop_off", "false_step"]
+	"holding", "held", "toss", "broke", "deflect", "perch", "hop_off", "false_step",
+	"stone_echo"]
 
 
 func run(t: Check) -> void:
