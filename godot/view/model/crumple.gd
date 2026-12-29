@@ -17,6 +17,9 @@ const THICK_UP: float = 0.11
 const HAND_UP: float = 0.1
 ## How much of the trunk's bend each bone from the hips to the neck has.
 const SPREAD: Array[float] = [0.3, 0.55, 0.8, 1.0]
+## How much of the head's droop to the side each of those bones, the neck and the
+## head has: his neck gives, and the chest with it a little.
+const DROOP: Array[float] = [0.0, 0.0, 0.0, 0.25, 0.9, 1.4]
 ## The staff leaves the hand as the hip lands, and lies still by the second.
 const DROP: Vector2 = Vector2(13.0, 19.0)
 ## The part of getting up at which he is on his hands and knees, which is where a
@@ -186,7 +189,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 	for i: int in names.size():
 		# Forward is a turn about the body's own right, before it rolls onto it;
 		# the head's own droop to the side comes with the roll.
-		var droop := Basis(Vector3.RIGHT, tilt * [0.0, 0.0, 0.0, 0.0, 0.5, 1.0][i])
+		var droop := Basis(Vector3.RIGHT, tilt * DROOP[i])
 		rig.turn(names[i], yaw * droop * roll * Basis(Vector3.BACK, -deg_to_rad(bend[i])))
 	for side: String in ["Left", "Right"]:
 		var out: float = -1.0 if side == "Left" else 1.0
