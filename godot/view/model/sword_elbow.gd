@@ -22,6 +22,8 @@ const STRAIGHT: float = 0.02
 const SLICE: float = BodyShape.SLICE
 ## The furthest a hilt is moved out from the body, for an arm that is in it.
 const FURTHEST: float = 0.14
+## An angle kept from the last answer is at most this much further out than needed.
+const STICKS: float = 5.0
 const BONES: Array[String] = BodyShape.BONES
 
 ## The trunk as measured from the model at rest, bottom up: [height, forward of
@@ -202,13 +204,14 @@ func cleared(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side:
 	if not last.is_empty() and is_same(last[0], trunk) and last[1] == shoulder and last[2] == hand \
 			and last[3] == chest and last[4] == asked:
 		return last[5]
-	var found: float = _outward(trunk, shoulder, hand, chest, side, asked, upper, lower)
+	var found: float = _outward(trunk, shoulder, hand, chest, side, asked, upper, lower,
+			asked if last.is_empty() else float(last[5]))
 	_said[0 if side < 0.0 else 1] = [trunk, shoulder, hand, chest, asked, found]
 	return found
 
 
 func _outward(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side: float,
-		asked: float, upper: float, lower: float) -> float:
+		asked: float, upper: float, lower: float, before: float) -> float:
 	# elbow_at(), with what stays the same for every angle worked out once.
 	var arm: Array = span(shoulder, hand, chest, side)
 	var along: Vector3 = _spread(shoulder, hand, upper, lower)
@@ -221,6 +224,10 @@ func _outward(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side
 	var now: float = at.call(asked)
 	if now <= 0.0 or asked >= far:
 		return asked
+	# The last answer, where it is still about the first way out.
+	if before > asked and before <= far and at.call(before) <= 0.0 \
+			and at.call(maxf(before - STICKS, asked)) > 0.0:
+		return before
 	# Where no angle is likely to do, three looks say so.
 	var last: float = at.call(far)
 	if last > 0.0 and at.call((asked + far) * 0.5) > 0.0:
