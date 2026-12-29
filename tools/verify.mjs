@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findGodot, VERSION } from './godot.mjs';
-import { problems, run } from './process.mjs';
+import { missedSuites, problems, run } from './process.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const local = join(root, '.local');
@@ -11,11 +11,20 @@ const logs = join(local, 'logs');
 mkdirSync(logs, {recursive: true});
 
 // Godot gets private folders, so tests never touch real saves or editor settings.
-const env = {...process.env};
-for (const name of ['APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME']) {
-  env[name] = join(local, 'user', name.toLowerCase());
-  mkdirSync(env[name], {recursive: true});
+function privateFolders(user) {
+  const env = {...process.env};
+  for (const name of ['APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME']) {
+    env[name] = join(local, user, name.toLowerCase());
+    mkdirSync(env[name], {recursive: true});
+  }
+  return env;
 }
+const env = privateFolders('user');
+
+// The simulation tests run in this many shares: together on a build machine, one
+// after another on a desk, where memory is short.
+const PARTS = 4;
+const together = Boolean(process.env.CI);
 
 const timings = [];
 async function phase(name, work) {
@@ -34,6 +43,30 @@ function judge(name, result, required) {
 const node = (name, args) => phase(name, async () =>
   judge(name, await run(process.execPath, args, {cwd: root})));
 
+// Each share has its own private folders, since suites write settings files.
+async function simulationTests(godot) {
+  const outputs = [];
+  const share = part => phase(`tests ${part} of ${PARTS}`, async () => {
+    const result = await run(godot, ['--headless', '--path', 'godot', '--script', 'res://tests/run.gd',
+      '--', `--part=${part}/${PARTS}`], {cwd: root, env: privateFolders(`user-${part}`), timeout: 600000});
+    outputs.push(result.output);
+    judge(`simulation tests ${part}`, result, /^Checks: [1-9]\d*, failures: 0$/);
+  });
+  const failed = [];
+  const parts = Array.from({length: PARTS}, (_, i) => i + 1);
+  if (together) {
+    for (const end of await Promise.allSettled(parts.map(share))) {
+      if (end.status === 'rejected') failed.push(end.reason.message);
+    }
+  } else {
+    // A failure does not hide what the later shares would have found.
+    for (const part of parts) await share(part).catch(error => failed.push(error.message));
+  }
+  if (failed.length) throw Error(failed.join('\n'));
+  const missed = missedSuites(outputs);
+  if (missed) throw Error(missed);
+}
+
 async function main() {
   // None of these starts Godot, so they can overlap.
   const early = await Promise.allSettled([
@@ -45,14 +78,13 @@ async function main() {
   if (failed.length) throw Error(failed.map(result => result.reason.message).join('\n'));
   const godot = early[2].value;
 
-  // One Godot process at a time.
+  // One Godot process at a time, except for the simulation tests on a build machine.
   const engine = (name, args, required, timeout) => phase(name, async () =>
     judge(name, await run(godot, ['--headless', ...args], {cwd: root, env, timeout}), required));
   await engine('engine version', ['--version'], new RegExp('^' + VERSION.replaceAll(/[.-]/g, '\\.') + '\\.official\\.'), 60000);
   await engine('import', ['--path', 'godot', '--import'], null, 600000);
   // The limits are there to stop a run that hangs, not a slow one.
-  await engine('simulation tests', ['--path', 'godot', '--script', 'res://tests/run.gd'],
-    /^Checks: [1-9]\d*, failures: 0$/, 600000);
+  await simulationTests(godot);
   await engine('main scene', ['--path', 'godot', '--quit-after', '30'], /^Main scene ready$/, 120000);
   // It says ready once its effects are warmed up, which takes over 100 frames.
   await engine('effects scene', ['--path', 'godot', '--quit-after', '400', 'res://view/effects/effects_lab.tscn'],
@@ -66,7 +98,7 @@ try {
 } catch (error) {
   console.error('\n' + error.message);
 }
-console.log('\nPhase timings (the first three overlap):');
+console.log('\nPhase timings (the first three overlap, as do the tests on a build machine):');
 for (const [name, seconds] of timings) console.log(`  ${name.padEnd(18)} ${seconds.toFixed(1)}s`);
 console.log(passed ? 'VERIFY PASSED' : 'VERIFY FAILED');
 process.exitCode = passed ? 0 : 1;

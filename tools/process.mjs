@@ -30,6 +30,15 @@ export function run(bin, args, {cwd, env = process.env, timeout = 180000} = {}) 
   });
 }
 
+// The parts of the test run must add up to every suite, each part being "Suites: 3 of 12".
+export function missedSuites(outputs) {
+  const said = outputs.map(output => /^Suites: (\d+) of (\d+)\r?$/m.exec(output));
+  if (said.includes(null)) return 'A part did not say how many suites it ran';
+  const ran = said.reduce((sum, match) => sum + Number(match[1]), 0);
+  if (said.every(match => Number(match[2]) === ran)) return null;
+  return `The parts ran ${ran} suites of ${said.map(match => match[2]).join(', ')}`;
+}
+
 // Godot can report a script error and still exit with 0, so read what it printed.
 export function problems({code, timedOut, output}, required) {
   const lines = output.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
