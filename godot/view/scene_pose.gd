@@ -5,6 +5,14 @@ extends RefCounted
 const AttackPose := preload("res://view/attack_pose.gd")
 
 
+
+# Before a blade starts home: the hilt low, before and to the right of the
+# scabbard's mouth, and the point across the front of it, never through it.
+static func ready_to_sheathe(pose: Dictionary, mouth: Vector3) -> void:
+	pose.hand = mouth + Vector3(0.12, 0.04, 0.22)
+	pose.blade = Vector3(0.85, 0.1, -0.5).normalized()
+
+
 # hand and hip are in fractions of the height where they go up.
 static func key(height: float, hand: Vector3, blade: Vector3, hip: float, lean: float,
 		yaw: float, front: Vector2, back: Vector2) -> Dictionary:

@@ -23,7 +23,7 @@ const KEPT_FOR: int = 20
 static func as_before(arms: Arms, best: Array, behind: float, chest: Basis) -> Variant:
 	if arms.elbows == null or arms.room < 1.0 or arms.cutting or arms.kept.is_empty() or int(arms.kept[3]) >= KEPT_FOR:
 		return null
-	var round_to: Basis = Basis(Vector3.UP, arms.kept[1]) * chest
+	var round_to: Basis = Basis(Vector3.UP, arms.kept[1] * (1.0 - arms.firm)) * chest
 	arms.rig.turn("UpperChest", round_to)
 	var tried: Array = _moved(arms, best, behind, round_to, arms.kept[0])
 	# The sword hand falls no further short of its place than it did then.
@@ -71,11 +71,12 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 		arms.gap = tried[1]
 		deep = now
 	var turned: float = 0.0
+	var most: float = TURN_OUT * (1.0 - arms.firm)
 	var start: Vector3 = held
 	for again: int in STEPS:
-		if deep <= LEFT_IN or turned <= -TURN_OUT:
+		if deep <= LEFT_IN or turned <= -most:
 			break
-		var next: float = maxf(turned - deep * TURN_PER_METER, -TURN_OUT)
+		var next: float = maxf(turned - deep * TURN_PER_METER, -most)
 		var round_to: Basis = Basis(Vector3.UP, next) * chest
 		arms.rig.turn("UpperChest", round_to)
 		var tried: Array = _moved(arms, best, behind, round_to, moved)

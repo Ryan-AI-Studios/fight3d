@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
+const NotoChecks := preload("res://tests/noto_checks.gd")
 const Game := preload("res://tests/final_game.gd")
 const Events := preload("res://tests/input_events.gd")
 const MatchView := preload("res://view/match_view.gd")
@@ -30,7 +31,7 @@ func run(t: Check) -> void:
 	await _slack(t, g)
 	await _calm_white(t, g)
 	MatchView.models = true
-	await _sheathed(t, g)
+	await NotoChecks.new().run(t, g)
 	g.end()
 	MatchView.models = models
 
@@ -65,24 +66,6 @@ func _calm_white(t: Check, g: Game) -> void:
 		g.game.effects.effects.set_reduced_flash(false)
 		await g.leave()
 	t.ok(whites[0] == 1.0 and whites[1] < 0.7, "reduced flash keeps less white: %s" % [whites])
-
-
-# With the finished models, where their art is present.
-func _sheathed(t: Check, g: Game) -> void:
-	g.begin()
-	g.frames()
-	var model: Node3D = g.game.view._models[0]
-	if model != null:
-		model.sheathe(1.0)
-		var home: Transform3D = model._scabbard()
-		var end := Vector3(0, 0, model.weapon.mesh.get_aabb().position.z)
-		var tip: Vector3 = home.affine_inverse() * model.weapon.transform * end
-		var box: AABB = model._sheath.mesh.get_aabb()
-		t.ok(tip.z >= box.position.z and tip.z <= box.end.z,
-				"no blade out of either end of the scabbard: %.3f in %s" % [tip.z, box])
-		t.ok(box.grow(0.01).has_point(tip), "nor out of its side: %s" % tip)
-		t.ok(model.weapon.transform.origin.distance_to(home.origin) < 0.001, "the hilt at its mouth")
-	await g.leave()
 
 
 func _half_speed(t: Check, g: Game) -> void:

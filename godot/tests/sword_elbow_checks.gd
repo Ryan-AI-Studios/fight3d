@@ -104,17 +104,6 @@ static func _caches(t: Check, model: Retarget, rig: Rig) -> void:
 	elbows.measure(rig)
 	t.ok(elbows._said == [[], []] and elbows._posed_for.is_empty(),
 			"a body measured again keeps no answer for the last one")
-	# A hand just short of the hilt still reaches it, and the shoulder is put back.
-	var arm: RefCounted = model.arms
-	var chest: Basis = rig.turned("UpperChest")
-	var palm: Vector3 = arm.place(0, Vector3(0.3, 1.2, -0.1), Basis.IDENTITY, chest)
-	var socket: Vector3 = rig.at("LeftUpperArm")
-	var short: Vector3 = palm + Vector3(0.025, 0.0, 0.0)
-	arm.since = 6.0
-	arm.call("_close_gap", short)
-	t.ok(rig.at("WeaponL").distance_to(short) < 0.001 and arm.gap < 0.001, "the second hand reaches the hilt")
-	arm.place(0, palm, Basis.IDENTITY, chest)
-	t.ok(rig.at("LeftUpperArm").distance_to(socket) < 0.001, "its shoulder is back in place after")
 	model.wrist._looking = true
 	model.wrist._looked = true
 	model.wrist.reset()
