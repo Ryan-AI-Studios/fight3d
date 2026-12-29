@@ -7,6 +7,7 @@ extends RefCounted
 const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const Keys := preload("res://view/model/crumple_keys.gd")
+const HeldWeapon := preload("res://view/model/held_weapon.gd")
 
 ## Ticks in which the pose takes over from the blow's, and gives way again.
 const TAKE: float = 7.0
@@ -98,7 +99,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		return false
 	var rig: Rig = retarget.rig
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
-	var weapon: Transform3D = held.affine_inverse() * rest.weapon_of(retarget)
+	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var posed: Array[Quaternion] = rest.read(rig)
 	var hips: Vector3 = rig.at("Hips")
 	if not key.is_empty():
@@ -130,7 +131,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		carried = LieClear.above(retarget, carried, joints, floor_at)
 	else:
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
-	rest.carry(retarget, carried)
+	HeldWeapon.carry(retarget, carried)
 	_open(rig, loose * share)
 	_wag(rig, joints, _tail * share, _trail)
 	return true
@@ -188,10 +189,12 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 	var place: Callable = func(at: Vector3) -> Vector3: return at * high + Vector3.UP * floor_at
 	rig.place("Hips", place.call(key.hips))
 	var bend: Array[float] = []
+	# seat leans the hips and all above them; only getting up asks for it.
+	var seat: float = key.get("seat", 0.0)
 	for share: float in SPREAD:
-		bend.append(float(key.pitch) * share)
-	bend.append(float(key.pitch) + float(key.neck) * 0.5)
-	bend.append(float(key.pitch) + float(key.neck))
+		bend.append(seat + float(key.pitch) * share)
+	bend.append(seat + float(key.pitch) + float(key.neck) * 0.5)
+	bend.append(seat + float(key.pitch) + float(key.neck))
 	var names: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"]
 	var tilt: float = deg_to_rad(float(key.get("tilt", 0.0)))
 	for i: int in names.size():

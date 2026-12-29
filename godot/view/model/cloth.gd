@@ -65,6 +65,8 @@ var _owed: float = 0.0
 var _up: float = 1.0
 ## In flight, where a fallen trouser leg would leave the shin and boot alone.
 var _aloft: bool = false
+## How far every chain is held to its modelled shape, 0 to 1.
+var _held: float = 0.0
 var _placed: bool = false
 var _root: Vector3
 var _capsules: Dictionary = {}
@@ -155,8 +157,9 @@ func reset() -> void:
 
 
 ## floor_y is the floor's height in the world.
-func update(delta: float, floor_y: float, aloft: bool = false) -> void:
+func update(delta: float, floor_y: float, aloft: bool = false, held: float = 0.0) -> void:
 	_aloft = aloft
+	_held = held
 	var to_world: Transform3D = skeleton.global_transform
 	var root: Vector3 = to_world * skeleton.get_bone_global_pose(maxi(skeleton.find_bone("Hips"), 0)).origin
 	var travel: Vector3 = root - _root
@@ -226,7 +229,7 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		# Trousers cover legs with no model of their own: flung over, they hold.
 		if _aloft and chain.knee >= 0:
 			stiff = lerpf(chain.stiffness, 1.0, clampf((UPRIGHT - _up) / UPRIGHT, 0.0, 1.0))
-		next = next.lerp(from + way, stiff)
+		next = next.lerp(from + way, lerpf(stiff, 1.0, _held))
 		var length: float = way.length()
 		next = from + (next - from).normalized() * length
 		if chain.side != 0 and chain.knee >= 0:
