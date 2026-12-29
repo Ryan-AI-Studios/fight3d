@@ -62,8 +62,9 @@ static func _edge(k: Kit, route: Array, distance: int) -> int:
 # still in the air. The distance at the last start tick.
 static func _wound(k: Kit, name: String, distance: int, cause: int = Reactions.LAUNCH,
 		action: String = Reactions.LAUNCHED, height: int = 8000, hits: int = 1,
-		way: int = 0) -> int:
+		way: int = 0, energy: int = 0) -> int:
 	k.reset()
+	k.fighter(0).energy = energy
 	var half: Array[int] = Fx.rotate(distance >> 1, 0, way)
 	k.place(0, -half[0], -half[1])
 	k.place(1, half[0], half[1])
@@ -121,12 +122,12 @@ func _only_launched(t: Check) -> void:
 	k.rules.combat.chase_speed = 0
 	var still: Array[int] = []
 	for name: String in ["Drawn Breath", "Loose Wind", "Leaping Arc"]:
-		k.fighter(0).energy = 30000
-		still.append(_wound(k, name, 40000))
+		still.append(_wound(k, name, 40000, Reactions.LAUNCH, Reactions.LAUNCHED, 8000, 1, 0, 30000))
 	k.rules.combat.chase_speed = 800
 	for i: int in 3:
 		var name: String = ["Drawn Breath", "Loose Wind", "Leaping Arc"][i]
-		t.equal(_wound(k, name, 40000), still[i], name + " does not chase")
+		t.equal(_wound(k, name, 40000, Reactions.LAUNCH, Reactions.LAUNCHED, 8000, 1, 0, 30000),
+				still[i], name + " does not chase, with its Energy")
 
 
 # Either player, any way round, and again after a rewind.

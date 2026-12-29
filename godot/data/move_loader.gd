@@ -183,7 +183,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 			hit_stun = HEAVY_ADVANTAGE + extra
 	else:
 		return {"error": "%s: on_hit must be ticks or one of %s" % [at, ", ".join(WORDS)]}
-	if (hit_word == "stagger" or hit_word == "push_back" or hit_word == "runs_past") and hit_stun < 1:
+	if hit_word in ["stagger", "heavy", "push_back", "runs_past"] and hit_stun < 1:
 		return {"error": at + ": the hit advantage leaves no stun"}
 	for field: String in ["launch_speed", "gravity", "launch_drift_cm"]:
 		if data.has(field) and (hit_word != "launch" or int(data[field]) < 1):

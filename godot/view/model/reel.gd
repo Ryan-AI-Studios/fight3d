@@ -34,8 +34,9 @@ func see(fighter: Dictionary, time: float) -> void:
 func _amount(time: float) -> float:
 	# Folded round a blow to the middle he stays so a little before he comes up.
 	var hit: float = 2.0 * HIT if kind == "middle" else HIT
-	var held: float = 14.0 if kind == "middle" else _length * HELD
-	return smoothstep(0.0, hit, time) * (1.0 - smoothstep(held, _length - 1.0, time))
+	# Always before the end, or a short stagger would turn the ramp round.
+	var held: float = minf(14.0 if kind == "middle" else _length * HELD, maxf(_length - 2.0, 0.0))
+	return smoothstep(0.0, hit, time) * (1.0 - smoothstep(held, maxf(_length - 1.0, held + 1.0), time))
 
 
 func into(joints: Dictionary) -> void:
@@ -97,6 +98,5 @@ func into(joints: Dictionary) -> void:
 		# One foot crosses the other as he is carried round.
 		var step: float = clampf((_time - 2.0) / 12.0, 0.0, 1.0)
 		var ankles: Array = (joints.ankles as Array).duplicate()
-		ankles[0] = (ankles[0] as Vector3) \
-				+ Vector3(-0.1, 0.09 * sin(PI * step), 0.28 * sin(PI * step))
+		ankles[0] = (ankles[0] as Vector3) + Vector3(-0.1, 0.09, 0.28) * sin(PI * step)
 		joints.ankles = ankles

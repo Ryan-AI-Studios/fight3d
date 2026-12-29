@@ -128,10 +128,11 @@ func _counts(t: Check) -> void:
 			if int(k.state.freeze) == 0 and fighter.action in ["fall", "lie"]:
 				told.append(fighter.down_ticks)
 			k.hold(0)
-		var wrong: int = 0
+		var wrong: Array = []
 		for i: int in range(1, told.size()):
-			wrong += int(told[i] != told[i - 1] + 1)
-		t.ok(told.size() > 45 and wrong <= 1,
+			if told[i] != told[i - 1] + 1:
+				wrong.append([i, told[i - 1], told[i]])
+		t.ok(told.size() > 45 and wrong.is_empty(),
 				"health %d: down_ticks counts every tick he falls and lies: %s" % [health, wrong])
 		# A copy taken here and played on tells the same.
 		var copy: Dictionary = k.state.duplicate(true)
@@ -168,8 +169,10 @@ func _others(t: Check) -> void:
 	_strike(k, "Rising Moon")
 	k.hold(0, 0, 30)
 	k.place(0, int(k.fighter(1).x) - 9000, 0)
+	var health: int = k.fighter(1).health
 	Attacks.begin(k.fighter(0), k.fighter(1), "First Wind", true)
 	k.hold(0, 0, 20)
+	t.equal([k.fighter(1).health < health, k.fighter(1).air_hits], [true, 1], "struck in the air")
 	t.equal(k.fighter(1).down_by, Reactions.LAUNCH, "an air hit after a launch")
 
 
@@ -204,15 +207,21 @@ func _landings_frozen(t: Check) -> void:
 		var landings := Landings.new()
 		landings.crumples = [false, true]
 		var heard: Array[String] = []
+		var froze: int = 0
+		var heard_frozen: int = 0
 		for i: int in 90:
 			if int(k.fighter(1).down_ticks) == tick - 1:
 				k.state.freeze = 5
 				k.fighter(1).down_ticks = tick
 			k.hold(0)
 			var part: String = landings.part(1, k.state)
+			if int(k.state.freeze) > 0:
+				froze += 1
+				heard_frozen += int(part != "")
 			if part != "":
 				heard.append(part)
 		t.equal(heard, ["knee", "hip", "shoulder"], "frozen on tick %d: each once" % tick)
+		t.equal([froze > 0, heard_frozen], [true, 0], "and nothing while it is frozen")
 
 
 # The heavy blow he reels from is told while he reels, for drawing only.
