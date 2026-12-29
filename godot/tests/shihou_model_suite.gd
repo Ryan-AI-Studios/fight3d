@@ -109,6 +109,11 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 		model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
 		var by: float = rig.at("RightUpperArm").y - shoulders[0]
 		t.ok(by > 0.02 if action == "idle" else by < 0.005, "the shoulder's rise in %s: %.3f" % [action, by])
+	model.arms.mind("attack", 0.0, {"name": "Long Thrust"})
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	t.ok(rig.at("RightUpperArm").y - shoulders[0] < 0.005, "nor does a thrust raise it")
+	model.arms.mind("idle", 0.0, {})
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
 	# And a tick changes it only so far: struck with his arm up, it comes down.
 	model.arms.mind("stagger", 0.0, {}, 1.0)
 	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)

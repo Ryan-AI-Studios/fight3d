@@ -4,6 +4,7 @@ extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
+const ThrustPose := preload("res://view/thrust_pose.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
 const HiltRoom := preload("res://view/model/hilt_room.gd")
 
@@ -65,7 +66,9 @@ func mind(action: String, ticks: float, move: Dictionary, step: float = INF) -> 
 	_risen = [0.0, 0.0]
 	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
 	elbows = null if move.has("cast") or action in STRUCK else minded
-	_willed = not action in UNWILLED
+	# A thrust holds no arm high, and its chest turn is chosen so finely that a part
+	# raised shoulder flips it on a live tick.
+	_willed = not action in UNWILLED and not (not move.is_empty() and ThrustPose.is_thrust(move))
 
 
 ## How much of the way out of the belly a hilt may be moved: none on live ticks.
