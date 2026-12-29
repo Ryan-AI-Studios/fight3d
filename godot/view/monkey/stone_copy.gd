@@ -13,14 +13,25 @@ const Stone := preload("res://view/monkey/stone.gdshader")
 
 ## The stone tail lies close: down behind him and round one leg. See tail.gd.
 const CURL := Vector3(-0.9, 3.3, 0.5)
-## How far it sinks as it crumbles, in meters.
-const SINK: float = 0.3
+## The art's materials whose relief map marks in blue where jade is painted.
+const PAINTED_JADE: Array[String] = ["Fur", "HeadFur", "Staff"]
+
+## Bones a piece of rubble comes from, and its size.
+const PIECES: Array = [["Head", 0.13], ["Chest", 0.16], ["Spine", 0.13], ["Hips", 0.15],
+		["LeftUpperArm", 0.085], ["RightUpperArm", 0.085], ["LeftLowerArm", 0.075],
+		["RightLowerArm", 0.075], ["LeftHand", 0.065], ["RightHand", 0.065],
+		["LeftUpperLeg", 0.11], ["RightUpperLeg", 0.11], ["LeftLowerLeg", 0.085],
+		["RightLowerLeg", 0.085], ["LeftFoot", 0.075], ["RightFoot", 0.075], ["Tail4", 0.065],
+		["Tail9", 0.055], ["Tail14", 0.05]]
 
 var skeleton: Skeleton3D
 var staff: MeshInstance3D
 var tail: Tail
 var _retarget: StaffPose
 var _stone: Array = []
+## The pose it was left in, per bone, and where the staff was then.
+var _left: Array[Transform3D] = []
+var _left_staff := Transform3D.IDENTITY
 
 
 ## For art of a fighter with a staff; height is the fighter's in meters.
@@ -75,7 +86,10 @@ static func _stones(art: Dictionary) -> Dictionary:
 			if spec.textures.has(slot):
 				material.set_shader_parameter(slot, load(art.folder + spec.textures[slot]))
 		material.set_shader_parameter("relief", float(spec.textures.has("normal_tex")))
+		material.set_shader_parameter("jade_mask", float(name in PAINTED_JADE))
 		material.set_shader_parameter("tufts", float(name == "Fur"))
+		# No wet shine painted on a stone eye.
+		material.set_shader_parameter("detail", 0.0 if name == "Eyes" else 1.0)
 		made[name] = material
 	return made
 
@@ -92,14 +106,43 @@ func appear(source: ModelFighter) -> void:
 			for i: int in (mesh as MeshInstance3D).get_blend_shape_count():
 				(mesh as MeshInstance3D).set_blend_shape_value(i,
 						(own as MeshInstance3D).get_blend_shape_value(i))
+	_left.clear()
+	for bone: int in skeleton.get_bone_count():
+		_left.append(skeleton.get_bone_pose(bone))
+	_left_staff = source.staff.transform
 
 
-## part runs from 0, whole, to 1, broken away: it falls to pieces and settles.
-## Call after follow(), which stands it where it was.
+## part runs from 0, still as he was when it appeared, to 1, standing as the pose
+## has it. Call after follow().
+func rise(part: float) -> void:
+	if part >= 1.0 or _left.is_empty():
+		return
+	var weight: float = smoothstep(0.0, 1.0, part)
+	for bone: int in _left.size():
+		skeleton.set_bone_pose(bone,
+				_left[bone].interpolate_with(skeleton.get_bone_pose(bone), weight))
+	Helpers.drive(skeleton)
+	staff.transform = _left_staff.interpolate_with(staff.transform, weight)
+
+
+## part runs from 0, whole, to 1, broken away, for as the rubble takes its place.
 func crumble(part: float) -> void:
 	for material: ShaderMaterial in _stone:
 		material.set_shader_parameter("crumble", clampf(part, 0.0, 1.0))
-	position.y = -SINK * part * part
+
+
+## Where its pieces come from as it breaks, in the world: [place, size in meters].
+func pieces() -> Array:
+	var found: Array = []
+	for piece: Array in PIECES:
+		var bone: int = skeleton.find_bone(piece[0])
+		if bone >= 0:
+			found.append([skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin,
+					piece[1]])
+	var along: Vector3 = staff.global_basis.y.normalized()
+	for at: float in [-0.68, -0.23, 0.23, 0.68]:
+		found.append([staff.global_position + along * at, 0.055])
+	return found
 
 
 ## Takes the stand-in's last pose, as ModelFighter.follow does.

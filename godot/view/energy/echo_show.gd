@@ -11,14 +11,19 @@ const Attacks := preload("res://sim/attacks.gd")
 const Arena := preload("res://view/effects/arena_mood.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const StoneCopy := preload("res://view/monkey/stone_copy.gd")
+const StoneRubble := preload("res://view/monkey/stone_rubble.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
 const Art := preload("res://view/model/art.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 
 const STONE := Color(0.36, 0.38, 0.37)
 const JADE := Color(0.2, 0.85, 0.6)
-## Ticks a finished copy takes to crumble.
-const CRUMBLE: float = 18.0
+## Ticks in which a finished copy rises from the pose he left it in, and in which
+## a strike that comes early takes over.
+const RISE: float = 18.0
+const INTO_STRIKE: float = 4.0
+## Ticks in which the body breaks away as its rubble takes its place.
+const BREAK: float = 4.0
 ## Where the cracks are, up the trunk: [height, how far to a side, lean].
 const CRACKS: Array = [[0.5, 0.05, 0.5], [0.58, -0.04, -0.7], [0.68, 0.02, 1.1]]
 
@@ -28,6 +33,7 @@ var _copies: Array[Node3D] = [null, null]
 var _models: Array[StoneCopy] = [null, null]
 ## The state's tick as each finished copy was last seen to go, or -1.
 var _gone: Array[int] = [-1, -1]
+var _rubble: Array[StoneRubble] = [null, null]
 
 
 ## into is how far past the state's own tick the picture is, as the bodies take it,
@@ -41,6 +47,8 @@ func draw(state: Dictionary, rules: Dictionary, into: float, models: Array) -> v
 				_crumble(i, state, into)
 			continue
 		_gone[i] = -1
+		if _rubble[i] != null:
+			_rubble[i].visible = false
 		if _copies[i] == null:
 			_copies[i] = _make(rules, i)
 			if models[i] != null:
@@ -71,6 +79,10 @@ func draw(state: Dictionary, rules: Dictionary, into: float, models: Array) -> v
 			var move: Dictionary = Attacks.move_of(shown, rules) if striking else {}
 			model.follow(body.call("joints"), shown,
 					{} if move.is_empty() else ViewMoves.for_body(move), time, chest)
+			var risen: float = (float(int(fighter.echo) - 1) + into) / RISE
+			if striking:
+				risen = maxf(risen, (float(fighter.echo_tick) + into) / INTO_STRIKE)
+			model.rise(risen)
 
 
 func _make(rules: Dictionary, i: int) -> Node3D:
@@ -91,20 +103,31 @@ func _make(rules: Dictionary, i: int) -> Node3D:
 	return body
 
 
-# The stone falls to pieces where it stood, in its last pose. For looks only: a
-# state taken back to before it went puts the copy up again.
+# The stone breaks and falls where it stood. For looks only: a state taken back to
+# before it went puts the copy up again.
 func _crumble(i: int, state: Dictionary, into: float) -> void:
 	var model: StoneCopy = _models[i]
-	if model == null or not model.visible:
+	if model == null:
 		return
 	if _gone[i] < 0:
+		if not model.visible:
+			return
 		_gone[i] = state.tick
-	var part: float = (float(int(state.tick) - _gone[i]) + into) / CRUMBLE
-	if part >= 1.0 or int(state.tick) < _gone[i]:
+		if _rubble[i] == null:
+			_rubble[i] = StoneRubble.new()
+			add_child(_rubble[i])
+		_rubble[i].take(model.pieces(), model.global_position)
+	var age: float = float(int(state.tick) - _gone[i]) + into
+	if age >= StoneRubble.TICKS or int(state.tick) < _gone[i]:
 		model.visible = false
+		_rubble[i].visible = false
 		_gone[i] = -1
-	else:
-		model.crumble(part)
+		return
+	_rubble[i].visible = true
+	_rubble[i].at(age)
+	model.visible = age < BREAK
+	if model.visible:
+		model.crumble(age / BREAK)
 
 
 # The fighter's model in stone, with the stand-in under it left to pose unseen.
