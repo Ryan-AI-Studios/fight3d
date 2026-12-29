@@ -86,7 +86,10 @@ static func carry(arms: RefCounted, scene: Dictionary) -> void:
 	var since: float = scene.get("sheathed", -1000.0)
 	arms.firm = smoothstep(TAKE.x + 12.0, TAKE.x + 20.0, since)
 	# A held scene is watched closely until the sheathing takes over.
-	arms.gentle = 0.0 if scene.is_empty() else 1.0 - smoothstep(TAKE.x - 16.0, TAKE.x - 1.0, since)
+	arms.gentle = -1.0 if scene.is_empty() else 1.0 - smoothstep(TAKE.x - 16.0, TAKE.x - 1.0, since)
+	# The sheathing starts from the same pose, whatever he did before.
+	if since > TAKE.x - 4.0 and since <= TAKE.x:
+		arms.kept = []
 
 
 ## since counts ticks from the sword starting home, great when at ease, and click

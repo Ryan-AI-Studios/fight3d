@@ -23,8 +23,8 @@ const HILT_MOVE: float = 0.22
 ## How far the chest is kept from turning or leaning for room, 0 to 1, as the sword
 ## goes home.
 var firm: float = 0.0
-## How far the chest's turn to reach comes on with the need, 0 to 1.
-var gentle: float = 0.0
+## A held scene's say on how gently the chest turns to reach, or under nought.
+var gentle: float = -1.0
 ## A shoulder rises from 30 degrees of the arm's lift to 150.
 const RISE_FROM: float = PI / 6.0
 ## A rise under this is not worth a second solve, as in guard.
