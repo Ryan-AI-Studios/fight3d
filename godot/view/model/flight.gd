@@ -17,6 +17,8 @@ const PIVOT := Vector3(0.0, 1.0, 0.0)
 ## rules' units: all but evenly from SINKS, and his shape settles from LOW.
 const SINK: float = 0.75
 const SINKS: float = 11000.0
+## The ticks after the top of a flight in which he settles to land.
+const SETTLING: float = 8.0
 const LOW: float = 11000.0
 ## A body lying flat has its hips this far from the rules' middle. The
 ## touchdown: a small hop, and a slide into that place from this far short of it,
@@ -118,8 +120,8 @@ static func land(retarget: RefCounted, fighter: Dictionary) -> void:
 	var ahead: float = 0.0
 	var up: float = 0.0
 	if fighter.action == Reactions.LAUNCHED:
-		if int(fighter.rise) < 0:
-			ahead = (LIE_AT + SLIDE) * smoothstep(0.0, 1.0, 1.0 - float(fighter.y) / LOW)
+		ahead = (LIE_AT + SLIDE) * smoothstep(0.0, 1.0, 1.0 - float(fighter.y) / LOW) \
+				* _coming(fighter)
 	elif fighter.action in [Reactions.LIE, Reactions.ROLL, Reactions.RISE]:
 		var ticks: float = fighter.down_ticks
 		ahead = SLIDE * (1.0 - sin(minf(ticks / SLIDE_TICKS, 1.0) * PI * 0.5))
@@ -176,11 +178,11 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 			shape[name] = lerp(before[name], shape[name], part)
 	twist = _twist(fighter, since) if flying else 0.0
 	# Near the floor, coming down, he settles into the landing shape and sinks.
-	var rising: bool = hits == 0 and int(fighter.rise) > 0
+	var coming: float = _coming(fighter) if flying else 1.0
 	var height: float = 0.0 if not flying else float(fighter.y)
-	var low: float = 0.0 if rising else smoothstep(0.0, 1.0, 1.0 - height / LOW)
-	var down: float = 0.0 if rising else clampf(1.0 - height / SINKS, 0.0, 1.0)
-	down = lerpf(down, smoothstep(0.0, 1.0, down), 0.3)
+	var low: float = smoothstep(0.0, 1.0, 1.0 - height / LOW) * coming
+	var down: float = clampf(1.0 - height / SINKS, 0.0, 1.0)
+	down = lerpf(down, smoothstep(0.0, 1.0, down), 0.3) * coming
 	var landing: Array = Shapes.row(Shapes.TRUNK, turn)
 	var tight: float = 1.0 if staff else 0.0
 	# Driven down, chin to chest, so that the upper back touches first.
@@ -222,6 +224,17 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 	way.y = lerpf(minf(way.y, RAISED), 0.0, low)
 	key.staff = way.normalized()
 	return key
+
+
+# How far he is on his way down, 0 to 1. One thrown up, or knocked up again, is
+# not landing however low he is: it comes to him over the ticks after the top.
+static func _coming(fighter: Dictionary) -> float:
+	var past: float = -float(fighter.rise) / maxf(float(fighter.gravity), 1.0)
+	var share: float = smoothstep(0.0, SETTLING, past)
+	# A blow in the air found him coming down: that goes out of him over as long.
+	if int(fighter.air_hits) > 0:
+		share = maxf(share, 1.0 - smoothstep(0.0, SETTLING, float(fighter.action_tick)))
+	return share
 
 
 # A thigh's length at this angle forward of straight down.
