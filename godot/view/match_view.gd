@@ -232,7 +232,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)
-	_echoes.draw(newer, _rules, into)
+	_echoes.draw(newer, _rules, into, _models)
 	arena.hush(final.floor_calm())
 
 

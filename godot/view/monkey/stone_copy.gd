@@ -1,0 +1,119 @@
+# The finished look of the stone copy: the fighter's own meshes a second time, on
+# a skeleton of its own, all in one stone, posed after its stand-in as the finished
+# fighter is. Cloth, hair and face are left as they were when it appeared.
+extends Node3D
+
+const Art := preload("res://view/model/art.gd")
+const Rig := preload("res://view/model/rig.gd")
+const ModelFighter := preload("res://view/model/model_fighter.gd")
+const Helpers := preload("res://view/model/helpers.gd")
+const StaffPose := preload("res://view/monkey/model_staff.gd")
+const Tail := preload("res://view/monkey/model_tail.gd")
+const Stone := preload("res://view/monkey/stone.gdshader")
+
+## The stone tail lies close: down behind him and round one leg. See tail.gd.
+const CURL := Vector3(-0.9, 3.3, 0.5)
+## How far it sinks as it crumbles, in meters.
+const SINK: float = 0.3
+
+var skeleton: Skeleton3D
+var staff: MeshInstance3D
+var tail: Tail
+var _retarget: StaffPose
+var _stone: Array = []
+
+
+## For art of a fighter with a staff; height is the fighter's in meters.
+func build(art: Dictionary, height: float) -> void:
+	var holder := Node3D.new()
+	holder.transform = Transform3D(Rig.QUARTER.scaled(Vector3.ONE * (height / float(art.height))),
+			Vector3.ZERO)
+	add_child(holder)
+	var stones: Dictionary = _stones(art)
+	_stone = stones.values()
+	for part: Dictionary in art.parts:
+		var scene: Node3D = (load(art.folder + part.file) as PackedScene).instantiate()
+		var found: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
+		var meshes: Array = found.find_children("*", "MeshInstance3D", true, false)
+		for mesh: MeshInstance3D in meshes:
+			ModelFighter._paint(mesh, stones)
+			mesh.visible = not (part.get("hide", []) as Array).has(String(mesh.name))
+		if skeleton == null:
+			skeleton = found
+			holder.add_child(scene)
+		else:
+			for mesh: MeshInstance3D in meshes:
+				ModelFighter._move(mesh, found, skeleton)
+			scene.free()
+	var rig := Rig.new(skeleton, height / float(art.height))
+	var fingers: Dictionary = {}
+	for bone: String in art.fingers:
+		var q: Array = art.fingers[bone]
+		fingers[bone] = Quaternion(q[0], q[1], q[2], q[3])
+	var held: Dictionary = art.weapon
+	_retarget = StaffPose.new(rig, height, Art.basis(held.held), fingers, Art.basis(held.held_left))
+	_retarget.arms.rise = deg_to_rad(float(art.get("shoulder_rise", 0.0)))
+	staff = MeshInstance3D.new()
+	staff.mesh = ModelFighter._mesh_of(art, held.file)
+	staff.material_override = stones.get("Staff")
+	staff.extra_cull_margin = held.get("cull_margin", 0.0)
+	add_child(staff)
+	if skeleton.find_bone("Tail1") >= 0:
+		tail = Tail.new(rig)
+	ModelFighter._light(self)
+
+
+# One stone, under the names of the art's materials, each with that one's own
+# cut-out and relief.
+static func _stones(art: Dictionary) -> Dictionary:
+	var made: Dictionary = {}
+	for name: String in art.materials:
+		var spec: Dictionary = art.materials[name]
+		var material := ShaderMaterial.new()
+		material.shader = Stone
+		for slot: String in ["base_tex", "normal_tex"]:
+			if spec.textures.has(slot):
+				material.set_shader_parameter(slot, load(art.folder + spec.textures[slot]))
+		material.set_shader_parameter("relief", float(spec.textures.has("normal_tex")))
+		material.set_shader_parameter("tufts", float(name == "Fur"))
+		made[name] = material
+	return made
+
+
+## Call once when the copy appears: whatever the pose does not set, cloth, hair
+## and face, stays as the fighter's own was just then.
+func appear(source: ModelFighter) -> void:
+	_retarget.reset()
+	for bone: int in mini(skeleton.get_bone_count(), source.skeleton.get_bone_count()):
+		skeleton.set_bone_pose(bone, source.skeleton.get_bone_pose(bone))
+	for mesh: Node in skeleton.find_children("*", "MeshInstance3D", true, false):
+		var own: Node = source.skeleton.find_child(String(mesh.name), false, false)
+		if own is MeshInstance3D:
+			for i: int in (mesh as MeshInstance3D).get_blend_shape_count():
+				(mesh as MeshInstance3D).set_blend_shape_value(i,
+						(own as MeshInstance3D).get_blend_shape_value(i))
+
+
+## part runs from 0, whole, to 1, broken away: it falls to pieces and settles.
+## Call after follow(), which stands it where it was.
+func crumble(part: float) -> void:
+	for material: ShaderMaterial in _stone:
+		material.set_shader_parameter("crumble", clampf(part, 0.0, 1.0))
+	position.y = -SINK * part * part
+
+
+## Takes the stand-in's last pose, as ModelFighter.follow does.
+func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: float,
+		chest: Vector3) -> void:
+	_retarget.state(fighter.action, float(fighter.action_tick), move, time, time, chest)
+	_retarget.apply(joints, -position.y)
+	Helpers.drive(skeleton)
+	staff.transform = _retarget.staff
+	StaffPose.grow(staff, joints.get("grown", 0.0))
+	staff.visible = not joints.get("rides", false)
+	if tail != null:
+		# Drawn afresh every time, so that it never swings.
+		tail.reset()
+		var curled: Dictionary = joints.duplicate()
+		curled.tail = CURL
+		tail.settle(curled, 0.0, -position.y)
