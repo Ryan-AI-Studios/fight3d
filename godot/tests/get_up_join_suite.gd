@@ -40,6 +40,7 @@ func _get_up(t: Check, names: Array, blow: String, roll: bool) -> void:
 	var was: String = ""
 	var most: float = 0.0
 	var changes: int = 0
+	var rolled: bool = false
 	for i: int in 320:
 		var me: Dictionary = game.session.state.fighters[1]
 		s._words[1] = InputWord.UP if roll and me.action == Reactions.LIE \
@@ -52,6 +53,7 @@ func _get_up(t: Check, names: Array, blow: String, roll: bool) -> void:
 			now.append(skeleton.global_transform
 					* skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
 		var action: String = me.action
+		rolled = rolled or action == Reactions.ROLL
 		if action != was and (action == Reactions.RISE and was in [Reactions.LIE, Reactions.ROLL]
 				or action == "idle" and was == Reactions.RISE):
 			changes += 1
@@ -61,6 +63,6 @@ func _get_up(t: Check, names: Array, blow: String, roll: bool) -> void:
 		last = now
 		if changes == 2:
 			break
-	t.ok(changes == 2 and most <= MOST, "%s after %s%s: %.3f m at most where the pose changes"
+	t.ok(rolled == roll and changes == 2 and most <= MOST, "%s after %s%s: %.3f m at most where the pose changes"
 			% [names[1], blow, ", rolled" if roll else "", most])
 	await s._close()
