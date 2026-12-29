@@ -83,13 +83,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		_tail = 1.0 - smoothstep(STAND, 1.0, done)
 		_trail = smoothstep(0.0, KNEES, done)
 	else:
-		if action == "fall":
-			time_down = maxf(tick - 1.0, 0.0)
-		elif int(fighter.health) > 0:
-			time_down = Keys.FALL + tick - 1.0
-		else:
-			# A knockout's tick stands still; with its start unseen, he is at rest.
-			time_down = Keys.FALL + time - float(record.lie) - 1.0 if record.lie >= 0 else Keys.REST
+		time_down = maxf(float(record.ticks) + part - 1.0, 0.0)
 		_weight = clampf(time_down / TAKE, 0.0, 1.0)
 		key = Keys.at(minf(time_down, Keys.REST), record.left)
 		_loose = smoothstep(DROP.x, DROP.y, time_down)

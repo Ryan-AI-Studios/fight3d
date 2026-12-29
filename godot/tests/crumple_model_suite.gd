@@ -33,7 +33,7 @@ func run(t: Check) -> void:
 
 static func _open(suite: RefCounted, who: int) -> void:
 	await suite._open(["shihou", "itsuki"] if who == 0 else ["itsuki", "shihou"], 1.4)
-	suite._words[1 - who] = InputWord.DOWN | InputWord.VERTICAL
+	suite._sweep(1 - who)
 
 
 static func _at(model: Node3D, bone: String) -> Vector3:
@@ -71,7 +71,6 @@ func _struck(t: Check, who: int) -> void:
 	var model: Node3D = game.view.model(who)
 	game.session.state.fighters[who].health = 1
 	await s._tick()
-	s._words[1 - who] = 0
 	var name: String = "player %d" % (who + 1)
 	var down: int = 0
 	var heights: Array[Dictionary] = []
@@ -132,7 +131,6 @@ func _rises(t: Check, who: int, press: int) -> void:
 	var game: Node = s._game
 	var model: Node3D = game.view.model(who)
 	await s._tick()
-	s._words[1 - who] = 0
 	var name: String = "player %d" % (who + 1)
 	var last: Array[Vector3] = []
 	var quick: float = 0.0

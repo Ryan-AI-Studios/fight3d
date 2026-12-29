@@ -75,7 +75,6 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		clear()
 		_heard.clear()
 	_tick = state.tick
-	landings.observe(state)
 	for name: String in _energy.stops(state, rules):
 		player.stop(name)
 		_waiting = _waiting.filter(func(entry: Array) -> bool: return entry[0] != name)
@@ -113,7 +112,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			# slam, told just before, is already waiting.
 			var fallen: int = 1 - int(event.who)
 			# One a scene laid down does not fall now.
-			if landings.crumpled(fallen):
+			if landings.crumpled(fallen, state):
 				continue
 			if _falling[fallen] == "" and state.fighters[fallen].action != "lie":
 				_falling[fallen] = "knockdown"

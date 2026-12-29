@@ -12,6 +12,7 @@ const Attacks := preload("res://sim/attacks.gd")
 const Daze := preload("res://view/final/daze.gd")
 const Loader := preload("res://data/loader.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const Attacks := preload("res://sim/attacks.gd")
 const Units := preload("res://view/units.gd")
 
 ## Into the floor no further than this is into the cloth; meters.
@@ -81,6 +82,14 @@ func _open(names: Array, apart: float) -> void:
 		await _tick()
 
 
+# This fighter takes the other's legs away: a slide still knocks down, where
+# most strikes only stagger.
+func _sweep(attacker: int) -> void:
+	var mine: Dictionary = _game.session.state.fighters[attacker]
+	var slide: String = "Slide" if mine.who == 0 else "Baseball Slide"
+	Attacks.begin(mine, _game.session.state.fighters[1 - attacker], slide, true)
+
+
 func _close() -> void:
 	_tree().root.remove_child(_front)
 	_front.queue_free()
@@ -112,10 +121,8 @@ func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 		model.get("_lie").crumple = null
 	if not rests:
 		model.set("_lie", null)
-	var other: int = InputWord.RIGHT if int(_game.session.state.fighters[0].side) > 0 else InputWord.LEFT
-	_words[0] = (InputWord.DOWN | InputWord.VERTICAL) if names[0] == "itsuki" else (other | InputWord.KICK)
+	_sweep(0)
 	await _tick()
-	_words[0] = 0
 	var last: Array[Vector3] = []
 	var most: Dictionary = {}
 	var lain: bool = false

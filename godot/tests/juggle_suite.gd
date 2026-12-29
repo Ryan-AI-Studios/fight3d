@@ -30,9 +30,9 @@ func run(t: Check) -> void:
 	_heights(t)
 
 
-# Lays player 2 down with Root Splitter and returns when they are lying.
+# Lays player 2 down with Slide and returns when they are lying.
 func _lay() -> void:
-	var began: int = s.begin("Root Splitter", 15000)
+	var began: int = s.begin("Slide", 15000)
 	s.contact(began)
 	while k.fighter(1).action != "lie" and k.state.tick < 80:
 		k.hold(0)
@@ -40,7 +40,7 @@ func _lay() -> void:
 
 # Ticks in each action until player 2 is free, holding the word once lying.
 func _down_times(word: int) -> Dictionary:
-	var began: int = s.begin("Root Splitter", 15000)
+	var began: int = s.begin("Slide", 15000)
 	s.contact(began)
 	var times: Dictionary = {}
 	for i: int in 200:
