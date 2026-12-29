@@ -37,6 +37,12 @@ const BRING := Vector2(-2.0, 14.0)
 const BACK := Vector2(4.0, 22.0)
 
 
+## Whether, at ease, the sword hand lets go of the hilt and hangs, and the ticks
+## after the click it takes to.
+static var loose: bool = false
+const LET_GO := Vector2(8.0, 32.0)
+
+
 ## since is the ticks since the sword started home, and click those it takes. A
 ## model that is already at ease is given a great since.
 static func pose(model: Node3D, since: float, click: float, hands: bool = true) -> void:
@@ -56,6 +62,8 @@ static func pose(model: Node3D, since: float, click: float, hands: bool = true) 
 	var sheath: Transform3D = model.scabbard()
 	_sword(model, rig, sheath, bring, smoothstep(BRING.y, click, since))
 	_hand(model, rig, sheath, take)
+	if loose:
+		_hang(model, rig, smoothstep(click + LET_GO.x, click + LET_GO.y, since))
 
 
 # Turns the scabbard in the sash and draws it back, this much of the way.
@@ -128,6 +136,25 @@ static func _sword(model: Node3D, rig: RefCounted, sheath: Transform3D, bring: f
 	var way: Vector3 = chest * ELBOW_RIGHT
 	_wrap(rig, arms, 1, home.origin, held * (model.retarget.held as Basis).inverse(), held.z,
 			elbow_was.normalized().slerp(way.normalized(), bring), PI * minf(bring * 6.0, 1.0))
+
+
+# The sword hand off the hilt, down by his side.
+static func _hang(model: Node3D, rig: RefCounted, part: float) -> void:
+	if part <= 0.0:
+		return
+	var arms: RefCounted = model.retarget.arms
+	var chest: Basis = rig.turned("UpperChest")
+	var gripping: Basis = rig.turned("RightHand")
+	var palm: Vector3 = rig.at("WeaponR")
+	var elbow: Vector3 = rig.at("RightLowerArm") - rig.at("RightUpperArm")
+	var down: Vector3 = rig.at("RightUpperArm") + Vector3(0.03, -0.53, 0.08)
+	var way: Vector3 = elbow.normalized().slerp((chest * arms.POLE_RIGHT).normalized(), part)
+	arms.place(1, down, Basis.IDENTITY, chest, 0.0, way)
+	var hanging: Basis = rig.turned("RightHand")
+	if part < 1.0:
+		arms.place(1, palm.lerp(down, part), Basis(gripping.get_rotation_quaternion().slerp(
+				hanging.get_rotation_quaternion(), part)), chest, 0.0, way)
+	arms.close("Right", lerpf(1.0, 0.35, part))
 
 
 # Places a hand round what it holds, rolled about it as far as the limit toward
