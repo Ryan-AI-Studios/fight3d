@@ -97,11 +97,39 @@ func _off_the_staff(t: Check) -> void:
 # blow meets him, at the top or falling.
 func _drawn_coming_down(t: Check) -> void:
 	for case: Array in [["at the top", 0, 0.0], ["falling", 20, 1.0]]:
-		var before: float = Flight._coming({"rise": -40 * int(case[1]), "gravity": 40,
+		var before: float = Flight._coming({"y": 5000, "rise": -40 * int(case[1]), "gravity": 40,
 				"air_hits": 0, "action_tick": 30, "down_fell": 0})
-		var after: float = Flight._coming({"rise": 800, "gravity": 54, "air_hits": 1,
+		var after: float = Flight._coming({"y": 5000, "rise": 800, "gravity": 54, "air_hits": 1,
 				"action_tick": 0, "down_fell": case[1]})
 		t.equal([before, after], [case[2], case[2]], "struck %s, drawn as before" % case[0])
+	# Popped up a little near the floor, he is down in five ticks.
+	t.equal(Flight._coming({"y": 0, "rise": -410, "gravity": 82, "air_hits": 0,
+			"action_tick": 30, "down_fell": 0}), 1.0, "settled by the floor after a short fall")
+	_struck_twice(t)
+
+
+# A second blow soon after one that found him falling, as the stone copy's can:
+# what was still left of the first fall is not forgotten.
+func _struck_twice(t: Check) -> void:
+	var k := _begin("itsuki", "Rising Moon", 14000)
+	for i: int in 200:
+		if int(k.fighter(1).rise) < -600:
+			break
+		k.hold(0)
+	_strike(k, "First Wind")
+	k.hold(0)
+	var first: int = k.fighter(1).down_fell
+	for i: int in 40:
+		if k.state.freeze == 0:
+			break
+		k.hold(0)
+	k.hold(0, 0, 3)
+	_strike(k, "First Wind")
+	k.hold(0)
+	var left: int = 8 - int(k.fighter(1).down_since)
+	t.ok(int(k.fighter(1).air_hits) == 2 and first >= 8 and left > 0
+			and int(k.fighter(1).down_fell) == left,
+			"struck again: %d ticks past the top, then %d" % [first, k.fighter(1).down_fell])
 
 
 func _begin(who: String, move: String, distance: int) -> Kit:
