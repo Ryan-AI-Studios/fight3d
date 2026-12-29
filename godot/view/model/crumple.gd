@@ -9,7 +9,7 @@ const LieClear := preload("res://view/model/lie_clear.gd")
 const Keys := preload("res://view/model/crumple_keys.gd")
 
 ## Ticks in which the pose takes over from the blow's, and gives way again.
-const TAKE: float = 6.0
+const TAKE: float = 7.0
 const LEAVE: float = 10.0
 ## His elbows and knees stay this far up: fur and cloth round them are thick.
 const THICK_UP: float = 0.11
