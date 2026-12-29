@@ -179,9 +179,12 @@ static func _wag(rig: Rig, joints: Dictionary, part: float, trail: float) -> voi
 
 
 static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapon: Transform3D,
-		staff: bool, rest: RefCounted, loose: float, low: float) -> Transform3D:
+		staff: bool, rest: RefCounted, loose: float, low: float,
+		ground: float = floor_at) -> Transform3D:
 	var yaw := Basis(Vector3.UP, deg_to_rad(key.yaw))
 	var roll := Basis(Vector3.RIGHT, deg_to_rad(key.roll))
+	# A body turning over in the air turns as a whole, about its own twist.
+	var over := Basis(Vector3.BACK, deg_to_rad(float(key.get("turn", 0.0))))
 	var place: Callable = func(at: Vector3) -> Vector3: return at * high + Vector3.UP * floor_at
 	rig.place("Hips", place.call(key.hips))
 	var bend: Array[float] = []
@@ -195,26 +198,27 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		# Forward is a turn about the body's own right, before it rolls onto it;
 		# the head's own droop to the side comes with the roll.
 		var droop := Basis(Vector3.RIGHT, tilt * DROOP[i])
-		rig.turn(names[i], yaw * droop * roll * Basis(Vector3.BACK, -deg_to_rad(bend[i])))
+		rig.turn(names[i], over * yaw * droop * roll * Basis(Vector3.BACK, -deg_to_rad(bend[i])))
 	for side: String in ["Left", "Right"]:
 		var out: float = -1.0 if side == "Left" else 1.0
 		var short: String = side.left(1)
 		rig.turn(side + "Shoulder", rig.turned("UpperChest"))
 		var hip: Vector3 = rig.at(side + "UpperLeg")
 		var foot: Vector3 = place.call(key["foot" + short])
-		foot.y = maxf(foot.y, floor_at + rig.rest(side + "Foot").y)
+		foot.y = maxf(foot.y, ground + rig.rest(side + "Foot").y)
 		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", foot,
 				place.call(key["knee" + short]) - hip, Vector3.RIGHT)
-		rig.turn(side + "Foot", Basis(Vector3.UP, deg_to_rad(float(key.toes)) * -out))
+		rig.turn(side + "Foot", over * Basis(Vector3.UP, deg_to_rad(float(key.toes)) * -out))
 	for side: String in ["Left", "Right"]:
 		var out: float = -1.0 if side == "Left" else 1.0
 		var target: Vector3 = place.call(key["hand" + side.left(1)])
-		target.y = maxf(target.y, floor_at + low)
+		target.y = maxf(target.y, ground + low)
 		rig.turn(side + "UpperArm", rig.turned(side + "Shoulder"))
 		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", target,
 				rig.turned("UpperChest") * Vector3(-0.6, -0.4, out), Vector3.LEFT)
 		# Near the floor the hand lies flat on it, or its fingers go through.
-		var near: float = clampf((0.45 - float(key["hand" + side.left(1)].y)) / 0.25, 0.0, 1.0)
+		var near: float = 0.0 if key.has("airborne") \
+				else clampf((0.45 - float(key["hand" + side.left(1)].y)) / 0.25, 0.0, 1.0)
 		if near <= 0.0:
 			rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized())
 			continue
@@ -232,7 +236,7 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		var flat: Basis = rest.frame(ahead.normalized(), Vector3.UP) \
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized().slerp(flat, near))
-	LieClear.limbs(rig, floor_at, true, THICK_UP, rig.rest("LeftFoot").y)
+	LieClear.limbs(rig, ground, true, THICK_UP, rig.rest("LeftFoot").y)
 	# The weapon hand turns with what it holds, until it has let go and lies open.
 	var turned: Basis = rest.laid((key.staff as Vector3).normalized(), staff) * weapon.basis.inverse()
 	turned = turned.orthonormalized().slerp(rig.turned("RightHand").orthonormalized(), loose)
