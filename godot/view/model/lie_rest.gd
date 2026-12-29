@@ -7,6 +7,7 @@ extends RefCounted
 const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const Crumple := preload("res://view/model/crumple.gd")
+const Flight := preload("res://view/model/flight.gd")
 
 ## Ticks to settle once it lies, and to leave the floor again.
 const SETTLE: float = 9.0
@@ -52,11 +53,21 @@ func reset() -> void:
 ## wanted is "back", "side" or "" for a fighter not at rest; time is in ticks.
 ## retarget has posed the model from joints; its weapon goes with the hand.
 func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
-		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}) -> void:
+		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}, into: float = 0.0) -> void:
+	_lay(retarget, joints, wanted, time, floor_at, fighter, record, into)
+	Flight.land(retarget, fighter)
+
+
+func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
+		floor_at: float, fighter: Dictionary, record: Dictionary, into: float) -> void:
 	if crumple != null and wanted != "side" and crumple.apply(retarget, joints, fighter, time, floor_at, self,
 			record):
 		weight = 0.0
 		_time = -1.0
+		return
+	if Flight.apply(retarget, joints, fighter, float(fighter.get("action_tick", 0)) + into, floor_at, self):
+		weight = 0.0
+		_time = time
 		return
 	var cut: bool = _time < 0.0 or time < _time - 1.0 or time > _time + CUT
 	var step: float = 0.0 if cut else maxf(time - _time, 0.0)

@@ -151,7 +151,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	if _lie != null:
 		_lie.apply(retarget, joints, "side" if toppled else ("back" if fighter.action == "lie" else ""),
-				time, -position.y, fighter, fell)
+				time, -position.y, fighter, fell, attack_time - float(fighter.attack_tick))
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff
@@ -184,7 +184,7 @@ func head_point() -> Vector3:
 func settle(delta: float) -> void:
 	if tail != null and not _joints.is_empty():
 		tail.settle(_joints, delta, -position.y)
-	cloth.update(delta, 0.0)
+	cloth.update(delta, 0.0, _joints.get("aloft", false))
 	Sash.lay(skeleton, -position.y / _size)
 
 
