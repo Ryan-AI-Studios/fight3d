@@ -31,6 +31,7 @@ const BLINK_EVERY: float = 210.0
 const BLINK: float = 9.0
 ## A raised brow pulls the lid with it, about 2 mm: this much more closing per unit
 ## of BrowUp keeps the eyes of a head with its own table from showing in a blink.
+## A head whose lids cross that way gives its own number as face.brow_lift.
 const BROW_LIFT: float = 0.35
 ## For a head with its own table: one blink in each stretch of this many ticks, at
 ## an uneven time in its own player's half, so that the two never blink together.
@@ -43,6 +44,7 @@ var fold: float = 0.0
 ## The expression last asked for, and how shut the lids were drawn, 0 to 1.
 var showing: String = "neutral"
 var lids: float = 0.0
+var brow_lift: float = BROW_LIFT
 var _time: float = -1.0
 var _meshes: Array = []
 var _skin: ShaderMaterial
@@ -189,17 +191,22 @@ func shapes(shut: float) -> Dictionary:
 	lids = 1.0
 	for side: String in (["L", "R"] if has_table() else [""]):
 		var closed: float = float(out.get("Blink" + side, out.get("Blink", 0.0)))
-		# Without a table of its own, a blink works on the squint as it always has.
-		var live: float = shut if shut > closed or not has_table() else 0.0
 		var both: float = maxf(closed, shut)
 		lids = minf(lids, both)
 		# Only the shape closes further: lids, and what gives way, go by the lid.
 		var brow: float = float(out.get("BrowUp" + side, out.get("BrowUp", 0.0))) if has_table() else 0.0
-		out["Blink" + side] = both + BROW_LIFT * maxf(brow, 0.0) * shut
-		out["Wide" + side] = float(out.get("Wide" + side, out.get("Wide", 0.0))) * (1.0 - (both if live > 0.0 else 0.0))
+		out["Blink" + side] = both + brow_lift * maxf(brow, 0.0) * shut
+		var wide: float = float(out.get("Wide" + side, out.get("Wide", 0.0)))
 		var squint: float = float(out.get("Squint" + side, out.get("Squint", 0.0)))
-		out["Squint" + side] = squint if live == 0.0 \
-				else minf(squint * (1.0 - live), (1.0 - both) * 4.0)
+		if has_table():
+			# A row is left as it is until the blink passes its lid, and from there
+			# gives way bit by bit.
+			var live: float = maxf(shut - closed, 0.0) / (1.0 - closed) if closed < 1.0 else 0.0
+			out["Wide" + side] = wide * (1.0 - live)
+			out["Squint" + side] = squint * (1.0 - live)
+		else:
+			out["Wide" + side] = wide * (1.0 - both)
+			out["Squint" + side] = minf(squint * (1.0 - shut), (1.0 - both) * 4.0)
 	return out
 
 

@@ -23,6 +23,20 @@ static func swing(from: Vector3, to: Vector3) -> Basis:
 	return Basis(aside.cross(from).normalized(), PI)
 
 
+## Where a piece of hair with limits ends up: held within them, a tail behind its
+## head, and only then kept off the floor, at the length it has. frame is what a
+## lock's bone hangs from; limit is {} where it has none.
+static func bounded(head: Basis, frame: Basis, seg: Vector3, from: Vector3, next: Vector3,
+		limit: Dictionary, left: bool, tail: bool, floor_y: float, length: float) -> Vector3:
+	var way: Vector3 = next - from
+	if not limit.is_empty():
+		way = held(frame, seg, way, limit, left)
+	if tail:
+		way = trailed(head, seg, way, true)
+	var out: Vector3 = from + way.normalized() * length
+	return at_height(from, out, length, floor_y) if out.y < floor_y else out
+
+
 ## A lock's direction in the world, held to its limits about the frame it hangs
 ## from. seg is the modelled bone in that frame.
 static func held(frame: Basis, seg: Vector3, way: Vector3, limit: Dictionary, left: bool) -> Vector3:

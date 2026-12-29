@@ -187,7 +187,7 @@ func update(delta: float, floor_y: float) -> void:
 		for chain: Chain in chains:
 			_move(chain, to_world, floor_y)
 	for chain: Chain in chains:
-		_turn(chain, to_world)
+		_turn(chain, to_world, floor_y)
 
 
 func _basis(chain: Chain, to_world: Transform3D) -> Basis:
@@ -251,11 +251,10 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 			var ahead: Vector3 = to_world.basis * skeleton.get_bone_global_pose(chain.parent).basis.z
 			next += Vector3(ahead.x, 0.0, ahead.z).normalized() * chain.slide * _up
 		next.y = maxf(next.y, floor_y + chain.floor)
-		if k < chain.held.size():
-			next = from + Turns.held(frame, chain.seg[k], next - from, chain.held[k], chain.left) * length
+		if chain.tail or k < chain.held.size():
+			next = Turns.bounded(basis, frame, chain.seg[k], from, next,
+					chain.held[k] if k < chain.held.size() else {}, chain.left, chain.tail, floor_y + chain.floor, length)
 			frame = Turns.swing((frame * chain.seg[k]).normalized(), (next - from).normalized()) * frame
-		if chain.tail:
-			next = from + Turns.trailed(basis, chain.seg[k], next - from, true) * length
 		chain.points[k + 1] = next
 
 
@@ -282,15 +281,16 @@ func _keep(chain: Chain, to_world: Transform3D, k: int, from: Vector3, next: Vec
 	return next
 
 
-func _turn(chain: Chain, to_world: Transform3D) -> void:
+func _turn(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 	var basis: Basis = _basis(chain, to_world)
 	for k: int in chain.bones.size():
 		var from: Vector3 = (basis * chain.seg[k]).normalized()
 		var to: Vector3 = (chain.points[k + 1] - chain.points[k]).normalized()
-		# Held again here: between two steps the head may have turned on.
-		if k < chain.held.size():
+		# Held again, as the head may have turned on; what lies on the floor stays.
+		var free: bool = chain.points[k + 1].y > floor_y + chain.floor + 0.001
+		if free and k < chain.held.size():
 			to = Turns.held(basis, chain.seg[k], to, chain.held[k], chain.left)
-		if chain.tail:
+		if free and chain.tail:
 			to = Turns.trailed(_basis(chain, to_world), chain.seg[k], to, false)
 		var turned: Basis = basis
 		if from.is_normalized() and to.is_normalized():

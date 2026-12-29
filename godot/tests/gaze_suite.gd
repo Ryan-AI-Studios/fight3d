@@ -31,11 +31,14 @@ func _eyes(t: Check) -> void:
 	gaze.turns = {"dazed": {"LeftEye": [-2.0, 1.5, 0.0]}}
 	gaze.look(skeleton, Vector3(20.0, 30.0, 1.0), "neutral", 0.0, 0.0)
 	t.ok(gaze.now[0] == Vector3(-Gaze.UP_DOWN, Gaze.SIDE, 0.0), "the eyes turn only so far")
+	var before: Vector3 = gaze.now[0]
 	gaze.look(skeleton, Vector3(-20.0, -30.0, 1.0), "neutral", 0.0, 1.0)
+	t.ok(gaze.now[0].distance_to(before) > 0.5, "they do move")
 	t.ok(gaze.now[0].distance_to(Vector3(-Gaze.UP_DOWN, Gaze.SIDE, 0.0)) <= Gaze.RATE + 0.001,
 			"and not all at once")
 	gaze.look(skeleton, Vector3(-20.0, -30.0, 1.0), "neutral", 0.0, 100.0)
-	t.ok(gaze.now[1] == Vector3(Gaze.UP_DOWN, -Gaze.SIDE, 0.0), "to the other limits")
+	t.ok(gaze.now[0] == Vector3(Gaze.UP_DOWN, -Gaze.SIDE, 0.0) and gaze.now[1] == gaze.now[0],
+			"to the other limits")
 	var ahead: Vector3 = Vector3(0.03, 1.6, 5.0)
 	gaze.look(skeleton, ahead, "neutral", 0.0, 200.0)
 	t.ok(gaze.now[0].length() < 0.01, "straight ahead they rest")
@@ -48,7 +51,11 @@ func _eyes(t: Check) -> void:
 	gaze.look(skeleton, ahead, "dazed", 0.0, 400.0)
 	t.ok(gaze.now[0] == Vector3(-2.0, 1.5, 0.0) and gaze.now[1] == Vector3.ZERO,
 			"dazed turns them as the art says")
-	gaze.look(skeleton, ahead, "neutral", 0.0, 10.0)
+	var turned: Vector3 = gaze.now[0]
+	gaze.look(skeleton, ahead, "neutral", 0.0, 399.0)
+	t.ok(gaze.now[0] == turned, "one tick back they stay")
+	# Too short a while to have turned there at their own pace.
+	gaze.look(skeleton, ahead, "neutral", 0.0, 397.5)
 	t.ok(gaze.now[0].length() < 0.01, "a jump back in time sets them at once")
 	skeleton.free()
 

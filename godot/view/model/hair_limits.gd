@@ -51,8 +51,9 @@ static func held(way: Vector3, rest: Vector3, limit: Dictionary, left: bool) -> 
 	# one swings its end sideways, one forwards and back. The arrow lies across
 	# the lock itself, so there is no turn about the lock left over to go free.
 	var by: Vector3 = turn.get_axis() * turn.get_angle()
-	var side: Vector3 = Vector3.BACK - rest * rest.z
-	side = side.normalized() if side.length() > 0.1 else Vector3.UP * signf(rest.z)
+	# Turning about side takes the end to the left, wherever the lock points.
+	var side: Vector3 = rest.cross(Vector3.RIGHT)
+	side = side.normalized() if side.length() > 0.1 else Vector3.BACK
 	var fore: Vector3 = side.cross(rest)
 	var out: float = 1.0 if left else -1.0
 	var most: float = deg_to_rad(maxf(maxf(limit["in"], limit.out), maxf(limit.back, limit.front)))

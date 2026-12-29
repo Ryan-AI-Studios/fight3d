@@ -83,6 +83,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	cloth = Cloth.new(skeleton)
 	face = Face.new(skeleton.find_children("*", "MeshInstance3D", true, false),
 			materials.get("Skin"), 97.0 * number, art.get("face", {}).get("table", {}))
+	face.brow_lift = art.get("face", {}).get("brow_lift", Face.BROW_LIFT)
 	# Only a head with its own table has eyes that move.
 	if face.has_table():
 		_gaze = Gaze.new()
@@ -199,7 +200,8 @@ func outline(on: bool) -> void:
 func energy(amount: float, blade: bool = true) -> void:
 	for i: int in _lit.size():
 		if _lit[i] != null:
-			_lit[i].set_shader_parameter("energy", amount if blade or i == 0 else 0.0)
+			# The sword is the second; the cloth is first, and any copies of it last.
+			_lit[i].set_shader_parameter("energy", amount if blade or i != 1 else 0.0)
 	outline(amount > 0.0)
 
 
