@@ -38,9 +38,10 @@ const SPRING_TAKE: float = 3.0
 ## The ticks over which the scabbard's end is tipped up as he lands, and how far.
 const TILTS := Vector2(12.0, 16.0)
 const TILT: float = -42.0
+const SPRING_FREED := Vector2(16.0, 20.0)
 ## The ticks over which the staff's way up ends in the standing pose.
 const STANDS := Vector2(9.0, 14.0)
-const SPRING_STANDS := Vector2(16.0, 20.0)
+const SPRING_STANDS := Vector2(15.0, 20.0)
 ## His wrists stay this far above the floor, in metres.
 const HAND_UP: float = 0.07
 ## The ticks in which the staff's end comes to the floor and leaves it, the hand
@@ -120,12 +121,12 @@ const STAFF: Array[Dictionary] = [
 	{"t": 7.0, "hips": Vector3(-0.058, 0.274, 0.0), "seat": 20.0, "pitch": 38.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.36),
 			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.432, 0.396),
-			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.446, 0.48),
+			"handL": Vector3(0.31, 0.06, -0.42), "handR": Vector3(0.2, 0.446, 0.48),
 			"staff": Vector3(-0.1, -1.0, -0.12), "tail": Vector3(-0.1, 0.7, 0.3)},
 	{"t": 9.0, "hips": Vector3(-0.043, 0.302, 0.0), "seat": 18.0, "pitch": 36.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -35.0, "toes": 25.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.446, -0.36),
 			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.288, 0.446, 0.396),
-			"handL": Vector3(0.31, 0.06, -0.19), "handR": Vector3(0.2, 0.461, 0.5),
+			"handL": Vector3(0.31, 0.06, -0.42), "handR": Vector3(0.2, 0.461, 0.5),
 			"staff": Vector3(0.2, -0.95, -0.28), "tail": Vector3(0.0, 0.8, 0.5)},
 	{"t": 11.5, "hips": Vector3(-0.029, 0.49, 0.0), "seat": 10.0, "pitch": 22.0, "roll": 0.0, "yaw": 0.0,
 			"neck": -20.0, "toes": 20.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.432, 0.432, -0.288),
@@ -160,11 +161,13 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var stood: Array[Quaternion] = rest.read(rig)
 	var stance: Vector3 = rig.at("Hips")
 	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
-	if staff and late > FREED.x:
+	# The spring has less time left: its hand comes away over all of it.
+	var away: Vector2 = SPRING_FREED if spring else FREED
+	if staff and tick > away.x:
 		# The curve would take it off the floor early and all at once.
-		var free: float = clampf((late - FREED.x) / (FREED.y - FREED.x), 0.0, 1.0)
+		var free: float = clampf((tick - away.x) / (away.y - away.x), 0.0, 1.0)
 		key.handL = (STAFF[4].handL as Vector3).lerp(STAFF.back().handL,
-				lerpf(free, smoothstep(0.0, 1.0, free), 0.4))
+				lerpf(free, smoothstep(0.0, 1.0, free), 0.0 if spring else 0.4))
 	for name: String in key:
 		if key[name] is Vector3 and name not in ["staff", "tail"]:
 			key[name] /= high

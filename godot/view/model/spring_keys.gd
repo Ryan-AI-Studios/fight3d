@@ -104,8 +104,14 @@ const STAFF: Array[Dictionary] = [
 			"handL": Vector3(-0.62, 0.06, -0.3), "handR": Vector3(-0.62, 0.08, 0.46),
 			"staff": Vector3(1.0, 0.0, 0.35), "tail": Vector3(-0.2, 0.4, 0.3)},
 	{"t": 13.0, "hips": Vector3(-0.22, 0.56, 0.0), "seat": -25.0, "pitch": 10.0, "roll": 0.0, "yaw": 0.0,
-			"neck": 0.0, "toes": 20.0, "footL": Vector3(0.18, 0.42, -0.3), "kneeL": Vector3(0.3, 0.75, -0.38),
-			"footR": Vector3(0.18, 0.42, 0.3), "kneeR": Vector3(0.3, 0.75, 0.38),
+			"neck": 0.0, "toes": 35.0, "footL": Vector3(0.3, 0.3, -0.25), "kneeL": Vector3(0.3, 0.75, -0.38),
+			"footR": Vector3(-0.06, 0.3, 0.26), "kneeR": Vector3(0.3, 0.75, 0.38),
 			"handL": Vector3(-0.3, 0.4, -0.35), "handR": Vector3(-0.3, 0.45, 0.55),
 			"staff": Vector3(0.75, -0.6, -0.1), "tail": Vector3(0.3, 0.6, 1.0)},
+	# The forefeet are down first; ankles, knees and hips then give over them.
+	{"t": 14.5, "hips": Vector3(-0.12, 0.54, 0.0), "seat": 0.0, "pitch": 18.0, "roll": 0.0, "yaw": 0.0,
+			"neck": -8.0, "toes": 30.0, "footL": Vector3(0.302, 0.079, -0.238), "kneeL": Vector3(0.43, 0.5, -0.34),
+			"footR": Vector3(-0.158, 0.079, 0.238), "kneeR": Vector3(0.29, 0.5, 0.38),
+			"handL": Vector3(0.1, 0.3, -0.42), "handR": Vector3(0.0, 0.46, 0.57),
+			"staff": Vector3(0.45, -0.85, -0.25), "tail": Vector3(0.2, 0.7, 0.8)},
 ]

@@ -11,6 +11,8 @@ const SPREAD: Dictionary = {"LeftThumbProximal": -30.0, "LeftIndexProximal": -14
 ## from the skin, in metres.
 const CONTACT: Dictionary = {"Hips": 0.10, "Spine": 0.09, "Chest": 0.10, "UpperChest": 0.10,
 		"LeftUpperArm": 0.07, "RightUpperArm": 0.07, "Neck": 0.05, "Head": 0.14}
+## The staff's seat reaches this much further round its hips.
+const FUR: float = 0.05
 const SHOULDERS: float = -0.62
 
 
@@ -20,7 +22,8 @@ static func pin(rig: Rig, key: Dictionary, high: float, floor_at: float, amount:
 		held: bool) -> void:
 	var low: float = INF
 	for bone: String in CONTACT:
-		low = minf(low, rig.at(bone).y - floor_at - float(CONTACT[bone]))
+		low = minf(low, rig.at(bone).y - floor_at - float(CONTACT[bone])
+				- (0.0 if held or bone != "Hips" else FUR))
 	var along: float = 0.0
 	if held:
 		along = SHOULDERS - (rig.at("LeftUpperArm").x + rig.at("RightUpperArm").x) * 0.5
