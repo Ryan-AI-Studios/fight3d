@@ -86,11 +86,10 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 		var kept: Array = [[0, 0]]
 		if long:
 			kept = [[InputWord.BUTTONS[int(move.button)], HELD]]
-		var shown_as: String = name + (" long" if long else "")
 		if _folder != "":
 			var countered: bool = OS.get_cmdline_user_args().size() > 4
-			await _count(attacker, name, shown_as + (" counter" if countered else ""), "near", seat,
-					minf(edge, 1.8), countered, kept, [])
+			await _count(attacker, name, name + (" counter" if countered else ""), "near", seat,
+					minf(edge, 1.8), countered, [[0, 0]], [])
 			continue
 		for own: Array in ([[[0, 0]], kept] if long and _strong(move, rules) else [kept]):
 			var label: String = name + (" long" if long and own == kept else "")
