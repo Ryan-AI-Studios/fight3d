@@ -20,6 +20,8 @@ const Events := preload("res://sim/events.gd")
 const Projectiles := preload("res://sim/projectiles.gd")
 const Beams := preload("res://sim/beams.gd")
 const Ultimate := preload("res://sim/ultimate.gd")
+const Perch := preload("res://sim/perch.gd")
+const FalseStep := preload("res://sim/false_step.gd")
 
 
 static func new_state(rules: Dictionary) -> Dictionary:
@@ -72,6 +74,12 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"throw_press": 0, "throw_away": 0, "throw_safe": 0, "deflect_wait": 0,
 		"parried": 0, "answer": 0, "counter_tick": 0, "riposte": 0, "calm": 0,
 		"felled": 0, "offered": 0, "asked": 0, "down_at": -1000,
+		# Stances: ticks on the weapon, a held move drawn out, a blow's openings,
+		# and the path of a roll round the opponent.
+		# off_perch is how long he had sat when he hopped or was knocked off the
+		# weapon; only the picture reads it.
+		"perch": 0, "long": 0, "rhythm": 0, "opened": 0, "off_perch": 0,
+		"roll_x": 0, "roll_z": 0, "roll_from": 0, "roll_far": 0, "roll_side": 0,
 	}
 
 
@@ -108,6 +116,8 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 		Ultimate.step(state, rules, inputs, tick, events)
 	elif frozen:
 		state.freeze = int(state.freeze) - 1
+		for fighter: Dictionary in fighters:
+			Attacks.eat_early(fighter, rules, state.freeze)
 	else:
 		# 2. Turn intents into actions.
 		for i: int in 2:
@@ -119,6 +129,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 				Events.emit(events, tick, "no_energy", i, Events.place(fighters[i]))
 			if Deflect.missed(fighters[i], rules.combat):
 				Events.emit(events, tick, "deflect_failed", i, Events.place(fighters[i]))
+			_stances(fighters[i], rules, i, tick, events)
 		Throws.settle(state, rules, fighting, tick, events)
 		_move(state, rules)
 		# 4. Projectiles fly, and new ones appear.
@@ -169,6 +180,21 @@ static func _move(state: Dictionary, rules: Dictionary) -> void:
 	Bodies.resolve(first, second, rules, old_dx, old_dz, state.view)
 	Movement.face(first, second, rules)
 	Movement.face(second, first, rules)
+
+
+# What began this tick of a stance, for sounds and effects.
+static func _stances(fighter: Dictionary, rules: Dictionary, who: int, tick: int,
+		events: Array) -> void:
+	var kind: String = ""
+	if fighter.action == Perch.ACTION and int(fighter.perch) == 1:
+		kind = "perch"
+	elif fighter.action in [Perch.HOP, FalseStep.ACTION] and int(fighter.action_tick) == 1:
+		kind = fighter.action
+	elif int(fighter.long) != 0 \
+			and int(fighter.attack_tick) == int(rules.fighters[fighter.who].long_staff.at_tick):
+		kind = "staff_grow"
+	if kind != "":
+		Events.emit(events, tick, kind, who, Events.place(fighter))
 
 
 # A swing begins on the first live tick.

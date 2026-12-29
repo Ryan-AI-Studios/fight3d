@@ -102,7 +102,8 @@ func _buttons(t: Check, pair: Array, mode: String) -> void:
 		t.ok(names.any(func(name: String) -> bool: return int(moves[name].ultimate) != 0)
 				and names.any(func(name: String) -> bool: return int(moves[name].energy) != 0),
 				"%s: side %d's Energy and Ultimate work, got %s" % [where, i, names])
-	if mode == "two":
+	# Against the computer it may be blocked.
+	if mode != "computer":
 		t.ok(scenes > 0, "%s: an Ultimate lands and its scene is played" % where)
 	await _done(front)
 

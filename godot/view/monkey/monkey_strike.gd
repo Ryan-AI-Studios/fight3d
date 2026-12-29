@@ -9,6 +9,7 @@ const Units := preload("res://view/units.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const Moves := preload("res://view/monkey/monkey_moves.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const Stunts := preload("res://view/monkey/monkey_stunts.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
 
@@ -30,6 +31,10 @@ const CLAW: float = 0.74
 const SHIN: float = 0.2
 ## What strikes: "staff", "claw", "foot", "feet" or "body".
 static func by(move: Dictionary) -> String:
+	# From the top only a Vertical brings the staff down. Swung round the top of
+	# it or diving off it, it is the legs that hit.
+	if move.direction == "perch":
+		return "staff" if move.kind == "vertical" else "feet"
 	return Moves.of(move).get("by", "staff")
 
 
@@ -138,9 +143,16 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 		hand = Vector3(cos(round_to) * hand.x, hand.y, sin(round_to) * hand.x + 0.08)
 		pose.yaw = float(pose.yaw) + 0.2 * creep
 		pose.twist = float(pose.twist) + 0.2 * creep
+	# A long sweep is struck with the rear elbow low, never up beside his face.
+	if int(move.get("grown", 0)) != 0 and move.kind == "horizontal":
+		hand.y = minf(hand.y, float(pose.hip) + 0.22)
 	var span: float = hand.distance_to(mark)
-	var along: float = clampf(span, NEAR, FAR)
-	var step: float = clampf(span - along, 0.0, STEP)
+	# A grown staff meets the blow that much further out.
+	var grown: float = MonkeyStaff.FRONT if int(move.get("grown", 0)) != 0 else 0.0
+	var along: float = clampf(span, NEAR, FAR + grown)
+	# What the front end does not run out to, a longer step covers.
+	var further: float = float(row.get("lunge", 0.0)) + (MonkeyStaff.REAR if grown > 0.0 else 0.0)
+	var step: float = clampf(span - along, 0.0, STEP + further)
 	var flat := Vector3(mark.x - hand.x, 0.0, mark.z - hand.z)
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.RIGHT
 	hand += flat * step
@@ -150,7 +162,8 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 		dir = Vector3(cos(round_to) * level, dir.y, sin(round_to) * level)
 	pose.hand = hand
 	pose.dir = dir
-	pose.grip = MonkeyPose.HALF - along - 0.05
+	# The stand-in moves the grips back as the staff runs out.
+	pose.grip = MonkeyPose.HALF - (along - grown) - 0.05
 	pose.grip2 = float(pose.grip) + float(row.get("apart", 0.3))
 	if row.has("aloft"):
 		# In the air there is no step to take: the body only reaches.

@@ -163,7 +163,7 @@ func show_at(since: float, hold: float, at: Vector3) -> void:
 		var angle: float = i * 2.39996 + 0.7
 		var high: float = 0.5 + 0.17 * (i % 6)
 		var out: float = 1.4 + (0.9 + 0.2 * (i % 7)) * clampf(flight, 0.0, 1.0)
-		_stones[i].visible = since >= 0.0
+		_stones[i].visible = since >= 0.0 and dried > 0.0
 		_stones[i].position = Vector3(cos(angle) * out,
 				maxf(high * 4.0 * flight * (1.0 - flight), 0.05), sin(angle) * out)
 		_stones[i].scale = Vector3.ONE * (0.6 + 0.25 * (i % 4)) * dried

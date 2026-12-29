@@ -10,20 +10,25 @@ const Actions := preload("res://sim/actions.gd")
 const Combo := preload("res://sim/combo.gd")
 const Energy := preload("res://sim/energy.gd")
 const Ultimate := preload("res://sim/ultimate.gd")
+const Perch := preload("res://sim/perch.gd")
 
 
 static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: int,
 		events: Array) -> void:
 	var combat: Dictionary = rules.combat
 	# What each was doing and how high, before any of this tick's blows told.
-	var before: Array = state.fighters.map(
-			func(fighter: Dictionary) -> Array: return [fighter.action, int(fighter.y)])
+	var before: Array = state.fighters.map(func(fighter: Dictionary) -> Array:
+			return [fighter.action, int(fighter.y), Perch.is_up(fighter, rules), int(fighter.perch)])
 	for contact: Dictionary in contacts:
 		var attacker: Dictionary = state.fighters[contact.attacker]
 		var move: Dictionary = contact.move
 		# A projectile's contact leaves what its thrower is doing alone.
 		if not contact.has("shot"):
 			attacker.hit = 1
+			if not contact.deflected:
+				# What may follow a move that reached: a timed blow, or a climb.
+				attacker.rhythm = move.rhythm_ticks
+				attacker.opened = int(not contact.blocked and move.cancel != "")
 		if not contact.blocked and not contact.deflected and move.on_hit == "runs_past":
 			_run_past(attacker, state.fighters[1 - int(contact.attacker)], combat)
 		var freeze: int = combat.freeze_light
@@ -112,6 +117,7 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	# Final Stroke is offered on.
 	if lived and int(target.health) == 0 and int(combat.endless) == 0 and before[1 - index][1] == 0 \
 			and before[1 - index][0] != Reactions.LAUNCHED and before[index][0] != Actions.AIR \
+			and not before[1 - index][2] \
 			and not contact.has("shot") and move.kind in ["horizontal", "vertical", "kick"]:
 		attacker.felled = 1
 	Energy.landed(attacker, target, combat)
@@ -120,10 +126,13 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	Events.emit(events, tick, "hit", index, at, damage, move.name)
 	if target.action == Reactions.LAUNCHED:
 		_air_hit(attacker, target, combat)
-	elif airborne:
-		# In the air without having been launched: a knockdown.
+	elif airborne or before[1 - index][2]:
+		# Off the ground without having been launched: a knockdown.
 		_fall(attacker, target, combat)
 		Events.emit(events, tick, "knockdown", index, at, damage, move.name)
+		if before[1 - index][2]:
+			target.off_perch = before[1 - index][3]
+			Events.emit(events, tick, "knocked_off", index, at, damage, move.name)
 	elif move.on_hit == "launch":
 		_react(target, Reactions.LAUNCHED)
 		target.rise = combat.launch_speed

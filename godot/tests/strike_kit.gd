@@ -30,9 +30,15 @@ func _init(names: Array[String] = ["itsuki", "itsuki"]) -> void:
 static func plain(all: Dictionary) -> Dictionary:
 	var result: Dictionary = {}
 	for name: String in all:
-		if int(all[name].energy) == 0 and int(all[name].ultimate) == 0:
+		if int(all[name].energy) == 0 and int(all[name].ultimate) == 0 and not _stance(all, name):
 			result[name] = all[name]
 	return result
+
+
+# The moves a stance or a timed press gives have suites of their own.
+static func _stance(all: Dictionary, name: String) -> bool:
+	return all[name].direction in ["perch", "down_toward"] \
+			or all.values().any(func(move: Dictionary) -> bool: return move.rhythm == name)
 
 
 func press(name: String) -> int:

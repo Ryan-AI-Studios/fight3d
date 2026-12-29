@@ -19,7 +19,7 @@ const WarmUp := preload("res://view/effects/warm_up.gd")
 const TRAILS: int = 6
 const REMEMBERED: int = 256
 const KINDS: Array[String] = ["muzzle", "pierced", "clash", "swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
-		"land", "projectile", "beam", "ultimate_start", "ultimate_end", "charge", "aura_start",
+		"land", "grow", "projectile", "beam", "ultimate_start", "ultimate_end", "charge", "aura_start",
 		"aura_end"]
 
 ## Set false to drive advance() yourself, as the tests and pictures do.
@@ -143,6 +143,8 @@ func play(event: Dictionary) -> bool:
 			screen.shake(0.05)
 		"land":
 			hits.land(s)
+		"grow":
+			hits.grow(s)
 		"projectile":
 			energy.projectile(s, hits.heat, hits.lean)
 		"beam":

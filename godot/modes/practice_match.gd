@@ -8,6 +8,7 @@ const Recorder := preload("res://modes/practice/recorder.gd")
 const Actions := preload("res://sim/actions.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
 const InputLog := preload("res://modes/practice/input_log.gd")
+const MoveNames := preload("res://modes/practice/move_names.gd")
 const Overlay := preload("res://ui/practice_overlay.gd")
 
 const RESET_KEY: int = KEY_1
@@ -25,7 +26,6 @@ var overlay: Overlay
 var show: Dictionary = {"inputs": true, "combo": true, "recovery": true}
 ## The presses a fighter may lack a move for: its input, and what is said.
 const MISSING: Dictionary = {
-	InputWord.KICK: ["away K", "Away and Kick does nothing yet"],
 	InputWord.ENERGY: ["away E", "Away and Energy does nothing yet"],
 }
 
@@ -113,26 +113,16 @@ func _notice_missing(who: int, pressed: int) -> void:
 	var fighter: Dictionary = session.state.fighters[who]
 	var lacks: Array = session.rules.fighters[fighter.who].get("not_yet", [])
 	# Only the player's own press with nothing recording or playing, the last tick
-	# of a recording included; in the air the same kick is the Air Kick.
+	# of a recording included, and never in the air.
 	var said: bool = recorder.state == Recorder.IDLE and not _recorded \
 			and not [Actions.TAKEOFF, Actions.AIR].has(fighter.action)
 	for button: int in MISSING:
 		var fresh: bool = pressed & button != 0 and _pressing & button == 0
 		if said and fresh and pressed & Relative.AWAY != 0 \
-				and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has(MISSING[button][0]) \
-				and not (button == InputWord.KICK and _kick_follows(fighter)):
+				and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has(MISSING[button][0]):
 			_missing = 2.5
 			_missing_line = MISSING[button][1]
 	_pressing = pressed
-
-
-# Whether a kick pressed now is the next of the string, whatever is held.
-func _kick_follows(fighter: Dictionary) -> bool:
-	if fighter.attack == "":
-		return false
-	var moves: Dictionary = session.rules.fighters[fighter.who].moves
-	return moves[fighter.attack].follow.any(func(name: String) -> bool:
-		return int(moves[name].button) == InputWord.BUTTONS.find(InputWord.KICK))
 
 
 ## Both back to the middle, or against the wall the held direction points to.
@@ -249,15 +239,10 @@ func help_line() -> String:
 	return HELP_KEYS
 
 
-## Where a match shows who recovers first, the player's Energy moves are named.
+## Where a match shows who recovers first, the player's special moves are
+## named.
 func advantage_line() -> String:
-	var mine: Dictionary = session.rules.fighters[session.state.fighters[0].who]
-	var named: PackedStringArray = []
-	for move: Dictionary in mine.moves.values():
-		if int(move.energy) != 0 or int(move.ultimate) != 0:
-			named.append("%s: %s" % [move.name,
-					String(move.input).replace("E", "Energy").replace("U", "Ultimate")])
-	return "     ".join(named)
+	return MoveNames.line(session.rules.fighters[session.state.fighters[0].who])
 
 
 func _process(delta: float) -> void:

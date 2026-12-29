@@ -10,6 +10,8 @@ const Reactions := preload("res://sim/reactions.gd")
 const Dash := preload("res://sim/dash.gd")
 const Throws := preload("res://sim/throws.gd")
 const Deflect := preload("res://sim/deflect.gd")
+const Perch := preload("res://sim/perch.gd")
+const FalseStep := preload("res://sim/false_step.gd")
 
 const IDLE: String = "idle"
 const STEP: String = "step"
@@ -35,7 +37,8 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 	for i: int in InputWord.BUTTONS.size():
 		if int(read.buttons) & InputWord.BUTTONS[i] != 0:
 			buffers[i] = int(rules.movement.button_buffer_ticks) + 1
-			fighter.aimed[i] = History.recent_direction(fighter, rules, tick)
+			fighter.aimed[i] = History.recent_direction(fighter, rules, tick) \
+					| _sequence_bit(fighter, rules, i, tick)
 	if int(read.buttons) & InputWord.THROW != 0:
 		fighter.throw_press = int(rules.movement.button_buffer_ticks) + 1
 	if int(fighter.offered) != 0 and History.final_input(fighter, rules, tick,
@@ -71,6 +74,10 @@ static func choose(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	var action: String = fighter.action
 	var tick: int = fighter.action_tick
 	var movement: Dictionary = rules.movement
+	if int(fighter.perch) > 0:
+		fighter.perch = int(fighter.perch) + 1
+	if Perch.is_settled(fighter, rules) and Attacks.try_perched(fighter, opponent, rules):
+		return ""
 	match action:
 		TAKEOFF:
 			var left: String = _sequence(fighter, tick, movement.takeoff_ticks, AIR)
@@ -90,6 +97,12 @@ static func choose(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		Deflect.ACTION:
 			if Deflect.advance(fighter, rules.combat):
 				return ""
+		Perch.ACTION, Perch.HOP:
+			if Perch.advance(fighter, rules):
+				return ""
+		FalseStep.ACTION:
+			if FalseStep.advance(fighter, opponent, rules):
+				return ""
 		Throws.REACH, Throws.HOLD, Throws.HELD, Throws.TOSS, Throws.BROKE:
 			if Throws.advance(fighter, rules.combat):
 				return ""
@@ -103,6 +116,16 @@ static func choose(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 			# A launched fighter lands here; the other steps are silent.
 			return LAND if action == Reactions.LAUNCHED else ("" if began == next else began)
 	return _free(fighter, opponent, rules, read)
+
+
+# Marks a press that Down then Toward came before, for one with a move for it.
+static func _sequence_bit(fighter: Dictionary, rules: Dictionary, button: int, tick: int) -> int:
+	if button >= Attacks.LETTERS.size() or not History.down_toward(fighter, rules, tick):
+		return 0
+	var key: String = "down_toward " + Attacks.LETTERS[button]
+	var own: Dictionary = rules.fighters[fighter.who]
+	var has: bool = own.by_input.has(key) or own.get("false_step", {}).get("input", "") == key
+	return Intent.SEQUENCE if has else 0
 
 
 static func _sequence(fighter: Dictionary, tick: int, length: int, next: String) -> String:

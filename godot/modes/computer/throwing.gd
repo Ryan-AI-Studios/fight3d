@@ -52,7 +52,8 @@ func escape() -> int:
 ## A word toward a throw, or -1 when none is being tried.
 func reach() -> int:
 	var from: int = _mind.sight.guarding_from
-	if from < 0:
+	# No throw reaches up to a climber.
+	if from < 0 or str(_mind.sight.seen.action) == "perch":
 		_until = -1
 		return -1
 	if _until < _mind.tick:

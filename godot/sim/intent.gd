@@ -10,6 +10,8 @@ const UP: int = 4
 const DOWN: int = 8
 ## Only used in the press history, beside the four directions.
 const GUARD: int = 16
+## Only used beside the direction kept with a button: Down, then Toward.
+const SEQUENCE: int = 32
 const DIRECTIONS: int = TOWARD | AWAY | UP | DOWN
 
 

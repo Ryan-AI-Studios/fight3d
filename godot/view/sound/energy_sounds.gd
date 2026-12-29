@@ -78,7 +78,7 @@ func _scene_cues(state: Dictionary, rules: Dictionary, cut: Array[String]) -> vo
 		return
 	var total: int = Scene.move_of(state, rules).scene
 	var now: int = total - int(state.scene_left)
-	for entry: Array in Looks.playing(state, rules).sounds:
+	for entry: Array in Looks.playing(state, rules).get("sounds", []):
 		if int(entry[0]) > _scene and int(entry[0]) <= now:
 			cues.append([entry[1], state.tick, Vector3.ZERO])
 	_scene = now

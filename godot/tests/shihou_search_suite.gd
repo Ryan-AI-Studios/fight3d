@@ -1,28 +1,171 @@
 # The combo search over Shihou's moves, with and without Energy, against himself
-# and against Itsuki, and the page's easy combo performed.
+# and against Itsuki, and the page's two combos performed. Everything a player
+# can do is tried: a press held for Long Staff, Down then Toward, the timed
+# second poke, and a climb into Perch with a blow from the top.
 extends "res://tests/search_suite.gd"
 
+const InputWord := preload("res://sim/input_word.gd")
+const Perch := preload("res://sim/perch.gd")
+
 const Easy: Array = ["Skyhook", "Lazy Swing", "Other Way"]
+const Advanced: Array = ["Root and Branch", "Dive Kick"]
+## Before the name of a move drawn out by holding its button.
+const HELD: String = "long "
+## Ticks on top of Perch before the blow, for each tick of a later press.
+const PATIENT: int = 3
+
+var _wait: int = 0
 
 
 func run(t: Check) -> void:
+	# More ways to begin than the other fighter has, so more are carried on.
+	_beam = BEAM * 4
 	for other: String in ["shihou", "itsuki"]:
 		var names: Array[String] = ["shihou", other]
 		s = Strike.new(names)
 		k = s.k
 		var hits: Array = s.route(Easy, 15000)
 		t.equal([hits.size(), s.error], [3, ""], "the easy combo lands on " + other)
+		var all: Dictionary = k.rules.fighters[0].moves
+		s.moves = {}
+		for name: String in all:
+			if int(all[name].energy) == 0 and int(all[name].ultimate) == 0:
+				s.moves[name] = all[name]
 		_least = 1
 		_spending = false
 		_routes.clear()
 		_search(t, k.rules.combat.combo_damage_limit)
 		t.ok(_routes.has(" > ".join(PackedStringArray(Easy))), "the search finds the easy combo too")
+		t.ok(_routes.has(" > ".join(PackedStringArray(Advanced))),
+				"and the advanced one, through Perch")
 		var strongest: Array = _routes.keys()
 		strongest.sort_custom(func(a: String, b: String) -> bool: return _routes[a] > _routes[b])
 		for route: String in strongest.slice(0, 5):
 			print("  Shihou on %s: %d  %s" % [other, _routes[route], route])
 		var best: int = _best.damage
 		_spending = true
-		s.moves = k.rules.fighters[0].moves
+		s.moves = all
 		_search(t, k.rules.combat.combo_damage_limit_energy)
 		t.ok(_best.damage > best, "Energy adds to the best combo: %d over %d" % [_best.damage, best])
+
+
+func _names() -> Array:
+	var names: Array = s.moves.keys()
+	for name: String in s.moves:
+		if s.moves[name].has("long"):
+			names.append(HELD + name)
+	return names
+
+
+func _real(name: String) -> String:
+	return name.trim_prefix(HELD)
+
+
+func _move(name: String) -> Dictionary:
+	var move: Dictionary = s.moves[_real(name)]
+	return move.long if name.begins_with(HELD) else move
+
+
+func _lead(name: String) -> int:
+	if _move(name).direction != "perch" or k.rules.fighters[0].perch.is_empty():
+		return 0
+	return int(k.rules.fighters[0].perch.enter_ticks)
+
+
+func _standing(name: String) -> bool:
+	return super(name) and _move(name).direction != "perch" \
+			or _move(name).direction == "perch"
+
+
+func _open(name: String) -> void:
+	_wait = 0
+	_tap(name)
+
+
+# A way in is not crowded out by a stronger one with the same end.
+func _key(node: Dictionary) -> String:
+	return "%s %s" % [node.route[0], super(node)]
+
+
+# A later press of a blow from Perch is one made later on top of it: the climb
+# itself, which may cut the last move short, is always asked for at once.
+func _press_after(name: String, delay: int) -> bool:
+	_wait = delay * PATIENT
+	if _move(name).direction == "perch":
+		# In a kick string the Kick that climbs is the next kick: that comes first.
+		var string: String = k.fighter(0).attack
+		if string != "" and (s.moves[string].follow as Array).any(func(next: String) -> bool:
+				return s.moves[next].button == InputWord.BUTTONS.find(InputWord.KICK)):
+			while k.fighter(0).attack != "":
+				k.hold(0)
+		return _tap(name)
+	# A held follow-up is asked for at once: later, its window is past and the
+	# press is the first blow of the string again.
+	var last: String = k.fighter(0).attack
+	if name.begins_with(HELD) and _move(name).string > 1 \
+			and (last == "" or delay > 0 and (s.moves[last].follow as Array).has(_real(name))):
+		return false
+	return super(name, delay)
+
+
+func _tap(name: String) -> bool:
+	var move: Dictionary = _move(name)
+	if move.direction == "perch":
+		return _from_above(move)
+	# Up on the staff the buttons are other moves: he hops down first.
+	for i: int in 90:
+		if int(k.fighter(0).perch) == 0:
+			break
+		k.hold(InputWord.GUARD if k.fighter(0).attack == "" else 0)
+	if s.moves.values().any(func(other: Dictionary) -> bool: return other.rhythm == name):
+		while int(k.state.freeze) > 0:
+			k.hold(0)
+		k.hold(Strike.V)
+		return k.fighter(0).attack == name
+	if move.direction != "down_toward" and not name.begins_with(HELD):
+		return s.tap(name, 80)
+	var button: int = Strike.BUTTONS[move.button]
+	var word: int = button | (Kit.R if move.direction == "down_toward"
+			else int(Strike.HOLDS.get(move.direction, 0)))
+	for i: int in 80:
+		if move.direction == "down_toward":
+			k.hold(Kit.D if i % 3 == 1 else (word if i % 3 == 2 else 0))
+		else:
+			k.hold(word if i % 2 == 0 else 0)
+		var f: Dictionary = k.fighter(0)
+		var real: String = _real(name)
+		if f.queued == real or (f.attack == real and int(f.attack_tick) == 1):
+			return not name.begins_with(HELD) or _draw_out(real, button, word)
+	return false
+
+
+# Holds on until the move has grown, or says that it never did.
+func _draw_out(real: String, button: int, word: int) -> bool:
+	# The press that started it is taken to be still down, so that holding on
+	# is no new press, which would ask for the next of the string.
+	k.fighter(0).word = int(k.fighter(0).word) | button
+	for i: int in 60:
+		k.hold(word)
+		if k.fighter(0).attack == real and int(k.fighter(0).long) != 0:
+			return true
+	return false
+
+
+# Climbs, or cuts the last move short into the climb, and strikes from the top.
+func _from_above(move: Dictionary) -> bool:
+	var away_kick: int = Kit.L | Strike.K
+	for i: int in 80:
+		if int(k.fighter(0).perch) > 0:
+			break
+		k.hold(away_kick if i % 2 == 0 else 0)
+	var button: int = Strike.BUTTONS[move.button]
+	for i: int in 60:
+		if Perch.is_settled(k.fighter(0), k.rules):
+			break
+		k.hold(0)
+	k.hold(0, 0, _wait)
+	for i: int in 40:
+		k.hold(button if Perch.is_settled(k.fighter(0), k.rules) and i % 2 == 0 else 0)
+		if k.fighter(0).attack == move.name:
+			return true
+	return false

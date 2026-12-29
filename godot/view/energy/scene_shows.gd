@@ -24,10 +24,12 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 			_others[script].draw(state, rules, blend, effects)
 		else:
 			_others[script].stop(effects)
-	if look.is_empty() or own == Looks.UltimateShow:
+	# Itsuki's show also ends itself once no scene plays.
+	if own == Looks.UltimateShow or Scene.striker(state) < 0:
 		super.draw(state, rules, blend, effects)
 	elif _playing:
-		clear()
+		# Only its own: clear() would take the other show's picture with it.
+		super.clear()
 
 
 func clear() -> void:

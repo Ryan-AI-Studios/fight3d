@@ -24,6 +24,7 @@ const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_hea
 	"swing_kick": 1, "grab": 2, "deflect_missed": 2, "knockdown": 3, "escape": 3,
 	"block": 4, "hit_light": 5, "hit_kick": 5, "hit_heavy": 6, "counter": 6,
 	"throw_land": 6, "deflect": 7, "round_opens": 8, "round_won": 8, "match_won": 8,
+	"staff_climb": 1, "staff_hop": 1, "false_step": 1, "staff_grow": 2, "staff_knocked": 3,
 	"no_energy": 1, "drawn_breath": 2, "wind_release": 2, "wind_flight": 2, "wind_gone": 1,
 	"energy_charge": 4, "energy_lock": 5, "beam_fire": 6, "beam_clash": 7, "wind_deflect": 7,
 	"storm_open": 8, "storm_draw": 8, "storm_cuts": 8, "storm_sheathe": 8, "storm_click": 8,
@@ -38,7 +39,9 @@ const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash
 	"deflected": "deflect", "deflect_failed": "deflect_missed", "grab": "grab",
 	"escape": "escape", "round_start": "round_opens", "no_energy": "no_energy",
 	"beam": "beam_fire", "beam_clash": "beam_clash", "projectile": "wind_release",
-	"projectile_gone": "wind_gone", "shot_deflected": "wind_deflect"}
+	"projectile_gone": "wind_gone", "shot_deflected": "wind_deflect",
+	"perch": "staff_climb", "hop_off": "staff_hop", "false_step": "false_step",
+	"staff_grow": "staff_grow", "knocked_off": "staff_knocked"}
 ## A throw's slam is a hit and a knockdown by this name, which is no move's.
 const THROW: String = "Throw"
 ## Only the weightiest of these is played for one frame: two hits are not louder.

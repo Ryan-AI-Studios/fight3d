@@ -14,12 +14,17 @@ const Neutral := preload("res://modes/computer/neutral.gd")
 const Throwing := preload("res://modes/computer/throwing.gd")
 const Finishing := preload("res://modes/computer/finishing.gd")
 const EnergyUse := preload("res://modes/computer/energy_use.gd")
+const Stances := preload("res://modes/computer/stances.gd")
+const Perch := preload("res://sim/perch.gd")
+const FalseStep := preload("res://sim/false_step.gd")
 
 var mind: Mind
 var _defence: Defence
 var _neutral: Neutral
 var _throwing: Throwing
 var _energy: EnergyUse
+var _stances: Stances
+var _frozen: bool = false
 var _staggered: bool = false
 ## The name of its own attack on the last tick, to notice a new one.
 var _attack: String = ""
@@ -40,6 +45,7 @@ func _init(rules: Dictionary, level: String, seed_value: int, who: int) -> void:
 	_throwing = Throwing.new(mind)
 	_finishing = Finishing.new(mind)
 	_energy = EnergyUse.new(mind)
+	_stances = Stances.new(mind)
 
 
 ## Call when a new round begins.
@@ -50,6 +56,7 @@ func reset() -> void:
 	_throwing.reset()
 	_finishing.reset()
 	_energy.reset()
+	_stances.reset()
 	_staggered = false
 	_attack = ""
 	_follow = ""
@@ -62,6 +69,7 @@ func reset() -> void:
 ## tick, in order. The state is not changed.
 func word(state: Dictionary) -> int:
 	mind.look(state)
+	_frozen = int(state.freeze) > 0
 	if int(mind.me.offered) != 0:
 		return Relative.to_screen(_finishing.word(), mind.me, mind.sight.seen, state.view)
 	# Beaten and standing there, it presses nothing: a Jump of its own would cut
@@ -99,6 +107,10 @@ func _decide() -> int:
 		return _in_the_air()
 	if me.action == Attacks.ACTION:
 		return _attacking()
+	if me.action == Perch.ACTION:
+		return _stances.perched()
+	if me.action == FalseStep.ACTION:
+		return _stances.stepping()
 	if not mind.can_act():
 		return 0
 	if mind.hands.busy():
@@ -128,6 +140,8 @@ func _decide() -> int:
 	if not spend.is_empty():
 		mind.hands.start(spend)
 		return mind.hands.next(me, mind.rules, mind.tick)
+	if _stances.start():
+		return mind.hands.next(me, mind.rules, mind.tick)
 	if _jumps():
 		return Relative.TOWARD | InputWord.JUMP
 	return _neutral.word()
@@ -145,6 +159,7 @@ func _notice_own_attack() -> void:
 	mind.mine.remember(_attack)
 	_neutral.rest()
 	var move: Dictionary = mind.mine.moves[_attack]
+	_stances.began(move)
 	if not move.follow.is_empty() and mind.dice.chance(mind.level.chain_percent):
 		_follow = move.follow[mind.dice.below(move.follow.size())]
 
@@ -153,6 +168,9 @@ func _notice_own_attack() -> void:
 func _attacking() -> int:
 	if mind.hands.busy():
 		mind.hands.drop()
+	var special: int = _stances.attacking(Attacks.move_of(mind.me, mind.rules), _frozen)
+	if special != 0:
+		return special
 	if _follow == "" or mind.me.queued != "":
 		return 0
 	var button: int = InputWord.BUTTONS[mind.mine.moves[_follow].button]

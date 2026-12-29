@@ -148,6 +148,11 @@ static func of(move: Dictionary) -> Dictionary:
 		var tumbled: Dictionary = row.duplicate()
 		tumbled.tumble = true
 		return tumbled
+	if move.name == "Felled Tree":
+		# It reaches further than a step from the floor covers.
+		var felled: Dictionary = row.duplicate()
+		felled.lunge = 0.45
+		return felled
 	if move.direction not in ["up", "air"] or row.has("by"):
 		return row
 	# In the air the legs are drawn up, and the whole staff swings over them.

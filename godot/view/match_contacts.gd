@@ -15,6 +15,11 @@ const LIGHTEST: float = 30.0
 const THROWN: Dictionary = {"height": "mid", "kind": "throw", "direction": "", "on_hit": "knockdown"}
 ## Meters from the middle of the one hit to where the blow meets them.
 const SURFACE: float = AttackPose.SURFACE
+## Pale stone, for what the staff sheds as it grows.
+const STONE := Color(0.82, 0.8, 0.74)
+## How high the upright staff can be struck, in meters.
+const STAFF_LOW: float = 0.15
+const STAFF_HIGH: float = 1.7
 
 
 ## How strong a blow looks, 0 to 1. Only damage the rules call heavy reaches
@@ -61,6 +66,8 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 					result.append(_blow(event, state, rules))
 			"land", "dash":
 				result.append(_dust(event, state, rules))
+			"staff_grow":
+				result.append(_grow(event, state, rules))
 			"beam":
 				result.append(_shot(event, state, rules))
 			"shot_deflected":
@@ -87,6 +94,19 @@ static func _base(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	var who: int = event.who
 	return {"kind": event.kind, "id": event.id, "who": who, "style": style(who, state, rules),
 			"color": color(who, state, rules)}
+
+
+# Stone dust and a glint as the staff runs out. Whoever draws it knows where its
+# end is; until then it is at his chest.
+static func _grow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+	var result: Dictionary = _base(event, state, rules)
+	var fighter: Dictionary = state.fighters[event.who]
+	result.kind = "grow"
+	result.color = STONE
+	result.direction = Vector3.UP
+	result.position = Units.point(fighter.x, fighter.y, fighter.z) + Vector3.UP \
+			* float(rules.fighters[fighter.who].height) / Units.METER * 0.7
+	return result
 
 
 # Gold, where the two blades meet. Its "who" is the one who deflected.
@@ -167,6 +187,11 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	var at: Vector3 = Units.point(event.x, event.y, event.z)
 	at.y += height * (float(AttackPose.AIM[move.height]) - 0.5)
 	result.position = at - forward * SURFACE
+	# One knocked off his staff is not where he is struck: the staff is.
+	if int(target.off_perch) != 0 and target.action == "fall":
+		result.position = stands + Vector3.UP * clampf(height * float(AttackPose.AIM[move.height]),
+				STAFF_LOW, STAFF_HIGH) - forward * 0.03
+		result.on_staff = true
 	return result
 
 

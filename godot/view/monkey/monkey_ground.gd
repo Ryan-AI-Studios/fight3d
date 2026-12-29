@@ -1,6 +1,10 @@
 # How the staff fighter's stand-in rides the floor while he turns over.
 extends "res://view/stand_in.gd"
 
+const Gait := preload("res://view/gait.gd")
+const Travel := preload("res://view/monkey/monkey_travel.gd")
+const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
+
 
 # Turning over, he rides on whatever of him is lowest, hop above the floor. A
 # staff that lies beside him is then set where the pose has it over the floor.
@@ -36,3 +40,37 @@ func _ground(shape: Dictionary) -> void:
 func _sole_turn(i: int) -> Quaternion:
 	return (_body.transform.basis * _hips.transform.basis * _thighs[i].transform.basis
 			* _shins[i].transform.basis * _feet[i].transform.basis).get_rotation_quaternion()
+
+
+# The walk is drawn about Itsuki's stance, so each foot, the hips and the lean
+# are moved by how his guard differs from it.
+func _stance(walking: Dictionary) -> Dictionary:
+	var out: Dictionary = walking.duplicate()
+	if out.has("entry"):
+		out.entry = _crouched(out.entry)
+	return _crouched(out) if out.has("feet") else out
+
+
+func _crouched(legs: Dictionary) -> Dictionary:
+	var guard: Dictionary = MonkeyPose.guard(0.0)
+	var scale: float = _height / MonkeyPose.TALL
+	var out: Dictionary = legs.duplicate()
+	var feet: Array[Vector3] = []
+	for i: int in 2:
+		var rest := Vector3(Gait.REST[i].x, 0.031, Gait.REST[i].y)
+		feet.append((legs.feet[i] as Vector3) + (guard.feet[i] as Vector3) * scale - rest)
+		feet[i].y = (legs.feet[i] as Vector3).y
+	out.feet = feet
+	out.hip = float(legs.hip) + float(guard.hip) * scale - Gait.STAND_HIP
+	out.lean = float(legs.lean) + float(guard.lean) - Gait.STAND_LEAN
+	return out
+
+
+# His leaps are drawn as high as their own flight has them, not only as high as
+# the rules lift him.
+func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) -> float:
+	if not Travel.FLIGHTS.has(move.name):
+		return super(shape, move, rules, time)
+	var off: float = Travel.offset(move, rules, time)
+	Travel.fly(shape, move, time, off, position.y)
+	return off
