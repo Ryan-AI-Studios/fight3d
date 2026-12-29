@@ -3,6 +3,11 @@
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
+const LieClear := preload("res://view/model/lie_clear.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+
+## The hand slides no nearer an end of the staff than this share of its half.
+const GRIPS: float = 0.85
 
 const FINGERS: Array[String] = ["Thumb", "Index", "Middle", "Ring", "Little"]
 const SPREAD: Dictionary = {"LeftThumbProximal": -30.0, "LeftIndexProximal": -14.0,
@@ -32,13 +37,14 @@ static func pin(rig: Rig, key: Dictionary, high: float, floor_at: float, amount:
 
 ## The free hand laid on the floor, palm down and fingers spread, by this much.
 ## The art's hands hang at rest, so the palm is found from the thumb's side.
-static func press(rig: Rig, rest: RefCounted, part: float) -> void:
+static func press(rig: Rig, rest: RefCounted, part: float,
+		toward: Vector3 = Vector3.RIGHT) -> void:
 	if part <= 0.0 or rig.id("LeftThumbProximal") < 0:
 		return
 	var wrist: Vector3 = rig.rest("LeftHand")
 	var fingers: Vector3 = (rig.rest("LeftMiddleProximal") - wrist).normalized()
 	var palm: Vector3 = fingers.cross(rig.rest("LeftThumbProximal") - wrist).normalized()
-	var flat: Basis = rest.frame(Vector3.RIGHT, Vector3.DOWN) \
+	var flat: Basis = rest.frame(toward, Vector3.DOWN) \
 			* (rest.frame(fingers, palm) as Basis).inverse()
 	rig.turn("LeftHand", rig.turned("LeftHand").orthonormalized().slerp(flat.orthonormalized(), part))
 	# A fist opens first, or only the knuckles would turn.
@@ -53,3 +59,18 @@ static func press(rig: Rig, rest: RefCounted, part: float) -> void:
 		if rig.id(bone) >= 0:
 			rig.turn(bone, Basis(Vector3.UP, deg_to_rad(float(SPREAD[bone]) * part))
 					* rig.turned(bone).orthonormalized())
+
+
+## The staff slid along itself toward its lower end's being on the floor: by
+## plant from above it, and by clear from under it, where turning it level
+## instead would jerk it round.
+static func planted(carried: Transform3D, joints: Dictionary, floor_at: float,
+		plant: float, clear: float) -> Transform3D:
+	var along: Vector3 = carried.basis.y.normalized()
+	along *= 1.0 if along.y > 0.0 else -1.0
+	var half: float = MonkeyStaff.half(joints.get("grown", 0.0))
+	var short: float = floor_at + LieClear.HELD - (carried.origin.y - along.y * half)
+	var out: Transform3D = carried
+	var slide: float = clampf(short / maxf(along.y, 0.3), -half * GRIPS, half * GRIPS)
+	out.origin += along * slide * (clear if short > 0.0 else plant)
+	return out

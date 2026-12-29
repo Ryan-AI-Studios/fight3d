@@ -12,7 +12,6 @@ const Keys := preload("res://view/model/crumple_keys.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const HeldWeapon := preload("res://view/model/held_weapon.gd")
 const Join := preload("res://view/model/join.gd")
-const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const SpringKeys := preload("res://view/model/spring_keys.gd")
 
 ## Ticks in which the rest he lay in gives way.
@@ -41,6 +40,9 @@ const TILT: float = -42.0
 const SPRING_FREED := Vector2(16.0, 20.0)
 ## How many ticks the far end of the tail is behind its root.
 const TAIL_LATE: float = 1.5
+## The free palm of the sword's get-up: opening over the first two ticks, shut
+## again over the last two.
+const PALMS := Vector4(1.0, 3.0, 8.0, 10.0)
 ## The ticks over which the staff's way up ends in the standing pose.
 const STANDS := Vector2(9.0, 14.0)
 const SPRING_STANDS := Vector2(15.0, 20.0)
@@ -50,8 +52,6 @@ const HAND_UP: float = 0.07
 ## sliding along it: held by the middle it would not reach, or go under.
 const PLANTS := Vector2(3.0, 6.0)
 const LIFTS := Vector2(10.0, 13.5)
-## The hand slides no nearer an end of the staff than this share of its half.
-const GRIPS: float = 0.85
 ## His free hand stays where it carried until the first of these and is back at
 ## the second.
 const FREED := Vector2(10.0, 13.0)
@@ -69,7 +69,13 @@ const KEYS: Array[Dictionary] = [
 			"footR": Vector3(0.62, 0.07, 0.15), "kneeR": Vector3(0.2, 0.3, 0.14),
 			"handL": Vector3(-0.4, 0.06, -0.48), "handR": Vector3(-0.41, 0.06, 0.25),
 			"staff": Vector3(1.0, 0.0, 0.12)},
-	# Sitting, knees up, chin in; the free hand comes down behind the hip.
+	# The free hand is down behind the hip before he is half up.
+	{"t": 3.0, "hips": Vector3(-0.27, 0.13, 0.0), "seat": -62.0, "pitch": 40.0, "roll": 0.0, "yaw": -4.0,
+			"neck": 12.0, "toes": 10.0, "footL": Vector3(0.15, 0.09, -0.13), "kneeL": Vector3(0.07, 0.58, -0.15),
+			"footR": Vector3(0.2, 0.08, 0.34), "kneeR": Vector3(0.24, 0.24, 0.45),
+			"handL": Vector3(-0.5, 0.06, -0.28), "handR": Vector3(-0.15, 0.22, 0.5),
+			"staff": Vector3(1.0, -0.03, 0.5)},
+	# Sitting, knees up, chin in; it takes his weight.
 	{"t": 5.0, "hips": Vector3(-0.27, 0.14, 0.0), "seat": -28.0, "pitch": 55.0, "roll": 0.0, "yaw": -8.0,
 			"neck": 12.0, "toes": 10.0, "footL": Vector3(0.06, 0.09, -0.13), "kneeL": Vector3(0.05, 0.6, -0.16),
 			"footR": Vector3(-0.05, 0.09, 0.45), "kneeR": Vector3(0.25, 0.2, 0.6),
@@ -85,7 +91,7 @@ const KEYS: Array[Dictionary] = [
 	{"t": 9.0, "hips": Vector3(-0.12, 0.47, 0.0), "seat": 12.0, "pitch": 32.0, "roll": 0.0, "yaw": -4.0,
 			"neck": -32.0, "toes": 12.0, "footL": Vector3(0.06, 0.09, -0.13), "kneeL": Vector3(0.45, 0.55, -0.18),
 			"footR": Vector3(-0.5, 0.12, 0.2), "kneeR": Vector3(0.15, 0.0, 0.3),
-			"handL": Vector3(-0.12, 0.42, -0.34), "handR": Vector3(0.15, 0.55, 0.35),
+			"handL": Vector3(-0.3, 0.24, -0.32), "handR": Vector3(0.15, 0.55, 0.35),
 			"staff": Vector3(1.0, 0.05, 0.2)},
 	# Up over the front foot, the back one drawn in.
 	{"t": 11.5, "hips": Vector3(-0.03, 0.74, 0.0), "seat": 8.0, "pitch": 18.0, "roll": 0.0, "yaw": 0.0,
@@ -198,6 +204,10 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 			# On the way over, it carries him as well.
 			press = maxf(press, smoothstep(2.0, 4.0, tick) * (1.0 - smoothstep(11.0, 13.0, tick)))
 		Hold.press(rig, rest, press)
+	elif not spring:
+		# Open on the floor behind him, pushing, until he is over the front foot.
+		Hold.press(rig, rest, smoothstep(PALMS.x, PALMS.y, tick)
+				* (1.0 - smoothstep(PALMS.z, PALMS.w, tick)), Vector3.LEFT)
 	elif spring:
 		# Flat beside his ear while it carries him, fingers to the shoulder.
 		Hold.press(rig, rest, smoothstep(2.0, 4.0, tick) * (1.0 - smoothstep(11.0, 13.0, tick)))
@@ -229,7 +239,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
 		var clear: float = smoothstep(0.0, TAKE, tick) \
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
-		carried = _planted(carried, joints, floor_at, plant, clear)
+		carried = Hold.planted(carried, joints, floor_at, plant, clear)
 	carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	HeldWeapon.carry(retarget, carried)
 	var at_hilt: Vector2 = SPRING_TAKES if spring else TAKES
@@ -259,21 +269,6 @@ static func _spring(staff: bool) -> Array[Dictionary]:
 			later.t = SQUAT.y + (float(key.t) - SQUAT.x) * UNFOLDS
 			keys.append(later)
 	return keys
-
-
-## The staff slid along itself toward its lower end's being on the floor: by
-## plant from above it, and by clear from under it, where turning it level
-## instead would jerk it round.
-static func _planted(carried: Transform3D, joints: Dictionary, floor_at: float,
-		plant: float, clear: float) -> Transform3D:
-	var along: Vector3 = carried.basis.y.normalized()
-	along *= 1.0 if along.y > 0.0 else -1.0
-	var half: float = MonkeyStaff.half(joints.get("grown", 0.0))
-	var short: float = floor_at + LieClear.HELD - (carried.origin.y - along.y * half)
-	var out: Transform3D = carried
-	var slide: float = clampf(short / maxf(along.y, 0.3), -half * GRIPS, half * GRIPS)
-	out.origin += along * slide * (clear if short > 0.0 else plant)
-	return out
 
 
 ## The key pose at this tick, places in metres. The curve would bulge between
