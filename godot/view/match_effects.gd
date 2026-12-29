@@ -173,10 +173,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		elif event.kind != "swing" and event.has("move"):
 			# Placed on the blade or foot, which is drawn there with the next frame.
 			var fighter: Dictionary = state.fighters[who]
-			# A copy's blow is on no weapon of its owner's.
-			var own: bool = fighter.attack == event.move and not event.get("echo", false)
-			var move: Dictionary = Attacks.move_of(fighter, rules) \
-					if own and not ViewMoves.thrown_or_fired(
+			var move: Dictionary = Attacks.move_of(fighter, rules) if fighter.attack == event.move \
+					and not event.has("echo") and not ViewMoves.thrown_or_fired(
 							Attacks.move_of(fighter, rules)) else {}
 			_landing.append([event, move])
 		# One on the staff is not moved to a body; dust waits for the drawn staff.
