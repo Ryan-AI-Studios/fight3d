@@ -103,12 +103,6 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		thick = lerpf(minf(thick, low[bone]), thick, part)
 		lift = maxf(lift, floor_at + thick - rig.at(bone).y)
 	rig.place("Hips", pivot + Vector3.UP * lift)
-	var by: String = ""
-	for bone: String in THICK:
-		var need: float = floor_at + lerpf(minf(BIG_HEAD if staff and bone == "Head" else THICK[bone], low[bone]), BIG_HEAD if staff and bone == "Head" else THICK[bone], part) - rig.at(bone).y + lift
-		if need > lift - 0.02 and need > 0.02:
-			by += "%s " % bone
-	print("LIFT %.1f %.0f %s" % [tick, lift * 100.0, by])
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	HeldWeapon.carry(retarget, LieClear.weapon(retarget, carried, socket, joints, floor_at))
