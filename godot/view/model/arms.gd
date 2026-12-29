@@ -27,6 +27,8 @@ var firm: float = 0.0
 var sheathing: bool = false
 ## A shoulder rises from 30 degrees of the arm's lift to 150, as a person's does.
 const RISE_FROM: float = PI / 6.0
+## Taken off a rise: one not worth a second solve, as in guard, is none.
+const RISE_LEAST: float = 0.01
 const RISE_FULL: float = PI * 5.0 / 6.0
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 		"IndexProximal", "IndexIntermediate", "IndexDistal", "MiddleProximal", "MiddleIntermediate",
@@ -34,8 +36,7 @@ const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal
 		"LittleIntermediate", "LittleDistal"]
 
 var rig: Rig
-## Holds the elbows to a person's range and out of the trunk, or null for a
-## fighter whose elbows go where they are sent.
+## Holds the elbows in range and out of the trunk, or null where they go as sent.
 var elbows: SwordElbow
 ## The actions of a struck fighter.
 const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "rise"]
@@ -43,8 +44,7 @@ const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "ri
 ## them: the rise would take a struck or guarding elbow past its range.
 const UNWILLED: Array[String] = STRUCK + ["blockstun", "guard"]
 var _willed: bool = true
-## The most a shoulder's rise changes in a tick, so that it neither drops out from
-## under a raised arm nor springs up.
+## The most a shoulder's rise changes in a tick: it neither drops nor springs.
 const RISE_TICK: float = PI / 30.0
 # Each shoulder's rise in this pose and the last, in radians, and how far it may
 # be from the last: anything at all after a reset.
@@ -52,7 +52,7 @@ var _risen: Array[float] = [0.0, 0.0]
 var _had: Array[float] = [0.0, 0.0]
 var _may: float = INF
 var _fresh: bool = true
-## The ticks over which the rule comes back to a dazed fighter.
+## Ticks in which the rule comes back to a dazed fighter.
 const COMES: float = 10.0
 var _share: float = 1.0
 ## The rule a sword fighter has. A cast and being struck, in the air or lying
@@ -266,7 +266,7 @@ func _raise(side: String, trunk: Basis) -> bool:
 	var arm: Vector3 = rig.at(side + "LowerArm") - joint
 	var up: float = arm.angle_to(-trunk.y)
 	var i: int = 0 if side == "Left" else 1
-	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, up) if _willed else 0.0
+	var by: float = maxf(rise * smoothstep(RISE_FROM, RISE_FULL, up) - RISE_LEAST, 0.0) if _willed else 0.0
 	by = clampf(by, _had[i] - _may, _had[i] + _may)
 	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
 	_risen[i] = by if by > 0.0 and axis.length() >= 0.0001 else 0.0

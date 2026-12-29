@@ -3,6 +3,8 @@
 # measure_shihou.gd, with the art.
 extends RefCounted
 
+## An arm just past where a shoulder starts to rise, in radians.
+const LIFTED: float = 0.9
 const Check := preload("res://tests/check.gd")
 const ModelSuite := preload("res://tests/model_suite.gd")
 const Loader := preload("res://data/loader.gd")
@@ -103,6 +105,13 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 		shoulders.append(rig.at("RightUpperArm").y)
 	t.ok(shoulders[1] - shoulders[0] > 0.02, "a shoulder rises with a high arm")
 	t.ok(palms[1].distance_to(palms[0]) < 0.02, "the palm stays where it was as the shoulder rises")
+	var out := Vector3(sin(LIFTED), -cos(LIFTED), 0.0) * rig.rest("RightUpperArm") \
+			.distance_to(rig.rest("RightHand"))
+	model.arms.place(1, rig.at("RightUpperArm") + out + rig.rest("WeaponR") - rig.rest("RightHand"),
+			Basis.IDENTITY, Basis.IDENTITY)
+	var up: float = (rig.at("RightLowerArm") - rig.at("RightUpperArm")).angle_to(Vector3.DOWN)
+	t.ok(up > PI / 6.0 and absf(rig.at("RightUpperArm").y - shoulders[0]) < 0.0005,
+			"an arm barely lifted, %.0f degrees, raises nothing" % rad_to_deg(up))
 	# Struck or guarding, his arms are not up by his own will: no rise.
 	for action: String in ["stagger", "blockstun", "guard", "idle"]:
 		model.arms.mind(action, 0.0, {})
