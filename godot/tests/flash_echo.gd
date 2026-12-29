@@ -82,8 +82,9 @@ func _strikes(seat: int) -> void:
 # The farthest his own strike still lands from with these presses, or -1.
 func _held_edge(name: String, by: int, own: Array) -> float:
 	var rules: Dictionary = _scene.session.rules
-	var gap: float = FAR
-	while gap >= 0.8:
+	# Counted down in tenths, so that 0.8 m itself is tried.
+	for tenths: int in range(roundi(FAR * 10.0), 7, -1):
+		var gap: float = tenths / 10.0
 		var state: Dictionary = _placed(gap)
 		Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
 		for i: int in 110:
@@ -91,7 +92,6 @@ func _held_edge(name: String, by: int, own: Array) -> float:
 			words[by] = _word(own, i, by == 1)
 			if _lands(Match.advance(state, rules, words), by):
 				return gap
-		gap -= 0.1
 	return -1.0
 
 
@@ -145,6 +145,8 @@ func _tick(words: Array = [0, 0]) -> void:
 		else:
 			_wrong("its strike began %d ticks after his" % _moved)
 	elif not _began and _moved == _delay() + 1:
+		# Judged once, frozen ticks and a late start and all.
+		_began = true
 		# Gone before that only when he was struck first.
 		if int(fighter.echo) != 0 or int(fighter.health) >= _health:
 			_wrong("its strike never began")

@@ -26,9 +26,10 @@ const PRESS: int = 5
 const ENERGY_BUTTON: int = 3
 
 var _mind: Mind
-## Whether the strike seen was decided on, what against it, and till when that
-## is held.
-var _seen_strike: bool = false
+## The strike that was decided on, or empty: the copy's age as it began, on the
+## copy's own clock, which stops as the fight does, then where it is and what it
+## is. And the word against it.
+var _strike_seen: Array = []
 var _word: int = -1
 ## The distance at the last look, and its tick, or -1 before one.
 var _was: int = 0
@@ -48,7 +49,7 @@ func reset() -> void:
 
 
 func _forget() -> void:
-	_seen_strike = false
+	_strike_seen = []
 	_word = -1
 
 
@@ -67,8 +68,10 @@ func answer() -> int:
 	var far: int = _mind.theirs.span(move) + 4000
 	if along >= int(move.start) + int(move.live) or dx * dx + dz * dz > far * far:
 		return -1
-	if not _seen_strike:
-		_seen_strike = true
+	var which: Array = [int(seen.echo) - int(seen.echo_tick), seen.echo_x, seen.echo_z,
+			seen.echo_move]
+	if which != _strike_seen:
+		_strike_seen = which
 		_word = _decide(move)
 	# One step is a press and no more.
 	var word: int = _word

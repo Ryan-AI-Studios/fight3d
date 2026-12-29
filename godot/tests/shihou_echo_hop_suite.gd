@@ -9,6 +9,7 @@ const Mind := preload("res://modes/computer/mind.gd")
 const EchoUse := preload("res://modes/computer/echo_use.gd")
 const Levels := preload("res://modes/computer/levels.gd")
 const Computer := preload("res://modes/computer/computer.gd")
+const StanceLoader := preload("res://data/stance_loader.gd")
 
 const H: int = InputWord.HORIZONTAL
 const HOP: int = 10000
@@ -26,6 +27,9 @@ func run(t: Check) -> void:
 	_when(t)
 	_after(t)
 	_through(t)
+	_next_strike(t)
+	_shot_and_copy(t)
+	_input(t)
 
 
 func _cast(distance: int) -> void:
@@ -146,3 +150,58 @@ func _through(t: Check) -> void:
 		cast = cast or s.me().action == "stone_echo"
 		repeated = repeated or s.me().echo_move != ""
 	t.equal([cast, repeated], [true, true], "it casts over a fallen opponent and strikes for the copy")
+
+
+# A level that always guards, at the right height, and never steps aside.
+func _guards() -> Dictionary:
+	var level: Dictionary = Levels.of("hard").duplicate()
+	level.sidestep_percent = 0
+	level.defend_percent = 100
+	level.right_guard_percent = 100
+	return level
+
+
+# His copy, standing at the opponent, striking with this.
+func _striking(name: String) -> void:
+	s.me().echo = 40
+	s.me().echo_x = s.foe().x
+	s.me().echo_z = s.foe().z
+	s.me().echo_move = name
+	s.me().echo_tick = 2
+
+
+# Every strike is decided on afresh, even with no look in between that saw none.
+func _next_strike(t: Check) -> void:
+	s.apart(Echoes.NEAR)
+	var mind := Mind.new(s.k.rules, _guards(), 7, 1 - s.who)
+	var use := EchoUse.new(mind)
+	var words: Array[int] = []
+	for case: Array in [["Low Swipe", 100], ["Lazy Swing", 200]]:
+		_striking(case[0])
+		s.k.state.tick = case[1]
+		mind.look(s.k.state)
+		s.k.state.tick = int(case[1]) + 50
+		mind.look(s.k.state)
+		words.append(use.answer())
+	t.equal(words, [InputWord.GUARD | InputWord.DOWN, InputWord.GUARD],
+			"the second strike is guarded at its own height")
+
+
+# Waiting to deflect a far shot does not leave the copy's strike unanswered.
+func _shot_and_copy(t: Check) -> void:
+	s.apart(Echoes.FAR)
+	_striking("Lazy Swing")
+	s.k.state.projectiles = [{"who": s.who, "x": s.me().x, "y": 0, "z": s.me().z,
+			"vx": s.me().side * -1500, "vz": 0}]
+	var computer := Computer.new(s.k.rules, "hard", 7, 1 - s.who)
+	computer.mind.level = _guards()
+	computer.mind.level.energy_percent = 100
+	var word: int = computer.word(s.k.state)
+	t.ok(word & InputWord.GUARD != 0, "the copy's strike is guarded: %d" % word)
+
+
+func _input(t: Check) -> void:
+	var block: Dictionary = {"input": "toward E", "cost": 1, "cast_ticks": 20, "rest_ticks": 20,
+			"hop_cm": 100, "last_ticks": 90, "delay_ticks": 20, "damage_percent": 50}
+	t.equal(StanceLoader.read({"stone_echo": block}, {}, {}), "stone_echo: input must be away E",
+			"the one input the computer casts with")

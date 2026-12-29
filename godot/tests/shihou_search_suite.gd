@@ -112,12 +112,16 @@ func _tally(node: Dictionary) -> void:
 func _play_out(node: Dictionary) -> void:
 	var state: Dictionary = (node.state as Dictionary).duplicate(true)
 	var copied: bool = k.events.any(_echo_hit)
+	var hits: int = int(state.fighters[1].combo_hits)
 	for tick: int in 150:
 		if state.fighters[0].echo_move == "":
 			break
 		var events: Array = Match.advance(state, k.rules, [0, 0])
-		if int(state.fighters[1].combo_hits) == 0:
+		# Gone, or a new combo begun on the very tick the old one ended.
+		var now: int = int(state.fighters[1].combo_hits)
+		if now == 0 or now < hits:
 			break
+		hits = now
 		node.damage = maxi(int(node.damage), int(state.fighters[1].combo_damage))
 		copied = copied or events.any(_echo_hit)
 	if copied:

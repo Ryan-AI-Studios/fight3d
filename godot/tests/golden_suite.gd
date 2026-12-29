@@ -47,7 +47,8 @@ func run(t: Check) -> void:
 		k.hold(words[0], words[1])
 		for fighter: Dictionary in k.state.fighters:
 			for key: String in STANCE_KEYS:
-				used += absi(int(fighter[key]))
+				# As text: a strike's name is not a number.
+				used += int(not str(fighter[key]) in ["0", ""])
 		if tick % 10 == 9:
 			trail.append(StateHash.of(_without_stances(k.state)))
 	t.ok(used == 0, "no stance is used in the scripted match")

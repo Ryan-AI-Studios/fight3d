@@ -31,16 +31,21 @@ static func strength(damage: int, rules: Dictionary) -> float:
 	return clampf(remap(damage, heavy, 100.0, 0.65, 1.0), 0.65, 1.0)
 
 
+static func _whose(event: Dictionary) -> Array:
+	return [event.who, event.get("echo", false)]
+
+
 ## The sim's events are only read; new dictionaries are returned.
 static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
-	# One contact sends counter, hit and launch or knockdown together.
-	var countered: Array[int] = []
-	var thrown: Array[int] = []
+	# One contact sends counter, hit and launch or knockdown together. A copy's
+	# blow is its own contact, not its owner's.
+	var countered: Array[Array] = []
+	var thrown: Array[Array] = []
 	for event: Dictionary in events:
 		if event.kind == "counter":
-			countered.append(event.who)
+			countered.append(_whose(event))
 		elif event.kind == "launch":
-			thrown.append(event.who)
+			thrown.append(_whose(event))
 	var result: Array = []
 	for event: Dictionary in events:
 		var kind: String = event.kind
@@ -51,7 +56,7 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 			"swing", "block", "counter":
 				result.append(_blow(event, state, rules, events))
 			"hit":
-				if not countered.has(event.who) and not thrown.has(event.who):
+				if not countered.has(_whose(event)) and not thrown.has(_whose(event)):
 					result.append(_blow(event, state, rules, events))
 			"deflected":
 				result.append(_deflected(event, state, rules))
@@ -61,7 +66,7 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 				result.append(_grip(event, state, rules))
 			"launch":
 				var blow: Dictionary = _blow(event, state, rules, events)
-				blow.flash = not countered.has(event.who)
+				blow.flash = not countered.has(_whose(event))
 				result.append(blow)
 			"knockdown":
 				# One a scene has already laid down has nothing left to fall.

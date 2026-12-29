@@ -34,6 +34,8 @@ static func read(data: Dictionary, taken: Dictionary, result: Dictionary) -> Str
 				return "%s: %s must be at least 1" % [name, field]
 		if name == "perch" and block.input != PERCH_INPUT:
 			return "perch: input must be %s" % PERCH_INPUT
+		if name == "stone_echo" and block.input != "away E":
+			return "stone_echo: input must be away E"
 		if block.has("input"):
 			if taken.has(block.input):
 				return "%s: a move already uses the input %s" % [name, block.input]
