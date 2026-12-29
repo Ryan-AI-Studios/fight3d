@@ -18,6 +18,13 @@ var _copied: String = ""
 var _is_long: int = 0
 var _by: int = 0
 var _close: bool = false
+## Ticks since his strike began that were not frozen, and whether the copy's has.
+var _moved: int = -1
+var _began: bool = false
+var _health: int = 0
+## Cases whose copy struck on time, and those where the harness was wrong.
+var _timed: int = 0
+var _wrong_cases: int = 0
 
 
 func _run(args: PackedStringArray) -> void:
@@ -30,7 +37,8 @@ func _run(args: PackedStringArray) -> void:
 	Engine.max_fps = 0
 	for seat: int in 2:
 		await _strikes(seat)
-	quit()
+	print("COPY on time in %d cases, wrong in %d" % [_timed, _wrong_cases])
+	quit(1 if _wrong_cases > 0 else 0)
 
 
 func _strikes(seat: int) -> void:
@@ -64,6 +72,7 @@ func _strikes(seat: int) -> void:
 				_close = case[3]
 				await _count("shihou", name, label, case[0], seat, case[1], case[2], own, [])
 			_copied = ""
+			_moved = -1
 	_scene.queue_free()
 	await process_frame
 
@@ -97,5 +106,47 @@ func _placed(gap: float) -> Dictionary:
 	fighter.echo_facing = fighter.facing
 	fighter.echo_move = _copied
 	fighter.echo_long = _is_long
-	fighter.echo_wait = int(_scene.session.rules.fighters[_by].stone_echo.delay_ticks)
+	# Longer by the ticks the scene stands before he strikes, or the copy would
+	# strike first: set right again as he does.
+	fighter.echo_wait = _delay() + IDLE
 	return state
+
+
+func _about_to_strike(state: Dictionary) -> void:
+	if _copied == "" or OS.has_environment("NO_COPY"):
+		return
+	state.fighters[_by].echo = 1
+	state.fighters[_by].echo_wait = _delay()
+	_moved = 0
+	_began = false
+	_health = state.fighters[_by].health
+
+
+func _delay() -> int:
+	return int(_scene.session.rules.fighters[_by].stone_echo.delay_ticks)
+
+
+# Checks the harness itself: the copy's strike begins as long after his as the
+# rule says, in ticks that are not frozen.
+func _tick(words: Array = [0, 0]) -> void:
+	var frozen: bool = _moved >= 0 and int(_scene.session.state.freeze) > 0
+	await super(words)
+	if _moved < 0:
+		return
+	var fighter: Dictionary = _scene.session.state.fighters[_by]
+	_moved += int(not frozen)
+	if not _began and int(fighter.echo_tick) > 0:
+		_began = true
+		if _moved == _delay():
+			_timed += 1
+		else:
+			_wrong("its strike began %d ticks after his" % _moved)
+	elif not _began and _moved == _delay() + 1:
+		# Gone before that only when he was struck first.
+		if int(fighter.echo) != 0 or int(fighter.health) >= _health:
+			_wrong("its strike never began")
+
+
+func _wrong(what: String) -> void:
+	_wrong_cases += 1
+	printerr("WRONG|%s|p%d|%s" % [_copied, _by + 1, what])
