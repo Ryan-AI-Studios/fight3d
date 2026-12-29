@@ -12,6 +12,9 @@ const StoneEcho := preload("res://sim/stone_echo.gd")
 ## close one does.
 const AHEAD: float = 1.0
 const CLOSE: float = 1.2
+## Added to the copy's wait until he strikes: the scene stands some ticks first,
+## and it would strike before him.
+const HELD_BACK: int = 100
 
 ## The strike the copy has taken up, or empty for none, and how it stands.
 var _copied: String = ""
@@ -72,7 +75,6 @@ func _strikes(seat: int) -> void:
 				_close = case[3]
 				await _count("shihou", name, label, case[0], seat, case[1], case[2], own, [])
 			_copied = ""
-			_moved = -1
 	_scene.queue_free()
 	await process_frame
 
@@ -95,6 +97,7 @@ func _held_edge(name: String, by: int, own: Array) -> float:
 
 func _placed(gap: float) -> Dictionary:
 	var state: Dictionary = super(gap)
+	_moved = -1
 	if _copied == "" or OS.has_environment("NO_COPY"):
 		return state
 	var fighter: Dictionary = state.fighters[_by]
@@ -106,20 +109,17 @@ func _placed(gap: float) -> Dictionary:
 	fighter.echo_facing = fighter.facing
 	fighter.echo_move = _copied
 	fighter.echo_long = _is_long
-	# Longer by the ticks the scene stands before he strikes, or the copy would
-	# strike first: set right again as he does.
-	fighter.echo_wait = _delay() + IDLE
+	fighter.echo_wait = _delay() + HELD_BACK
 	return state
 
 
-func _about_to_strike(state: Dictionary) -> void:
-	if _copied == "" or OS.has_environment("NO_COPY"):
-		return
-	state.fighters[_by].echo = 1
-	state.fighters[_by].echo_wait = _delay()
+# His strike has just begun: the copy now waits as it would.
+func _ready_copy(fighter: Dictionary) -> void:
+	fighter.echo = 1
+	fighter.echo_wait = _delay()
 	_moved = 0
 	_began = false
-	_health = state.fighters[_by].health
+	_health = fighter.health
 
 
 func _delay() -> int:
@@ -129,6 +129,9 @@ func _delay() -> int:
 # Checks the harness itself: the copy's strike begins as long after his as the
 # rule says, in ticks that are not frozen.
 func _tick(words: Array = [0, 0]) -> void:
+	if _moved < 0 and _copied != "" and not OS.has_environment("NO_COPY") \
+			and _scene.session.state.fighters[_by].attack != "":
+		_ready_copy(_scene.session.state.fighters[_by])
 	var frozen: bool = _moved >= 0 and int(_scene.session.state.freeze) > 0
 	await super(words)
 	if _moved < 0:

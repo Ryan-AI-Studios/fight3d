@@ -31,6 +31,8 @@ func run(t: Check) -> void:
 		_rewound(t)
 		_spent_press(t)
 		_spark(t)
+		_chase(t)
+		_no_knockdown(t)
 
 
 func _not_repeated(t: Check) -> void:
@@ -224,3 +226,39 @@ func _spark(t: Check) -> void:
 	var from_copy := Vector3(foe.x - spot.x, 0, foe.z - spot.z).normalized()
 	t.ok(drawn.size() == 1 and (drawn[0].direction as Vector3).dot(from_copy) > 0.3,
 			"a copy cleared as it struck still gives its own side")
+
+
+# He steps after a launched opponent with a copy standing; the copy never moves.
+func _chase(t: Check) -> void:
+	s.stand()
+	var spot: Array = [s.me().echo_x, s.me().echo_z]
+	s.k.place(s.who, int(s.foe().x) - (1 if s.who == 0 else -1) * NEAR, 0)
+	s.hold(s.away() | V)
+	var moved: int = 0
+	var stayed: bool = true
+	var launched: bool = false
+	var from: int = 0
+	for i: int in 90:
+		var follow: bool = s.foe().action == "launched"
+		if follow and not launched:
+			launched = true
+		s.hold(H if launched and i % 2 == 0 else 0)
+		if s.me().attack == "Lazy Swing":
+			if int(s.me().attack_tick) == 1:
+				from = s.me().x
+			moved = maxi(moved, absi(int(s.me().x) - from))
+		if int(s.me().echo) != 0:
+			stayed = stayed and [s.me().echo_x, s.me().echo_z] == spot
+	t.ok(launched and moved > 0, "his strike steps after the launched one: %d" % moved)
+	t.ok(stayed, "the copy stands where it is")
+
+
+# A blow that only staggers heavily on its own does so from the copy too.
+func _no_knockdown(t: Check) -> void:
+	s.stand()
+	s.hold(InputWord.UP | V)
+	for i: int in 100:
+		s.run_out(1)
+		if s.events("hit").any(func(e: Dictionary) -> bool: return e.get("echo", false)):
+			break
+	t.equal(s.foe().action, "stagger", "the copy staggers, it does not fell")
