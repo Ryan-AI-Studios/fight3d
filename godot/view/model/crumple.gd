@@ -39,6 +39,8 @@ var _falls: Dictionary = {}
 var _seen: Dictionary = {}
 var _current: int = -1
 var _rolled: bool = false
+## The action last drawn: a fall out of a hold is a throw's, and no crumple.
+var _was: String = ""
 var _weight: float = 0.0
 var _last: float = 0.0
 var _kept: Array[Quaternion] = []
@@ -76,7 +78,7 @@ func _fall(fighter: Dictionary, now: int, fit: bool, left: bool) -> int:
 			if tick > 0 and _current >= 0:
 				_falls[start] = _falls[_current]
 			else:
-				_falls[start] = left if fit else null
+				_falls[start] = left if fit and _was != "held" else null
 		return start if _falls[start] != null else -1
 	if action == "lie":
 		var start: int = now - tick - Keys.FALL
@@ -101,6 +103,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	var rising: bool = action in ["roll", "rise"] and _current >= 0
 	var start: int = _current if rising else _fall(fighter, now, fits(fighter, toppled), left)
 	_current = start
+	_was = action
 	var key: Dictionary = {}
 	time_down = -1.0
 	if start < 0:

@@ -62,6 +62,9 @@ func _ready() -> void:
 	effects.warm_up()
 	sounds = MatchSounds.new()
 	add_child(sounds)
+	for i: int in 2:
+		effects.landings.crumples[i] = view.crumples(i)
+		sounds.landings.crumples[i] = view.crumples(i)
 	hud = Hud.new()
 	add_child(hud)
 	hud.build(int(loaded.rules.movement.max_health),

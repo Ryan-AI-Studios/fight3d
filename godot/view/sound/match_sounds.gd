@@ -57,6 +57,7 @@ var _falling: Array[String] = ["", ""]
 ## Ids of events already taken, as a replayed tick repeats them.
 var _heard: Dictionary = {}
 var _tick: int = 0
+var landings := preload("res://view/crumple_landings.gd").new()
 var _energy := EnergySounds.new()
 var _final := FinalSounds.new()
 
@@ -98,6 +99,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 				or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - early):
 			_waiting.append([_falling[i], _tick, Units.point(fighter.x, 0, fighter.z)])
 			_falling[i] = ""
+		var part: String = landings.step(i, fighter, int(state.freeze) > 0)
+		if part != "":
+			_waiting.append(["knockdown" if part == "hip" else "land", _tick,
+					Units.point(fighter.x, 0, fighter.z)])
 	for event: Dictionary in events:
 		if _heard.has(event.id):
 			continue
@@ -107,6 +112,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			# slam, told just before, is already waiting.
 			var fallen: int = 1 - int(event.who)
 			# One a scene laid down does not fall now.
+			if event.move != THROW and landings.begin(fallen, event, state):
+				continue
 			if _falling[fallen] == "" and state.fighters[fallen].action != "lie":
 				_falling[fallen] = "knockdown"
 			continue
@@ -181,6 +188,7 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 func clear() -> void:
 	_waiting.clear()
 	_falling = ["", ""]
+	landings.clear()
 	_energy.clear()
 	_final.clear()
 	_heard.clear()

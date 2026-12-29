@@ -99,6 +99,12 @@ func model(i: int) -> ModelFighter:
 	return _models[i]
 
 
+## Whether a fighter's art has him crumple when struck down.
+func crumples(i: int) -> bool:
+	var lie: RefCounted = _models[i].get("_lie") if _models[i] != null else null
+	return lie != null and lie.get("crumple") != null
+
+
 func body(i: int) -> Node3D:
 	return _bodies[i]
 
