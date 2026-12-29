@@ -4,6 +4,8 @@ extends RefCounted
 
 ## Frames are eased toward the pose's turn by this much.
 const EASE: float = 0.2
+## A launched fighter this low is about to lie, in the rules' units.
+const NEAR: int = 5000
 
 
 ## Which of the turns suits this state. move is the attack's data, or {}.
@@ -11,7 +13,11 @@ static func pose_of(fighter: Dictionary, move: Dictionary) -> String:
 	if not move.is_empty() and move.kind == "kick" and move.height == "low":
 		return "sweep"
 	match String(fighter.action):
-		"fall", "lie", "roll", "launched", "rise":
+		# In the air it goes with the legs, as in a jump; the lying turn hangs it
+		# across a body that turns over.
+		"launched":
+			return "lying" if int(fighter.rise) < 0 and int(fighter.y) < NEAR else "tuck"
+		"fall", "lie", "roll", "rise":
 			return "lying"
 		"duck":
 			return "duck"

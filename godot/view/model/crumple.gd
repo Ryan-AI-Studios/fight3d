@@ -214,7 +214,8 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", target,
 				rig.turned("UpperChest") * Vector3(-0.6, -0.4, out), Vector3.LEFT)
 		# Near the floor the hand lies flat on it, or its fingers go through.
-		var near: float = clampf((0.45 - float(key["hand" + side.left(1)].y)) / 0.25, 0.0, 1.0)
+		var near: float = 0.0 if key.has("airborne") \
+				else clampf((0.45 - float(key["hand" + side.left(1)].y)) / 0.25, 0.0, 1.0)
 		if near <= 0.0:
 			rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized())
 			continue

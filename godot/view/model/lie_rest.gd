@@ -7,6 +7,7 @@ extends RefCounted
 const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const Crumple := preload("res://view/model/crumple.gd")
+const Flight := preload("res://view/model/flight.gd")
 
 ## Ticks to settle once it lies, and to leave the floor again.
 const SETTLE: float = 9.0
@@ -57,6 +58,10 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 			record):
 		weight = 0.0
 		_time = -1.0
+		return
+	if Flight.apply(retarget, joints, fighter, self):
+		weight = 0.0
+		_time = time
 		return
 	var cut: bool = _time < 0.0 or time < _time - 1.0 or time > _time + CUT
 	var step: float = 0.0 if cut else maxf(time - _time, 0.0)
