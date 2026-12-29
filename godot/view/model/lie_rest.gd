@@ -9,6 +9,8 @@ const LieClear := preload("res://view/model/lie_clear.gd")
 const Crumple := preload("res://view/model/crumple.gd")
 const Flight := preload("res://view/model/flight.gd")
 const Join := preload("res://view/model/join.gd")
+const HeldWeapon := preload("res://view/model/held_weapon.gd")
+const GetUp := preload("res://view/model/get_up.gd")
 
 ## Ticks to settle once it lies, and to leave the floor again.
 const SETTLE: float = 9.0
@@ -74,6 +76,10 @@ func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 		weight = 0.0
 		_time = time
 		return
+	if GetUp.apply(retarget, joints, fighter, float(fighter.get("action_tick", 0)) + into, floor_at, self):
+		weight = 0.0
+		_time = time
+		return
 	var cut: bool = _time < 0.0 or time < _time - 1.0 or time > _time + CUT
 	var step: float = 0.0 if cut else maxf(time - _time, 0.0)
 	_time = time
@@ -85,7 +91,7 @@ func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 		return
 	var rig: Rig = retarget.rig
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
-	var weapon: Transform3D = held.affine_inverse() * weapon_of(retarget)
+	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var hips: Vector3 = rig.at("Hips")
 	var posed: Array[Quaternion] = read(rig)
 	# Leaving, the rest it had is what fades: made anew, it would lie flat under a
@@ -110,7 +116,7 @@ func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if between:
 		carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
-	carry(retarget, carried)
+	HeldWeapon.carry(retarget, carried)
 
 
 func read(rig: Rig) -> Array[Quaternion]:
@@ -148,26 +154,6 @@ func rest_on(rig: Rig, side: String, under: Vector3, head: Vector3, weapon: Tran
 	if sheath >= 0 and not yxz.is_empty():
 		rig.skeleton.set_bone_pose_rotation(sheath, Quaternion.from_euler(
 				Vector3(deg_to_rad(yxz[1]), deg_to_rad(yxz[0]), deg_to_rad(yxz[2]))))
-
-
-# The weapon as the retarget holds it: the staff, or the sword from its hand.
-static func weapon_of(retarget: RefCounted) -> Transform3D:
-	if retarget.has_method("grow"):
-		return retarget.staff
-	var along: Vector3 = (retarget.point - retarget.grip).normalized()
-	var edge: Vector3 = retarget.blade_edge
-	edge = (edge - along * edge.dot(along)).normalized()
-	return Transform3D(Basis(edge.cross(along), edge, along), retarget.grip)
-
-
-static func carry(retarget: RefCounted, weapon: Transform3D) -> void:
-	if retarget.has_method("grow"):
-		retarget.staff = weapon
-		return
-	var long: float = retarget.grip.distance_to(retarget.point)
-	retarget.grip = weapon.origin
-	retarget.point = weapon.origin + weapon.basis.z * long
-	retarget.blade_edge = weapon.basis.y
 
 
 # How the weapon's own axes lie when it runs along, flat on the floor: the
