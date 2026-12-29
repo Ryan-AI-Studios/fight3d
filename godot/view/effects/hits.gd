@@ -102,7 +102,7 @@ func hit(s: Spec) -> void:
 	# The line of the blow, straight through the point of contact.
 	_cut(s, s.color, 2.4 * scale if heavy else 1.2, 0.13 if heavy else 0.08, lean, 0.18)
 	if heavy and not calm:
-		_ring(s, s.color, 2.3, 0.28, 0.0, 0.05, s.style)
+		_ring(s, s.color, 2.1, 0.18, 0.0, 0.04, s.style)
 		_cut(s, s.color, 1.7, 0.09, lean + 1.45, 0.16)
 	layers.flare(s.at, s.color, 2.2 if heavy else 1.2, 0.18)
 
@@ -155,7 +155,7 @@ func counter(s: Spec) -> void:
 	if glare:
 		_cut(s, pale, 3.0 * scale, 0.2 * scale, lean - 0.75, 0.34)
 		_flecks(s, s.color, 1.4 * scale, scale)
-		_ring(s, pale, 2.8 * scale, 0.36, 0.0, 0.05, s.style)
+		_ring(s, pale, 2.4 * scale, 0.22, 0.0, 0.04, s.style)
 	layers.flare(s.at, s.color, 2.6, 0.24)
 
 
@@ -230,8 +230,8 @@ func _dust(at: Vector3, size: float, life: float) -> void:
 func knockdown(s: Spec) -> void:
 	_open_over(s, false)
 	var at := Vector3(s.at.x, 0.0, s.at.z)
-	_dust(at, 3.4, 0.8)
-	layers.spawn("ring", at, 0.4, 0.0, {"color": Color(0.46, 0.43, 0.4), "size": Vector2.ONE * 3.6,
+	_dust(at, 2.4, 0.8)
+	layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.36, 0.34, 0.32), "size": Vector2.ONE * 2.2,
 			"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
 			"turn": 0.0, "lift": 0.0})
 	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
