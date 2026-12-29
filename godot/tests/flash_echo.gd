@@ -4,6 +4,8 @@
 # either player. His copy stands a metre ahead of him, as his hop leaves it, and
 # at the edge also near enough for it to reach. Not a suite. It needs a window:
 #   --resolution 768x432 ... -- normal  (or reduced)
+# With ONLY in the environment, "label|where|p1" and so on parted by ";", only
+# those cases of the moves counted.
 extends "res://tests/flash_blows.gd"
 
 const StoneEcho := preload("res://sim/stone_echo.gd")
@@ -15,6 +17,8 @@ const CLOSE: float = 1.2
 ## Added to the copy's wait until he strikes: the scene stands some ticks first,
 ## and it would strike before him.
 const HELD_BACK: int = 100
+## The copy's age in ticks as it stands ready: long risen out of the cast's pose.
+const GROWN: int = 30
 
 ## The strike the copy has taken up, or empty for none, and how it stands.
 var _copied: String = ""
@@ -73,6 +77,9 @@ func _strikes(seat: int) -> void:
 				if case[2] and seat != 0:
 					continue
 				_close = case[3]
+				var which: String = "%s|%s|p%d" % [label, case[0], seat + 1]
+				if OS.has_environment("ONLY") and not which in OS.get_environment("ONLY").split(";"):
+					continue
 				await _count("shihou", name, label, case[0], seat, case[1], case[2], own, [])
 			_copied = ""
 	_scene.queue_free()
@@ -103,7 +110,7 @@ func _placed(gap: float) -> Dictionary:
 	var fighter: Dictionary = state.fighters[_by]
 	var toward: int = 1 if _by == 0 else -1
 	var ahead: float = gap - CLOSE if _close else AHEAD
-	fighter.echo = 1
+	fighter.echo = GROWN
 	fighter.echo_x = int(fighter.x) + toward * roundi(ahead * 10000.0)
 	fighter.echo_z = fighter.z
 	fighter.echo_facing = fighter.facing
@@ -115,7 +122,7 @@ func _placed(gap: float) -> Dictionary:
 
 # His strike has just begun: the copy now waits as it would.
 func _ready_copy(fighter: Dictionary) -> void:
-	fighter.echo = 1
+	fighter.echo = GROWN
 	fighter.echo_wait = _delay()
 	_moved = 0
 	_began = false

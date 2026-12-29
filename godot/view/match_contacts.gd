@@ -17,6 +17,9 @@ const THROWN: Dictionary = {"height": "mid", "kind": "throw", "direction": "", "
 const SURFACE: float = AttackPose.SURFACE
 ## Pale stone, for what the staff sheds as it grows.
 const STONE := Color(0.82, 0.8, 0.74)
+## The stone copy's own spark: darker and thinner, so that over its pale body it
+## is not one flash more.
+const ECHO_SPARK := Color(0.41, 0.4, 0.37, 0.5)
 ## How high the upright staff can be struck, in meters.
 const STAFF_LOW: float = 0.15
 const STAFF_HIGH: float = 1.7
@@ -201,7 +204,7 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary,
 		result.strength = 0.05
 		result.kind = "hit" if event.kind in ["counter", "launch"] else result.kind
 		result.calm = true
-		result.color = STONE
+		result.color = ECHO_SPARK
 	if event.kind == "swing":
 		result.position = from + Vector3.UP * 1.1
 		result.duration = float(move.live) / 60.0
