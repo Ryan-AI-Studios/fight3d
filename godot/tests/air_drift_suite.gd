@@ -18,6 +18,7 @@ func run(t: Check) -> void:
 	_hit_again(t)
 	_out_of_a_jump(t)
 	_off_the_staff(t)
+	_easy_combo(t)
 	_drawn_coming_down(t)
 
 
@@ -125,17 +126,47 @@ func _strike(k: Kit, move: String) -> void:
 	mine.attack_tick = int(k.rules.fighters[0].moves[move].start) - 1
 
 
-# Watches him down: the least and the most he goes back in a tick of the game.
-func _follow(t: Check, k: Kit, label: String, action: String) -> void:
+# Each fighter's easy combo by its own presses, from the launch until he lies.
+func _easy_combo(t: Check) -> void:
+	for who: String in ["itsuki", "shihou"]:
+		var names: Array[String] = [who, who]
+		var k := Kit.new(names)
+		k.reset()
+		k.place(0, -7000, 0)
+		k.place(1, 7000, 0)
+		var moves: Dictionary = k.rules.fighters[0].moves
+		var route: Array = k.rules.fighters[0].easy_combo
+		Attacks.begin(k.fighter(0), k.fighter(1), route[0], true)
+		for i: int in 60:
+			k.hold(0)
+			if k.fighter(1).action == Reactions.LAUNCHED:
+				break
+		var at: Array = [0]
+		var pressed: Callable = func(i: int) -> int:
+			var mine: Dictionary = k.fighter(0)
+			var next: int = at[0] + 1
+			if next >= route.size():
+				return 0
+			if mine.queued == route[next] or mine.attack == route[next] and int(mine.attack_tick) == 1:
+				at[0] = next
+				return 0
+			var button: int = ["H", "V", "K"].find(moves[route[next]].input.split(" ")[-1])
+			return (1 << (4 + button)) if i % 2 == 0 else 0
+		_follow(t, k, who + "'s easy combo", Reactions.LAUNCHED, pressed)
+		t.equal(int(k.fighter(1).air_hits), route.size() - 1, "every hit of it landed")
+
+
+# Watches him down: the least he goes back in a tick of the game, and that the
+# push is over when he is.
+func _follow(t: Check, k: Kit, label: String, action: String, word := Callable()) -> void:
 	var least: int = 1 << 30
 	var ticks: int = 0
-	for i: int in 200:
-		var down: bool = int(k.fighter(1).y) <= 0 and int(k.fighter(1).off_perch) == 0
-		if k.fighter(1).action != action or ticks > 0 and down:
+	for i: int in 300:
+		if k.fighter(1).action != action:
 			break
 		var frozen: bool = k.state.freeze > 0
 		var x: int = k.fighter(1).x
-		k.hold(0)
+		k.hold(word.call(i) if word.is_valid() else 0)
 		# The tick that lays him down belongs to the lying.
 		if k.fighter(1).action != action:
 			break
@@ -144,3 +175,4 @@ func _follow(t: Check, k: Kit, label: String, action: String) -> void:
 			ticks += 1
 	t.ok(ticks > 3 and least >= LEAST, "%s: %d ticks down, at least %d back in each" % [label,
 			ticks, least])
+	t.equal(int(k.fighter(1).push_ticks), 0, label + ": no push is left once he is down")
