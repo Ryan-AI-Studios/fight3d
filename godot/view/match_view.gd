@@ -200,7 +200,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
 					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
 			_models[i].toppled = shape.get("over", {}).get("down", false)
-			_models[i].fell = FallRecord.of(state.fighters[i])
+			_models[i].fell = FallRecord.of(to, into)
 			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 					else ViewMoves.for_body(move), float(newer.tick) + into,
 					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))

@@ -52,6 +52,9 @@ func keep(i: int, blow: Dictionary, state: Dictionary) -> bool:
 
 ## The dust of it: the blow's own at the hip, a small puff at the other two.
 func dust(effects: Node, i: int, state: Dictionary) -> void:
+	# A blow is kept for its own fall only.
+	if not crumpled(i, state):
+		_blows[i] = null
 	var what: String = part(i, state)
 	if what == "" or _blows[i] == null:
 		return

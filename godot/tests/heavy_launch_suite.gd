@@ -34,8 +34,7 @@ func _words(t: Check, k: Kit) -> void:
 			if int(move.damage) > 0:
 				fastest = mini(fastest, move.start)
 	for player: int in 2:
-		var name: String = k.rules.fighters[player].name if k.rules.fighters[player].has("name") \
-				else ["itsuki", "shihou"][player]
+		var name: String = ["itsuki", "shihou"][player]
 		var heavy: Array = _moves(k, player).keys().filter(
 				func(move: String) -> bool: return _moves(k, player)[move].on_hit == "heavy")
 		var wanted: Array = HEAVY[name].duplicate()

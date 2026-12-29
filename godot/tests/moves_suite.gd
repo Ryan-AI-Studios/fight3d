@@ -73,12 +73,13 @@ func _move(t: Check, name: String, start: int, block: int, hit: Variant) -> void
 	var measured_start: int = int(seen.tick) - began + 1
 	t.equal([measured_start, seen.kind], [start, "hit"], name + " start")
 	var measured_hit: Variant = hit
-	if typeof(hit) == TYPE_INT or hit == "push_back" or hit == "runs_past":
+	if typeof(hit) == TYPE_INT or hit in ["push_back", "runs_past", "heavy"]:
 		if typeof(hit) != TYPE_INT:
 			t.equal(move.on_hit, hit, name + " on hit")
 		var free: Array[int] = s.free_ticks(0)
 		measured_hit = free[1] - free[0]
-		t.equal(measured_hit, hit if typeof(hit) == TYPE_INT else 4, name + " hit advantage")
+		var wanted: int = hit if typeof(hit) == TYPE_INT else (8 if hit == "heavy" else 4)
+		t.equal(measured_hit, wanted, name + " hit advantage")
 	else:
 		t.equal(move.on_hit, hit, name + " on hit")
 		var wanted: String = "launched" if hit == "launch" else "fall"

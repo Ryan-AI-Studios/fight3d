@@ -37,6 +37,8 @@
   "air_hit_speed_step": 150,
   "air_hit_gravity": 14,
   "air_drift": 3000,
+  "chase_speed": 800,
+  "chase_margin": 4000,
   "body_low": 4000,
   "body_high": 20000,
   "body_high_launcher": 26000,

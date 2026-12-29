@@ -60,10 +60,11 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		floor_at: float, rest: RefCounted, record: Dictionary) -> bool:
 	var step: float = clampf(time - _last, 0.0, 6.0)
 	_last = time
-	var part: float = time - floori(time)
 	var action: String = fighter.action
-	var tick: float = float(fighter.action_tick) + part
 	var on: bool = record.has("left") and action in ["fall", "lie", "roll", "rise"]
+	# How far the picture is past the newer state: -1 to 0, a tick behind it.
+	var into: float = float(record.get("into", 0.0))
+	var tick: float = float(fighter.action_tick) + into + 1.0
 	var key: Dictionary = {}
 	time_down = -1.0
 	if not on:
@@ -83,7 +84,8 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		_tail = 1.0 - smoothstep(STAND, 1.0, done)
 		_trail = smoothstep(0.0, KNEES, done)
 	else:
-		time_down = maxf(float(record.ticks) + part - 1.0, 0.0)
+		# One count while he falls and lies, knocked out or not.
+		time_down = maxf(float(record.ticks) + into, 0.0)
 		_weight = clampf(time_down / TAKE, 0.0, 1.0)
 		key = Keys.at(minf(time_down, Keys.REST), record.left)
 		_loose = smoothstep(DROP.x, DROP.y, time_down)
@@ -205,11 +207,18 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		rig.turn(side + "UpperArm", rig.turned(side + "Shoulder"))
 		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", target,
 				rig.turned("UpperChest") * Vector3(-0.6, -0.4, out), Vector3.LEFT)
-		var along: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
 		# Near the floor the hand lies flat on it, or its fingers go through.
 		var near: float = clampf((0.45 - float(key["hand" + side.left(1)].y)) / 0.25, 0.0, 1.0)
+		if near <= 0.0:
+			continue
+		var along: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
+		var ahead := Vector3(along.x, 0.0, along.z)
+		# A forearm straight down leans no way: the chest's front, then.
+		if ahead.length() < 0.001:
+			ahead = rig.turned("UpperChest") * Vector3.RIGHT
+			ahead.y = 0.0
 		var fingers: Vector3 = (rig.rest(side + "MiddleProximal") - rig.rest(side + "Hand")).normalized()
-		var flat: Basis = rest.frame(Vector3(along.x, 0.0, along.z).normalized(), Vector3.UP) \
+		var flat: Basis = rest.frame(ahead.normalized(), Vector3.UP) \
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized().slerp(flat, near))
 	LieClear.limbs(rig, floor_at, true, THICK_UP, rig.rest("LeftFoot").y)

@@ -10,6 +10,7 @@ const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Fx := preload("res://sim/fx.gd")
+const Landings := preload("res://view/crumple_landings.gd")
 
 const FIELDS: Array[String] = ["down_by", "down_left", "down_ticks", "down_rolled"]
 
@@ -20,6 +21,8 @@ func run(t: Check) -> void:
 	_counts(t)
 	_clears(t)
 	_others(t)
+	_meaty(t)
+	_landings_frozen(t)
 
 
 # Player 1 starts a move on a player 2 standing this far off. Returns once they
@@ -167,3 +170,45 @@ func _others(t: Check) -> void:
 	Attacks.begin(k.fighter(0), k.fighter(1), "First Wind", true)
 	k.hold(0, 0, 20)
 	t.equal(k.fighter(1).down_by, Reactions.LAUNCH, "an air hit after a launch")
+
+
+# Struck down again on the very tick he is up: the new fall starts from nothing.
+func _meaty(t: Check) -> void:
+	for up: int in [InputWord.GUARD, InputWord.UP]:
+		var k := Kit.new()
+		_strike(k, "Slide")
+		k.hold(0, 0, 30)
+		for i: int in 80:
+			if k.fighter(1).action == "idle":
+				break
+			# A blow that lands on the first tick he can be struck.
+			var last: int = int(k.rules.combat.rise_ticks)
+			if k.fighter(1).action == "rise" and int(k.fighter(1).action_tick) == last:
+				k.place(0, int(k.fighter(1).x) - 9000, k.fighter(1).z)
+				Attacks.begin(k.fighter(0), k.fighter(1), "First Wind", true)
+				k.fighter(0).attack_tick = int(k.rules.fighters[0].moves["First Wind"].start) - 1
+				k.fighter(1).health = 1
+				k.hold(0, 0)
+				break
+			k.hold(0, up)
+		t.equal([k.fighter(1).action, _down(k.fighter(1)).slice(2)], ["fall", [0, 0]],
+				"struck as he gets up (%d): a fresh fall, no roll carried over" % up)
+
+
+# A freeze on the tick something lands holds it; it is heard once, after.
+func _landings_frozen(t: Check) -> void:
+	for tick: int in [Landings.KNEE, Landings.HIP, Landings.SHOULDER]:
+		var k := Kit.new()
+		_strike(k, "Slide", 14000, 1)
+		var landings := Landings.new()
+		landings.crumples = [false, true]
+		var heard: Array[String] = []
+		for i: int in 90:
+			if int(k.fighter(1).down_ticks) == tick - 1:
+				k.state.freeze = 5
+				k.fighter(1).down_ticks = tick
+			k.hold(0)
+			var part: String = landings.part(1, k.state)
+			if part != "":
+				heard.append(part)
+		t.equal(heard, ["knee", "hip", "shoulder"], "frozen on tick %d: each once" % tick)

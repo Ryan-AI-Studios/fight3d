@@ -28,7 +28,7 @@ static func _state(action: String, ticks: int, cause: int = Reactions.STRIKE,
 
 func _records(t: Check) -> void:
 	var fighter: Dictionary = _state("lie", 30).fighters[1]
-	t.equal(FallRecord.of(fighter), {"left": false, "ticks": 30, "rolled": false}, "a crumple")
+	t.equal(FallRecord.of(fighter), {"left": false, "ticks": 30, "rolled": false, "into": 0.0}, "a crumple")
 	for action: String in ["fall", "roll", "rise"]:
 		fighter.action = action
 		t.ok(FallRecord.of(fighter).has("left"), "and in " + action)

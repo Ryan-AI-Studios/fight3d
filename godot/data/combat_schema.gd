@@ -6,6 +6,7 @@ const WHOLE: Array[String] = [
 	"travel_air", "attack_turn_rate", "follow_window", "low_profile_from", "up_off_ground_from",
 	"up_height", "freeze_light", "freeze_heavy", "heavy_damage", "freeze_block", "stagger_push",
 	"block_push", "far_push", "run_past_gap", "push_ticks", "far_push_ticks", "run_past_ticks", "launch_drift_ticks", "heavy_push_ticks",
+	"chase_speed", "chase_margin",
 	"counter_damage_percent", "counter_bonus_ticks", "combo_hit_limit", "combo_damage_limit",
 	"launch_speed", "gravity", "air_hit_speed", "air_hit_speed_step", "air_hit_gravity",
 	"air_drift", "launch_drift", "launch_drift_ticks", "heavy_push", "heavy_push_ticks",
