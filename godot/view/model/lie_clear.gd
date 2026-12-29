@@ -42,7 +42,10 @@ static func weapon(retarget: RefCounted, carried: Transform3D, hand: Vector3, jo
 	if low.y >= height:
 		return carried
 	var reach: Vector3 = low - hand
-	var up: float = clampf(height - hand.y, -reach.length(), reach.length())
+	# Held between its two ends it is only levelled, or one end rising would
+	# drive the other down: above() lifts it.
+	var ceiling: float = 0.0 if (ends[0] - hand).dot(ends[1] - hand) < 0.0 else reach.length()
+	var up: float = clampf(minf(height - hand.y, ceiling), -reach.length(), reach.length())
 	var flat: Vector3 = Vector3(reach.x, 0.0, reach.z)
 	# Pointing straight down there is no way it leans: take one of its own.
 	if flat.length() < 0.001:

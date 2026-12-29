@@ -5,6 +5,7 @@ extends RefCounted
 const InputWord := preload("res://sim/input_word.gd")
 const Intent := preload("res://sim/intent.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const Fx := preload("res://sim/fx.gd")
 
 const STAGGER: String = "stagger"
 const BLOCKSTUN: String = "blockstun"
@@ -15,6 +16,13 @@ const ROLL: String = "roll"
 const RISE: String = "rise"
 ## Beaten and still standing, while the winner is offered the Final Stroke.
 const DAZED: String = "dazed"
+
+## What put a fighter down, in down_by; NOT_DOWN until then and once he is up.
+enum { NOT_DOWN, STRIKE, LAUNCH, THROW, BEAM, ULTIMATE, FINAL, PERCH, AIR }
+## The causes whose fall a fighter may crumple in.
+const CRUMPLES: Array[int] = [STRIKE, BEAM]
+## down_ticks stops here: long past any pose.
+const COUNTED: int = 600
 
 
 ## Ends an attack, and what a Deflect or a throw left behind, as something new
@@ -28,6 +36,27 @@ static func clear(fighter: Dictionary) -> void:
 	fighter.riposte = 0
 	fighter.perch = 0
 	fighter.off_perch = 0
+	_up(fighter)
+
+
+## Says why a fighter goes down, for the one place each fall begins. Beside it,
+## for drawing only and read by no rule: down_left, the hip he crumples over,
+## down_ticks, how long he has been falling and lying, and down_rolled. They
+## stay 0 where he does not crumple. view is state.view as he is struck.
+static func put_down(fighter: Dictionary, cause: int, view: int = 0) -> void:
+	_up(fighter)
+	fighter.down_by = cause
+	# He tips over the hip away from the camera, which is on the side of his
+	# right: over the left when he faces within a quarter turn of screen right.
+	# At exactly a quarter turn it is the right.
+	if cause in CRUMPLES:
+		fighter.down_left = int(absi(Fx.angle_diff(view, fighter.facing)) < Fx.QUARTER_TURN)
+
+
+static func _up(fighter: Dictionary) -> void:
+	for key: String in ["down_by", "down_left", "down_ticks", "down_rolled"]:
+		fighter[key] = 0
+	fighter.reeled_by = ""
 
 
 static func is_reaction(action: String) -> bool:
@@ -44,6 +73,9 @@ static func is_down(action: String) -> bool:
 static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 	var combat: Dictionary = rules.combat
 	var tick: int = fighter.action_tick
+	# Unlike action_tick, this goes on while a knocked out fighter lies.
+	if int(fighter.down_by) in CRUMPLES and String(fighter.action) in [FALL, LIE]:
+		fighter.down_ticks = mini(int(fighter.down_ticks) + 1, COUNTED)
 	match String(fighter.action):
 		STAGGER, BLOCKSTUN:
 			if int(fighter.counter_tick) > 0:
@@ -77,6 +109,7 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 				held &= ~Intent.DOWN
 			if held != 0:
 				fighter.move = held
+				fighter.down_rolled = int(int(fighter.down_by) in CRUMPLES)
 				return ROLL
 			if int(fighter.word) & InputWord.GUARD != 0:
 				return RISE
@@ -90,6 +123,7 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 			var up: String = _until(fighter, int(combat.rise_ticks), "free")
 			if up == "free":
 				fighter.throw_safe = int(combat.throw_safe_ticks) + 1
+				_up(fighter)
 			return up
 	return "free"
 

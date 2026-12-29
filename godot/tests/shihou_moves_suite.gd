@@ -13,12 +13,12 @@ const Front := preload("res://modes/front.gd")
 ## The page's table: name, start, block, hit.
 const OWN: Array = [
 	["Lazy Swing", 16, -5, 5], ["Other Way", 15, -8, 4], ["Pole Drop", 19, -9, 5],
-	["Double Drop", 16, -11, "knockdown"], ["Scratch", 12, -2, 7], ["Scratch Scratch", 11, -6, 5],
-	["Millwheel", 20, -8, 4], ["Stone Poke", 17, -10, 3], ["Shoulder Roll", 22, -7, "knockdown"],
+	["Double Drop", 16, -11, "heavy"], ["Scratch", 12, -2, 7], ["Scratch Scratch", 11, -6, 5],
+	["Millwheel", 20, -8, 4], ["Stone Poke", 17, -10, 3], ["Shoulder Roll", 22, -7, "heavy"],
 	["Tail Feint", 27, -4, 10], ["Skyhook", 23, -18, "launch"], ["Grass Sweep", 22, -15, 0],
 	["Toe Crusher", 20, -13, 2], ["Low Swipe", 14, -8, 2], ["Monkey Leap", 23, -6, 5],
-	["Mountain Fall", 30, -9, "knockdown"], ["Two-Foot Stamp", 21, -5, 7],
-	["Tumbling Swing", 20, -9, "knockdown"], ["Vaulting Kick", 22, -10, "knockdown"],
+	["Mountain Fall", 30, -9, "heavy"], ["Two-Foot Stamp", 21, -5, 7],
+	["Tumbling Swing", 20, -9, "heavy"], ["Vaulting Kick", 22, -10, "heavy"],
 	["Baseball Slide", 16, -17, "knockdown"],
 ]
 const OWN_AIR: Array = [["Air Swing", 12, 40], ["Air Smash", 15, 65], ["Air Kick", 9, 30]]

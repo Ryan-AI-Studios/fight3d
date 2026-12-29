@@ -28,12 +28,13 @@ func run(t: Check) -> void:
 		await _struck(t, who)
 		await _rises(t, who, InputWord.GUARD)
 		await _rises(t, who, InputWord.UP)
+		await _same_knocked_out(t, who)
 	MatchView.models = models
 
 
 static func _open(suite: RefCounted, who: int) -> void:
 	await suite._open(["shihou", "itsuki"] if who == 0 else ["itsuki", "shihou"], 1.4)
-	suite._words[1 - who] = InputWord.DOWN | InputWord.VERTICAL
+	suite._sweep(1 - who)
 
 
 static func _at(model: Node3D, bone: String) -> Vector3:
@@ -71,7 +72,6 @@ func _struck(t: Check, who: int) -> void:
 	var model: Node3D = game.view.model(who)
 	game.session.state.fighters[who].health = 1
 	await s._tick()
-	s._words[1 - who] = 0
 	var name: String = "player %d" % (who + 1)
 	var down: int = 0
 	var heights: Array[Dictionary] = []
@@ -103,6 +103,11 @@ func _struck(t: Check, who: int) -> void:
 				"shoulder": minf(_at(model, "LeftUpperArm").y, _at(model, "RightUpperArm").y)})
 		if down >= 60:
 			break
+	# Every phase below was looked at.
+	t.ok(down >= 60, "%s: he was watched going down and lying: %d ticks" % [name, down])
+	if down < 60:
+		await s._close()
+		return
 	var landed: Array[int] = []
 	for part: Array in [["knee", 0.03], ["hip", 0.03], ["shoulder", 0.05], ["head", 0.04]]:
 		var rest: float = heights.back()[part[0]]
@@ -132,12 +137,13 @@ func _rises(t: Check, who: int, press: int) -> void:
 	var game: Node = s._game
 	var model: Node3D = game.view.model(who)
 	await s._tick()
-	s._words[1 - who] = 0
 	var name: String = "player %d" % (who + 1)
 	var last: Array[Vector3] = []
 	var quick: float = 0.0
 	var deepest: Dictionary = {}
 	var rose: bool = false
+	var measured: int = 0
+	var sank: bool = false
 	for i: int in 300:
 		var me: Dictionary = game.session.state.fighters[who]
 		s._words[who] = press if me.action == "lie" and int(me.action_tick) >= 30 else 0
@@ -145,16 +151,29 @@ func _rises(t: Check, who: int, press: int) -> void:
 		me = game.session.state.fighters[who]
 		if press == InputWord.GUARD and me.action == "lie" and int(me.action_tick) == 4:
 			var sinking: float = _apart(game, who, Lie._joints(model))
+			sank = true
 			t.ok(sinking < 0.02, "%s: and as it does while he sinks: %.3f" % [name, sinking])
-		if me.action in ["roll", "rise"]:
-			rose = true
-			var now: Array[Vector3] = Lie._joints(model)
+		var up: bool = me.action in ["roll", "rise"]
+		var now: Array[Vector3] = Lie._joints(model)
+		# The step into getting up counts too. The one out of it, into the
+		# stance, is only told: the hands and feet still snap there.
+		if rose and not up and not last.is_empty():
+			var out: float = 0.0
+			for k: int in last.size():
+				out = maxf(out, now[k].distance_to(last[k]))
+			print("player %d: the step out of getting up is %.3f m" % [who + 1, out])
+		if up:
 			for k: int in last.size():
 				quick = maxf(quick, now[k].distance_to(last[k]))
-			last = now
+			measured += int(not last.is_empty())
+		last = now
+		if up:
+			rose = true
 			_floor(model, deepest)
 		elif rose:
 			break
+	t.ok(press != InputWord.GUARD or sank, "%s: he was looked at while he sank" % name)
+	t.ok(measured >= 10, "%s: getting up was watched: %d steps" % [name, measured])
 	name += " rolling" if press == InputWord.UP else ""
 	t.ok(rose, "%s got up" % name)
 	t.ok(quick <= RISING, "%s: no jump getting up: %.3f" % [name, quick])
@@ -162,3 +181,37 @@ func _rises(t: Check, who: int, press: int) -> void:
 		t.ok(deepest[part] >= SUNK, "%s getting up: %s stays off the floor: %.3f"
 				% [name, part, deepest[part]])
 	await s._close()
+
+
+# Knocked out or not, he is drawn alike as the fall ends and the lying begins,
+# between the ticks as on them.
+func _same_knocked_out(t: Check, who: int) -> void:
+	var seen: Array = []
+	for health: int in [1000, 1]:
+		var s: RefCounted = Lie.new()
+		await _open(s, who)
+		var game: Node = s._game
+		var model: Node3D = game.view.model(who)
+		game.session.state.fighters[who].health = health
+		var drawn: Array = []
+		for i: int in 120:
+			var older: Dictionary = game.session.state.duplicate(true)
+			await s._tick()
+			var state: Dictionary = game.session.state
+			var down: int = state.fighters[who].down_ticks
+			if down < 17 or down > 25 or int(state.freeze) > 0:
+				continue
+			game.view.draw_between(older, state, 0.5)
+			drawn.append(Lie._joints(model))
+			if down == 25:
+				break
+		seen.append(drawn)
+		await s._close()
+	var apart: float = 0.0
+	for i: int in mini(seen[0].size(), seen[1].size()):
+		for k: int in seen[0][i].size():
+			apart = maxf(apart, (seen[0][i][k] as Vector3).distance_to(seen[1][i][k]))
+	var name: String = "player %d" % (who + 1)
+	t.ok(seen[0].size() >= 8 and seen[1].size() == seen[0].size() and apart < 0.01,
+			"%s: knocked out he falls as he does alive: %.3f over %d, %d" % [name, apart,
+			seen[0].size(), seen[1].size()])

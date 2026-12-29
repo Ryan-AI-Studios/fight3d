@@ -13,6 +13,7 @@ const FinalStroke := preload("res://sim/final_stroke.gd")
 func run(t: Check) -> void:
 	_traded_for_a_scene(t)
 	_traded_blows(t)
+	_asked_while_staggered(t)
 
 
 # The winning blow and the loser's Ultimate land on the same tick: the Ultimate's
@@ -52,10 +53,33 @@ func _traded_blows(t: Check) -> void:
 		kit = _trade(winner, "Rising Moon", "attack")
 		t.equal([kit.state.fighters[winner].felled, FinalStroke.due(kit.state, kit.rules, winner)],
 				[1, false], "the winner launched by the same trade, %d" % winner)
-		kit = _trade(winner, "Turning Tide", "attack")
+		kit = _trade(winner, "Slide", "attack")
 		t.ok(not FinalStroke.due(kit.state, kit.rules, winner), "or knocked down, %d" % winner)
+		kit = _trade(winner, "Turning Tide", "attack")
+		t.ok(FinalStroke.due(kit.state, kit.rules, winner),
+				"a heavy stagger leaves them standing, %d" % winner)
 		kit = _trade(winner, "Straight Cut", "attack")
 		t.ok(FinalStroke.due(kit.state, kit.rules, winner), "only staggered, still offered, %d" % winner)
+
+
+# Asked for while the winner still reels from a heavy blow, the stroke waits for
+# the stagger to be over.
+func _asked_while_staggered(t: Check) -> void:
+	for winner: int in 2:
+		var kit: Kit = _trade(winner, "Turning Tide", "attack")
+		kit.tick(winner)
+		var mine: Dictionary = kit.state.fighters[winner]
+		t.equal(mine.action, "stagger", "still reeling as it is offered, %d" % winner)
+		kit.input(winner)
+		var left: int = 999
+		for i: int in 200:
+			mine = kit.state.fighters[winner]
+			left = int(mine.stun) - int(mine.action_tick) if mine.action == "stagger" else 0
+			kit.tick(winner)
+			if kit.kinds("final_stroke") > 0:
+				break
+		t.ok(kit.kinds("final_stroke") == 1 and left <= 1,
+				"the stroke begins as the stagger ends: %d ticks of it left, %d" % [left, winner])
 
 
 static func _trade(winner: int, theirs: String, action: String) -> Kit:

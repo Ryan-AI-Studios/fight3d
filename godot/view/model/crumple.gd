@@ -30,6 +30,8 @@ const DROP: Vector2 = Vector2(13.0, 19.0)
 const KNEES: float = 0.6
 const ROLLING: float = 6.0
 const STAND: float = 0.7
+## How much higher he comes early in a roll, in meters.
+const HEAVE: float = 0.015
 ## The tail as it lies, falling last: see monkey/tail.gd.
 const TAIL: Vector3 = Vector3(-0.3, 0.0, -2.8)
 ## And as it trails behind him while he gets up.
@@ -60,10 +62,11 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		floor_at: float, rest: RefCounted, record: Dictionary) -> bool:
 	var step: float = clampf(time - _last, 0.0, 6.0)
 	_last = time
-	var part: float = time - floori(time)
 	var action: String = fighter.action
-	var tick: float = float(fighter.action_tick) + part
 	var on: bool = record.has("left") and action in ["fall", "lie", "roll", "rise"]
+	# How far the picture is past the newer state: -1 to 0, a tick behind it.
+	var into: float = float(record.get("into", 0.0))
+	var tick: float = float(fighter.action_tick) + into + 1.0
 	var key: Dictionary = {}
 	time_down = -1.0
 	if not on:
@@ -83,13 +86,8 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		_tail = 1.0 - smoothstep(STAND, 1.0, done)
 		_trail = smoothstep(0.0, KNEES, done)
 	else:
-		if action == "fall":
-			time_down = maxf(tick - 1.0, 0.0)
-		elif int(fighter.health) > 0:
-			time_down = Keys.FALL + tick - 1.0
-		else:
-			# A knockout's tick stands still; with its start unseen, he is at rest.
-			time_down = Keys.FALL + time - float(record.lie) - 1.0 if record.lie >= 0 else Keys.REST
+		# One count while he falls and lies, knocked out or not.
+		time_down = maxf(float(record.ticks) + into, 0.0)
 		_weight = clampf(time_down / TAKE, 0.0, 1.0)
 		key = Keys.at(minf(time_down, Keys.REST), record.left)
 		_loose = smoothstep(DROP.x, DROP.y, time_down)
@@ -114,6 +112,10 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	rest.blend(rig, posed, _kept, _weight)
 	var share: float = smoothstep(0.0, 1.0, _weight)
 	rig.place("Hips", hips.lerp(_shift, share))
+	if action == "roll":
+		# As he heaves over, an arm would pass under the floor between two keys.
+		rig.place("Hips", rig.at("Hips")
+				+ Vector3.UP * HEAVE * sin(PI * clampf(tick / ROLLING, 0.0, 1.0)))
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried := Transform3D(rig.turned("RightHand"), socket)
 	carried *= weapon
@@ -211,11 +213,23 @@ static func _pose(rig: Rig, key: Dictionary, high: float, floor_at: float, weapo
 		rig.turn(side + "UpperArm", rig.turned(side + "Shoulder"))
 		rig.reach(side + "UpperArm", side + "LowerArm", side + "Hand", target,
 				rig.turned("UpperChest") * Vector3(-0.6, -0.4, out), Vector3.LEFT)
-		var along: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
 		# Near the floor the hand lies flat on it, or its fingers go through.
 		var near: float = clampf((0.45 - float(key["hand" + side.left(1)].y)) / 0.25, 0.0, 1.0)
+		if near <= 0.0:
+			rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized())
+			continue
+		var along: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
+		var ahead := Vector3(along.x, 0.0, along.z)
+		# A forearm straight down leans no way: the chest's front, then.
+		if ahead.length() < 0.001:
+			ahead = rig.turned("UpperChest") * Vector3.RIGHT
+			ahead.y = 0.0
+		# Lying flat, the front looks straight up: the way he is long, then.
+		if ahead.length() < 0.001:
+			ahead = rig.turned("UpperChest") * Vector3.UP
+			ahead.y = 0.0
 		var fingers: Vector3 = (rig.rest(side + "MiddleProximal") - rig.rest(side + "Hand")).normalized()
-		var flat: Basis = rest.frame(Vector3(along.x, 0.0, along.z).normalized(), Vector3.UP) \
+		var flat: Basis = rest.frame(ahead.normalized(), Vector3.UP) \
 				* (rest.frame(fingers, Vector3.DOWN) as Basis).inverse()
 		rig.turn(side + "Hand", rig.turned(side + "LowerArm").orthonormalized().slerp(flat, near))
 	LieClear.limbs(rig, floor_at, true, THICK_UP, rig.rest("LeftFoot").y)

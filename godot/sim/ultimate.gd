@@ -63,6 +63,7 @@ static func _end(state: Dictionary, rules: Dictionary, tick: int, events: Array)
 		Reactions.clear(loser)
 		loser.action = Reactions.FALL
 		loser.action_tick = 1
+		Reactions.put_down(loser, Reactions.FINAL)
 		# Tells final_stroke.gd that the match closes now.
 		state.final_left = 0
 		Events.emit(events, tick, "final_end", final, Events.place(loser))
@@ -85,6 +86,7 @@ static func _end(state: Dictionary, rules: Dictionary, tick: int, events: Array)
 		var damage: int = Combo.deal(target, combat, move.damage, by[i] == COUNTER)
 		Energy.landed(attacker, target, combat)
 		Reactions.clear(target)
+		Reactions.put_down(target, Reactions.ULTIMATE)
 		if int(move.lies) != 0:
 			# Already down. The ticks of the fall pass below 1, before which
 			# nothing can be chosen, so that the times are those of a fall.

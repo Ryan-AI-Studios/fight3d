@@ -20,6 +20,7 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 			var move: Dictionary = Attacks.move_of(fighter, rules)
 			_turn(fighter, opponent, rules, move)
 			velocity = _travel(fighter, move)
+			velocity = _chase(fighter, opponent, rules, move, velocity)
 			up = _hop(fighter, rules, move) - int(fighter.y)
 		Reactions.LAUNCHED:
 			up = maxi(int(fighter.rise), -int(fighter.y))
@@ -88,6 +89,37 @@ static func _travel(fighter: Dictionary, move: Dictionary) -> Array[int]:
 	var travel: int = move.travel
 	var part: int = Fx.div_round(travel * tick, start) - Fx.div_round(travel * (tick - 1), start)
 	return Fx.rotate(part, 0, fighter.facing)
+
+
+# A strike wound up while the opponent is in the air from a launch steps after
+# them, by up to chase_speed a tick beyond the move's own travel, and never closer
+# than the move's reach less a margin. own is what the move would travel; the
+# velocity to use comes back. Only on the ticks it starts.
+static func _chase(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
+		move: Dictionary, own: Array[int]) -> Array[int]:
+	var combat: Dictionary = rules.combat
+	# The one blow from the staff that leaps is carried on through the air too.
+	var leap: bool = move.direction == "perch" and int(move.travel) > 0
+	if not move.kind in ["horizontal", "vertical", "kick"] or int(move.energy) != 0 \
+			or int(move.ultimate) != 0 or int(fighter.attack_tick) > int(move.start) \
+			or not leap and (move.direction in ["up", "air", "perch"] or int(fighter.y) > 0):
+		return own
+	# Thrown up by a launch, and not yet out of the combo.
+	if opponent.action != Reactions.LAUNCHED or int(opponent.down_by) != Reactions.LAUNCH \
+			or int(opponent.y) <= 0 or int(opponent.combo_hits) >= int(combat.combo_hit_limit):
+		return own
+	var dx: int = int(opponent.x) - int(fighter.x)
+	var dz: int = int(opponent.z) - int(fighter.z)
+	var left: int = maxi(Fx.isqrt(dx * dx + dz * dz)
+			- (int(move.reach) - int(combat.chase_margin)), 0)
+	var gone: int = Fx.isqrt(own[0] * own[0] + own[1] * own[1])
+	if left < gone:
+		return [Fx.div_round(own[0] * left, gone), Fx.div_round(own[1] * left, gone)]
+	var step: int = mini(left - gone, int(combat.chase_speed))
+	if step == 0:
+		return own
+	var after: Array[int] = Fx.rotate(step, 0, Fx.angle_of(dx, dz))
+	return [own[0] + after[0], own[1] + after[1]]
 
 
 # Up attacks leave the ground until their last live tick.
