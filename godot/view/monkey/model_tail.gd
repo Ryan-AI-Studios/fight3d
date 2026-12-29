@@ -54,7 +54,7 @@ func reset() -> void:
 func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 	var hips: Basis = (joints.hips as Transform3D).basis.orthonormalized()
 	var shape: Array[Vector3] = Tail.points(rig.at("Tail1"), hips, joints.tail, _length, FINE,
-			floor_at, THICK)
+			floor_at, THICK, joints.get("tail_tip"))
 	# A point of that shape for the end of every bone.
 	var wanted: Array[Vector3] = [shape[0]]
 	var along_it: float = 0.0

@@ -39,6 +39,8 @@ const SPRING_TAKE: float = 3.0
 const TILTS := Vector2(12.0, 16.0)
 const TILT: float = -42.0
 const SPRING_FREED := Vector2(16.0, 20.0)
+## How many ticks the far end of the tail is behind its root.
+const TAIL_LATE: float = 1.5
 ## The ticks over which the staff's way up ends in the standing pose.
 const STANDS := Vector2(9.0, 14.0)
 const SPRING_STANDS := Vector2(15.0, 20.0)
@@ -236,6 +238,10 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var wanted: Vector3 = (joints.tail as Vector3).lerp(key.tail, part)
 		Crumple._wag(rig, joints, part, 1.0)
 		joints.tail = wanted
+		# The far end follows the root, a moment behind it.
+		var before: Dictionary = of(clampf(tick - TAIL_LATE, 0.0, keys.back().t), keys)
+		joints.tail_tip = (joints.tail as Vector3) - (key.tail as Vector3) * part \
+				+ (before.tail as Vector3) * part
 	elif not staff and takes > 0.0:
 		var place: Vector3 = carried.affine_inverse() * rig.at("WeaponL")
 		Join.grip(retarget, place.lerp(PALM, takes))
