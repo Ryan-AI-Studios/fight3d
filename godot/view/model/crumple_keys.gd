@@ -7,7 +7,6 @@
 extends RefCounted
 
 ## The fall's ticks in the rules, after which he lies, and those of getting up.
-const FALL: int = 20
 const RISE: int = 14
 ## The fall's ticks up to here are FALLING, and from here on LYING.
 const TURN: float = 18.0

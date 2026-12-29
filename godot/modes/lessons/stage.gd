@@ -43,4 +43,7 @@ static func start(step: Dictionary, rules: Dictionary) -> Dictionary:
 	if step.get("lying", false):
 		state.fighters[0].action = Reactions.LIE
 		state.fighters[0].action_tick = 1
+		# As struck down, and the fall itself over.
+		Reactions.put_down(state.fighters[0], Reactions.STRIKE, state.view)
+		state.fighters[0].down_ticks = int(rules.combat.fall_ticks)
 	return state
