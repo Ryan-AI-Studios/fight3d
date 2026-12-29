@@ -13,6 +13,7 @@ const Arena := preload("res://view/effects/arena_mood.gd")
 const Face := preload("res://view/model/face.gd")
 const Team := preload("res://view/model/team.gd")
 const Retarget := preload("res://view/model/retarget.gd")
+const Reach := preload("res://view/model/reach.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
@@ -70,6 +71,8 @@ func run(t: Check) -> void:
 		var line: Vector3 = (ankle + rig.at(side + "UpperLeg")) * 0.5
 		t.ok(rig.at(side + "LowerLeg").x > line.x, side + " knee bends forward")
 		t.ok((rig.at(side + "Foot").z < 0.0) == (i == 0), side + " is on the stand-in's " + side)
+	_gentle(t, rig)
+	model.apply(joints, 0.0)
 	var loose_hands: int = 0
 	var hovering: int = 0
 	var jumps: int = 0
@@ -145,6 +148,18 @@ func _kneel(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig: Rig)
 		heel = maxf(heel, rig.at("RightFoot").y - rig.rest("RightFoot").y)
 	t.ok(behind == 0, "a kneeling knee stays in front of its foot")
 	t.ok(heel > 0.04, "its heel comes up, standing on the toes: %.3f" % heel)
+
+
+# Gentle, the chest does not jump round as the hand comes just out of reach.
+func _gentle(t: Check, rig: Rig) -> void:
+	var shoulder: Vector3 = rig.at("RightUpperArm")
+	var out: Vector3 = Vector3(-1.0, 0.2, -0.3).normalized() * (Reach.arm(rig, "Right") * 0.985 + 0.002)
+	var turns: Array[float] = []
+	for gentle: float in [0.0, 1.0]:
+		var lean: Basis = Reach.lean(rig, shoulder + out, gentle)
+		turns.append(lean.get_rotation_quaternion().angle_to(Quaternion.IDENTITY))
+	t.ok(turns[0] > 0.3 and turns[1] < 0.02,
+			"a hand just out of reach: %.2f at once, %.2f gently" % [turns[0], turns[1]])
 
 
 # Outside the swing itself the sword hand never goes to a turn and straight back:

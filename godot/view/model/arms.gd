@@ -23,6 +23,8 @@ const HILT_MOVE: float = 0.22
 ## How far the chest is kept from turning or leaning for room, 0 to 1, as the sword
 ## goes home.
 var firm: float = 0.0
+## How far the chest's turn to reach comes on with the need, 0 to 1.
+var gentle: float = 0.0
 ## A shoulder rises from 30 degrees of the arm's lift to 150.
 const RISE_FROM: float = PI / 6.0
 ## A rise under this is not worth a second solve, as in guard.
@@ -67,7 +69,7 @@ func mind(action: String, ticks: float, move: Dictionary, step: float = INF) -> 
 	_risen = [0.0, 0.0]
 	# Trunk and second hand go by the shoulders: left risen, they swap every tick.
 	for i: int in 2:
-		if _had[i] > 0.0:
+		if _had[i] >= RISE_LEAST:
 			rig.skeleton.set_bone_pose_rotation(rig.id(["Left", "Right"][i] + "Shoulder"), _bare[i])
 	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
 	elbows = null if move.has("cast") or action in STRUCK else minded

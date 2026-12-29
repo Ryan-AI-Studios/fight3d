@@ -10,6 +10,8 @@ const Rig := preload("res://view/model/rig.gd")
 const LEAN: float = 0.75
 ## The furthest the chest turns to bring the sword shoulder forward.
 const TWIST: float = 0.7
+## How far short, in meters, the arm is when the chest turns its whole way to help.
+const TWIST_IN: float = 0.12
 ## The furthest the hips move toward the target, in meters, and drop.
 const SHIFT: float = 0.35
 const DROP: float = 0.18
@@ -17,7 +19,7 @@ const DROP: float = 0.18
 
 ## The turn to add to the trunk so that the right shoulder comes within an arm
 ## of wrist. The chest must be posed already.
-static func lean(rig: Rig, wrist: Vector3) -> Basis:
+static func lean(rig: Rig, wrist: Vector3, gentle: float = 0.0) -> Basis:
 	var shoulder: Vector3 = rig.at("RightUpperArm")
 	var short: Vector3 = _short(rig, shoulder, wrist)
 	if short == Vector3.ZERO:
@@ -35,7 +37,10 @@ static func lean(rig: Rig, wrist: Vector3) -> Basis:
 	var out: Vector3 = pivot + leant * now - middle
 	var toward: Vector3 = wrist - middle
 	var turn: float = Vector2(out.x, -out.z).angle_to(Vector2(toward.x, -toward.z))
-	return Basis(Vector3.UP, clampf(turn, -TWIST, TWIST)) * leant
+	# Gentle, it comes on with the need: all at once, his shoulders jump round as the
+	# hand comes within an arm's length.
+	turn = clampf(turn, -TWIST, TWIST) * lerpf(1.0, smoothstep(0.0, TWIST_IN, short.length()), gentle)
+	return Basis(Vector3.UP, turn) * leant
 
 
 ## How far the hips still have to move.
