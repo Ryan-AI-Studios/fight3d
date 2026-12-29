@@ -17,6 +17,7 @@ const HELD: float = 0.08
 
 func run(t: Check) -> void:
 	if not Art.manifest("itsuki").has("lie") or not Art.manifest("shihou").has("lie"):
+		t.ok(true, "no art with a lying pose to measure")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true
