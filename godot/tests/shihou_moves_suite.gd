@@ -97,6 +97,7 @@ func _says_so(t: Check) -> void:
 	practice._missing = 0.0
 	for tick: int in 12:
 		practice.step([InputWord.JUMP if tick == 0 else 0, 0])
+	t.ok(int(practice.session.state.fighters[0].y) > 0, "he is off the floor")
 	practice.step([away | InputWord.ENERGY, 0])
 	t.equal(practice.status_text(), "", "nothing said in the air")
 	# What is pressed for a recording is not said once it is over.

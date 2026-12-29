@@ -53,11 +53,15 @@ func _one_throw(t: Check) -> void:
 		var taken: int = 0
 		var wavered: int = 0
 		for window: int in WINDOWS:
+			# Time goes on as in a match, so that no throw can be kept by the tick.
+			mind.tick = 100 + window * 100
 			mind.me = {"rhythm": 0, "opened": 0, "word": 0, "attack_tick": 30}
 			stances.attacking(move, false)
 			mind.me[case[1]] = 1
 			var first: int = stances.attacking(move, false)
 			for i: int in int(case[2]) - 1:
+				mind.tick += 1
+				mind.me.attack_tick += 1
 				wavered += int(stances.attacking(move, false) != first)
 			taken += int(first != 0)
 		t.ok(wavered == 0 and taken > WINDOWS * 0.35 and taken < WINDOWS * 0.65,
@@ -82,6 +86,8 @@ func _hop_first(t: Check) -> void:
 			var first: int = stances.perched()
 			for i: int in 5:
 				mind.tick += 1
+				mind.me.action_tick += 1
+				mind.me.perch += 1
 				wavered += int((stances.perched() == InputWord.GUARD) != (first == InputWord.GUARD))
 			hopped += int(first == InputWord.GUARD)
 		t.ok(wavered == 0 and hopped >= case[1] and hopped <= case[2],

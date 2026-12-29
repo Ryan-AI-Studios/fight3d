@@ -202,6 +202,10 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		_shins[i].rotation = Vector3(0.0, 0.0, bend.y)
 		# The sole stays level with the body's feet, so toes do not dig in.
 		_feet[i].rotation = Vector3(0.0, 0.0, -(bend.x + bend.y))
+		if shape.has("pinned"):
+			var held: Vector3 = ankle(i).lerp(shape.pinned[i], shape.pinned_by)
+			_reach(i, held, _knee_way(i, held, 0.0))
+			continue
 		# A bent stance that would sink a foot stands on the floor instead.
 		var at: Vector3 = ankle(i)
 		if is_zero_approx(float(shape.tip)) and not shape.has("turn") and at.y < ANKLE - position.y:

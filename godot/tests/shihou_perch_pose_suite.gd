@@ -8,6 +8,9 @@ const Loader := preload("res://data/loader.gd")
 const Match := preload("res://sim/match.gd")
 const Bodies := preload("res://view/bodies.gd")
 const MatchView := preload("res://view/match_view.gd")
+const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
+const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+const StaffThrown := preload("res://view/energy/staff_thrown.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 const MonkeyPerch := preload("res://view/monkey/monkey_perch.gd")
 
@@ -22,6 +25,9 @@ func run(t: Check) -> void:
 	_free_hand(t)
 	_dive(t)
 	_camera(t)
+	_long(t)
+	_knocked_feet(t)
+	_rewound(t)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
@@ -79,3 +85,64 @@ func _camera(t: Check) -> void:
 	view.draw_between(state, opening, 1.0)
 	t.equal(view.get("_lofted"), 0.0, "nor does a new round")
 	view.free()
+
+
+# Struck off the top, his feet leave the tip of the staff without a jump.
+func _knocked_feet(t: Check) -> void:
+	var body: Node3D = Bodies.make("Shihou", 1.55, 0)
+	var fighter: Dictionary = Match.new_state(_rules).fighters[0]
+	var before: Array = []
+	var most: float = 0.0
+	for tick: int in range(1, 15):
+		fighter.merge({"action": "fall", "action_tick": tick, "off_perch": 40}, true)
+		body.call("pose", fighter, _rules, float(tick), 0.0, {})
+		var ankles: Array = (body.call("joints") as Dictionary).ankles
+		for i: int in before.size():
+			var gone: Vector3 = ankles[i] - before[i]
+			most = maxf(most, Vector2(gone.x, gone.z).length())
+		before = ankles.duplicate()
+	t.ok(most <= 0.15, "no foot jumps as he is knocked off: %.2f m aside in a tick" % most)
+	body.free()
+
+
+# A replay stepping back within a pebble's flight does not send it back to the palm.
+func _rewound(t: Check) -> void:
+	var view := MatchView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	view.build(_rules)
+	var thrown := StaffThrown.new()
+	view.add_child(thrown)
+	var state: Dictionary = Match.new_state(_rules)
+	view.draw_between(state, state, 1.0)
+	for step: Array in [[10, 0], [20, 25000], [19, 22500]]:
+		state.tick = step[0]
+		state.projectiles = [{"who": 0, "x": step[1], "y": 12000, "z": 0, "vx": 2500, "vz": 0}]
+		view.older_drawn = state
+		thrown.call("_shot", 0, state, _rules, view, Vector3.BACK)
+	t.equal(thrown.get("_thrown_at"), 10, "one tick back it is still the pebble thrown at 10")
+	view.free()
+
+
+# Without the art the staff still grows at both ends, and the right hand stays
+# where the pose has it.
+func _long(t: Check) -> void:
+	var body: Node3D = Bodies.make("Shihou", 1.55, 0)
+	var fighter: Dictionary = Match.new_state(_rules).fighters[0]
+	body.call("pose", fighter, _rules, 0.0, 0.0, {})
+	var hands: Array[Vector3] = []
+	var ahead: Array[float] = []
+	var behind: Array[float] = []
+	for long: int in 2:
+		body.set("_grown", float(long))
+		body.call("_hold", MonkeyPose.shown(MonkeyPose.guard(0.0), 1.55))
+		var joints: Dictionary = body.call("joints")
+		var half: float = float(joints.tip) + (joints.grips as Vector2).x
+		hands.append((joints.sword as Transform3D).origin)
+		ahead.append(half - (joints.grips as Vector2).x)
+		behind.append(half + (joints.grips as Vector2).x)
+	t.ok(hands[0].distance_to(hands[1]) < 0.001
+			and is_equal_approx(ahead[1] - ahead[0], MonkeyStaff.FRONT)
+			and is_equal_approx(behind[1] - behind[0], MonkeyStaff.REAR),
+			"the stand-in's staff grows at both ends from the same hand: %s ahead, %s behind"
+			% [ahead, behind])
+	body.free()

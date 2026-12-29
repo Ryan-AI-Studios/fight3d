@@ -167,12 +167,16 @@ func _pillar(t: Check, struck: bool) -> void:
 					> int(move.start) - int(_scene.session.rules.combat.beam_lock_ticks):
 				break
 			_tick(0)
+		t.ok(int(_scene.session.state.fighters[0].attack_tick)
+				> int(move.start) - int(_scene.session.rules.combat.beam_lock_ticks), "it can no longer follow")
 		_scene.session.state.fighters[1].z = 40000
 	for i: int in LONGEST:
 		if int(_scene.session.state.fighters[0].attack_tick) >= int(move.start) + int(move.live) - 2 \
 				and int(_scene.session.state.freeze) == 0:
 			break
 		_tick(0)
+	t.ok(int(_scene.session.state.fighters[0].attack_tick) >= int(move.start) + int(move.live) - 2
+			and int(_scene.session.state.freeze) == 0, "the pillar is full out and time runs")
 	t.equal(_scene.session.state.fighters[0].attack, "Jade Pillar", "still in the pillar")
 	var fighter: Dictionary = _scene.session.state.fighters[0]
 	var from: Array[Vector3] = _scene.effects.energy_show.muzzle(fighter, move,

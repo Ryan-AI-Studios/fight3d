@@ -136,6 +136,12 @@ func set_lines(help: String, notice: String, advantage: String) -> void:
 	if _advantage.get_theme_font_size("font_size") != size:
 		_advantage.add_theme_font_size_override("font_size", size)
 	_advantage.text = advantage
+	# A notice of several lines would run into the lines below it, so it stands
+	# higher then, above the line a setting has too.
+	var crowded: bool = advantage != "" and _notice.get_line_count() > 1
+	_notice.offset_top = 700.0 if crowded else 885.0
+	_notice.offset_bottom = 830.0 if crowded else 924.2
+	_notice.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if crowded else VERTICAL_ALIGNMENT_TOP
 
 
 ## Once per tick, with its confirmed events.

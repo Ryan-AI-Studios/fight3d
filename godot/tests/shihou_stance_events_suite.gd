@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
+const Perch := preload("res://sim/perch.gd")
 const Stance := preload("res://tests/stance_kit.gd")
 const Match := preload("res://sim/match.gd")
 const StateHash := preload("res://session/state_hash.gd")
@@ -90,6 +91,8 @@ func _events(t: Check) -> void:
 	s.apart(40000)
 	told = _told(s, [s.away() | Stance.K] + _spread(0, 20) + [Stance.H] + _spread(0, 60))
 	t.equal(told.count("perch"), 1, "settling back is not climbing")
+	t.ok(told.count("swing") == 1 and s.me().action == Perch.ACTION and s.me().attack == "",
+			"he struck from up there and sat down again: %s" % s.me().action)
 
 
 func _knocked(t: Check) -> void:
