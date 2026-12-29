@@ -37,5 +37,5 @@
   "perch": {"input": "away K", "enter_ticks": 14, "up_from": 10, "stay_ticks": 150, "hop_ticks": 10},
   "false_step": {"input": "down_toward K", "ticks": 24, "reach_cm": 250},
   "long_staff": {"at_tick": 10, "reach_cm": 70, "start_ticks": 8, "rest_ticks": 8},
-  "not_yet": ["away E"]
+  "stone_echo": {"input": "away E", "cost": 1, "cast_ticks": 20, "rest_ticks": 20, "hop_cm": 100, "last_ticks": 90, "delay_ticks": 20, "damage_percent": 50}
 }

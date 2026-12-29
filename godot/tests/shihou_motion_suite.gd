@@ -35,10 +35,12 @@ func run(t: Check) -> void:
 	var lasts: Dictionary = {"takeoff": 4, "land": 4, "fall": combat.fall_ticks,
 			"lie": combat.lie_ticks, "roll": combat.roll_ticks, "rise": combat.rise_ticks,
 			"deflect": combat.deflect_rest, "hop_off": _rules.fighters[0].perch.hop_ticks,
-			"false_step": _rules.fighters[0].false_step.ticks}
+			"false_step": _rules.fighters[0].false_step.ticks,
+			"stone_echo": 40}
 	for action: String in ["idle", "walk", "guard", "duck", "blockstun", "stagger", "takeoff", "air",
 			"land", "launched", "fall", "lie", "roll", "rise", "dash", "run", "throw", "holding",
-			"held", "toss", "broke", "deflect", "perch", "hop_off", "false_step"]:
+			"held", "toss", "broke", "deflect", "perch", "hop_off", "false_step",
+			"stone_echo"]:
 		var long: int = lasts.get(action, 20)
 		# A Deflect that caught nothing drops at once.
 		_check(t, action, _walk_action(action, long, 1.0), _walk_action(action, long, FINE),

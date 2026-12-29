@@ -31,25 +31,33 @@ static func strength(damage: int, rules: Dictionary) -> float:
 	return clampf(remap(damage, heavy, 100.0, 0.65, 1.0), 0.65, 1.0)
 
 
+static func _whose(event: Dictionary) -> Array:
+	return [event.who, event.get("echo", false)]
+
+
 ## The sim's events are only read; new dictionaries are returned.
 static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
-	# One contact sends counter, hit and launch or knockdown together.
-	var countered: Array[int] = []
-	var thrown: Array[int] = []
+	# One contact sends counter, hit and launch or knockdown together. A copy's
+	# blow is its own contact, not its owner's.
+	var countered: Array[Array] = []
+	var thrown: Array[Array] = []
 	for event: Dictionary in events:
 		if event.kind == "counter":
-			countered.append(event.who)
+			countered.append(_whose(event))
 		elif event.kind == "launch":
-			thrown.append(event.who)
+			thrown.append(_whose(event))
 	var result: Array = []
 	for event: Dictionary in events:
 		var kind: String = event.kind
+		# A copy's blow trails no weapon of its owner's.
+		if kind == "swing" and event.get("echo", false):
+			continue
 		match kind:
 			"swing", "block", "counter":
-				result.append(_blow(event, state, rules))
+				result.append(_blow(event, state, rules, events))
 			"hit":
-				if not countered.has(event.who) and not thrown.has(event.who):
-					result.append(_blow(event, state, rules))
+				if not countered.has(_whose(event)) and not thrown.has(_whose(event)):
+					result.append(_blow(event, state, rules, events))
 			"deflected":
 				result.append(_deflected(event, state, rules))
 			"escape":
@@ -57,13 +65,13 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 			"grab":
 				result.append(_grip(event, state, rules))
 			"launch":
-				var blow: Dictionary = _blow(event, state, rules)
-				blow.flash = not countered.has(event.who)
+				var blow: Dictionary = _blow(event, state, rules, events)
+				blow.flash = not countered.has(_whose(event))
 				result.append(blow)
 			"knockdown":
 				# One a scene has already laid down has nothing left to fall.
 				if state.fighters[1 - int(event.who)].action != "lie":
-					result.append(_blow(event, state, rules))
+					result.append(_blow(event, state, rules, events))
 			"land", "dash":
 				result.append(_dust(event, state, rules))
 			"staff_grow":
@@ -153,7 +161,17 @@ static func _grip(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	return result
 
 
-static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+# Where the copy stood to strike. Cleared on the tick its blow landed, it has
+# left its place with the event that says so.
+static func _copy_at(owner: Dictionary, who: int, events: Array) -> Vector3:
+	for event: Dictionary in events:
+		if event.kind == "echo_gone" and int(event.who) == who:
+			return Units.point(event.x, 0, event.z)
+	return Units.point(owner.echo_x, 0, owner.echo_z)
+
+
+static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary,
+		events: Array) -> Dictionary:
 	var who: int = event.who
 	var attacker: Dictionary = state.fighters[who]
 	var target: Dictionary = state.fighters[1 - who]
@@ -161,12 +179,16 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	var move: Dictionary = THROWN if event.move == "Throw" \
 			else rules.fighters[attacker.who].moves[event.move]
 	var height: float = float(rules.fighters[target.who].height) / Units.METER
-	var from: Vector3 = Units.point(attacker.x, attacker.y, attacker.z)
+	# A copy strikes from where it stands, with nothing of its owner's weapon.
+	var copied: bool = event.get("echo", false)
+	var from: Vector3 = _copy_at(attacker, who, events) if copied \
+			else Units.point(attacker.x, attacker.y, attacker.z)
 	var stands: Vector3 = Units.point(target.x, target.y, target.z)
 	var forward := Vector3(stands.x - from.x, 0.0, stands.z - from.z)
 	forward = forward.normalized() if forward.length() > 0.001 else Vector3.RIGHT
 	var result: Dictionary = _base(event, state, rules)
 	result.move = event.move
+	result.echo = event.get("echo", false)
 	if move.kind == "beam" and event.kind in ["hit", "counter"]:
 		result.kind = "pierced"
 	elif int(move.get("scene", 0)) > 0 and event.kind in ["hit", "counter"]:
@@ -178,6 +200,13 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	result.strength = strength(int(move.get("damage", rules.combat.throw_damage)), rules)
 	result.direction = travel(move, forward)
 	result.target = stands
+	# A copy's blow follows its owner's within the same second: a small calm
+	# spark, so that the two are not two flashes.
+	if result.echo and event.kind != "swing":
+		result.strength = 0.05
+		result.kind = "hit" if event.kind in ["counter", "launch"] else result.kind
+		result.calm = true
+		result.color = STONE
 	if event.kind == "swing":
 		result.position = from + Vector3.UP * 1.1
 		result.duration = float(move.live) / 60.0

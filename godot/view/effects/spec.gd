@@ -22,6 +22,8 @@ var target: Vector3 = Vector3.INF
 var width: float = 0.3
 ## False leaves out the flash of an event that shares its contact with another.
 var flash: bool = true
+## True draws the contact as reduced flash does, whatever the setting.
+var calm: bool = false
 
 
 static func read(event: Dictionary) -> RefCounted:
@@ -44,6 +46,7 @@ static func read(event: Dictionary) -> RefCounted:
 	spec.speed = _number(event.get("speed"), 9.0)
 	spec.target = _vector(event.get("target"), Vector3.INF)
 	spec.flash = event.get("flash") != false
+	spec.calm = event.get("calm") == true
 	spec.width = clampf(_number(event.get("width"), 0.3), 0.05, 2.0)
 	return spec
 

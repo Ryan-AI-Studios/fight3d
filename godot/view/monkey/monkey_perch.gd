@@ -18,7 +18,7 @@ const PULL: float = 10.0
 ## Ticks before a fall ends that the body is on the floor, as the effects have it.
 const FALL_EARLY: float = 5.0
 ## Actions posed here, on the guard's arms.
-const STANCES: Array[String] = ["perch", "hop_off", "false_step"]
+const STANCES: Array[String] = ["perch", "hop_off", "false_step", "stone_echo"]
 
 
 ## Squatting on the staff's end, pleased with himself. time runs on in ticks.
@@ -76,7 +76,7 @@ static func shaped(action: String, time: float, rules: Dictionary, stance: Dicti
 	return posed
 
 
-## The actions "perch", "hop_off" and "false_step". time is the action tick.
+## The actions of STANCES. time is the action tick.
 static func of(action: String, time: float, rules: Dictionary, stance: Dictionary,
 		height: float, clock: float) -> Dictionary:
 	var ready: Dictionary = Strike._ready_pose()
@@ -86,6 +86,8 @@ static func of(action: String, time: float, rules: Dictionary, stance: Dictionar
 				"tail": Vector3(0.8, 0.0, 1.6)}, true)
 		var rolled: Dictionary = Travel.tumble(clampf(time - 3.0, 0.0, 20.0), low, low)
 		return _raised(rolled, height, 0.0)
+	if action == "stone_echo":
+		return _casting(time)
 	var up: float
 	var planted: float
 	if action == "hop_off":
@@ -115,6 +117,29 @@ static func attack(move: Dictionary, time: float, height: float, chest: Vector3,
 	if move.kind == "kick":
 		return _dive(move, time, start, after, height, chest, clock)
 	return _felled(move, time, start, height, chest, clock)
+
+
+# Down on his haunches beside the upright staff, the free hand pressed to the
+# floor where the copy is to stand. As it appears he springs back out of it, low,
+# the staff drawn in upright and the tail up behind him, and settles.
+static func _casting(time: float) -> Dictionary:
+	var ready: Dictionary = Strike._ready_pose()
+	var down: Dictionary = ready.merged({"hand": Vector3(0.02, 0.6, 0.4),
+			"dir": Vector3(0.04, 1.0, 0.08).normalized(), "grip": 0.62 - MonkeyPose.HALF,
+			"grip2": 0.3, "free": 1.0, "elbow_low": 1.0, "claw": Vector3(0.42, 0.14, -0.14),
+			"hip": 0.36, "lean": 0.8, "yaw": -0.2, "glance": 0.0,
+			"tail": Vector3(0.9, 0.0, 1.5)}, true)
+	var sprung: Dictionary = down.merged({"hand": Vector3(-0.2, 0.6, 0.36),
+			"claw": Vector3(0.14, 0.62, -0.28), "hip": 0.44, "lean": 0.5,
+			"tail": Vector3(1.3, 0.5, 1.4)}, true)
+	if time < 20.0:
+		return Strike._blend(ready, down, smoothstep(1.0, 13.0, time), "straight")
+	var pose: Dictionary = Strike._blend(down, sprung, smoothstep(20.0, 25.0, time), "straight")
+	pose = Strike._blend(pose, ready, smoothstep(31.0, 40.0, time), "straight")
+	# Off the floor for the first of the way back.
+	var up: float = 0.14 * sin(PI * clampf((time - 20.0) / 14.0, 0.0, 1.0))
+	_lift(pose, up)
+	return pose
 
 
 # One hand on the tip of the staff and the body swung round it, stretched out

@@ -22,6 +22,8 @@ static func line(fighter: Dictionary) -> String:
 			above.append("%s: %s" % [move.name, _words(move.input.trim_prefix("perch "))])
 		elif rhythms.has(move.name) or move.cancel == "perch":
 			ground.append(named)
+	if fighter.has("stone_echo"):
+		spent.append("Stone Echo: " + _words(fighter.stone_echo.input))
 	if fighter.has("false_step"):
 		ground.append("False Step: " + _words(fighter.false_step.input))
 	if fighter.has("long_staff"):

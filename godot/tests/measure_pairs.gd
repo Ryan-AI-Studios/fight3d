@@ -21,6 +21,7 @@ func _initialize() -> void:
 		var damage: Dictionary = {"itsuki": {}, "shihou": {}}
 		var used: Dictionary = {"itsuki": {}, "shihou": {}}
 		var ticks: int = 0
+		var copies: Array[int] = [0, 0, 0, 0]
 		for side: int in 2:
 			var names: Array[String] = [NAMES[side], NAMES[1 - side]]
 			var kit := Kit.new(names)
@@ -34,6 +35,10 @@ func _initialize() -> void:
 			wins[names[1]] += kit.wins[1]
 			wins.draw += kit.draws
 			ticks += kit.ticks
+			var mine: int = names.find("shihou")
+			var tallies: Array = [kit.copies, kit.copy_hits, kit.covered, kit.decided]
+			for n: int in 4:
+				copies[n] += tallies[n][mine]
 			for i: int in 2:
 				_add(damage[names[i]], kit.damage[i])
 				_add(used[names[i]], kit.used[i])
@@ -41,6 +46,8 @@ func _initialize() -> void:
 				% [level, wins.itsuki, wins.shihou, wins.draw, count / 2 * 2,
 				100.0 * wins.shihou / maxi(wins.itsuki + wins.shihou, 1),
 				float(ticks) / 60.0 / maxi(count / 2 * 2, 1)])
+		print("  Stone Echo: %d cast, %d blows landed, %d of them while Shihou was deflected, "
+				% [copies[0], copies[1], copies[2]] + "%d rounds ended by one of those." % copies[3])
 		for name: String in NAMES:
 			print("  %s damage by move: %s" % [name, _top(damage[name], 7)])
 			print("  %s moves begun: %s" % [name, _top(used[name], 7)])
