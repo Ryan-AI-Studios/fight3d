@@ -208,7 +208,7 @@ func _hold(shape: Dictionary) -> void:
 		# The elbow hangs out and down, and straightens as the arm reaches.
 		var to_hand: Vector3 = at - shoulder
 		var way: Vector3 = to_hand.normalized()
-		var hang := Vector3(-0.3, -0.7, sign_of * 0.65)
+		var hang := Vector3(-0.3, -0.7, sign_of * 0.65).lerp(Vector3(-1.0, -0.6, 0.0), shape.get("elbow_low", 0.0) * i)
 		hang = (hang - way * hang.dot(way)).normalized()
 		var bent: float = sqrt(maxf(ARM * ARM * 0.25 - to_hand.length_squared() * 0.25, 0.0))
 		_elbows[i] = shoulder + to_hand * 0.5 + hang * bent
