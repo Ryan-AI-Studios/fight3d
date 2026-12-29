@@ -97,6 +97,9 @@ static func _tune(node: MeshInstance3D, name: String, value: Variant) -> void:
 func draw(view: Node3D, state: Dictionary, blend: float, mine: bool, since: float,
 		white: float, _values: Dictionary) -> void:
 	_hide()
+	# Whatever is drawn but the scene, the next one starts from its first picture.
+	if not (mine and Line.playing(state)):
+		_shot = 0
 	if not mine:
 		_night = 0.0
 		_left_at = 0.0
@@ -116,6 +119,8 @@ func draw(view: Node3D, state: Dictionary, blend: float, mine: bool, since: floa
 		_night = _left_at * (1.0 - smoothstep(0.0, LIFT, since))
 		small = 1.0 - _night
 	else:
+		_night = 0.0
+		_left_at = 0.0
 		return
 	if _night > 0.001:
 		_sky.visible = true

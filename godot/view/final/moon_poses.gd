@@ -145,13 +145,16 @@ static func striker(t: float, height: float, spots: Dictionary, other: float) ->
 		figure = _to(resting, shouldered, t, Scene.SHRUNK, Scene.SHOULDERED)
 	var nod: float = 0.0
 	# He looks up at the other, then at us.
-	if t < float(Scene.LAUNCH):
-		var up: float = smoothstep(float(Scene.UNDER), float(Scene.GLANCE), t) \
-				- smoothstep(float(Scene.GLANCE), float(Scene.GLANCE) + 6.0, t)
+	if t < float(Scene.LAUNCH) + 16.0:
 		var across := Vector3(-(spots.way as Vector3).z, 0.0, (spots.way as Vector3).x)
 		var us: float = -signf((spots.side as Vector3).dot(across))
-		figure.recline = 0.3 * up
-		figure.glance = us * 0.9 * smoothstep(float(Scene.GLANCE), float(Scene.GLANCE) + 7.0, t)
+		if t < float(Scene.LAUNCH):
+			var up: float = smoothstep(float(Scene.UNDER), float(Scene.GLANCE), t) \
+					- smoothstep(float(Scene.GLANCE), float(Scene.GLANCE) + 6.0, t)
+			figure.recline = 0.3 * up
+		# Back from us as his body comes round to watch.
+		figure.glance = us * 0.9 * (smoothstep(float(Scene.GLANCE), float(Scene.GLANCE) + 7.0, t)
+				- smoothstep(float(Scene.LAUNCH), float(Scene.LAUNCH) + 16.0, t))
 	elif t >= float(Scene.GROUND):
 		nod = -0.4 * (smoothstep(float(Scene.YAWN), float(Scene.YAWN) + 13.0, t)
 				- smoothstep(float(DRAWS_BACK), float(DRAWS_BACK) + 13.0, t))
@@ -165,7 +168,7 @@ static func striker(t: float, height: float, spots: Dictionary, other: float) ->
 		out.hand = (out.hand as Vector3).lerp(_under(spots, other)[0], come)
 		out.blade = (out.blade as Vector3).slerp(along, come)
 		out.grip = lerpf(out.get("grip", 0.0), -0.25, come)
-		out.length = MonkeyPose.HALF + 0.25
+		out.length = MonkeyPose.HALF - float(out.grip)
 	elif not out.rides:
 		out.length = MonkeyPose.HALF - float(figure.grip)
 	if t >= float(Scene.LAUNCH) and t < float(Scene.LAUNCH) + LETS_GO:

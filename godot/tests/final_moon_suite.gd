@@ -11,10 +11,14 @@ const FinalSounds := preload("res://view/sound/final_sounds.gd")
 const Shaders := preload("res://view/final/moon_shaders.gd")
 const InkSky := preload("res://view/energy/mountain_sky.gd")
 const Line := preload("res://view/final/final_scene.gd")
+const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const Units := preload("res://view/units.gd")
 
 ## Meters a hand may move in one tick.
 const HAND_STEP: float = 0.085
+## And an end of the staff, and radians the head may turn.
+const END_STEP: float = 0.2
+const HEAD_STEP: float = 0.2
 
 
 func run(t: Check) -> void:
@@ -191,9 +195,10 @@ func _no_jumps(t: Check, state: Dictionary, rules: Dictionary, label: String) ->
 						seen[i] += 1
 						if moved > HAND_STEP:
 							jumps.append("%d %d %s %.2f" % [tick, i, hand, moved])
+			_head_and_staff(jumps, tick, winner, before, now)
 		before = now
 	t.ok(seen[0] > 300 and seen[1] > 300, label + ": both bodies' hands are compared %s" % [seen])
-	t.equal(jumps, [] as Array[String], label + ": no hand jumps (tick, body, hand, meters)")
+	t.equal(jumps, [] as Array[String], label + ": nothing jumps (tick, body, what, how far)")
 
 
 # While the stone thins to the staff, his hand stays on it.
@@ -213,4 +218,30 @@ func _holds(t: Check, state: Dictionary, rules: Dictionary, label: String) -> vo
 		var from: float = Vector2(hand.x - middle.x, hand.z - middle.z).length()
 		off = maxf(off, absf(from - float(stone[2])))
 	t.ok(off < 0.03, label + ": the hand stays on the thinning stone, off %.3f m" % off)
+
+
+static func _head_and_staff(jumps: Array[String], tick: int, winner: int, before: Dictionary,
+		now: Dictionary) -> void:
+	for i: int in 2:
+		if i != winner and (tick == Moon.AWAY or now.gone[i]):
+			continue
+		for turn: String in ["glance", "nod", "recline"]:
+			var turned: float = absf(float(now.pose[i].get(turn, 0.0)) - float(before.pose[i].get(turn, 0.0)))
+			if turned > HEAD_STEP:
+				jumps.append("%d %d %s %.2f" % [tick, i, turn, turned])
+	# The staff while it is in his hands both ticks.
+	if bool(now.pose[winner].rides) or bool(before.pose[winner].rides):
+		return
+	var was: Array[Vector3] = _ends(before.pose[winner])
+	var ends: Array[Vector3] = _ends(now.pose[winner])
+	for end: int in 2:
+		var moved: float = ends[end].distance_to(was[end])
+		if moved > END_STEP:
+			jumps.append("%d %d staff end %d %.2f" % [tick, winner, end, moved])
+
+
+static func _ends(pose: Dictionary) -> Array[Vector3]:
+	var along: Vector3 = (pose.blade as Vector3).normalized()
+	var tip: Vector3 = (pose.hand as Vector3) + along * float(pose.length)
+	return [tip, tip - along * MonkeyPose.STAFF]
 

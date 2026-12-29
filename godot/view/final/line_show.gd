@@ -89,7 +89,9 @@ func _scene(view: Node3D, state: Dictionary, t: float, values: Dictionary) -> vo
 func _keep_picture() -> void:
 	if DisplayServer.get_name() != "headless":
 		var image: Image = get_viewport().get_texture().get_image()
-		picture.set_shader_parameter("still", ImageTexture.create_from_image(image))
+		# A minimized window has no picture to give.
+		if image != null and not image.is_empty():
+			picture.set_shader_parameter("still", ImageTexture.create_from_image(image))
 
 
 func warm(at: Vector3) -> void:
