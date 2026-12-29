@@ -3,4 +3,6 @@ extends "res://tests/shihou_search.gd"
 
 
 func run(t: Check) -> void:
-	search(t, "shihou", true)
+	_other = "shihou"
+	_energy = true
+	super(t)
