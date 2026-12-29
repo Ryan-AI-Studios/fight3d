@@ -29,6 +29,8 @@ func run(t: Check) -> void:
 		var model: ModelFighter = _model(s, show)
 		var models: Array = [null, null]
 		models[s.who] = model
+		if model != null:
+			_loads(t, s, show, models)
 		_stand(s, 1)
 		show.draw(s.k.state, s.k.rules, BACK, models)
 		if model == null:
@@ -50,6 +52,18 @@ func _model(s: Echoes, show: Node3D) -> ModelFighter:
 	model.skeleton.set_bone_pose_rotation(model.skeleton.find_bone("Head"),
 			Quaternion(Vector3.UP, 0.7))
 	return model
+
+
+# Built and drawn while the match loads, so that the first cast builds nothing.
+func _loads(t: Check, s: Echoes, show: Node3D, models: Array) -> void:
+	show.make_ready(s.k.rules, models, Vector3.ZERO)
+	show.draw(s.k.state, s.k.rules, BACK, models)
+	var made: Node3D = show._models[s.who]
+	t.ok(made != null and made.visible and show._rubble[s.who].visible,
+			"while loading, the copy and its rubble are up to be drawn")
+	show.put_away()
+	show.draw(s.k.state, s.k.rules, BACK, models)
+	t.ok(not made.visible and not show._rubble[s.who].visible, "and then down again")
 
 
 func _stand(s: Echoes, age: int) -> void:

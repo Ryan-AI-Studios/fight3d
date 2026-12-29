@@ -34,11 +34,14 @@ var _models: Array[StoneCopy] = [null, null]
 ## The state's tick as each finished copy was last seen to go, or -1.
 var _gone: Array[int] = [-1, -1]
 var _rubble: Array[StoneRubble] = [null, null]
+var _warming: bool = false
 
 
 ## into is how far past the state's own tick the picture is, as the bodies take it,
 ## and models are the fighters' finished ones, null where they have none.
 func draw(state: Dictionary, rules: Dictionary, into: float, models: Array) -> void:
+	if _warming:
+		return
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		if int(fighter.echo) == 0:
@@ -83,6 +86,41 @@ func draw(state: Dictionary, rules: Dictionary, into: float, models: Array) -> v
 			if striking:
 				risen = maxf(risen, (float(fighter.echo_tick) + into) / INTO_STRIKE)
 			model.rise(risen)
+
+
+## Builds the finished copy and its rubble of each who can cast it, and puts them
+## at a place for the picture to draw, so that neither is first built in a fight.
+## put_away() takes them down again.
+func make_ready(rules: Dictionary, models: Array, at: Vector3) -> void:
+	_warming = true
+	for i: int in 2:
+		if models[i] == null or not (rules.fighters[i] as Dictionary).has("stone_echo"):
+			continue
+		if _copies[i] == null:
+			_copies[i] = _make(rules, i)
+			_models[i] = _finish(rules, i)
+		var model: StoneCopy = _models[i]
+		if model == null:
+			continue
+		model.position = at * Vector3(1.0, 0.0, 1.0)
+		model.appear(models[i])
+		model.rise(1.0)
+		model.visible = true
+		if _rubble[i] == null:
+			_rubble[i] = StoneRubble.new()
+			add_child(_rubble[i])
+		_rubble[i].take(model.pieces(), model.global_position)
+		_rubble[i].at(StoneRubble.TICKS * 0.5)
+		_rubble[i].visible = true
+
+
+func put_away() -> void:
+	for i: int in 2:
+		if _models[i] != null:
+			_models[i].visible = false
+		if _rubble[i] != null:
+			_rubble[i].visible = false
+	_warming = false
 
 
 func _make(rules: Dictionary, i: int) -> Node3D:
