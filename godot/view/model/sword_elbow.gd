@@ -97,12 +97,17 @@ static func pole(shoulder: Vector3, hand: Vector3, chest: Basis, side: float, as
 ## The elbow of an arm of these lengths, with the hand here and the elbow so asked.
 static func elbow_at(shoulder: Vector3, hand: Vector3, chest: Basis, side: float, asked: float,
 		upper: float, lower: float) -> Vector3:
+	var along: Vector3 = _spread(shoulder, hand, upper, lower)
+	return shoulder + (along + pole(shoulder, hand, chest, side, asked)
+			* sqrt(1.0 - along.length_squared())) * upper
+
+
+# The line to the hand, as long as the cosine of the upper arm's angle from it.
+static func _spread(shoulder: Vector3, hand: Vector3, upper: float, lower: float) -> Vector3:
 	var to: Vector3 = hand - shoulder
 	var span: float = clampf(to.length(), absf(upper - lower) + 0.001, upper + lower - 0.0005)
-	var spread: float = acos(clampf(
-			(upper * upper + span * span - lower * lower) / (2.0 * upper * span), -1.0, 1.0))
-	return shoulder + (to.normalized() * cos(spread)
-			+ pole(shoulder, hand, chest, side, asked) * sin(spread)) * upper
+	return to.normalized() * clampf(
+			(upper * upper + span * span - lower * lower) / (2.0 * upper * span), -1.0, 1.0)
 
 
 ## The trunk's bones as posed, for depth(), and where the head is: taken once for
@@ -204,12 +209,15 @@ func cleared(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side:
 
 func _outward(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side: float,
 		asked: float, upper: float, lower: float) -> float:
+	# elbow_at(), with what stays the same for every angle worked out once.
+	var arm: Array = span(shoulder, hand, chest, side)
+	var along: Vector3 = _spread(shoulder, hand, upper, lower)
+	var off: float = sqrt(1.0 - along.length_squared())
 	var at := func(angle_at: float) -> float:
-		var elbow: Vector3 = elbow_at(shoulder, hand, chest, side, angle_at, upper, lower)
+		var elbow: Vector3 = shoulder + (along + toward(arm, angle_at) * off) * upper
 		return maxf(maxf(depth(trunk, elbow), depth(trunk, elbow.lerp(hand, 0.35))),
 				headed(shoulder, elbow, hand, 0.5))
-	var held: Vector3 = limits(shoulder, hand, chest, side)
-	var far: float = held.z - held.y
+	var far: float = rad_to_deg(float(arm[3]) - float(arm[4]))
 	var now: float = at.call(asked)
 	if now <= 0.0 or asked >= far:
 		return asked
