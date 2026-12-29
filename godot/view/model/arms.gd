@@ -13,13 +13,6 @@ const SHRUG: float = 0.6
 const ROUND: float = 1.3
 ## A second hand left further than this from its place lets go.
 const ON_HILT: float = 0.019
-## The second shoulder's joint gives this much, in meters: a hand just short of the
-## hilt on a long cut still holds it, where it would open beside the grip.
-const GIVE: float = 0.03
-## It gives nothing for a gap this small, all of one that would let go, and no
-## faster than this a tick, so that the shoulder never pops.
-const UNFELT: float = 0.01
-const GIVE_TICK: float = 0.012
 ## The furthest the chest turns, and the hilt moves, to meet the second hand.
 ## Which way each elbow bends unless swung, in the chest's space.
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
@@ -30,8 +23,6 @@ const HILT_MOVE: float = 0.22
 ## all the way here, in radians: from 30 degrees to 150, as a person's does.
 const RISE_FROM: float = PI / 6.0
 const RISE_FULL: float = PI * 5.0 / 6.0
-## It starts to go back with the arm this far up, and most of that late.
-const BACK_FROM: float = PI * 50.0 / 180.0
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
 		"IndexProximal", "IndexIntermediate", "IndexDistal", "MiddleProximal", "MiddleIntermediate",
 		"MiddleDistal", "RingProximal", "RingIntermediate", "RingDistal", "LittleProximal",
@@ -58,8 +49,6 @@ var rear_curl: float = REAR_CURL
 ## How far a shoulder rises with an arm held high, in radians: for a fighter whose
 ## shoulder would otherwise be squashed by it.
 var rise: float = 0.0
-## How far a raised arm's shoulder goes back as well, in radians.
-var back: float = 0.0
 ## These fingers of the rear hand close this much further, to sit on the hilt.
 const SEATED: Array[String] = ["MiddleProximal", "MiddleIntermediate", "RingProximal",
 		"RingIntermediate"]
@@ -79,11 +68,6 @@ var gap: float = 0.0
 var aimed: Vector3 = Vector3.RIGHT
 ## HiltRoom's last answer while standing about.
 var kept: Array = []
-## The ticks since the pose before.
-var since: float = INF
-var _slid := Vector3.ZERO
-
-
 ## Puts both hands on the hilt: the main one at palm, the second at the hilt's
 ## end. The chest turns to bring the second shoulder in, and when may_move the
 ## hilt comes toward it too, turning so that the point stays where it was. Returns
@@ -130,24 +114,11 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 	aimed = best[3]
 	var before: Variant = HiltRoom.as_before(self, best, behind, chest)
 	if before != null:
-		_close_gap(before - aimed * behind)
 		return before
 	var got: Vector3 = place(1, best[2], best[4], chest)
 	var wanted: Vector3 = got - aimed * behind
 	gap = (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()
-	got = HiltRoom.out_of_trunk(self, best, behind, chest, got)
-	_close_gap(got - aimed * behind)
-	return got
-
-
-# Slides the second arm at the shoulder toward its place on the hilt. gap is left
-# as what is out of the joint's reach, not what it is still on its way over.
-func _close_gap(wanted: Vector3) -> void:
-	var short: Vector3 = wanted - rig.at("WeaponL")
-	var by: Vector3 = short.limit_length(GIVE) * smoothstep(UNFELT, ON_HILT, short.length())
-	_slid = _slid.move_toward(by, GIVE_TICK * since)
-	rig.place("LeftUpperArm", rig.at("LeftUpperArm") + _slid)
-	gap = maxf(short.length() - GIVE, 0.0) if short.length() > ON_HILT else short.length()
+	return HiltRoom.out_of_trunk(self, best, behind, chest, got)
 
 
 ## How deep the second arm is in the trunk, as posed, or 0 where it is not minded.
@@ -235,9 +206,7 @@ func _raise(side: String, trunk: Basis) -> bool:
 	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
 	if by <= 0.0 or axis.length() < 0.0001:
 		return false
-	var behind := Basis(trunk.y.normalized(), back * pow(smoothstep(BACK_FROM, PI, up), 2.0)
-			* (1.0 if side == "Left" else -1.0))
-	rig.turn(side + "Shoulder", behind * Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))
+	rig.turn(side + "Shoulder", Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))
 	return true
 
 
