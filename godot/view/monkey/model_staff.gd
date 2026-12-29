@@ -67,6 +67,9 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	shift.y -= _dropped
 	_body(joints, shift)
 	var sink: float = _sunk(floor_at)
+	# His stand-in crouches until its knee is under the floor: he stops at it.
+	for knee: Vector3 in joints.knees:
+		sink = maxf(sink, floor_at - knee.y)
 	if sink > 0.0:
 		shift.y += sink
 		_body(joints, shift)

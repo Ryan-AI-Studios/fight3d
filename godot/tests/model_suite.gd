@@ -13,17 +13,18 @@ const Arena := preload("res://view/effects/arena_mood.gd")
 const Face := preload("res://view/model/face.gd")
 const Team := preload("res://view/model/team.gd")
 const Retarget := preload("res://view/model/retarget.gd")
+const Reach := preload("res://view/model/reach.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const Units := preload("res://view/units.gd")
 
-## Bone, parent, where it rests: front +z, the left side +x.
 ## The ticks either side of the first live one where a swing may turn as it likes,
 ## and the least turn a tick that is seen as shaking, in degrees.
 const SWING: int = 3
 const SHAKE: float = 4.0
+## Bone, parent, where it rests: front +z, the left side +x.
 const BONES: Array = [
 	["Hips", "", 0.0, 0.96, 0.0], ["Spine", "Hips", 0.0, 1.07, 0.0], ["Chest", "Spine", 0.0, 1.19, 0.0],
 	["UpperChest", "Chest", 0.0, 1.31, 0.0], ["Neck", "UpperChest", 0.0, 1.48, 0.0],
@@ -31,7 +32,7 @@ const BONES: Array = [
 	["UpperArm", "Shoulder", 0.16, 1.43, 0.0], ["LowerArm", "UpperArm", 0.26, 1.2, -0.01],
 	["Hand", "LowerArm", 0.35, 0.98, 0.02], ["Weapon", "Hand", 0.34, 0.91, 0.03],
 	["UpperLeg", "Hips", 0.09, 0.91, 0.0], ["LowerLeg", "UpperLeg", 0.13, 0.5, 0.01],
-	["Foot", "LowerLeg", 0.17, 0.08, -0.02],
+	["Foot", "LowerLeg", 0.17, 0.08, -0.02], ["Toes", "Foot", 0.17, 0.02, 0.1],
 	["Ponytail1", "Head", 0.0, 1.72, -0.08], ["Ponytail2", "Ponytail1", 0.0, 1.58, -0.1],
 	["Ponytail3", "Ponytail2", 0.0, 1.44, -0.11],
 	["HakamaFront1", "UpperLeg", 0.1, 0.91, 0.08], ["HakamaFront2", "HakamaFront1", 0.11, 0.68, 0.09],
@@ -70,6 +71,8 @@ func run(t: Check) -> void:
 		var line: Vector3 = (ankle + rig.at(side + "UpperLeg")) * 0.5
 		t.ok(rig.at(side + "LowerLeg").x > line.x, side + " knee bends forward")
 		t.ok((rig.at(side + "Foot").z < 0.0) == (i == 0), side + " is on the stand-in's " + side)
+	_gentle(t, rig)
+	model.apply(joints, 0.0)
 	var loose_hands: int = 0
 	var hovering: int = 0
 	var jumps: int = 0
@@ -118,12 +121,45 @@ func run(t: Check) -> void:
 	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
 	SwordElbowChecks.arms(t, strike, stand, model, rig)
 	SwordElbowChecks.turns(t, strike)
+	_kneel(t, strike, stand, model, rig)
 	_face(t)
 	_team(t)
 	_fill(t)
 	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()
+
+
+# Root Splitter drops him on to his back knee. Hips that went lower than the
+# knee can once folded it the other way, the knee up behind him.
+func _kneel(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig: Rig) -> void:
+	var move: Dictionary = strike.moves["Root Splitter"]
+	strike.begin("Root Splitter", 16000)
+	model.reset()
+	var behind: int = 0
+	var heel: float = 0.0
+	for tick: int in int(move.total):
+		strike.k.hold(0, 0)
+		var fighter: Dictionary = strike.k.fighter(0)
+		stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
+		model.state("attack", float(fighter.action_tick), move, float(tick), float(fighter.attack_tick))
+		model.apply(stand.joints(), 0.0)
+		behind += 1 if rig.at("RightLowerLeg").x < rig.at("RightFoot").x else 0
+		heel = maxf(heel, rig.at("RightFoot").y - rig.rest("RightFoot").y)
+	t.ok(behind == 0, "a kneeling knee stays in front of its foot")
+	t.ok(heel > 0.04, "its heel comes up, standing on the toes: %.3f" % heel)
+
+
+# Gentle, the chest does not jump round as the hand comes just out of reach.
+func _gentle(t: Check, rig: Rig) -> void:
+	var shoulder: Vector3 = rig.at("RightUpperArm")
+	var out: Vector3 = Vector3(-1.0, 0.2, -0.3).normalized() * (Reach.arm(rig, "Right") * 0.985 + 0.002)
+	var turns: Array[float] = []
+	for gentle: float in [0.0, 1.0]:
+		var lean: Basis = Reach.lean(rig, shoulder + out, gentle)
+		turns.append(lean.get_rotation_quaternion().angle_to(Quaternion.IDENTITY))
+	t.ok(turns[0] > 0.3 and turns[1] < 0.02,
+			"a hand just out of reach: %.2f at once, %.2f gently" % [turns[0], turns[1]])
 
 
 # Outside the swing itself the sword hand never goes to a turn and straight back:
@@ -242,7 +278,7 @@ static func _skeleton() -> Skeleton3D:
 	for side: String in ["", "Left", "Right"]:
 		for bone: Array in BONES:
 			var paired: bool = ["Shoulder", "UpperArm", "LowerArm", "Hand", "Weapon", "UpperLeg",
-					"LowerLeg", "Foot",
+					"LowerLeg", "Foot", "Toes",
 					"HakamaFront1", "HakamaFront2", "HakamaFront3"].has(bone[0])
 			if paired == (side == ""):
 				continue

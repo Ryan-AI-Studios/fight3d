@@ -1,10 +1,22 @@
-# Keeps a blade out of the floor and out of its owner's legs.
+# Keeps a blade out of the floor and out of its owner's legs, and measures a body's
+# sinking.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 
 ## A blade in a kick keeps this far from the leg's middle.
 const LEG_CLEAR: float = 0.13
+## How thick the model is round these bones, for keeping it out of the floor.
+const THICK: Dictionary = {"Hips": 0.11, "UpperChest": 0.12, "Head": 0.1, "LeftUpperArm": 0.07,
+		"RightUpperArm": 0.07}
+
+
+## How far the trunk or head would go under the floor.
+static func sunk(rig: Rig, floor_at: float) -> float:
+	var sink: float = 0.0
+	for bone: String in THICK:
+		sink = maxf(sink, floor_at + float(THICK[bone]) - rig.at(bone).y)
+	return sink
 
 
 ## way turned as far up as a blade this long needs for its point to stay at lowest

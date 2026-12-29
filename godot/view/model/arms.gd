@@ -23,8 +23,8 @@ const HILT_MOVE: float = 0.22
 ## How far the chest is kept from turning or leaning for room, 0 to 1, as the sword
 ## goes home.
 var firm: float = 0.0
-## In a scene that sheathes, whose poses go on from one another.
-var sheathing: bool = false
+## How far the chest's turn to reach comes on with the need, 0 to 1.
+var gentle: float = 0.0
 ## A shoulder rises from 30 degrees of the arm's lift to 150.
 const RISE_FROM: float = PI / 6.0
 ## A rise under this is not worth a second solve, as in guard.
@@ -70,7 +70,7 @@ func mind(action: String, ticks: float, move: Dictionary, step: float = INF) -> 
 	_risen = [0.0, 0.0]
 	# Trunk and second hand go by the shoulders: left risen, they swap every tick.
 	for i: int in 2:
-		if _had[i] > 0.0 and not sheathing:
+		if _had[i] >= RISE_LEAST:
 			rig.skeleton.set_bone_pose_rotation(rig.id(["Left", "Right"][i] + "Shoulder"), _bare[i])
 	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
 	elbows = null if move.has("cast") or action in STRUCK else minded
@@ -113,6 +113,7 @@ var kept: Array = []
 func reset() -> void:
 	kept = []
 	_fresh = true
+	_risen = [0.0, 0.0]
 	if minded != null:
 		minded.forget()
 
@@ -268,10 +269,10 @@ func _raise(side: String, trunk: Basis) -> bool:
 	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, up) if _willed else 0.0
 	by = clampf(by, _had[i] - _may, _had[i] + _may)
 	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
-	_risen[i] = by if by >= RISE_LEAST and axis.length() >= 0.0001 else 0.0
-	if _risen[i] == 0.0:
-		return false
+	_risen[i] = by if axis.length() >= 0.0001 else 0.0
 	_bare[i] = rig.skeleton.get_bone_pose_rotation(rig.id(side + "Shoulder"))
+	if _risen[i] < RISE_LEAST:
+		return false
 	rig.turn(side + "Shoulder", Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))
 	return true
 
