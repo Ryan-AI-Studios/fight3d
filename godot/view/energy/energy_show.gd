@@ -128,12 +128,15 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, heat: flo
 		var further: float = STONE_FURTHER if style == Look.Style.DONGHUA else 0.0
 		var back: float = clampf((palm - from[0]).dot(from[1]) + (HAND if further > 0.0 else 0.0),
 				-0.08, further)
+		# A clash close in leaves less pillar than that to start beyond.
+		var reaches: float = _clashed(state, rules, length)
+		back = minf(back, maxf(reaches, 0.0))
 		beams.start(Spec.read({"position": from[0] + from[1] * back, "direction": from[1], "who": i,
 				"color": color, "style": style, "length": length - back,
 				"width": width,
 				"duration": float(move.live) / 60.0}), heat * 0.4, true, start / 60.0)
 		# From further back by as much, so that its end stays where the rules have it.
-		beams.pose(i, tick / 60.0, _clashed(state, rules, length) - back)
+		beams.pose(i, tick / 60.0, maxf(reaches - back, 0.0))
 		if _fired[i] < 0 or _fired[i] > int(state.tick):
 			_fired[i] = state.tick
 		if tick < start + float(move.live):

@@ -1,6 +1,6 @@
 # How the staff fighter attacks, his Energy moves here and every other in
 # monkey_strike.gd. A pebble leaves his free hand with the staff
-# held low behind; the pillar is the staff itself, run out along the line the
+# standing beside him; the pillar is the staff itself, run out along the line the
 # rules give the beam; the Ultimate's first strike is an overhead with a hop
 # that only the eye sees. Poses are as monkey_strike.gd has them.
 extends RefCounted

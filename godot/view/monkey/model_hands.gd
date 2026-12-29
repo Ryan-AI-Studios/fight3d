@@ -25,12 +25,15 @@ var _held_left: Basis
 var _turned: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
 var _thumb: Array[float] = [1.0, 1.0]
 var _swung: Array[float] = [0.0, 0.0]
+var _rested: bool = false
 
 
 func _hands(joints: Dictionary, floor_at: float) -> void:
-	# Toppled, the hands owe nothing to how they came there.
-	if resting:
+	# Toppled, the hands owe nothing to how they came there, and the first pose up
+	# from it owes nothing to them.
+	if resting or _rested:
 		_gripped = false
+	_rested = resting
 	_blow = joints.get("blow", Vector2.ZERO)
 	var placed: Transform3D = joints.staff
 	var along: Vector3 = placed.basis.x.normalized()

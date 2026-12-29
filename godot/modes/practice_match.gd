@@ -24,11 +24,6 @@ var dummy := Dummy.new()
 var input_log := InputLog.new()
 var overlay: Overlay
 var show: Dictionary = {"inputs": true, "combo": true, "recovery": true}
-## The presses a fighter may lack a move for: its input, and what is said.
-const MISSING: Dictionary = {
-	InputWord.ENERGY: ["away E", "Away and Energy does nothing yet"],
-}
-
 ## The hits and damage of the last combo on the dummy.
 var last_combo: Array[int] = [0, 0]
 var _loop_chosen: bool = true
@@ -36,10 +31,6 @@ var _loop_chosen: bool = true
 var _held: int = 0
 ## Whether this tick's word went into the recording, the last of a full one too.
 var _recorded: bool = false
-## Seconds left of the line that says a move is not in the game, and the line.
-var _missing: float = 0.0
-var _missing_line: String = ""
-var _pressing: int = 0
 
 
 func _init() -> void:
@@ -100,29 +91,11 @@ func step(words: Array) -> void:
 			state.view)
 	var pressed: int = Relative.mirrored(words[who], side)
 	input_log.add(pressed)
-	_notice_missing(who, pressed)
 	super(words)
 	_recorded = false
 	var victim: Dictionary = session.state.fighters[1]
 	if int(victim.combo_hits) > 0:
 		last_combo = [victim.combo_hits, victim.combo_damage]
-
-
-# A press whose move the fighter does not have yet would otherwise seem lost.
-func _notice_missing(who: int, pressed: int) -> void:
-	var fighter: Dictionary = session.state.fighters[who]
-	var lacks: Array = session.rules.fighters[fighter.who].get("not_yet", [])
-	# Only the player's own press with nothing recording or playing, the last tick
-	# of a recording included, and never in the air.
-	var said: bool = recorder.state == Recorder.IDLE and not _recorded \
-			and not [Actions.TAKEOFF, Actions.AIR].has(fighter.action)
-	for button: int in MISSING:
-		var fresh: bool = pressed & button != 0 and _pressing & button == 0
-		if said and fresh and pressed & Relative.AWAY != 0 \
-				and pressed & (InputWord.UP | InputWord.DOWN) == 0 and lacks.has(MISSING[button][0]):
-			_missing = 2.5
-			_missing_line = MISSING[button][1]
-	_pressing = pressed
 
 
 ## Both back to the middle, or against the wall the held direction points to.
@@ -254,7 +227,6 @@ func _process(delta: float) -> void:
 			"hit" if last_combo[0] == 1 else "hits", last_combo[1]] \
 			if show.combo and last_combo[0] > 0 else ""
 	overlay.recovery.text = advantage.text if show.recovery else ""
-	_missing = maxf(_missing - delta, 0.0)
 	overlay.status.text = status_text()
 
 
@@ -265,4 +237,4 @@ func status_text() -> String:
 					% (recorder.frames.size() / 60.0)
 		Recorder.PLAYING:
 			return "Playing the recording" + (" on a loop" if recorder.looping else "")
-	return _missing_line if _missing > 0.0 else ""
+	return ""

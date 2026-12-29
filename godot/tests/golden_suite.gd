@@ -12,10 +12,11 @@ const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
 const EXPECTED: int = 3877009770
 const TICKS: int = 6000
-## What a fighter carries for the stances, which nobody here has: left out of the
-## hash, which therefore says that this match is as it was before they came.
+## What a fighter carries for the stances and the copy, which nobody here has: left
+## out of the hash, which therefore says that this match is as it was before.
 const STANCE_KEYS: Array[String] = ["perch", "long", "rhythm", "opened", "off_perch", "roll_x", "roll_z",
-	"roll_from", "roll_far", "roll_side"]
+	"roll_from", "roll_far", "roll_side", "echo", "echo_x", "echo_z", "echo_facing", "echo_move",
+	"echo_wait", "echo_tick", "echo_long", "echo_hit"]
 ## Opening as [player 1, player 2, ticks]: into each other, back to the edge, round
 ## it in opposite senses, then guard, duck and jumps. Then walk in and attack:
 ## a blocked string, a clash, a launch into a string, a knockdown and a jump in.
@@ -46,7 +47,8 @@ func run(t: Check) -> void:
 		k.hold(words[0], words[1])
 		for fighter: Dictionary in k.state.fighters:
 			for key: String in STANCE_KEYS:
-				used += absi(int(fighter[key]))
+				# As text: a strike's name is not a number.
+				used += int(not str(fighter[key]) in ["0", ""])
 		if tick % 10 == 9:
 			trail.append(StateHash.of(_without_stances(k.state)))
 	t.ok(used == 0, "no stance is used in the scripted match")

@@ -17,6 +17,7 @@ const ThrowView := preload("res://view/throw_view.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const EnergyGlow := preload("res://view/energy/energy_glow.gd")
 const SceneView := preload("res://view/energy/scene_view.gd")
+const EchoShow := preload("res://view/energy/echo_show.gd")
 const FinalShow := preload("res://view/final/final_show.gd")
 
 ## Off for the tests, which measure stand-ins: posing models as well takes far longer.
@@ -45,6 +46,7 @@ var _lofted_tick: float = 0.0
 var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 var _throws := ThrowView.new()
 var final := FinalShow.new()
+var _echoes := EchoShow.new()
 ## How the last picture was drawn, for what is drawn over it: the state before,
 ## and how far from it to the newest.
 var older_drawn: Dictionary = {}
@@ -70,6 +72,7 @@ func build(rules: Dictionary) -> void:
 	_camera = FightCamera.new()
 	add_child(_camera)
 	add_child(final)
+	add_child(_echoes)
 	debug = DebugView.new()
 	add_child(debug)
 	debug.build(rules, heights)
@@ -229,6 +232,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)
+	_echoes.draw(newer, _rules, into)
 	arena.hush(final.floor_calm())
 
 
