@@ -1,5 +1,5 @@
-# Rolling along the floor: he turns over without his head or a limb jumping, and
-# no joint goes into the floor. With the private art only.
+# Rolling along the floor: he turns over without his head or a limb jumping, on
+# the floor and neither in it nor above it. With the private art only.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -15,6 +15,10 @@ const MOST: Dictionary = {"Head": 0.25, "Hips": 0.2, "LeftHand": 0.4, "RightHand
 		"LeftFoot": 0.3, "RightFoot": 0.3}
 ## No joint of these is lower than this above the floor.
 const LOW: float = 0.02
+## His lowest point is this near the floor at every tick, or he hovers.
+const NEAR: float = 0.035
+## Cloth, hair and what he carries may hang or lie anywhere.
+const LOOSE: Array[String] = ["weapon", "other", "hair"]
 
 
 func run(t: Check) -> void:
@@ -38,6 +42,7 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 	var ticks: int = 0
 	var jumps: Array[String] = []
 	var under: Array[String] = []
+	var off: Array[String] = []
 	for i: int in 320:
 		var me: Dictionary = game.session.state.fighters[1]
 		s._words[1] = InputWord.UP if me.action == Reactions.LIE and int(me.action_tick) >= 20 else 0
@@ -51,6 +56,13 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 					* skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
 		if me.action == Reactions.ROLL:
 			ticks += 1
+			var low: Dictionary = Lie._lowest(model)
+			var least: float = INF
+			for part: String in low:
+				if part not in LOOSE:
+					least = minf(least, low[part])
+			if absf(least) > NEAR:
+				off.append("%.3f at %d" % [least, me.action_tick])
 			for bone: String in MOST:
 				var went: float = (now[bone] as Vector3).distance_to(last[bone])
 				if went > MOST[bone]:
@@ -63,4 +75,5 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 	t.ok(ticks >= 14, "%s: rolled for %d ticks" % [names[1], ticks])
 	t.ok(jumps.is_empty(), "%s: nothing jumps, but %s" % [names[1], jumps])
 	t.ok(under.is_empty(), "%s: no joint in the floor, but %s" % [names[1], under])
+	t.ok(off.is_empty(), "%s: he rolls on the floor, but %s" % [names[1], off])
 	await s._close()
