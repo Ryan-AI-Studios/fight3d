@@ -25,9 +25,18 @@ const TAKES := Vector2(11.0, 14.0)
 ## left hand takes the hilt. cloth is held to him this much in the turn over.
 const SQUAT := Vector2(9.0, 16.0)
 const UNFOLDS: float = 0.8
-const HELD: float = 0.85
+const HELD: float = 0.6
 const SPRING_PLANTS := Vector2(13.5, 16.0)
 const SPRING_TAKES := Vector2(17.0, 20.0)
+## What of his back may carry him as he rolls up it, and how far each bone is
+## from the skin, in metres.
+const CONTACT: Dictionary = {"Hips": 0.10, "Spine": 0.09, "Chest": 0.10, "UpperChest": 0.10,
+		"LeftUpperArm": 0.07, "RightUpperArm": 0.07, "Neck": 0.05, "Head": 0.09}
+## The ticks between which the back leaves the floor, and where the shoulders
+## lie until then.
+const DOWN := Vector2(10.0, 12.0)
+const STAFF_DOWN := Vector2(5.0, 7.0)
+const SHOULDERS: float = -0.62
 ## His wrists stay this far above the floor, in metres.
 const HAND_UP: float = 0.07
 ## The ticks in which the staff's end comes to the floor and leaves it, the hand
@@ -161,6 +170,11 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var lain: Array[Quaternion] = rest.read(rig)
 	var from: Vector3 = rig.at("Hips")
 	Crumple._pose(rig, key, high, floor_at, weapon, staff, rest, 0.0, HAND_UP, floor_at)
+	var down: Vector2 = STAFF_DOWN if staff else DOWN
+	var pinned: float = 1.0 - smoothstep(down.x, down.y, tick) if spring else 0.0
+	if pinned > 0.0:
+		_pin(rig, key, high, floor_at, pinned, not staff)
+		Crumple._pose(rig, key, high, floor_at, weapon, staff, rest, 0.0, HAND_UP, floor_at)
 	if part < 1.0:
 		var up: Array[Quaternion] = rest.read(rig)
 		var at: Vector3 = rig.at("Hips")
@@ -197,6 +211,19 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var place: Vector3 = carried.affine_inverse() * rig.at("WeaponL")
 		Join.grip(retarget, place.lerp(PALM, takes))
 	return true
+
+
+## Moves the key's hips so that the lowest of his back is on the floor, and, if
+## held, his shoulders stay where they lay: he rolls up it instead of lifting.
+static func _pin(rig: Rig, key: Dictionary, high: float, floor_at: float, amount: float,
+		held: bool) -> void:
+	var low: float = INF
+	for bone: String in CONTACT:
+		low = minf(low, rig.at(bone).y - floor_at - float(CONTACT[bone]))
+	var along: float = 0.0
+	if held:
+		along = SHOULDERS - (rig.at("LeftUpperArm").x + rig.at("RightUpperArm").x) * 0.5
+	key.hips += Vector3(along, -low, 0.0) * amount / high
 
 
 ## The spring's poses; the staff's ends as its get-up does from the squat.
