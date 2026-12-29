@@ -133,8 +133,9 @@ func follow() -> int:
 		return -1
 	var seen: Dictionary = _mind.sight.seen
 	var last: bool = int(_mind.me.echo) > int(block.last_ticks) - 2 * PRESS
-	# A fallen opponent is waited for, as long as there is time.
-	if Reactions.is_down(seen.action) and seen.action != Reactions.RISE and not last:
+	# One fallen or still flying is waited for, as long as there is time.
+	if (Reactions.is_down(seen.action) and seen.action != Reactions.RISE
+			or seen.action == Reactions.LAUNCHED) and not last:
 		return 0
 	var dx: int = int(seen.x) - int(_mind.me.echo_x)
 	var dz: int = int(seen.z) - int(_mind.me.echo_z)
