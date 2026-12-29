@@ -34,6 +34,10 @@ var rig: Rig
 var elbows: SwordElbow
 ## The actions of a struck fighter.
 const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "rise"]
+## Where his arms are not raised by his own will, a shoulder does not rise with
+## them: the rise would take a struck or guarding elbow past its range.
+const UNWILLED: Array[String] = STRUCK + ["blockstun", "guard"]
+var _willed: bool = true
 ## A dazed fighter stands with his sword: the rule comes back over these ticks.
 const COMES: float = 10.0
 # How far it has come back, from 0 to 1.
@@ -48,6 +52,7 @@ var minded: SwordElbow:
 func mind(action: String, ticks: float, move: Dictionary) -> void:
 	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
 	elbows = null if move.has("cast") or action in STRUCK else minded
+	_willed = not action in UNWILLED
 
 
 ## How much of the way out of the belly a hilt may be moved: none on live ticks.
@@ -230,7 +235,7 @@ func _free(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) 
 # Lifts the shoulder by how high the arm has come, as solved without it. Says
 # whether it moved, so that the arm is solved again from there.
 func _raise(side: String, trunk: Basis) -> bool:
-	if rise <= 0.0:
+	if rise <= 0.0 or not _willed:
 		return false
 	var joint: Vector3 = rig.at(side + "UpperArm")
 	var arm: Vector3 = rig.at(side + "LowerArm") - joint

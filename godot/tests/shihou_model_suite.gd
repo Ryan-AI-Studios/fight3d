@@ -103,6 +103,12 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 		shoulders.append(rig.at("RightUpperArm").y)
 	t.ok(shoulders[1] - shoulders[0] > 0.02, "a shoulder rises with a high arm")
 	t.ok(palms[1].distance_to(palms[0]) < 0.02, "the palm stays where it was as the shoulder rises")
+	# Struck or guarding, his arms are not up by his own will: no rise.
+	for action: String in ["stagger", "blockstun", "guard", "idle"]:
+		model.arms.mind(action, 0.0, {})
+		model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+		var by: float = rig.at("RightUpperArm").y - shoulders[0]
+		t.ok(by > 0.02 if action == "idle" else by < 0.005, "the shoulder's rise in %s: %.3f" % [action, by])
 
 
 # The swordsman's made-up skeleton with knuckles, a tail and a sash end.
