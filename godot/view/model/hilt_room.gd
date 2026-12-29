@@ -1,0 +1,86 @@
+# What the hilt and chest give an arm that is in the trunk or head, after
+# Arms.hold() has placed the hands.
+extends RefCounted
+
+const Arms := preload("res://view/model/arms.gd")
+const SwordElbow := preload("res://view/model/sword_elbow.gd")
+
+## The furthest the chest turns right for a second arm in the trunk, in radians,
+## and how much of it each meter inside asks for.
+const TURN_OUT: float = 0.6
+const TURN_PER_METER: float = 4.0
+
+
+# A second arm that is in the trunk takes the hilt out with it, then turns the
+# chest to bring its shoulder round; one just short of the hilt draws it in. The
+# hilt stays put on a live tick.
+static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, got: Vector3) -> Vector3:
+	if arms.elbows == null:
+		return got
+	var moved := Vector3.ZERO
+	var held: Vector3 = got
+	var still: bool = arms.room >= 1.0 and not arms.cutting
+	# Standing about, what did it last time is tried first, and is mostly enough.
+	if still and not arms.kept.is_empty():
+		var round_to: Basis = Basis(Vector3.UP, arms.kept[1]) * chest
+		arms.rig.turn("UpperChest", round_to)
+		var tried: Array = _moved(arms, best, behind, round_to, arms.kept[0])
+		if tried[1] <= maxf(arms.gap, arms.ON_HILT) and arms.sunk_arm() <= arms.kept[2] + 0.005:
+			arms.gap = tried[1]
+			return tried[0]
+		arms.rig.turn("UpperChest", chest)
+		_moved(arms, best, behind, chest, moved)
+	var furthest: float = SwordElbow.FURTHEST * arms.room
+	if arms.gap > arms.ON_HILT and arms.room > 0.0:
+		var near: Vector3 = ((arms.rig.at("LeftUpperArm") - (held - arms.aimed * behind)).normalized() * arms.gap) \
+				.limit_length(furthest)
+		var tried: Array = _moved(arms, best, behind, chest, near)
+		if tried[1] < arms.gap:
+			moved = near
+			held = tried[0]
+			arms.gap = tried[1]
+		else:
+			_moved(arms, best, behind, chest, moved)
+	var deep: float = arms.sunk_arm()
+	for again: int in 5:
+		if deep <= 0.0 or arms.room <= 0.0:
+			break
+		var next: Vector3 = (moved + chest * Vector3.RIGHT * deep).limit_length(furthest)
+		var tried: Array = _moved(arms, best, behind, chest, next)
+		var now: float = arms.sunk_arm()
+		if tried[1] > maxf(arms.gap, arms.ON_HILT) or now >= deep:
+			# Back to the last that the hand could reach, or that helped.
+			_moved(arms, best, behind, chest, moved)
+			break
+		moved = next
+		held = tried[0]
+		arms.gap = tried[1]
+		deep = now
+	var turned: float = 0.0
+	var start: Vector3 = held
+	for again: int in 4:
+		if deep <= 0.0 or turned <= -TURN_OUT:
+			break
+		var next: float = maxf(turned - deep * TURN_PER_METER, -TURN_OUT)
+		var round_to: Basis = Basis(Vector3.UP, next) * chest
+		arms.rig.turn("UpperChest", round_to)
+		var tried: Array = _moved(arms, best, behind, round_to, moved)
+		var now: float = arms.sunk_arm()
+		if tried[1] > maxf(arms.gap, arms.ON_HILT) or (tried[0] as Vector3).distance_to(start) > 0.005 or now >= deep:
+			arms.rig.turn("UpperChest", Basis(Vector3.UP, turned) * chest)
+			_moved(arms, best, behind, Basis(Vector3.UP, turned) * chest, moved)
+			break
+		turned = next
+		held = tried[0]
+		arms.gap = tried[1]
+		deep = now
+	arms.kept = [moved, turned, deep]
+	return held
+
+
+# Both hands placed as hold() chose, the hilt moved by: where the main hand got
+# to, and how far short the second was left.
+static func _moved(arms: Arms, best: Array, behind: float, chest: Basis, by: Vector3) -> Array:
+	var got: Vector3 = arms.place(1, best[2] + by, best[4], chest)
+	var wanted: Vector3 = got - arms.aimed * behind
+	return [got, (arms.place(0, wanted, arms._round_hilt(best[5], arms.aimed, wanted), chest) - wanted).length()]

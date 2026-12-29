@@ -157,8 +157,8 @@ func _elbows(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig: Rig
 				var angle: float = SwordElbow.angle(shoulder, rig.at(side + "LowerArm"), hand, chest,
 						-1.0 if i == 0 else 1.0)
 				if not is_nan(angle):
-					past = maxf(past, maxf(angle - SwordElbow.most(shoulder, hand, chest),
-							SwordElbow.IN - angle))
+					var may: Vector3 = SwordElbow.limits(shoulder, hand, chest, -1.0 if i == 0 else 1.0)
+					past = maxf(past, maxf(angle - may.z, may.x - angle))
 				one = maxf(one, model.arms.elbows.inside(trunk, rig.at(side + "LowerArm"), hand))
 		sunk = maxf(sunk, one)
 		if one > most:

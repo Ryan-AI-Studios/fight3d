@@ -28,6 +28,10 @@ const ROOMY: float = 62.0
 const STRETCHED: float = 0.93
 ## The elbow stays this far above the floor.
 const LOW: float = 0.07
+## With no plan the last answer is followed in steps of these many degrees, and
+## everything is looked at again only for a wrist bent past HARD.
+const STEPS: Array[float] = [16.0, 16.0, 16.0, 4.0]
+const HARD: float = 70.0
 
 ## The sword's turn about its line from the edge that was asked for, and the
 ## elbow's swing, in degrees.
@@ -38,6 +42,9 @@ var swing: float = 0.0
 var pull := Vector3.ZERO
 var lean := Vector3.ZERO
 var _fresh: bool = true
+## Whether the last pose looked everywhere, which two in a row never do.
+var _looked: bool = false
+var _looking: bool = false
 ## The sword hand as last posed, in the chest's space, and the elbow's swing.
 var shown: Array = []
 var plan := TurnPlan.new()
@@ -110,7 +117,10 @@ func pose(arms: Arms, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis, st
 	# Where the last answer leaves the shoulder, which comes forward to reach.
 	if not _fresh:
 		arms.place(1, palm, Basis(way, deg_to_rad(roll)) * hand, trunk, deg_to_rad(swing))
-	var best: Vector2 = _search(rig, palm, way, hand, trunk, floor_at).at
+	var found: Dictionary = _search(rig, palm, way, hand, trunk, floor_at)
+	var best: Vector2 = found.at
+	_looked = _looking
+	_looking = false
 	# A planned turn moves as the plan does, however little time the pose is given.
 	var near: float = INF if _fresh or not planned.is_empty() else PER_TICK * step
 	_fresh = false
@@ -135,7 +145,7 @@ func _near(way: Vector3, hand: Basis, trunk: Basis) -> Vector2:
 # where the shoulder is now: at (degrees), bent (degrees), stretch (how much of
 # the arm is used) and axis (about which the hand would turn to meet the forearm).
 func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
-		floor_at: float) -> Dictionary:
+		floor_at: float, again: bool = false) -> Dictionary:
 	var offset: Vector3 = Rig.QUARTER.inverse() * (rig.rest("WeaponR") - rig.rest("RightHand"))
 	var along_hand: Vector3 = Rig.QUARTER.inverse() * knuckles(rig)
 	var shoulder: Vector3 = rig.at("RightUpperArm")
@@ -146,21 +156,33 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 	var usual: Vector3 = trunk * Arms.POLE_RIGHT
 	# A planned turn is taken as it is: there is nothing to look for.
 	var given: bool = not planned.is_empty() and not plan.finding
+	var follow: bool = elbows != null and planned.is_empty() and not _fresh and not again and not plan.finding
 	var body: Array = [] if elbows == null or given else elbows.posed(rig)
 	var best := Vector2.ZERO
 	var out_of: Dictionary = {"bent": 0.0, "stretch": 0.0, "axis": Vector3.ZERO}
 	var least: float = INF
 	var centre: Vector2 = Vector2.ZERO if planned.is_empty() else _near(way, hand, trunk)
 	best = centre
+	if follow:
+		best = Vector2(roll, swing)
 	# A coarse look over everything, then a fine one round the best of it. A
-	# planned turn needs only the fine one.
-	for fine: bool in [false] if given else [false, true]:
-		var gap: float = 4.0 if fine else 20.0
-		var from := Vector2(best.x - 16.0, maxf(best.y - 16.0, -SWING)) if fine else Vector2(-180.0, -SWING)
-		var to := Vector2(best.x + 16.0, minf(best.y + 16.0, SWING)) if fine else Vector2(160.0, SWING)
+	# planned turn needs no look, and a followed one only steps round the last.
+	var gaps: Array = [1.0] if given else (STEPS if follow else [20.0, 4.0])
+	var moved: bool = true
+	for n: int in gaps.size():
+		var gap: float = gaps[n]
+		if follow and not moved and gap > STEPS[-1]:
+			continue
+		var reach_of := Vector2.ONE * (gap if follow else 16.0)
+		var from: Vector2 = Vector2(best.x - reach_of.x, maxf(best.y - reach_of.y, -SWING))
+		var to: Vector2 = Vector2(best.x + reach_of.x, minf(best.y + reach_of.y, SWING))
 		if given:
 			from = centre
 			to = centre
+		elif not follow and n == 0:
+			from = Vector2(-180.0, -SWING)
+			to = Vector2(160.0, SWING)
+		var was: Vector2 = best
 		var turned: float = from.x
 		while turned <= to.x:
 			var held: Basis = Basis(way, deg_to_rad(turned)) * hand
@@ -178,7 +200,7 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 			while swung <= to.y:
 				var out: Vector3 = side * cos(deg_to_rad(swung)) + across * sin(deg_to_rad(swung))
 				if elbows != null:
-					out = SwordElbow.toward(limits, SwordElbow.BASE + swung)
+					out = SwordElbow.toward(limits, swung)
 				var elbow: Vector3 = shoulder + (line * cos(angle) + out * sin(angle)) * upper
 				var bent: float = rad_to_deg((shoulder + line * span - elbow).angle_to(fingers))
 				var cost: float = bent * 0.3 + maxf(bent - EASY, 0.0) * 8.0 + maxf(bent - 62.0, 0.0) * 40.0 \
@@ -191,7 +213,7 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 							+ absf(swung - swing)) * 0.25
 				cost += maxf(floor_at + LOW - elbow.y, 0.0) * 1000.0
 				# The trunk only ever adds, so it is asked of a candidate that could win.
-				if cost < least and not given:
+				if cost < least and not given and not follow:
 					var inside: float = BODY - elbow.distance_to(
 							Geometry3D.get_closest_point_to_segment(elbow, low, high)) if elbows == null \
 							else elbows.inside(body, elbow, wrist)
@@ -204,6 +226,14 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 							"axis": fingers.cross(forearm).normalized()}
 				swung += gap
 			turned += gap
+		moved = best != was
+	if follow:
+		# The trunk and head are asked only of the winner, which moves out of them.
+		var wrist: Vector3 = palm - Basis(way, deg_to_rad(best.x)) * hand * offset
+		best.y = elbows.cleared(body, shoulder, wrist, trunk, 1.0, best.y, upper, lower)
+		if out_of.bent > HARD and not _looked and not _looking:
+			_looking = true
+			return _search(rig, palm, way, hand, trunk, floor_at, true)
 	out_of.at = best
 	return out_of
 

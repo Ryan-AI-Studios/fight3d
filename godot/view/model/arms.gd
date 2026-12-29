@@ -5,6 +5,7 @@ extends RefCounted
 const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
+const HiltRoom := preload("res://view/model/hilt_room.gd")
 
 ## A shoulder comes this far to help an arm reach, in radians.
 const SHRUG: float = 0.6
@@ -12,10 +13,6 @@ const SHRUG: float = 0.6
 const ROUND: float = 1.3
 ## A second hand left further than this from its place lets go.
 const ON_HILT: float = 0.019
-## The furthest the chest turns right for a second arm in the trunk, in radians,
-## and how much of it each meter inside asks for.
-const TURN_OUT: float = 0.6
-const TURN_PER_METER: float = 4.0
 ## The furthest the chest turns, and the hilt moves, to meet the second hand.
 ## Which way each elbow bends unless swung, in the chest's space.
 const POLE_LEFT := Vector3(-0.45, -1.0, -0.6)
@@ -69,6 +66,8 @@ func _init(found: Rig, fingers: Dictionary) -> void:
 var gap: float = 0.0
 ## Which way hold() left the sword pointing.
 var aimed: Vector3 = Vector3.RIGHT
+## HiltRoom's last answer while standing about.
+var kept: Array = []
 
 
 ## Puts both hands on the hilt: the main one at palm, the second at the hilt's
@@ -118,73 +117,17 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 	var got: Vector3 = place(1, best[2], best[4], chest)
 	var wanted: Vector3 = got - aimed * behind
 	gap = (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()
-	return _out_of_trunk(best, behind, chest, got)
-
-
-# A second arm that is in the trunk takes the hilt out with it, then turns the
-# chest to bring its shoulder round; one just short of the hilt draws it in. The
-# hilt stays put on a live tick.
-func _out_of_trunk(best: Array, behind: float, chest: Basis, got: Vector3) -> Vector3:
-	if elbows == null:
-		return got
-	var moved := Vector3.ZERO
-	var held: Vector3 = got
-	var furthest: float = SwordElbow.FURTHEST * room
-	if gap > ON_HILT and room > 0.0:
-		var near: Vector3 = ((rig.at("LeftUpperArm") - (held - aimed * behind)).normalized() * gap) \
-				.limit_length(furthest)
-		var tried: Array = _moved(best, behind, chest, near)
-		if tried[1] < gap:
-			moved = near
-			held = tried[0]
-			gap = tried[1]
-		else:
-			_moved(best, behind, chest, moved)
-	var deep: float = sunk_arm()
-	for again: int in 5:
-		if deep <= 0.0 or room <= 0.0:
-			break
-		var next: Vector3 = (moved + chest * Vector3.RIGHT * deep).limit_length(furthest)
-		var tried: Array = _moved(best, behind, chest, next)
-		if tried[1] > maxf(gap, ON_HILT):
-			# Back to the last that the hand could reach.
-			_moved(best, behind, chest, moved)
-			break
-		moved = next
-		held = tried[0]
-		gap = tried[1]
-		deep = sunk_arm()
-	var turned: float = 0.0
-	for again: int in 4:
-		if deep <= 0.0 or turned <= -TURN_OUT:
-			break
-		var next: float = maxf(turned - deep * TURN_PER_METER, -TURN_OUT)
-		var round_to: Basis = Basis(Vector3.UP, next) * chest
-		rig.turn("UpperChest", round_to)
-		var tried: Array = _moved(best, behind, round_to, moved)
-		var now: float = sunk_arm()
-		if tried[1] > maxf(gap, ON_HILT) or (tried[0] as Vector3).distance_to(held) > 0.005 or now >= deep:
-			rig.turn("UpperChest", Basis(Vector3.UP, turned) * chest)
-			_moved(best, behind, Basis(Vector3.UP, turned) * chest, moved)
-			break
-		turned = next
-		held = tried[0]
-		gap = tried[1]
-		deep = now
-	return held
+	return HiltRoom.out_of_trunk(self, best, behind, chest, got)
 
 
 ## How deep the second arm is in the trunk, as posed, or 0 where it is not minded.
 func sunk_arm() -> float:
-	return 0.0 if elbows == null else elbows.inside(elbows.posed(rig), rig.at("LeftLowerArm"), rig.at("LeftHand"))
-
-
-# Both hands placed as hold() chose, the hilt moved by: where the main hand got
-# to, and how far short the second was left.
-func _moved(best: Array, behind: float, chest: Basis, by: Vector3) -> Array:
-	var got: Vector3 = place(1, best[2] + by, best[4], chest)
-	var wanted: Vector3 = got - aimed * behind
-	return [got, (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()]
+	if elbows == null:
+		return 0.0
+	var trunk: Array = elbows.posed(rig)
+	var elbow: Vector3 = rig.at("LeftLowerArm")
+	return maxf(elbows.inside(trunk, elbow, rig.at("LeftHand")),
+			elbows.headed(rig.at("LeftUpperArm"), elbow, rig.at("LeftHand")))
 
 
 # The second hand may sit anywhere round the hilt: it takes the side that brings
@@ -239,7 +182,7 @@ func _pole(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) 
 		return pole
 	var shoulder: Vector3 = rig.at(side + "UpperArm")
 	var outward: float = -1.0 if i == 0 else 1.0
-	var asked: float = SwordElbow.BASE + rad_to_deg(swing)
+	var asked: float = rad_to_deg(swing)
 	if _clear and (i == 0 or (cutting and room > 0.0)):
 		asked = lerpf(asked, elbows.cleared(elbows.posed(rig), shoulder, wrist, trunk, outward, asked,
 				rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm")),

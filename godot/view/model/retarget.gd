@@ -83,7 +83,7 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary) ->
 ## Holds this fighter's elbows to a person's range, clear of the model's own trunk.
 func mind_elbows() -> void:
 	var elbows := SwordElbow.new()
-	elbows.slices = SwordElbow.measured(rig)
+	elbows.measure(rig)
 	arms.minded = elbows
 	wrist.plan.arms = Vector2(rig.rest("RightUpperArm").distance_to(rig.rest("RightLowerArm")),
 			rig.rest("RightLowerArm").distance_to(rig.rest("RightHand")))

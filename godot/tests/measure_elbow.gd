@@ -44,7 +44,7 @@ func _run() -> void:
 		quit()
 		return
 	var model: Node = _view.model(0)
-	_range.slices = SwordElbow.measured(model.rig)
+	_range.measure(model.rig)
 	var parts: PackedStringArray = OS.get_cmdline_user_args()
 	if parts.is_empty():
 		parts = ["moves", "states", "plays", "scenes"]
@@ -179,8 +179,8 @@ func _sample(model: Node, name: String, tick: int, live: bool) -> void:
 		# With the hand low an elbow is neither lifted nor put before the arm.
 		var held: float = smoothstep(0.08, -0.08, (hand - shoulder).dot(chest.y))
 		var angle: float = SwordElbow.angle(shoulder, elbow, hand, chest, -1.0 if i == 0 else 1.0)
-		var over: float = 0.0 if is_nan(angle) else maxf(maxf(
-				angle - SwordElbow.most(shoulder, hand, chest), SwordElbow.IN - angle), 0.0)
+		var may: Vector3 = SwordElbow.limits(shoulder, hand, chest, -1.0 if i == 0 else 1.0)
+		var over: float = 0.0 if is_nan(angle) else maxf(maxf(angle - may.z, may.x - angle), 0.0)
 		var found: Array = [over,
 				maxf((elbow - shoulder).dot(chest.y), 0.0) * held * 100.0,
 				_before(shoulder, elbow, hand, chest) * held * 100.0, 0.0]

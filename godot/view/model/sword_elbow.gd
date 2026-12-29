@@ -3,18 +3,17 @@
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
+const BodyShape := preload("res://view/model/body_shape.gd")
 
-## The furthest an elbow goes out from hanging, with the hand low and with the
-## arm overhead, and the furthest in, in degrees.
-const OUT: float = 75.0
-const OUT_UP: float = 100.0
-const IN: float = -20.0
+## The elbow's angle from hanging, least, usual and most, in degrees: with the
+## hand below the shoulder, and with it up by the head, where the elbow goes out.
+const LOW_ANGLES := Vector3(-20.0, 20.0, 75.0)
+const HIGH_ANGLES := Vector3(45.0, 65.0, 100.0)
+## A hand this far above the shoulder is all the way up, in meters.
+const UP: float = 0.25
 ## Nearer straight back than this the carried frame gives way to plain down.
 const BACK: float = PI / 12.0
-## Where an elbow hangs when nothing asks otherwise: down, back and a little out.
-const BASE: float = 20.0
-## Where along the forearm from the elbow the trunk is minded; nearer the hand is
-## the hilt's own place.
+## Where along the forearm the trunk is minded; nearer the hand is the hilt's own place.
 const ALONG: Array[float] = [0.0, 0.2, 0.4, 0.6, 0.75]
 ## Farther than this from the trunk's middle, nothing can be inside it.
 const AWAY: float = 0.27
@@ -22,17 +21,25 @@ const AWAY: float = 0.27
 const ARM: float = 0.03
 ## An elbow nearer the line than this has no direction: the arm is straight.
 const STRAIGHT: float = 0.02
-## A slice of the trunk is this tall.
-const SLICE: float = 0.05
+const SLICE: float = BodyShape.SLICE
 ## The furthest a hilt is moved out from the body, for an arm that is in it.
 const FURTHEST: float = 0.14
-const BONES: Array[String] = ["Hips", "Spine", "Chest", "UpperChest"]
+const BONES: Array[String] = BodyShape.BONES
 
 ## The trunk as measured from the model at rest, bottom up: [height, forward of
 ## the middle, half depth, half width], in the stand-in's space.
 var _carried: Array = []
 var _count: int = 0
 var slices: Array = []
+## The head and the hair on it as one ball: its middle from the head's bone at
+## rest, and its radius, in meters. None where the radius is 0.
+var skull := Vector3.ZERO
+var radius: float = 0.0
+## How many points the trunk and head have been asked about.
+var asked_of: int = 0
+var _skull_at := Vector3.ZERO
+var _posed: Array = []
+var _posed_for: Array = []
 
 
 ## The two ways an elbow can stand off the line from shoulder to hand: hanging,
@@ -51,10 +58,13 @@ static func ways(shoulder: Vector3, hand: Vector3, chest: Basis, side: float) ->
 	return [hang, hang.cross(chest * line).normalized() * side]
 
 
-## The furthest the elbow of an arm along this line goes out, in degrees.
-static func most(shoulder: Vector3, hand: Vector3, chest: Basis) -> float:
-	var up: float = (hand - shoulder).normalized().dot(chest.y)
-	return lerpf(OUT, OUT_UP, smoothstep(0.0, 0.8, up))
+## The least, usual and most an elbow stands from hanging with the hand here.
+static func limits(shoulder: Vector3, hand: Vector3, chest: Basis, side: float) -> Vector3:
+	var to: Vector3 = hand - shoulder
+	# Up, and not out to its own side.
+	var raised: float = smoothstep(0.0, UP, to.dot(chest.y)) \
+			* smoothstep(-0.25, -0.05, -side * to.dot(chest.z))
+	return LOW_ANGLES.lerp(HIGH_ANGLES, raised)
 
 
 ## The angle of the elbow from hanging, out being positive, in degrees, or NAN
@@ -69,20 +79,20 @@ static func angle(shoulder: Vector3, elbow: Vector3, hand: Vector3, chest: Basis
 
 
 ## What an elbow may do with the hand here: the two ways, hang and out, and the
-## least and most angle between them, in radians.
+## least, most and usual angle between them, in radians.
 static func span(shoulder: Vector3, hand: Vector3, chest: Basis, side: float) -> Array:
 	var both: Array[Vector3] = ways(shoulder, hand, chest, side)
-	return [both[0], both[1], deg_to_rad(IN), deg_to_rad(most(shoulder, hand, chest))]
+	var held: Vector3 = limits(shoulder, hand, chest, side)
+	return [both[0], both[1], deg_to_rad(held.x), deg_to_rad(held.z), deg_to_rad(held.y)]
 
 
-## Which way an elbow asked to stand at this angle goes, in degrees from hanging.
-static func toward(limits: Array, asked: float) -> Vector3:
-	var within: float = clampf(deg_to_rad(asked), limits[2], limits[3])
-	return (limits[0] as Vector3) * cos(within) + (limits[1] as Vector3) * sin(within)
+## Which way an elbow goes asked to stand this far from its usual place, in degrees.
+static func toward(held: Array, asked: float) -> Vector3:
+	var within: float = clampf(float(held[4]) + deg_to_rad(asked), held[2], held[3])
+	return (held[0] as Vector3) * cos(within) + (held[1] as Vector3) * sin(within)
 
 
-static func pole(shoulder: Vector3, hand: Vector3, chest: Basis, side: float,
-		asked: float) -> Vector3:
+static func pole(shoulder: Vector3, hand: Vector3, chest: Basis, side: float, asked: float) -> Vector3:
 	return toward(span(shoulder, hand, chest, side), asked)
 
 
@@ -97,8 +107,14 @@ static func elbow_at(shoulder: Vector3, hand: Vector3, chest: Basis, side: float
 			+ pole(shoulder, hand, chest, side, asked) * sin(spread)) * upper
 
 
-## The trunk's bones as posed, for depth(): taken once for many points.
+## The trunk's bones as posed, for depth(), and where the head is: taken once for
+## many points, and again only when the body has moved.
 func posed(rig: Rig) -> Array:
+	var now: Array = [rig, rig.at("Hips"), rig.turned("Hips"), rig.at("Neck"),
+			rig.turned("UpperChest"), rig.turned("Head"), slices.size()]
+	if now == _posed_for:
+		return _posed
+	_posed_for = now
 	var result: Array = []
 	for name: String in BONES:
 		var rest: Vector3 = rig.rest(name)
@@ -116,11 +132,15 @@ func posed(rig: Rig) -> Array:
 			(_carried[bone] as Array).append(slice)
 	for i: int in BONES.size():
 		result[i][1] = _carried[i]
+	if radius > 0.0:
+		_skull_at = rig.at("Head") + rig.turned("Head") * skull
+	_posed = result
 	return result
 
 
 ## How deep in meters a point of an arm is inside the trunk.
 func depth(trunk: Array, point: Vector3) -> float:
+	asked_of += 1
 	var deepest: float = 0.0
 	for bone: Array in trunk:
 		if (bone[1] as Array).is_empty():
@@ -132,14 +152,33 @@ func depth(trunk: Array, point: Vector3) -> float:
 			if local.y < float(slice[0]) or local.y >= float(slice[0]) + SLICE:
 				continue
 			var flat := Vector2(local.x - float(slice[1]), local.z)
-			var reach: float = Vector2(flat.x / (float(slice[2]) + ARM),
-					flat.y / (float(slice[3]) + ARM)).length()
-			if reach < 1.0:
-				deepest = maxf(deepest, flat.length() * (1.0 / maxf(reach, 0.05) - 1.0))
+			var across := Vector2(float(slice[2]) + ARM, float(slice[3]) + ARM)
+			var reach: float = (flat / across).length()
+			if reach >= 1.0:
+				continue
+			# By the middle the way out is the slice's own half width.
+			deepest = maxf(deepest, flat.length() * (1.0 / reach - 1.0) if reach > 0.05
+					else minf(across.x, across.y) * (1.0 - reach))
 	return deepest
 
 
-## How deep the elbow and forearm are.
+## How deep a point of an arm is in the head.
+func in_head(point: Vector3) -> float:
+	return maxf(radius + ARM - point.distance_to(_skull_at), 0.0) if radius > 0.0 else 0.0
+
+
+## How deep in the head the upper arm, elbow, forearm and hand are, as of the
+## last posed().
+func headed(shoulder: Vector3, elbow: Vector3, hand: Vector3) -> float:
+	var deepest: float = 0.0
+	for share: float in [0.6, 1.0]:
+		deepest = maxf(deepest, in_head(shoulder.lerp(elbow, share)))
+	for share: float in [0.25, 0.5, 0.75, 1.0]:
+		deepest = maxf(deepest, in_head(elbow.lerp(hand, share)))
+	return deepest
+
+
+## How deep the elbow and forearm are in the trunk.
 func inside(trunk: Array, elbow: Vector3, hand: Vector3) -> float:
 	var deepest: float = 0.0
 	for share: float in ALONG:
@@ -147,18 +186,23 @@ func inside(trunk: Array, elbow: Vector3, hand: Vector3) -> float:
 	return deepest
 
 
-## The first angle outward from the asked one that keeps the arm out of the
-## trunk, or the furthest out where none does: outward only, so that the elbow
-## never crosses from one side of the arm to the other between two poses. The
-## forearm near the hand is left to the hand's own place.
+## The first angle outward from the asked one, both from the usual, that keeps the
+## arm out of the trunk and head, or the furthest out where none does: outward
+## only, so that the elbow never crosses from one side of the arm to the other
+## between two poses. The forearm near the hand is left to the hand's own place.
 func cleared(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side: float,
 		asked: float, upper: float, lower: float) -> float:
 	var at := func(angle_at: float) -> float:
 		var elbow: Vector3 = elbow_at(shoulder, hand, chest, side, angle_at, upper, lower)
-		return maxf(depth(trunk, elbow), depth(trunk, elbow.lerp(hand, 0.35)))
-	var far: float = most(shoulder, hand, chest)
+		return maxf(maxf(depth(trunk, elbow), depth(trunk, elbow.lerp(hand, 0.35))),
+				headed(shoulder, elbow, hand))
+	var held: Vector3 = limits(shoulder, hand, chest, side)
+	var far: float = held.z - held.y
 	if at.call(asked) <= 0.0 or asked >= far:
 		return asked
+	# Where no angle is likely to do, three looks say so.
+	if at.call(far) > 0.0 and at.call((asked + far) * 0.5) > 0.0:
+		return far
 	var was: float = asked
 	while was < far:
 		var next: float = minf(was + 10.0, far)
@@ -175,52 +219,12 @@ func cleared(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side:
 	return far
 
 
-## The slices of a model's trunk, from the vertices its trunk bones carry.
-static func measured(rig: Rig) -> Array:
-	var found: Dictionary = {}
-	var meshes: Array = rig.skeleton.find_children("*", "MeshInstance3D", true, false)
-	for mesh: MeshInstance3D in meshes:
-		if mesh.skin == null:
-			continue
-		for surface: int in mesh.mesh.get_surface_count():
-			var arrays: Array = mesh.mesh.surface_get_arrays(surface)
-			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-			var per: int = bones.size() / points.size()
-			var trunk: Array = []
-			for bind: int in mesh.skin.get_bind_count():
-				var named: String = String(mesh.skin.get_bind_name(bind))
-				if named == "":
-					named = rig.skeleton.get_bone_name(mesh.skin.get_bind_bone(bind))
-				trunk.append(named in BONES)
-			for i: int in points.size():
-				var share: float = 0.0
-				for j: int in per:
-					share += weights[i * per + j] if trunk[bones[i * per + j]] else 0.0
-				if share >= 0.8:
-					var at: Vector3 = Rig.QUARTER * points[i] * rig.scale
-					(found.get_or_add(floori(at.y / SLICE), []) as Array).append(at)
-	var heights: Array = found.keys()
-	heights.sort()
-	var result: Array = []
-	for height: int in heights:
-		var all: Array = found[height]
-		# A few stray points at the very bottom give no shape.
-		if all.size() < 50:
-			continue
-		var front: float = _most(all, func(p: Vector3) -> float: return p.x)
-		var back: float = _most(all, func(p: Vector3) -> float: return -p.x)
-		var side: float = _most(all, func(p: Vector3) -> float: return absf(p.z))
-		result.append([height * SLICE, (front - back) * 0.5, (front + back) * 0.5, side])
-	return result
-
-
-# Nearly the furthest, so that a single point standing out does not count.
-static func _most(points: Array, of: Callable) -> float:
-	var values: Array = points.map(of)
-	values.sort()
-	return values[int(values.size() * 0.97)]
+## Takes the model's own trunk and head.
+func measure(rig: Rig) -> void:
+	slices = BodyShape.trunk_of(rig)
+	var head: Array = BodyShape.head_of(rig)
+	skull = head[0]
+	radius = head[1]
 
 
 static func _square(vector: Vector3, to: Vector3) -> Vector3:
