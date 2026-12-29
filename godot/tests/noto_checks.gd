@@ -30,6 +30,8 @@ const FINGER: float = 15.0
 ## from the guard to its end, in the sword's space along z.
 const HILT: float = 0.012
 const GRIP_FROM := Vector2(-0.045, 0.245)
+## And the middle of his forearm and wrist, bracer and all, from that line.
+const BRACER: float = 0.062
 ## The scabbard stays this far above the floor and from the middle of a leg.
 const FLOOR: float = 0.05
 const LEG: float = 0.07
@@ -217,7 +219,7 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 	t.ok(worst.mouth < 0.12, "it stays at the mouth: %.3f at %s" % [worst.mouth, at.get("mouth")])
 	t.ok(worst.sword <= WRIST_WAY and worst.home <= WRIST_HOME, "the sword wrist nearly straight: %.0f at %s, %.0f at %s"
 			% [worst.sword, at.get("sword"), worst.home, at.get("home")])
-	t.ok(worst.through <= 0.0, "no finger or palm through the hilt: %.3f at %s" % [worst.through + HILT,
+	t.ok(worst.through <= 0.0, "no finger, palm or forearm through the hilt: %.3f at %s" % [worst.through + HILT,
 			at.get("through")])
 	t.ok(worst.finger <= FINGER, "no finger jumps: %.0f at %s" % [worst.finger, at.get("finger")])
 	t.ok(worst.floor <= 0.0 and worst.leg <= 0.0, "the scabbard clear of floor and legs: %.3f, %.3f"
@@ -265,7 +267,8 @@ func _palm(rig: RefCounted, rod: Vector3) -> float:
 	return rad_to_deg((now - rod * now.dot(rod)).angle_to(Vector3.DOWN - rod * Vector3.DOWN.dot(rod)))
 
 
-# How close the sword hand's palm and fingers come to the middle of the hilt.
+# How close the sword hand's palm and fingers come to the middle of the hilt, its
+# forearm counted as much closer as it is thicker.
 func _off_hilt(model: Node3D, rig: RefCounted) -> float:
 	var sword: Transform3D = model.weapon.transform
 	var from: Vector3 = sword * Vector3(0.0, 0.0, GRIP_FROM.x)
@@ -278,7 +281,9 @@ func _off_hilt(model: Node3D, rig: RefCounted) -> float:
 			var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(from, to,
 					rig.at("Right" + chain[i]), rig.at("Right" + chain[i + 1]))
 			least = minf(least, near[0].distance_to(near[1]))
-	return least
+	var arm: PackedVector3Array = Geometry3D.get_closest_points_between_segments(from, to,
+			rig.at("RightLowerArm"), rig.at("RightHand"))
+	return minf(least, arm[0].distance_to(arm[1]) - BRACER + HILT)
 
 
 # How far off the scabbard's centre the blade is, where it is by the scabbard.
