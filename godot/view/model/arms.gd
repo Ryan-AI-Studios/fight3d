@@ -38,6 +38,15 @@ const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "ri
 ## them: the rise would take a struck or guarding elbow past its range.
 const UNWILLED: Array[String] = STRUCK + ["blockstun", "guard"]
 var _willed: bool = true
+## The most a shoulder's rise changes in a tick, so that it neither drops out from
+## under a raised arm nor springs up.
+const RISE_TICK: float = PI / 30.0
+# Each shoulder's rise in this pose and the last, in radians, and how far it may
+# be from the last: anything at all after a reset.
+var _risen: Array[float] = [0.0, 0.0]
+var _had: Array[float] = [0.0, 0.0]
+var _may: float = INF
+var _fresh: bool = true
 ## A dazed fighter stands with his sword: the rule comes back over these ticks.
 const COMES: float = 10.0
 # How far it has come back, from 0 to 1.
@@ -49,7 +58,11 @@ var minded: SwordElbow:
 		minded = value
 		elbows = value
 ## Says what the fighter is doing, before he is posed.
-func mind(action: String, ticks: float, move: Dictionary) -> void:
+func mind(action: String, ticks: float, move: Dictionary, step: float = INF) -> void:
+	_may = INF if _fresh or step == INF else RISE_TICK * step
+	_fresh = false
+	_had = _risen.duplicate()
+	_risen = [0.0, 0.0]
 	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
 	elbows = null if move.has("cast") or action in STRUCK else minded
 	_willed = not action in UNWILLED
@@ -88,6 +101,7 @@ var kept: Array = []
 ## Forgets what the last poses left.
 func reset() -> void:
 	kept = []
+	_fresh = true
 	if minded != null:
 		minded.forget()
 
@@ -235,12 +249,15 @@ func _free(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) 
 # Lifts the shoulder by how high the arm has come, as solved without it. Says
 # whether it moved, so that the arm is solved again from there.
 func _raise(side: String, trunk: Basis) -> bool:
-	if rise <= 0.0 or not _willed:
+	if rise <= 0.0:
 		return false
 	var joint: Vector3 = rig.at(side + "UpperArm")
 	var arm: Vector3 = rig.at(side + "LowerArm") - joint
 	var up: float = arm.angle_to(-trunk.y)
-	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, up)
+	var i: int = 0 if side == "Left" else 1
+	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, up) if _willed else 0.0
+	by = clampf(by, _had[i] - _may, _had[i] + _may)
+	_risen[i] = by
 	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
 	if by <= 0.0 or axis.length() < 0.0001:
 		return false
