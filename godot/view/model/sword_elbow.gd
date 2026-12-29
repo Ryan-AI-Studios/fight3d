@@ -164,12 +164,14 @@ func in_head(point: Vector3) -> float:
 
 
 ## How deep in the head the upper arm, elbow, forearm and hand are, as of the
-## last posed().
-func headed(shoulder: Vector3, elbow: Vector3, hand: Vector3) -> float:
+## last posed(). The forearm is looked at as far along from the elbow as asked.
+func headed(shoulder: Vector3, elbow: Vector3, hand: Vector3, along: float = 1.0) -> float:
 	var deepest: float = 0.0
 	for share: float in [0.6, 1.0]:
 		deepest = maxf(deepest, in_head(shoulder.lerp(elbow, share)))
 	for share: float in [0.25, 0.5, 0.75, 1.0]:
+		if share > along:
+			break
 		deepest = maxf(deepest, in_head(elbow.lerp(hand, share)))
 	return deepest
 
@@ -191,14 +193,16 @@ func cleared(trunk: Array, shoulder: Vector3, hand: Vector3, chest: Basis, side:
 	var at := func(angle_at: float) -> float:
 		var elbow: Vector3 = elbow_at(shoulder, hand, chest, side, angle_at, upper, lower)
 		return maxf(maxf(depth(trunk, elbow), depth(trunk, elbow.lerp(hand, 0.35))),
-				headed(shoulder, elbow, hand))
+				headed(shoulder, elbow, hand, 0.5))
 	var held: Vector3 = limits(shoulder, hand, chest, side)
 	var far: float = held.z - held.y
-	if at.call(asked) <= 0.0 or asked >= far:
+	var now: float = at.call(asked)
+	if now <= 0.0 or asked >= far:
 		return asked
 	# Where no angle is likely to do, three looks say so.
-	if at.call(far) > 0.0 and at.call((asked + far) * 0.5) > 0.0:
-		return far
+	var last: float = at.call(far)
+	if last > 0.0 and at.call((asked + far) * 0.5) > 0.0:
+		return far if last < now else asked
 	var was: float = asked
 	while was < far:
 		var next: float = minf(was + 10.0, far)

@@ -55,6 +55,7 @@ func _run() -> void:
 		_moves()
 	if parts.has("states"):
 		_states()
+		_about()
 	if parts.has("plays"):
 		_plays()
 	_view.queue_free()
@@ -115,6 +116,26 @@ func _plays() -> void:
 			_ticks(_view, older, kit.state, play[0], tick, false)
 
 
+# Standing and walking, at tenths, and again at one draw a tick as a game at sixty
+# draws them.
+func _about() -> void:
+	for about: Array in [["stance", 0], ["walk", InputWord.RIGHT], ["walk back", InputWord.LEFT]]:
+		for whole: bool in [false, true]:
+			var kit: RefCounted = _strike.k
+			kit.reset()
+			_strike.apart(30000)
+			_settle(kit.state)
+			var name: String = about[0] + (" whole" if whole else "")
+			for tick: int in 60:
+				var older: Dictionary = kit.state.duplicate(true)
+				kit.hold(about[1], 0)
+				if whole:
+					_view.draw_between(older, kit.state, 1.0)
+					_sample(_view.model(0), name, tick, false)
+				else:
+					_ticks(_view, older, kit.state, name, tick, false)
+
+
 # Forgets the pose before, so that one row's end does not run into the next.
 func _settle(state: Dictionary) -> void:
 	_view.model(0).reset()
@@ -173,7 +194,7 @@ func _sample(model: Node, name: String, tick: int, live: bool) -> void:
 	var rig: RefCounted = model.retarget.rig
 	var chest: Basis = rig.turned("UpperChest")
 	var trunk: Array = _range.posed(rig)
-	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, {}, 0.0, 0, 0.0])
+	var row: Array = _rows.get_or_add(name, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, {}, 0.0, 0, 0.0, 0.0])
 	# Sub-ticks with the second hand off the hilt.
 	row[9] += 1 if model.retarget.off_hand.free else 0
 	for i: int in 2:
@@ -190,7 +211,8 @@ func _sample(model: Node, name: String, tick: int, live: bool) -> void:
 				maxf((elbow - shoulder).dot(chest.y), 0.0) * held * 100.0,
 				_before(shoulder, elbow, hand, chest) * held * 100.0, 0.0]
 		found[3] = _range.inside(trunk, elbow, hand) * 100.0
-		var head: float = _range.headed(shoulder, elbow, hand) * 100.0
+		var head: float = _range.headed(shoulder, elbow, hand, 0.75) * 100.0
+		row[11] = maxf(row[11], _range.in_head(hand) * 100.0)
 		if head > float(row[10]) + 0.001:
 			row[10] = head
 			(row[7] as Dictionary)[10] = "%s t%d" % [side.to_lower(), tick]
@@ -235,16 +257,16 @@ func _before(shoulder: Vector3, elbow: Vector3, hand: Vector3, chest: Basis) -> 
 func _report() -> void:
 	print("worst over all ticks: degrees past the elbow's range, cm the elbow is above the shoulder,"
 			+ " cm before the line from shoulder to hand, cm inside the trunk; wrist degrees; cm in a tenth of a tick;"
-			+ " cm inside the head")
+			+ " cm inside the head, the arm and the hand apart")
 	print("nearest an arm comes to straight back: %.0f degrees" % _back)
-	print("%-24s %6s %6s %6s %6s %6s %6s %6s %6s %6s  %s" % ["", "range", "above", "before", "inside",
-			"wr.live", "wrist", "jump", "over", "loose", "head  where"])
+	print("%-24s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s  %s" % ["", "range", "above", "before", "inside",
+			"wr.live", "wrist", "jump", "over", "loose", "head", "hand  where"])
 	var names: Array = _rows.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return _score(a) > _score(b))
 	for name: String in names:
 		var row: Array = _rows[name]
-		print("%-24s %6.0f %6.1f %6.1f %6.1f %6.0f %6.0f %6.1f %6.1f %6d %5.1f  %s" % [name, row[0], row[1],
-				row[2], row[3], row[4], row[5], row[6], row[8], row[9], row[10], _where(row[7])])
+		print("%-24s %6.0f %6.1f %6.1f %6.1f %6.0f %6.0f %6.1f %6.1f %6d %5.1f %5.1f  %s" % [name, row[0], row[1],
+				row[2], row[3], row[4], row[5], row[6], row[8], row[9], row[10], row[11], _where(row[7])])
 
 
 func _where(found: Dictionary) -> String:
