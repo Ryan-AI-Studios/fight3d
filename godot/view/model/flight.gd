@@ -222,6 +222,8 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 	var way: Vector3 = Basis(Vector3.BACK, shape.sway) * (trailing * spun
 			* Vector3(-0.4, -0.62, 0.67).normalized())
 	way.y = lerpf(minf(way.y, RAISED), 0.0, low)
+	# One that stood straight up or down would have no way left once level.
+	way.z += maxf(0.2 - Vector2(way.x, way.z).length(), 0.0)
 	key.staff = way.normalized()
 	return key
 
@@ -229,8 +231,12 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 # How far he is on his way down, 0 to 1. One thrown up, or knocked up again, is
 # not landing however low he is: it comes to him over the ticks after the top.
 static func _coming(fighter: Dictionary) -> float:
-	var past: float = -float(fighter.rise) / maxf(float(fighter.gravity), 1.0)
-	var share: float = smoothstep(0.0, SETTLING, past)
+	var gravity: float = maxf(float(fighter.gravity), 1.0)
+	var past: float = -float(fighter.rise) / gravity
+	# Low over the floor the fall from the top is over sooner: he has all but
+	# settled by the floor even so.
+	var fall: float = sqrt(float(fighter.rise) ** 2 + 2.0 * gravity * float(fighter.y)) / gravity
+	var share: float = smoothstep(0.0, clampf(fall, 1.0, SETTLING), past)
 	# A blow that found him coming down: what there was of that goes out of him
 	# over as long. One that found him at the top found none.
 	if int(fighter.air_hits) > 0:

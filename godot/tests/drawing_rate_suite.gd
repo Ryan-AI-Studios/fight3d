@@ -13,6 +13,8 @@ const Reactions := preload("res://sim/reactions.gd")
 
 const FAST: float = 144.0
 const SPARE: float = 0.02
+## Less than this from one tick to the next is standing still, in meters.
+const STILL: float = 0.003
 
 
 func run(t: Check) -> void:
@@ -63,8 +65,8 @@ func _shapes(t: Check) -> void:
 		_moving(t, case[0], ends)
 		# Driven down he is arched; by the turn alone his knees would be at his head.
 		if case[0] == "downward":
-			var knee: float = kept[5][2] if kept.has(5) else 0.0
-			t.ok(knee > 0.68, "downward: 5 ticks after it his head is %.2f m from his knee" % knee)
+			var knee: float = minf(kept[5][2], kept[5][3]) if kept.has(5) else 0.0
+			t.ok(knee > 0.68, "downward: 5 ticks after it his head is %.2f m from the nearer knee" % knee)
 		s._front.queue_free()
 
 
@@ -91,11 +93,18 @@ static func _shape(model: Node3D) -> Array[float]:
 static func _moving(t: Check, kind: String, ends: Dictionary) -> void:
 	var gone: Array[float] = [0.0, 0.0, 0.0, 0.0]
 	var ticks: int = 0
+	# The longest run of ticks in which one of them all but stood.
+	var run: Array[int] = [0, 0, 0, 0]
+	var longest: int = 0
 	for tick: int in ends:
 		if tick > 14 and ends.has(tick - 1):
 			ticks += 1
 			for i: int in gone.size():
-				gone[i] += (ends[tick][i] as Vector3).distance_to(ends[tick - 1][i])
+				var step: float = (ends[tick][i] as Vector3).distance_to(ends[tick - 1][i])
+				gone[i] += step
+				run[i] = run[i] + 1 if step < STILL else 0
+				longest = maxi(longest, run[i])
+	t.ok(longest <= 6, "%s: none of them stands for more than %d ticks together" % [kind, longest])
 	var least: float = (gone.min() / ticks) if ticks > 0 else 0.0
 	t.ok(least >= 0.01, "%s: the stillest hand or foot goes %.1f cm a tick over %d ticks"
 			% [kind, least * 100.0, ticks])
@@ -159,6 +168,10 @@ func _steps(t: Check, what: String, speed: float, back: bool) -> void:
 			% [what, slow[1], fast[1]])
 	t.ok(absf(float(fast[0]) - float(slow[0])) <= absf(speed), "%s steps as far: %.2f and %.2f m"
 			% [what, fast[0], slow[0]])
+	# The body goes this far over the ticks watched: so do the steps.
+	var body: float = absf(speed) * 13.0
+	t.ok(absf(float(slow[0]) - body) <= absf(speed) * 2.0, "%s steps %.2f m as the body goes %.2f"
+			% [what, slow[0], body])
 	t.ok(float(fast[2]) <= float(slow[2]) + SPARE, "%s: an ankle goes %.3f m a picture, %.3f at 60"
 			% [what, fast[2], slow[2]])
 

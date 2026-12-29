@@ -101,7 +101,7 @@ func _run_past(t: Check) -> void:
 	there.action = "launched"
 	there.x = 10000
 	# High enough to be up all the while he runs.
-	there.merge({"y": 20000, "rise": 0, "gravity": 40, "air_hits": 1})
+	there.merge({"y": 20000, "rise": 0, "gravity": 40, "air_hits": 1}, true)
 	Results._run_past(attacker, there, combat)
 	t.equal(attacker.push_left,
 			10000 + int(combat.air_drift_speed) * int(combat.run_past_ticks) + int(combat.run_past_gap),

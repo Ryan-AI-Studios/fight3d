@@ -8,6 +8,7 @@ const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const Crumple := preload("res://view/model/crumple.gd")
 const Flight := preload("res://view/model/flight.gd")
+const Join := preload("res://view/model/join.gd")
 
 ## Ticks to settle once it lies, and to leave the floor again.
 const SETTLE: float = 9.0
@@ -24,6 +25,7 @@ var way: String = "back"
 var _numbers: Dictionary
 ## Struck down on its feet it crumples, where its art asks for that.
 var crumple: Crumple
+var _join := Join.new()
 var _time: float = -1.0
 var _bones: Array[String] = []
 ## The rest it last had: a turn for each bone, and the hips' way down.
@@ -46,6 +48,7 @@ func reset() -> void:
 	weight = 0.0
 	_time = -1.0
 	_kept.clear()
+	_join.reset()
 	if crumple != null:
 		crumple.reset()
 
@@ -56,6 +59,8 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}, into: float = 0.0) -> void:
 	_lay(retarget, joints, wanted, time, floor_at, fighter, record, into)
 	Flight.land(retarget, fighter)
+	_join.apply(retarget, String(fighter.get("action", "")),
+			float(fighter.get("action_tick", 0)) + into, time, joints, floor_at)
 
 
 func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
