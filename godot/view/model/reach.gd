@@ -80,7 +80,7 @@ static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
 
 ## Turns a foot. A kneeling one stands on its toes: its heel comes up as the knee
 ## nears the floor and the shin lies along it, the knee staying where it is.
-static func foot(rig: Rig, side: String, flat: Basis, pole: Vector3, knee_low: float) -> void:
+static func foot(rig: Rig, side: String, flat: Basis, knee_low: float) -> void:
 	var turned: Basis = flat
 	if rig.id(side + "Toes") >= 0:
 		var knee: Vector3 = rig.at(side + "LowerLeg")
@@ -97,7 +97,8 @@ static func foot(rig: Rig, side: String, flat: Basis, pole: Vector3, knee_low: f
 			var across: float = knee.distance_squared_to(ankle) - (target.y - knee.y) * (target.y - knee.y)
 			back = back.normalized() * sqrt(maxf(across, 0.0))
 			rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
-					Vector3(knee.x + back.x, target.y, knee.z + back.z), pole, Vector3.RIGHT)
+					Vector3(knee.x + back.x, target.y, knee.z + back.z),
+					knee - rig.at(side + "UpperLeg"), Vector3.RIGHT)
 			turned = lifted * flat
 	rig.turn(side + "Foot", turned)
 	rig.turn(side + "Toes", flat)
