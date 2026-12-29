@@ -5,7 +5,7 @@ extends RefCounted
 const Arms := preload("res://view/model/arms.gd")
 
 ## Further from the hilt than this and the hand is let go.
-const ON_HILT: float = 0.019
+const ON_HILT: float = Arms.ON_HILT
 ## Ticks it takes to let go of the hilt or take it again.
 const LET_GO: float = 6.0
 ## Further than this from the stand-in's hilt, the stand-in's hand is elsewhere.
@@ -69,6 +69,13 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 		if arms.rig.at("LeftLowerArm").y >= floor_at + ELBOW:
 			break
 		to.y += 0.06
+	# A free arm in the trunk goes out to its own side of it.
+	for attempt: int in 4:
+		var deep: float = arms.sunk_arm()
+		if deep <= 0.0:
+			break
+		to += chest * Vector3(0.5, 0.0, -1.0) * deep
+		arms.place(0, to, Basis.IDENTITY, chest)
 	return grip
 
 

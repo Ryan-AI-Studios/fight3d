@@ -14,6 +14,10 @@ const Team := preload("res://view/model/team.gd")
 const Retarget := preload("res://view/model/retarget.gd")
 const StandIn := preload("res://view/stand_in.gd")
 const Cloth := preload("res://view/model/cloth.gd")
+const SwordElbow := preload("res://view/model/sword_elbow.gd")
+const TurnPlan := preload("res://view/model/turn_plan.gd")
+const Turns := preload("res://view/model/turns.gd")
+const Units := preload("res://view/units.gd")
 
 ## Bone, parent, where it rests: front +z, the left side +x.
 const BONES: Array = [
@@ -107,12 +111,73 @@ func run(t: Check) -> void:
 		stand.pose(strike.k.fighter(0), strike.k.rules, 0.0, 0.0)
 		model.apply(stand.joints(), -100.0)
 	t.ok(model.off_hand.free, "a fighter who is hit lets go with one hand")
+	_elbows(t, strike, stand, model, rig)
+	_turns(t, strike)
 	_face(t)
 	_team(t)
 	_fill(t)
 	_hair(t, made)
 	stand.free()
 	rig.skeleton.free()
+
+
+# Every tick of every strike with the elbows minded, on a made-up trunk.
+func _elbows(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig: Rig) -> void:
+	model.mind_elbows()
+	# Height, middle, half depth and half width of each slice of the trunk.
+	for step: int in 9:
+		model.arms.elbows.slices.append([0.96 + step * SwordElbow.SLICE, 0.0, 0.1, 0.13])
+	var past: float = 0.0
+	var sunk: float = 0.0
+	var through := PackedStringArray()
+	var time: float = 1000.0
+	for name: String in strike.moves:
+		strike.begin(name, 16000)
+		model.reset()
+		# A cut or thrust stays out of the trunk. This body is wider at the hips than a
+		# fighter's, and the long thrust is wound up beside them.
+		var most: float = 0.1 if name == "Long Thrust" else 0.04
+		if strike.moves[name].kind == "kick":
+			most = 0.2
+		var one: float = 0.0
+		for tick: int in int(strike.moves[name].total):
+			strike.k.hold(0, 0)
+			var fighter: Dictionary = strike.k.fighter(0)
+			stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
+			time += 1.0
+			model.wrist.plan.attack = name
+			model.state("attack", float(fighter.action_tick), strike.moves[name], time, float(fighter.attack_tick))
+			model.apply(stand.joints(), -100.0)
+			var chest: Basis = rig.turned("UpperChest")
+			var trunk: Array = model.arms.elbows.posed(rig)
+			for i: int in 2:
+				var side: String = "Left" if i == 0 else "Right"
+				var shoulder: Vector3 = rig.at(side + "UpperArm")
+				var hand: Vector3 = rig.at(side + "Hand")
+				var angle: float = SwordElbow.angle(shoulder, rig.at(side + "LowerArm"), hand, chest,
+						-1.0 if i == 0 else 1.0)
+				if not is_nan(angle):
+					past = maxf(past, maxf(angle - SwordElbow.most(shoulder, hand, chest),
+							SwordElbow.IN - angle))
+				one = maxf(one, model.arms.elbows.inside(trunk, rig.at(side + "LowerArm"), hand))
+		sunk = maxf(sunk, one)
+		if one > most:
+			through.append("%s %.0f cm" % [name, one * 100.0])
+	t.ok(past < 25.0, "no elbow goes where a person's cannot (%.0f degrees past)" % past)
+	t.ok(through.is_empty(), "no forearm goes into the trunk (worst %.0f cm; %s)"
+			% [sunk * 100.0, ", ".join(through)])
+
+
+# A turn worked out from a pose that has since changed would be a wrong one.
+func _turns(t: Check, strike: Strike) -> void:
+	var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
+	var stale: Array[String] = []
+	for name: String in Turns.TURNS:
+		if not strike.moves.has(name) or TurnPlan.key(strike.moves[name], height) != Turns.TURNS[name][0]:
+			stale.append(name)
+	t.ok(not Turns.TURNS.is_empty() and stale.is_empty(), "the sword's turns fit the moves; after a change to"
+			+ " a cut run godot --headless --path godot --script res://tests/make_turns.gd (stale: %s)"
+			% ", ".join(stale))
 
 
 func _face(t: Check) -> void:

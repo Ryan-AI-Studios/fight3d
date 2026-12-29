@@ -13,22 +13,23 @@ const Cast := preload("res://view/cast_pose.gd")
 
 ## How high each attack height is aimed, as a fraction of standing height.
 const AIM: Dictionary = {"high": 0.84, "mid": 0.58, "low": 0.2}
-## The blade at rest, in meters.
-const BLADE: float = 1.0
-## How far in front of the body the hands are when a cut lands.
-const HANDS_OUT: float = 0.45
+const BLADE: float = 1.0 # At rest, in meters.
+const HANDS_OUT: float = 0.45 # In front of the body when a cut lands, in meters.
+## A cut coming down lands with long arms: the hands further out, and no higher than
+## this share of height above the hips (more for a high blow), under the shoulders.
+const LONGER: float = 0.1
+const UNDER: float = 0.19
+const UNDER_HIGH: float = 0.24
+const CLEAR: float = 0.14 # How much further out a cut up or down swings its hands midway.
 ## Where a horizontal is drawn back to, level, turned from the front to the right.
 const DRAWN: Vector3 = Vector3(-0.9, 0.0, 0.44)
 ## How high the chest a pose is aimed by is, as a fraction of standing height,
 ## and how far this side of its middle a blow meets a body.
 const CHEST: float = 0.7
 const SURFACE: float = 0.22
-## Feet this far up have jumped a low, as combat.json's low_clear_height has it.
-const JUMPED: float = 0.2
-## The most a swing's last tick should turn the blade, in radians.
-const LAST_TURN: float = 1.2
-## Ticks after the live ones to carry the blade through to where it ends.
-const THROUGH: float = 4.0
+const JUMPED: float = 0.2 # Feet this far up have jumped a low (combat.json's low_clear_height).
+const LAST_TURN: float = 1.2 # The most a swing's last tick turns the blade, in radians.
+const THROUGH: float = 4.0 # Ticks after the live ones to carry the blade through.
 
 
 ## The ready stance.
@@ -161,6 +162,8 @@ static func _landed(move: Dictionary, height: float, chest: Vector3, creep: floa
 	if move.kind == "vertical" and move.on_hit != "launch":
 		over = 0.2
 	var hands := Vector3(HANDS_OUT, clampf(at.y + over, float(pose.hip), height * 0.95), 0.04)
+	if move.kind == "vertical" and move.on_hit != "launch" and move.direction != "air":
+		hands = _long_arms(hands, pose, move, height, at.x)
 	var from: Vector3 = hands
 	if move.direction == "air":
 		from = Vector3(0.0, height * 0.73, 0.0)
@@ -211,6 +214,7 @@ static func _swung(move: Dictionary, height: float, chest: Vector3, wound: Dicti
 	# As long in that plane as at both ends, so that the swing ends where it lands.
 	var planar: float = lerpf(Vector2(from.x, from.y).length(), Vector2(to.x, to.y).length(), part)
 	pose.blade = Vector3(cos(angle) * planar, sin(angle) * planar, aside).normalized()
+	pose.hand.x += sin(part * PI) * CLEAR # The hands swing out round the chest, not past it.
 	return pose
 
 
@@ -232,14 +236,14 @@ static func _wind_up(move: Dictionary, height: float) -> Dictionary:
 	match String(move.kind):
 		"horizontal":
 			# Level at the height it will strike, drawn back to the right.
-			pose.hand = Vector3(-0.12, aim, 0.36)
+			pose.hand = Vector3(0.0, aim, 0.36)
 			pose.blade = DRAWN
 			pose.yaw = -0.7
 		"vertical":
 			if move.on_hit == "launch":
 				# A rising cut starts low behind. Leaning out to the side, it is
 				# drawn back past the body and not down through the floor.
-				pose.hand = Vector3(-0.1, height * 0.4, 0.2)
+				pose.hand = Vector3(0.0, height * 0.4, 0.2)
 				pose.blade = Vector3(-0.72, -0.62, 0.3)
 			else:
 				# Raised high over the head.
@@ -257,13 +261,23 @@ static func _finish(move: Dictionary, height: float) -> Dictionary:
 		angle = -Units.radians(float(move.cover))
 		pose.blade = Vector3(cos(angle), 0.0, sin(angle))
 		pose.hand = Vector3(cos(angle) * HANDS_OUT, aim, sin(angle) * HANDS_OUT)
-		pose.yaw = 0.6
+		# The chest turns on with the arms, so that the hilt stays before it.
+		pose.yaw = clampf(-angle, 0.6, 1.2)
 		return pose
 	angle = 1.2 if move.on_hit == "launch" else (-0.45 if move.height == "low" else -0.4)
 	pose.blade = Vector3(cos(angle), sin(angle), 0.0)
 	pose.hand = Vector3(HANDS_OUT, aim + sin(angle) * 0.25, 0.04)
+	if move.kind == "vertical" and move.on_hit != "launch":
+		pose.hand = _long_arms(pose.hand, pose, move, height, INF)
 	pose.lean = float(pose.lean) + 0.2
 	return pose
+
+
+static func _long_arms(hands: Vector3, pose: Dictionary, move: Dictionary, height: float,
+		ahead: float) -> Vector3:
+	var cap: float = float(pose.hip) + height * (UNDER_HIGH if move.height == "high" else UNDER)
+	# No further out than leaves the blade room before a near opponent.
+	return Vector3(hands.x + clampf(ahead - 0.6, 0.0, LONGER), minf(hands.y, cap), hands.z)
 
 
 # Low attacks crouch from the first tick, so the height shows in the wind-up.

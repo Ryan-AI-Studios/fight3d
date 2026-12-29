@@ -109,6 +109,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		add_child(staff)
 	else:
 		retarget = Retarget.new(rig, height, Art.basis(held.held), fingers)
+		retarget.mind_elbows()
 		weapon = Weapon.new()
 		weapon.mesh = _mesh_of(art, held.file)
 		weapon.material_override = materials.Weapon
@@ -135,6 +136,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 ## move is the attack being made, or {}.
 func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: float,
 		attack_time: float, chest: Vector3 = Vector3.INF) -> void:
+	retarget.wrist.plan.attack = "" if move.is_empty() else String(fighter.attack)
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
 	retarget.apply(joints, -position.y)
@@ -203,8 +205,7 @@ func outline(on: bool) -> void:
 	Team.outline(_outlines, on)
 
 
-## How strongly Energy shows, 0 to 1: the glow of cords, lining and blade, and
-## the outline with it.
+## How strongly Energy shows, 0 to 1: the glow of cords, lining and blade, and the outline with it.
 ## blade false leaves the sword dark, for a throw from the hand.
 func energy(amount: float, blade: bool = true) -> void:
 	for i: int in _lit.size():
@@ -273,10 +274,9 @@ static func _paint(mesh: MeshInstance3D, materials: Dictionary) -> void:
 			mesh.set_surface_override_material(surface, materials[own.resource_name])
 
 
-# Puts a mesh from another file of the same fighter on this skeleton. The two
-# files do not count their bones alike, and the importer renames a bone that
-# shares its name with a mesh. A bone this skeleton lacks gives its part to the
-# nearest one above it.
+# Puts a mesh from another file of the same fighter on this skeleton. The two files
+# do not count their bones alike, and the importer renames a bone that shares its
+# name with a mesh. A bone this skeleton lacks gives its part to the one above it.
 static func _move(mesh: MeshInstance3D, from: Skeleton3D, to: Skeleton3D) -> void:
 	var skin: Skin = mesh.skin.duplicate()
 	for bind: int in skin.get_bind_count():

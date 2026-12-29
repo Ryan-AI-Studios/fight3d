@@ -8,7 +8,7 @@ const Check := preload("res://tests/check.gd")
 const Effects := preload("res://view/effects/effects.gd")
 const Hits := preload("res://view/effects/hits.gd")
 
-const KINDS: Array[String] = ["hit", "counter", "launch"]
+const KINDS: Array[String] = ["hit", "counter", "launch", "knockdown"]
 
 
 func run(t: Check) -> void:
@@ -21,9 +21,12 @@ func run(t: Check) -> void:
 # The quick contacts keep their own movement: only a strong blow holds still.
 func _others_as_before(t: Check) -> void:
 	for kind: String in ["hit", "block", "deflect", "land", "clash", "muzzle", "pierced"]:
+		# Played after a strong blow, so that its own choice not to hold is tried.
 		var effects := Effects.new()
+		effects.play({"kind": "launch", "position": Vector3(0.0, 1.0, 0.0), "strength": 0.8})
+		var held: int = _once_layers(effects)
 		effects.play({"kind": kind, "position": Vector3(0.0, 1.0, 0.0), "strength": 0.3})
-		t.equal(_once_layers(effects), 0, "light " + kind + ": moves as it did")
+		t.equal(_once_layers(effects), held, "light " + kind + ": moves as it did")
 		effects.free()
 	# The staff running out just after a strong blow takes nothing from it.
 	var after := Effects.new()
@@ -50,7 +53,7 @@ func _one_opening(t: Check, kind: String, style: String) -> void:
 	var label: String = "%s %s" % [style, kind]
 	t.ok(full.rings > 0, label + ": a ring of light in full")
 	t.equal(calm.rings, 0, label + ": none with reduced flash")
-	t.ok(calm.heart > 0.0 and calm.heart <= full.heart * Hits.CALM + 0.001,
+	t.ok((full.heart == 0.0 or calm.heart > 0.0) and calm.heart <= full.heart * Hits.CALM + 0.001,
 			label + ": the burst at two thirds, %.2f of %.2f" % [calm.heart, full.heart])
 	t.ok(calm.layers < full.layers, label + ": fewer layers, %d of %d" % [calm.layers, full.layers])
 

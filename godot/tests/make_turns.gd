@@ -1,0 +1,91 @@
+# Writes view/model/turns.gd: the easiest turn of Itsuki's sword hand on every
+# tick of every cut, each worked out from the first live one, both ways. Run it again after a
+# change to a strike's pose. Needs the private art:
+# godot --headless --path godot --script res://tests/make_turns.gd
+extends SceneTree
+
+const Strike := preload("res://tests/strike_kit.gd")
+const Units := preload("res://view/units.gd")
+const MatchView := preload("res://view/match_view.gd")
+const TurnPlan := preload("res://view/model/turn_plan.gd")
+
+const INTO: String = "res://view/model/turns.gd"
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await process_frame
+	var strike := Strike.new()
+	var view := MatchView.new()
+	root.add_child(view)
+	view.build(strike.k.rules)
+	var model: Node = view.model(0)
+	if model == null:
+		print("SKIPPED: the private art is not here, so no turns were found")
+		quit()
+		return
+	model.retarget.wrist.plan.finding = true
+	strike.k.reset()
+	model.reset()
+	view.draw_between(strike.k.state, strike.k.state, 1.0)
+	var rest: Array = model.retarget.wrist.shown
+	var lines: Array[String] = []
+	for name: String in strike.moves:
+		var move: Dictionary = strike.moves[name]
+		if move.kind == "kick":
+			continue
+		# Out from the first live tick both ways, each tick near the one before.
+		var start: int = int(move.start)
+		var found: Dictionary = {start: _solve(strike, view, name, start, [])}
+		for tick: int in range(start - 1, 0, -1):
+			found[tick] = _solve(strike, view, name, tick, found[tick + 1])
+		for tick: int in range(start + 1, int(move.total)):
+			found[tick] = _solve(strike, view, name, tick, found[tick - 1])
+		var keys: Array[String] = []
+		for tick: int in range(1, int(move.total)):
+			keys.append("[%d, %s]" % [tick - start, _said(found[tick])])
+		var rows: Array[String] = []
+		for from: int in range(0, keys.size(), 3):
+			rows.append(", ".join(keys.slice(from, from + 3)))
+		var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
+		lines.append("\t\"%s\": [\"%s\", [\n\t\t%s]]," % [name, TurnPlan.key(move, height),
+				",\n\t\t".join(rows)])
+		print(name)
+	var arms: Vector2 = view.model(0).retarget.wrist.plan.arms
+	var text: String = FileAccess.get_file_as_string(INTO)
+	var file: FileAccess = FileAccess.open(INTO, FileAccess.WRITE)
+	file.store_string(text.substr(0, text.find("const ARMS")) + "const ARMS: Array = [%.4f, %.4f]\n" % [arms.x, arms.y]
+			+ "const REST: Array = [%s]\n" % _said(rest)
+			+ "const TURNS: Dictionary = {\n%s\n}\n" % "\n".join(lines))
+	file.close()
+	print("wrote %d strikes" % lines.size())
+	quit()
+
+
+# The move played up to an attack tick, and the hand as found at it.
+func _solve(strike: RefCounted, view: Node, name: String, at: int, near: Array) -> Array:
+	var model: Node = view.model(0)
+	var wrist: RefCounted = model.retarget.wrist
+	strike.begin(name, 16000)
+	model.reset()
+	wrist.plan.near = []
+	view.draw_between(strike.k.state, strike.k.state, 1.0)
+	for tick: int in int(strike.moves[name].total):
+		var older: Dictionary = strike.k.state.duplicate(true)
+		strike.k.hold(0, 0)
+		var on: int = int(strike.k.fighter(0).attack_tick)
+		if on == at:
+			wrist.reset()
+			wrist.plan.near = near
+		view.draw_between(older, strike.k.state, 1.0)
+		if on == at:
+			return wrist.shown
+	return near
+
+
+func _said(held: Array) -> String:
+	var hand: Quaternion = held[0]
+	return "Quaternion(%.4f, %.4f, %.4f, %.4f), %.1f" % [hand.x, hand.y, hand.z, hand.w, held[1]]
