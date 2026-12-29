@@ -26,6 +26,10 @@ const WRIST_HOME: float = 20.0
 const WRIST_LEFT: float = 25.0
 ## The most a finger's joint turns in a tick, in degrees.
 const FINGER: float = 15.0
+## The sword hand's bones stay this far from the middle of the hilt, which runs
+## from the guard to its end, in the sword's space along z.
+const HILT: float = 0.012
+const GRIP_FROM := Vector2(-0.045, 0.245)
 ## The scabbard stays this far above the floor and from the middle of a leg.
 const FLOOR: float = 0.05
 const LEG: float = 0.07
@@ -42,7 +46,7 @@ const INSIDE: float = 0.015
 ## What a scene that runs to its end has looked at.
 const SEEN: Array[String] = ["drawn", "jump", "step", "change", "end", "loop", "blade",
 		"range", "settled", "abduct", "wrist", "sword", "home", "palm", "mouth", "elbow", "trunk",
-		"finger", "floor", "leg"]
+		"finger", "floor", "leg", "through"]
 
 
 func run(t: Check, g: RefCounted) -> void:
@@ -91,7 +95,7 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 	var long: float = 1.0
 	var worst: Dictionary = {"jump": 0.0, "thumb": 1.0, "wrist": 0.0, "palm": 0.0, "sword": 0.0,
 			"blade": 0.0, "elbow": -1.0, "mouth": 0.0,
-			"before": 0.0, "drawn": 0.0, "range": 0.0, "settled": 0.0, "abduct": 0.0, "left": 0.0, "trunk": 0.0, "home": 0.0, "finger": 0.0, "floor": -9.0, "leg": -9.0, "loose": 0.0, "grip": 0.0, "step": 0.0, "change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
+			"before": 0.0, "drawn": 0.0, "range": 0.0, "settled": 0.0, "abduct": 0.0, "left": 0.0, "trunk": 0.0, "home": 0.0, "finger": 0.0, "floor": -9.0, "leg": -9.0, "through": -9.0, "loose": 0.0, "grip": 0.0, "step": 0.0, "change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
 	var at: Dictionary = {}
 	var home := Vector3.INF
 	var over: bool = false
@@ -140,7 +144,9 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 		var loop: Vector3 = sheath * Vector3(0.0, 0.0, -Noto.LOOP)
 		if home == Vector3.INF:
 			home = loop - rig.at("Hips")
-		_note(worst, at, "loop", (loop - rig.at("Hips")).distance_to(home), since)
+		# The loop stays at his hip; the scabbard runs through it.
+		var off: Vector3 = rig.at("Hips") + home - sheath.origin
+		_note(worst, at, "loop", (off - sheath.basis.z * off.dot(sheath.basis.z)).length(), since)
 		_note(worst, at, "blade", _astray(model, sheath), since)
 		var elbows: RefCounted = model.retarget.arms.minded
 		var chest: Basis = rig.turned("UpperChest")
@@ -167,6 +173,8 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 			if fingers.has(bone):
 				_note(worst, at, "finger", rad_to_deg((fingers[bone] as Quaternion).angle_to(turned)), since)
 			fingers[bone] = turned
+		if since >= 0:
+			_note(worst, at, "through", HILT - _off_hilt(model, rig), since)
 		# How far under the limits the scabbard comes: to the floor, and to a leg.
 		for k: int in 12:
 			var along: Vector3 = sheath * Vector3(0.0, 0.0, -k / 11.0)
@@ -209,6 +217,8 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 	t.ok(worst.mouth < 0.12, "it stays at the mouth: %.3f at %s" % [worst.mouth, at.get("mouth")])
 	t.ok(worst.sword <= WRIST_WAY and worst.home <= WRIST_HOME, "the sword wrist nearly straight: %.0f at %s, %.0f at %s"
 			% [worst.sword, at.get("sword"), worst.home, at.get("home")])
+	t.ok(worst.through <= 0.0, "no finger or palm through the hilt: %.3f at %s" % [worst.through + HILT,
+			at.get("through")])
 	t.ok(worst.finger <= FINGER, "no finger jumps: %.0f at %s" % [worst.finger, at.get("finger")])
 	t.ok(worst.floor <= 0.0 and worst.leg <= 0.0, "the scabbard clear of floor and legs: %.3f, %.3f"
 			% [worst.floor, worst.leg])
@@ -253,6 +263,22 @@ func _palm(rig: RefCounted, rod: Vector3) -> float:
 		facing = -facing
 	var now: Vector3 = rig.turned("LeftHand") * facing
 	return rad_to_deg((now - rod * now.dot(rod)).angle_to(Vector3.DOWN - rod * Vector3.DOWN.dot(rod)))
+
+
+# How close the sword hand's palm and fingers come to the middle of the hilt.
+func _off_hilt(model: Node3D, rig: RefCounted) -> float:
+	var sword: Transform3D = model.weapon.transform
+	var from: Vector3 = sword * Vector3(0.0, 0.0, GRIP_FROM.x)
+	var to: Vector3 = sword * Vector3(0.0, 0.0, GRIP_FROM.y)
+	var least: float = 9.0
+	for finger: String in ["Index", "Middle", "Ring", "Little", "Thumb"]:
+		var chain: Array = ["Hand", finger + ("Metacarpal" if finger == "Thumb" else "Proximal"),
+				finger + ("Proximal" if finger == "Thumb" else "Intermediate"), finger + "Distal"]
+		for i: int in chain.size() - 1:
+			var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(from, to,
+					rig.at("Right" + chain[i]), rig.at("Right" + chain[i + 1]))
+			least = minf(least, near[0].distance_to(near[1]))
+	return least
 
 
 # How far off the scabbard's centre the blade is, where it is by the scabbard.

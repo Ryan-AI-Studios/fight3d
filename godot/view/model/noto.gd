@@ -21,8 +21,10 @@ const BEND: float = 20.0
 ## sits this far behind its origin, and never leaves it.
 const LEVEL := Vector3(0.55, 0.04, 0.84)
 const LOOP: float = 0.01
-## How far the scabbard slides forward through the loop to meet the sword.
-const PUSH: float = 0.005
+## How far through the loop the scabbard lies as the sword comes, and how much
+## further the left hand brings its mouth to meet the guard at the click.
+const PUSH: float = -0.008
+const CLOSES: float = 0.03
 ## How far the trunk turns the right shoulder forward to reach, radians.
 const TWIST: float = 0.45
 ## The most a blade changes its length in a tick, and when it starts to shorten.
@@ -57,8 +59,8 @@ const ELBOW_RIGHT: float = 50.0
 const HAND_OVER := Vector2(-26.0, -14.0)
 ## Where the second thumb points its last joint, in the scabbard's space: up over
 ## the guard's rim, and how far its tip bends down over it.
-const THUMB := Vector3(0.0, 0.052, MOUTH - 0.018)
-const THUMB_BENT: float = 0.4
+const THUMB := Vector3(0.0, 0.047, MOUTH - 0.018)
+const THUMB_BENT: float = 0.75
 ## Ticks of each part, from the tick the sword starts home: the hand takes the
 ## scabbard, levels it, the point is brought to the mouth; after the click the
 ## scabbard eases back.
@@ -66,16 +68,17 @@ const TAKE := Vector2(-34.0, 0.0)
 const TILT := Vector2(-6.0, 11.0)
 const BRING := Vector2(-14.0, 14.0)
 const SHORT_OF: float = 0.07
-const BACK := Vector2(14.0, 34.0)
+const BACK := Vector2(26.0, 44.0)
 
 
 ## The last hand's width of the blade goes in slowly and evenly: its length in
 ## meters, and the ticks it takes, up to the click.
 const LAST: float = 0.1
 const SLOW: float = 20.0
-## Where the second thumb waits, until the guard is this near the mouth, in meters.
+## Where the second thumb waits for the guard.
 const THUMB_WAITS := Vector3(-0.022, 0.03, MOUTH - 0.022)
-const THUMB_OVER := Vector2(0.035, 0.065)
+## The ticks before the click in which the thumb comes on to the guard.
+const THUMB_COMES: float = 9.0
 
 
 # Before he is posed, with the scene he sheathes in, or {}.
@@ -99,19 +102,20 @@ static func pose(model: Node3D, since: float, click: float, hands: bool = true) 
 	var take: float = smoothstep(TAKE.x, TAKE.y, since)
 	var tilt: float = smoothstep(TILT.x, TILT.y, since) \
 			* (1.0 - smoothstep(click + BACK.x, click + BACK.y, since))
-	_level(model, rig, tilt)
+	_level(model, rig, tilt, clampf(1.0 - (click - since) / SLOW, 0.0, 1.0))
 	var bring: float = smoothstep(BRING.x, BRING.y, since)
 	_twist(rig, TWIST * bring * (1.0 - smoothstep(click + BACK.x, click + BACK.y, since)))
 	var sheath: Transform3D = model.scabbard()
 	_sword(model, rig, sheath, bring, click, since)
 	_hand(model, rig, sheath, take, click, since)
-	Hands.leave(rig, model.retarget.arms, since - click)
+	Hands.leave(rig, model.retarget.arms, since - click,
+			(model.weapon as MeshInstance3D).transform.basis.z.normalized())
 	# The sleeves and wrists follow the arms as they are now.
 	Helpers.drive(model.skeleton)
 
 
 # Turns the scabbard in the sash and draws it back, this much of the way.
-static func _level(model: Node3D, rig: RefCounted, amount: float) -> void:
+static func _level(model: Node3D, rig: RefCounted, amount: float, closed: float) -> void:
 	if amount <= 0.0:
 		return
 	var bone: int = rig.id("Scabbard")
@@ -122,7 +126,7 @@ static func _level(model: Node3D, rig: RefCounted, amount: float) -> void:
 	var pivot: Vector3 = opening.origin - opening.basis.z * LOOP
 	var round_it := Basis(Quaternion.IDENTITY.slerp(turn, amount))
 	rig.place("Scabbard", pivot + round_it * (rig.at("Scabbard") - pivot)
-			+ LEVEL.normalized() * PUSH * amount)
+			+ LEVEL.normalized() * (PUSH + CLOSES * closed) * amount)
 	rig.turn("Scabbard", round_it * rig.turned("Scabbard"))
 
 
@@ -205,7 +209,7 @@ static func _sword(model: Node3D, rig: RefCounted, sheath: Transform3D, bring: f
 		var chest_up: Basis = rig.turned("UpperChest")
 		Hands.lay(rig, arms, 1, home.origin, held.z, Vector3.DOWN, chest_up.x - chest_up.z * 0.5,
 				toward.normalized().slerp((chest_up * ELBOW_HOME).normalized(), laid), wrapped, laid)
-		Hands.drape(rig, arms, home.origin, held.z, out, laid)
+		Hands.drape(rig, arms, home.origin, held.z, out, laid, since)
 
 
 # How much blade is still out: quick at first, then slow and even to the click.
@@ -251,14 +255,18 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	var was: Quaternion = rig.turned("LeftHand").get_rotation_quaternion()
 	var elbow_was: Vector3 = (rig.at("LeftLowerArm") - rig.at("LeftUpperArm")).normalized()
 	# Over the mouth from above and from the left, the forearm round the waist.
-	var rolled: Basis = Hands.lay(rig, arms, 0, palm, rod, Vector3(0.0, -1.0, 0.7), chest.x + chest.z,
-			chest * ELBOW_LEFT, Basis.IDENTITY, 1.0)
+	# After the click it goes with the scabbard as that swings back to his hip.
+	var swung := Basis(Quaternion(LEVEL.normalized(), rod.normalized())) if since > click \
+			else Basis.IDENTITY
+	var rolled: Basis = Hands.lay(rig, arms, 0, palm, rod, swung * Vector3(0.0, -1.0, 0.7),
+			swung * (chest.x + chest.z), chest * ELBOW_LEFT, Basis.IDENTITY, 1.0)
 	# The hand stays loose on its way and takes hold over the last ticks.
 	var hold: float = smoothstep(TAKE.y - GRASP, TAKE.y, since)
 	var loose: float = lerpf(1.0, LOOSE, smoothstep(TAKE.x, TAKE.x + GRASP, since))
 	arms.close("Left", CURL)
-	var near: float = 1.0 - smoothstep(THUMB_OVER.x, THUMB_OVER.y, LAST * clampf((click - since) / SLOW, 0.0, 1.0))
-	Hands.thumb(rig, "Left", sheath * THUMB_WAITS.lerp(THUMB, near), THUMB_BENT * near)
+	var near: float = smoothstep(click - THUMB_COMES, click, since)
+	Hands.thumb(rig, "Left", sheath * THUMB_WAITS.lerp(THUMB, near), THUMB_BENT * near,
+			swung * Vector3.DOWN)
 	var lain: Array = Hands.turns(rig, "Left", THUMBS)
 	# On the way from the hilt the hand swings out before the sash, its elbow out.
 	if amount < 1.0:
