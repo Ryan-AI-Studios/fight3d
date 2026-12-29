@@ -60,6 +60,7 @@ static func _up(fighter: Dictionary) -> void:
 		fighter[key] = 0
 	fighter.reeled_by = ""
 	fighter.down_was = ""
+	fighter.down_fell = 0
 
 
 static func is_reaction(action: String) -> bool:

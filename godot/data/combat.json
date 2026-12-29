@@ -36,7 +36,7 @@
   "air_hit_speed": 800,
   "air_hit_speed_step": 150,
   "air_hit_gravity": 14,
-  "air_drift": 3000,
+  "air_drift_speed": 300,
   "chase_speed": 800,
   "chase_margin": 4000,
   "body_low": 4000,
