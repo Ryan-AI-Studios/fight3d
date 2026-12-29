@@ -27,7 +27,7 @@ var firm: float = 0.0
 var sheathing: bool = false
 ## A shoulder rises from 30 degrees of the arm's lift to 150, as a person's does.
 const RISE_FROM: float = PI / 6.0
-## Taken off a rise: one not worth a second solve, as in guard, is none.
+## A rise under this is not worth a second solve, as in guard.
 const RISE_LEAST: float = 0.01
 const RISE_FULL: float = PI * 5.0 / 6.0
 const FINGERS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
@@ -266,10 +266,10 @@ func _raise(side: String, trunk: Basis) -> bool:
 	var arm: Vector3 = rig.at(side + "LowerArm") - joint
 	var up: float = arm.angle_to(-trunk.y)
 	var i: int = 0 if side == "Left" else 1
-	var by: float = maxf(rise * smoothstep(RISE_FROM, RISE_FULL, up) - RISE_LEAST, 0.0) if _willed else 0.0
+	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, up) if _willed else 0.0
 	by = clampf(by, _had[i] - _may, _had[i] + _may)
 	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
-	_risen[i] = by if by > 0.0 and axis.length() >= 0.0001 else 0.0
+	_risen[i] = by if by >= RISE_LEAST and axis.length() >= 0.0001 else 0.0
 	if _risen[i] == 0.0:
 		return false
 	rig.turn(side + "Shoulder", Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))

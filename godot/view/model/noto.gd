@@ -29,7 +29,7 @@ const THUMBS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"
 ## The second hand's way: how far before the body it swings, in meters, how far
 ## its elbow goes out on the way (a share of a quarter turn), how far closed it is
 ## while loose, and the ticks it takes to loosen and to take hold.
-const FRONT: float = 0.14
+const FRONT: float = 0.13
 const OUT: float = 0.3
 const LOOSE: float = 0.45
 const GRASP: float = 6.0

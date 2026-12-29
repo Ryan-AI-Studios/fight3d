@@ -8,6 +8,7 @@ const Strike := preload("res://tests/strike_kit.gd")
 const Units := preload("res://view/units.gd")
 const MatchView := preload("res://view/match_view.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
+const ModelSuite := preload("res://tests/model_suite.gd")
 
 const INTO: String = "res://view/model/turns.gd"
 ## The strikes that no longer fit under one prompt of a review go here.
@@ -56,6 +57,7 @@ func _run() -> void:
 			found[met[i]] = _solve(strike, view, name, met[i], found[met[i + 1]])
 		for i: int in range(after + 1, met.size()):
 			found[met[i]] = _solve(strike, view, name, met[i], found[met[i - 1]])
+		_still(found, met, start)
 		var keys: Array[String] = []
 		for tick: int in met:
 			keys.append("%d,%s" % [tick - start, _said(found[tick])])
@@ -88,6 +90,20 @@ func _run() -> void:
 		file.close()
 	print("wrote %d strikes" % lines.size())
 	quit()
+
+
+# Outside the swing, a tick that turns the hand and straight back is put halfway
+# between its neighbours: the rule tests/model_suite.gd holds the tables to.
+func _still(found: Dictionary, met: Array, start: int) -> void:
+	for i: int in range(1, met.size() - 1):
+		var before: Quaternion = found[met[i - 1]][0]
+		var here: Quaternion = found[met[i]][0]
+		var after: Quaternion = found[met[i + 1]][0]
+		var first: float = before.angle_to(here)
+		var next: float = here.angle_to(after)
+		if absi(met[i] - start) > ModelSuite.SWING and minf(first, next) > deg_to_rad(ModelSuite.SHAKE) \
+				and before.angle_to(after) < 0.4 * maxf(first, next):
+			found[met[i]] = [before.slerp(after, 0.5), found[met[i]][1]]
 
 
 # A file with new numbers from the line that starts them, its head as it was, or
