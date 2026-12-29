@@ -53,8 +53,12 @@ static func held(way: Vector3, rest: Vector3, limit: Dictionary, left: bool) -> 
 	var by: Vector3 = turn.get_axis() * turn.get_angle()
 	# Turning about side takes the end to the left, wherever the lock points.
 	var side: Vector3 = rest.cross(Vector3.RIGHT)
-	side = side.normalized() if side.length() > 0.1 else Vector3.BACK
-	var fore: Vector3 = side.cross(rest)
+	var fore: Vector3 = side.normalized().cross(rest)
+	# A lock along x has no way out there: front and back stay the head's own.
+	if side.length() < 0.4:
+		fore = Vector3.BACK.cross(rest).normalized()
+		side = rest.cross(fore)
+	side = side.normalized()
 	var out: float = 1.0 if left else -1.0
 	var most: float = deg_to_rad(maxf(maxf(limit["in"], limit.out), maxf(limit.back, limit.front)))
 	var sideways: float = clampf(by.dot(side) * out,
