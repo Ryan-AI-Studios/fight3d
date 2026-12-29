@@ -20,16 +20,26 @@ var turns: Dictionary = {}
 ## Each eye's turn now: x up or down, y to the side, z roll, in degrees.
 var now: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _time: float = -1.0
-var _paint: ShaderMaterial
+var _paint: Array[ShaderMaterial] = []
 
 
-## The material of this fighter's eyes, told each turn if its shader asks.
+## Whether head and eyes rest unturned: the turns are written as if they did.
+static func square(skeleton: Skeleton3D) -> bool:
+	for name: String in ["Head"] + EYES:
+		var bone: int = skeleton.find_bone(name)
+		if bone >= 0 and not skeleton.get_bone_global_rest(bone).basis.orthonormalized() \
+				.is_equal_approx(Basis.IDENTITY):
+			return false
+	return true
+
+
+## A material one of this fighter's meshes wears, told each turn if it asks.
 func paint(material: ShaderMaterial) -> void:
 	if material == null or material.shader == null:
 		return
 	for uniform: Dictionary in material.shader.get_shader_uniform_list():
-		if uniform.name == TOLD[0]:
-			_paint = material
+		if uniform.name == TOLD[0] and not _paint.has(material):
+			_paint.append(material)
 
 
 ## target is in the skeleton's own space; time is in ticks.
@@ -50,8 +60,8 @@ func look(skeleton: Skeleton3D, target: Vector3, expression: String, lids: float
 		now[i] = now[i].move_toward(wanted, step)
 		skeleton.set_bone_pose_rotation(bone,
 				Quaternion.from_euler(now[i] * (PI / 180.0)))
-		if _paint != null:
-			_paint.set_shader_parameter(TOLD[i], now[i])
+		for material: ShaderMaterial in _paint:
+			material.set_shader_parameter(TOLD[i], now[i])
 
 
 # The turn that faces a point, held to the limits. A point behind is not looked at.

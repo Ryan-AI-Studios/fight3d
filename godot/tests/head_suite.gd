@@ -6,7 +6,6 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Team := preload("res://view/model/team.gd")
 const Face := preload("res://view/model/face.gd")
-const Gaze := preload("res://view/model/gaze.gd")
 const Cloth := preload("res://view/model/cloth.gd")
 const HairLimits := preload("res://view/model/hair_limits.gd")
 const Art := preload("res://view/model/art.gd")
@@ -26,10 +25,10 @@ func run(t: Check) -> void:
 	_lids(t)
 	_names(t)
 	_moments(t)
-	_eyes(t)
 	_locks(t)
 	_unlined(t)
-	_told(t)
+	_built(t)
+	_tail(t)
 	_missing(t)
 	await (Engine.get_main_loop() as SceneTree).process_frame
 
@@ -61,8 +60,17 @@ func _lids(t: Check) -> void:
 	t.ok(out.BrowUpL == 1.3 and out.WideL == 1.1 and out.StretchL == -1.2,
 			"values below 0 and above 1 are kept")
 	out = _shown("wide").shapes(1.0)
-	t.ok(out.BlinkL == 1.0 and out.BlinkR == 1.0 and out.WideL == 0.0,
-			"wide eyes shut all the same")
+	t.ok(is_equal_approx(out.BlinkL, 1.0 + 1.3 * Face.BROW_LIFT) and out.BlinkR == 1.0
+			and out.WideL == 0.0, "wide eyes shut all the same, further under a raised brow")
+	var raised := Face.new([], null, 0.0, {"neutral": {},
+			"up": {"BrowUp": 1.0, "Squint": 0.5, "BlinkR": 0.4}})
+	raised.show("up", _open(0))
+	out = raised.shapes(0.0)
+	t.ok(out.BlinkL == 0.0 and out.BlinkR == 0.4, "a raised brow alone moves no lid")
+	out = raised.shapes(0.5)
+	t.ok(is_equal_approx(out.BlinkL, 0.5 + 0.5 * Face.BROW_LIFT)
+			and is_equal_approx(out.BlinkR, 0.5 + 0.5 * Face.BROW_LIFT) and out.SquintL >= 0.0
+			and raised.lids == 0.5, "in a blink it closes more, by a brow without a side too")
 	var calm: Face = _shown("neutral")
 	t.ok(calm.shapes(1.0).BrowUpL == 0.2 and calm.shapes(0.0).get("BrowUpL", 0.0) == 0.0,
 			"the head's own blink may lift its brows")
@@ -123,43 +131,6 @@ func _moments(t: Check) -> void:
 	t.equal(_shown("neutral").first_of(["serene"]), "neutral", "or its neutral")
 
 
-# A head bone with an eye to each side, facing +z.
-static func _head() -> Skeleton3D:
-	var skeleton := Skeleton3D.new()
-	for bone: Array in [["Head", -1, Vector3(0.0, 1.5, 0.0)], ["LeftEye", 0, Vector3(0.03, 0.1, 0.08)],
-			["RightEye", 0, Vector3(-0.03, 0.1, 0.08)]]:
-		var index: int = skeleton.add_bone(bone[0])
-		skeleton.set_bone_parent(index, bone[1])
-		skeleton.set_bone_rest(index, Transform3D(Basis.IDENTITY, bone[2]))
-		skeleton.set_bone_pose_position(index, bone[2])
-	return skeleton
-
-
-func _eyes(t: Check) -> void:
-	var skeleton: Skeleton3D = _head()
-	var gaze := Gaze.new()
-	gaze.turns = {"dazed": {"LeftEye": [-2.0, 1.5, 0.0]}}
-	gaze.look(skeleton, Vector3(20.0, 30.0, 1.0), "neutral", 0.0, 0.0)
-	t.ok(gaze.now[0] == Vector3(-Gaze.UP_DOWN, Gaze.SIDE, 0.0), "the eyes turn only so far")
-	gaze.look(skeleton, Vector3(-20.0, -30.0, 1.0), "neutral", 0.0, 1.0)
-	t.ok(gaze.now[0].distance_to(Vector3(-Gaze.UP_DOWN, Gaze.SIDE, 0.0)) <= Gaze.RATE + 0.001,
-			"and not all at once")
-	gaze.look(skeleton, Vector3(-20.0, -30.0, 1.0), "neutral", 0.0, 100.0)
-	t.ok(gaze.now[1] == Vector3(Gaze.UP_DOWN, -Gaze.SIDE, 0.0), "to the other limits")
-	var ahead: Vector3 = Vector3(0.03, 1.6, 5.0)
-	gaze.look(skeleton, ahead, "neutral", 0.0, 200.0)
-	t.ok(gaze.now[0].length() < 0.01, "straight ahead they rest")
-	for case: Array in [["pain", 0.0], ["neutral", 1.0]]:
-		gaze.look(skeleton, Vector3(20.0, 1.6, 1.0), case[0], case[1], 300.0)
-		t.ok(gaze.now[0] == Vector3.ZERO, "in pain or shut they follow nobody: %s" % case[0])
-	gaze.look(skeleton, ahead, "dazed", 0.0, 400.0)
-	t.ok(gaze.now[0] == Vector3(-2.0, 1.5, 0.0) and gaze.now[1] == Vector3.ZERO,
-			"dazed turns them as the art says")
-	gaze.look(skeleton, ahead, "neutral", 0.0, 10.0)
-	t.ok(gaze.now[0].length() < 0.01, "a jump back in time sets them at once")
-	skeleton.free()
-
-
 static func _lock() -> Skeleton3D:
 	var skeleton := Skeleton3D.new()
 	for bone: Array in [["Hips", -1, Vector3(0.0, 1.0, 0.0)], ["Head", 0, Vector3(0.0, 0.5, 0.0)],
@@ -195,6 +166,12 @@ func _locks(t: Check) -> void:
 			var thrown: Vector3 = Basis(axis, 1.2) * level
 			var back: Vector3 = HairLimits.held(thrown, level, LIMIT, true)
 			t.ok(rad_to_deg(back.angle_to(level)) <= 10.01, "and turns no further than it may")
+	# An angled lock, swung towards the nose where it may not go.
+	var angled := Vector3(0.0, -0.8, 0.6)
+	var narrow: Dictionary = {"in": 0.0, "out": 20.0, "back": 0.0, "front": 20.0}
+	var inward: Vector3 = HairLimits.held(Vector3(-0.5, -0.6928, 0.5196).normalized(), angled,
+			narrow, true)
+	t.ok(inward.x > -0.001, "an angled lock does not swing in by turning about itself: %s" % inward)
 	var skeleton: Skeleton3D = _lock()
 	(Engine.get_main_loop() as SceneTree).root.add_child(skeleton)
 	var cloth := Cloth.new(skeleton)
@@ -232,34 +209,80 @@ func _unlined(t: Check) -> void:
 	t.ok((fur.next_pass as ShaderMaterial).next_pass != null, "and the rest keeps its line")
 
 
-# Two alike share a shader but not a material: each is told its own eyes' turn.
-func _told(t: Check) -> void:
-	var shader := Shader.new()
-	shader.code = "shader_type spatial; uniform vec3 eye_turn_left; uniform vec3 eye_turn_right;"
-	var made: Array[ShaderMaterial] = []
-	for aside: float in [1.0, -1.0]:
-		var material := ShaderMaterial.new()
-		material.shader = shader
-		made.append(material)
-		var skeleton: Skeleton3D = _head()
-		var gaze := Gaze.new()
-		gaze.paint(material)
-		gaze.look(skeleton, Vector3(aside * 9.0, 1.6, 2.0), "neutral", 0.0, 0.0)
-		t.ok(material.get_shader_parameter("eye_turn_left") == gaze.now[0]
-				and material.get_shader_parameter("eye_turn_right") == gaze.now[1],
-				"the eyes' material is told the turn of each")
-		skeleton.free()
-	t.ok((made[0].get_shader_parameter("eye_turn_left") as Vector3).y > 1.0
-			and (made[1].get_shader_parameter("eye_turn_left") as Vector3).y < -1.0,
-			"and the other of two alike keeps its own")
-	var plain := ShaderMaterial.new()
-	plain.shader = Shader.new()
-	plain.shader.code = "shader_type spatial;"
-	var skeleton: Skeleton3D = _head()
-	var gaze := Gaze.new()
-	gaze.paint(plain)
-	gaze.look(skeleton, Vector3(9.0, 1.6, 2.0), "neutral", 0.0, 0.0)
-	t.ok(plain.get_shader_parameter("eye_turn_left") == null, "one that does not ask is not told")
+# The blink's other shapes go back, and a name without a side moves both.
+func _built(t: Check) -> void:
+	var face := Face.new([], null, 0.0,
+			{"neutral": {}, "narrow": {"Squint": 0.6, "Wide": 0.8}, "blink": {"BrowDownL": 0.3}})
+	face.show("neutral", _open(0))
+	t.ok(face.shapes(1.0).BrowDownL == 0.3 and face.shapes(0.0).get("BrowDownL") == 0.0,
+			"the blink's own shapes are set back to 0")
+	face.show("narrow", _open(0) + 100.0)
+	var out: Dictionary = face.shapes(0.0)
+	t.ok(out.SquintL == 0.6 and out.SquintR == 0.6 and out.WideL == 0.8 and out.WideR == 0.8,
+			"a name without a side moves both")
+	# Out of the outline and casting no shadow: one copy, marked and still lit.
+	var fur := ShaderMaterial.new()
+	var lines: Array[Array] = Team.dress({"HeadFur": fur}, Color.RED, 0, false)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	var lit: Array[ShaderMaterial] = [fur]
+	mesh.set_surface_override_material(0, fur)
+	Team.copies(lines, mesh, true, [lit])
+	mesh.set_surface_override_material(0, null)
+	Team.copies(lines, mesh, true, [lit])
+	t.ok(lit.size() == 2 and lines.size() == 2 and lines[1][0] == lit[1],
+			"one copy, which is lit and marked; a bare surface is passed over")
+	mesh.free()
+
+
+# The angle a tail has swung back from hanging straight down.
+static func _swung(way: Vector3) -> float:
+	var angle: float = rad_to_deg(atan2(-way.z, -way.y))
+	return angle + 360.0 if angle < HairLimits.OVER else angle
+
+
+# A tail stays behind the head, and is slowed on its way to the end of its swing.
+func _tail(t: Check) -> void:
+	var rest := Vector3(0.0, -1.0, -0.1).normalized()
+	var last: float = 0.0
+	var steady: bool = true
+	for degrees: int in range(0, 181, 5):
+		var back := Vector3(0.0, -cos(deg_to_rad(degrees)), -sin(deg_to_rad(degrees)))
+		var swung: float = _swung(HairLimits.trailed(back, rest, true))
+		steady = steady and swung >= last - 0.001 and swung - last <= 5.001 and swung < 100.0
+		last = swung
+	t.ok(steady and last > 95.0, "slowed to the end, never stopped short: %.1f" % last)
+	t.ok(HairLimits.trailed(rest, rest, true).distance_to(rest) < 0.001, "it hangs as modelled")
+	var over: float = _swung(HairLimits.trailed(Vector3(0.0, 0.3, 0.95).normalized(), rest, true))
+	t.ok(over >= -20.0 and over <= 0.0, "it does not come to the front: %.1f" % over)
+	var side: Vector3 = HairLimits.trailed(Vector3.RIGHT, rest, true)
+	t.ok(side.distance_to(Vector3.RIGHT) < 0.001, "it swings out to a side")
+	# With no art asking for anything: the head is thrown about.
+	var skeleton := Skeleton3D.new()
+	for k: int in 7:
+		var bone: int = skeleton.add_bone(["Hips", "Head"][k] if k < 2 else "Ponytail%d" % (k - 1))
+		var at: Vector3 = [Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.5, 0.0),
+				Vector3(0.0, 0.18, -0.05)][k] if k < 3 else Vector3(0.0, -0.12, -0.012)
+		skeleton.set_bone_parent(bone, k - 1)
+		skeleton.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
+		skeleton.set_bone_pose_position(bone, at)
+	(Engine.get_main_loop() as SceneTree).root.add_child(skeleton)
+	var cloth := Cloth.new(skeleton)
+	var lowest: float = 0.0
+	var highest: float = 0.0
+	for frame: int in 90:
+		skeleton.set_bone_pose_rotation(1, Quaternion.from_euler(Vector3(1.4 * sin(frame * 0.5),
+				sin(frame * 0.3), 0.6 * cos(frame * 0.4))))
+		skeleton.global_position = Vector3(0.0, 0.0, 0.4 * sin(frame * 0.9))
+		cloth.update(1.0 / 20.0, -5.0)
+		var turned := Basis.IDENTITY
+		for bone: int in range(2, 7):
+			turned = turned * Basis(skeleton.get_bone_pose_rotation(bone))
+			var swung: float = _swung(turned * Vector3(0.0, -0.12, -0.012).normalized())
+			lowest = minf(lowest, swung)
+			highest = maxf(highest, swung)
+	t.ok(cloth.chains.size() == 1 and lowest >= -20.1 and highest <= 100.1 and highest > 60.0,
+			"thrown about, the tail stays behind: %.1f to %.1f" % [lowest, highest])
 	skeleton.free()
 
 
@@ -270,4 +293,6 @@ func _missing(t: Check) -> void:
 	file.store_string(JSON.stringify({"parts": [{"file": "head.glb"}], "weapon": {"file": "a.glb"},
 			"materials": {}}))
 	file.close()
+	# The sword is there, so only the head is missing.
+	FileAccess.open(folder + "gone/a.glb", FileAccess.WRITE).close()
 	t.ok(Art.manifest("gone", folder).is_empty(), "art with a missing head file is left alone")

@@ -29,6 +29,11 @@ static func held(frame: Basis, seg: Vector3, way: Vector3, limit: Dictionary, le
 	return frame * HairLimits.held((frame.inverse() * way).normalized(), seg.normalized(), limit, left)
 
 
+## A tail's direction in the world, held behind the head that frame turns with.
+static func trailed(frame: Basis, seg: Vector3, way: Vector3, soft: bool) -> Vector3:
+	return frame * HairLimits.trailed((frame.inverse() * way).normalized(), seg.normalized(), soft)
+
+
 ## next moved to a height, as far as a cloth of this length from from can reach.
 static func at_height(from: Vector3, next: Vector3, length: float, height: float) -> Vector3:
 	var drop: float = clampf((height - from.y) / length, -1.0, 1.0)

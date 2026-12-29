@@ -29,6 +29,9 @@ const TAUNTS: Array[String] = ["Scratch", "Scratch Scratch", "Tail Feint"]
 const CHANGE: float = 4.0
 const BLINK_EVERY: float = 210.0
 const BLINK: float = 9.0
+## A raised brow pulls the lid with it, about 2 mm: this much more closing per unit
+## of BrowUp keeps the eyes of a head with its own table from showing in a blink.
+const BROW_LIFT: float = 0.35
 ## For a head with its own table: one blink in each stretch of this many ticks, at
 ## an uneven time in its own player's half, so that the two never blink together.
 const STRETCH: float = 240.0
@@ -176,11 +179,13 @@ func show(expression: String, time: float) -> void:
 func shapes(shut: float) -> Dictionary:
 	var out: Dictionary = now.duplicate()
 	# The head's own blink may move more than the lids, over a resting face.
-	if showing == "neutral" and shut > 0.0:
-		var row: Dictionary = _table.get("blink", {})
-		for name: String in row:
-			if not name.begins_with("Blink"):
-				out[name] = maxf(float(out.get(name, 0.0)), float(row[name]) * shut)
+	# Each of them is written when no blink is on too, so that it goes back.
+	var row: Dictionary = _table.get("blink", {})
+	for name: String in row:
+		if not name.begins_with("Blink"):
+			var value: float = out.get_or_add(name, 0.0)
+			if showing == "neutral" and shut > 0.0:
+				out[name] = maxf(value, float(row[name]) * shut)
 	lids = 1.0
 	for side: String in (["L", "R"] if has_table() else [""]):
 		var closed: float = float(out.get("Blink" + side, out.get("Blink", 0.0)))
@@ -188,9 +193,11 @@ func shapes(shut: float) -> Dictionary:
 		var live: float = shut if shut > closed or not has_table() else 0.0
 		var both: float = maxf(closed, shut)
 		lids = minf(lids, both)
-		out["Blink" + side] = both
-		out["Wide" + side] = float(out.get("Wide" + side, 0.0)) * (1.0 - (both if live > 0.0 else 0.0))
-		var squint: float = float(out.get("Squint" + side, 0.0))
+		# Only the shape closes further: lids, and what gives way, go by the lid.
+		var brow: float = float(out.get("BrowUp" + side, out.get("BrowUp", 0.0))) if has_table() else 0.0
+		out["Blink" + side] = both + BROW_LIFT * maxf(brow, 0.0) * shut
+		out["Wide" + side] = float(out.get("Wide" + side, out.get("Wide", 0.0))) * (1.0 - (both if live > 0.0 else 0.0))
+		var squint: float = float(out.get("Squint" + side, out.get("Squint", 0.0)))
 		out["Squint" + side] = squint if live == 0.0 \
 				else minf(squint * (1.0 - live), (1.0 - both) * 4.0)
 	return out

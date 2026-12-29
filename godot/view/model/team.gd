@@ -71,6 +71,21 @@ static func unlined(lines: Array[Array], material: ShaderMaterial) -> ShaderMate
 	return copy
 
 
+## A copy of each material for one mesh, so that no outline swells every tuft;
+## unlined copies keep their mark. A copy of one in a lit list is lit with it.
+static func copies(lines: Array[Array], mesh: MeshInstance3D, bare: bool,
+		lit: Array[Array]) -> void:
+	for surface: int in mesh.mesh.get_surface_count():
+		var of: ShaderMaterial = mesh.get_surface_override_material(surface)
+		if of == null:
+			continue
+		var own: ShaderMaterial = unlined(lines, of) if bare else of.duplicate()
+		mesh.set_surface_override_material(surface, own)
+		for list: Array in lit:
+			if list.has(of):
+				list.append(own)
+
+
 ## The outline is off in play; a fighter using Energy gets it.
 static func outline(lines: Array[Array], on: bool) -> void:
 	for pair: Array in lines:

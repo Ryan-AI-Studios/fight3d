@@ -58,6 +58,8 @@ class Chain:
 	## For a lock of hair with limits of its own: how far each bone may turn.
 	var held: Array = []
 	var left: bool = false
+	## A tail of hair, which stays behind its head.
+	var tail: bool = false
 	## [limb name, per point how near it may come]
 	var limbs: Array = []
 
@@ -93,6 +95,7 @@ func _add(side: String, kind: Array) -> void:
 	chain.seg.append(chain.seg.back().normalized() * float(kind[4]))
 	chain.stiffness = kind[2]
 	chain.left = side == "Left"
+	chain.tail = kind[0] == "Ponytail"
 	chain.carried = kind[6]
 	chain.hangs = String(kind[0]).begins_with("Coat") or kind[0] == "Ponytail"
 	chain.side = 1 if kind[0] == "HakamaFront" else (-1 if kind[0] == "HakamaBack" else 0)
@@ -251,6 +254,8 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		if k < chain.held.size():
 			next = from + Turns.held(frame, chain.seg[k], next - from, chain.held[k], chain.left) * length
 			frame = Turns.swing((frame * chain.seg[k]).normalized(), (next - from).normalized()) * frame
+		if chain.tail:
+			next = from + Turns.trailed(basis, chain.seg[k], next - from, true) * length
 		chain.points[k + 1] = next
 
 
@@ -285,6 +290,8 @@ func _turn(chain: Chain, to_world: Transform3D) -> void:
 		# Held again here: between two steps the head may have turned on.
 		if k < chain.held.size():
 			to = Turns.held(basis, chain.seg[k], to, chain.held[k], chain.left)
+		if chain.tail:
+			to = Turns.trailed(_basis(chain, to_world), chain.seg[k], to, false)
 		var turned: Basis = basis
 		if from.is_normalized() and to.is_normalized():
 			turned = Turns.swing(from, to) * basis

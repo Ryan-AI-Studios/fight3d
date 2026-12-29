@@ -69,19 +69,10 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 			_paint(mesh, materials)
 			mesh.visible = not (part.get("hide", []) as Array).has(String(mesh.name))
 			var how: Dictionary = art.get("meshes", {}).get(String(mesh.name), {})
-			if not how.get("line", true):
-				for surface: int in mesh.mesh.get_surface_count():
-					var of: ShaderMaterial = mesh.get_surface_override_material(surface)
-					var own: ShaderMaterial = Team.unlined(_outlines, of)
-					mesh.set_surface_override_material(surface, own)
-					if _jade.has(of):
-						_jade.append(own)
 			if not how.get("shadow", true):
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				# Its own material, so that no outline swells every tuft.
-				for surface: int in mesh.mesh.get_surface_count():
-					mesh.set_surface_override_material(surface,
-							mesh.get_surface_override_material(surface).duplicate())
+			if not (how.get("line", true) and how.get("shadow", true)):
+				Team.copies(_outlines, mesh, not how.get("line", true), [_lit, _jade])
 		if skeleton == null:
 			skeleton = found
 			holder.add_child(scene)
@@ -96,7 +87,11 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 	if face.has_table():
 		_gaze = Gaze.new()
 		_gaze.turns = art.face.get("gaze", {})
-		_gaze.paint(materials.get("Eyes"))
+		for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+			for surface: int in mesh.mesh.get_surface_count():
+				_gaze.paint(mesh.get_surface_override_material(surface))
+		if not Gaze.square(skeleton):
+			push_error("The eyes are turned as if head and eyes rested unturned: %s" % art.folder)
 	cloth.limit(art.get("hair", {}))
 	rig = Rig.new(skeleton, _size)
 	var fingers: Dictionary = {}
