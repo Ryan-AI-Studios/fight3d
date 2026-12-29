@@ -28,6 +28,9 @@ const STEP: float = 0.06
 const PART_WAY: int = -8
 const LOOSER: float = 0.01
 const INSIDE: float = 0.015
+## What a scene that runs to its end has looked at.
+const SEEN: Array[String] = ["drawn", "jump", "step", "change", "end", "loop", "blade", "inside",
+		"range", "settled", "abduct", "wrist", "sword", "palm", "mouth", "elbow"]
 
 
 func run(t: Check, g: RefCounted) -> void:
@@ -41,6 +44,7 @@ func run(t: Check, g: RefCounted) -> void:
 		model.sheathe()
 		t.ok(model.weapon.transform.origin.distance_to(sheath * Vector3(0, 0, Noto.HOME)) < 0.001,
 				"at ease the hilt is at the scabbard's mouth")
+		_inside(t, model)
 		model.sheathe(0.0, 1.0, false)
 		t.ok(model.weapon.transform.is_equal_approx(Noto.along_bend(model.scabbard(), 0.0)),
 				"a sword only stowed away is home")
@@ -77,6 +81,7 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 			"before": 0.0, "drawn": 0.0, "range": 0.0, "settled": 0.0, "inside": 0.0, "abduct": 0.0, "left": 0.0, "way": 0.0, "loose": 0.0, "grip": 0.0, "step": 0.0, "change": 0.0, "short": 1.0, "end": 0.0, "loop": 0.0}
 	var at: Dictionary = {}
 	var home := Vector3.INF
+	var over: bool = false
 	for tick: int in range(-30, 700):
 		var pressed: int = word if tick == 1 else 0
 		if scene == "final" and tick in [90, 91]:
@@ -89,6 +94,7 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 		var left: int = int(game.session.state.get("scene_left", 0))
 		full = maxi(full, left)
 		if full > 0 and left == 0:
+			over = true
 			break
 		var since: int = full - left - sheathe
 		if full == 0:
@@ -149,7 +155,9 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 		_note(worst, at, "mouth", (now[0] as Vector3).distance_to(sheath.origin), since)
 		_note(worst, at, "elbow", rig.at("RightLowerArm").y - rig.at("RightUpperArm").y, since)
 	print("NOTO %s %s at %s" % [scene, worst, at])
-	t.ok(full > 0, "the %s scene played" % scene)
+	var missed: Array = SEEN.filter(func(name: String) -> bool: return not at.has("seen " + name))
+	t.ok(over and missed.is_empty() and worst.loose > 0.0 and worst.grip > 0.0,
+			"the %s scene played to its end and was all looked at: %s" % [scene, ", ".join(missed)])
 	t.ok(worst.settled <= 1.0, "no elbow past a person's range once the blade is brought round: %.0f at %s"
 			% [worst.settled, at.get("settled")])
 	t.ok(worst.drawn < 0.02, "until then the sword is in his hand: %.3f at %s" % [worst.drawn, at.get("drawn")])
@@ -175,7 +183,18 @@ func _scene(t: Check, g: RefCounted, model: Node3D, scene: String, word: int, sh
 	t.ok(worst.blade <= INSIDE, "no blade through the scabbard's side: %.3f at %s" % [worst.blade, at.get("blade")])
 
 
+# The blade as its own mesh has it, against the scabbard's: what the numbers
+# above work out from Noto's may not be what was modelled.
+func _inside(t: Check, model: Node3D) -> void:
+	var blade: AABB = model.weapon.mesh.get_aabb()
+	var box: AABB = model._sheath.mesh.get_aabb()
+	var tip: Vector3 = (model.scabbard() as Transform3D).affine_inverse() * model.weapon.transform \
+			* Vector3(0.0, 0.0, blade.position.z)
+	t.ok(box.grow(0.01).has_point(tip), "no blade out of the scabbard: %s in %s" % [tip, box])
+
+
 func _note(worst: Dictionary, at: Dictionary, name: String, value: float, since: int) -> void:
+	at["seen " + name] = true
 	if value > float(worst[name]):
 		worst[name] = value
 		at[name] = since

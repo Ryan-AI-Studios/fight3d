@@ -100,11 +100,12 @@ static func pose(model: Node3D, since: float, click: float, hands: bool = true) 
 static func _level(model: Node3D, rig: RefCounted, amount: float) -> void:
 	if amount <= 0.0:
 		return
+	var bone: int = rig.id("Scabbard")
+	# Back where it rests before the mouth is read from it: it may be moved yet.
+	rig.skeleton.set_bone_pose_position(bone, rig.skeleton.get_bone_rest(bone).origin)
 	var opening: Transform3D = model.scabbard()
 	var turn := Quaternion(opening.basis.z, LEVEL.normalized())
 	var pivot: Vector3 = opening.origin - opening.basis.z * LOOP
-	var bone: int = rig.id("Scabbard")
-	rig.skeleton.set_bone_pose_position(bone, rig.skeleton.get_bone_rest(bone).origin)
 	var round_it := Basis(Quaternion.IDENTITY.slerp(turn, amount))
 	rig.place("Scabbard", pivot + round_it * (rig.at("Scabbard") - pivot))
 	rig.turn("Scabbard", round_it * rig.turned("Scabbard"))

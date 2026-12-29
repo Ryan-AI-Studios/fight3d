@@ -268,9 +268,9 @@ func _raise(side: String, trunk: Basis) -> bool:
 	var i: int = 0 if side == "Left" else 1
 	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, up) if _willed else 0.0
 	by = clampf(by, _had[i] - _may, _had[i] + _may)
-	_risen[i] = by
 	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
-	if by <= 0.0 or axis.length() < 0.0001:
+	_risen[i] = by if by > 0.0 and axis.length() >= 0.0001 else 0.0
+	if _risen[i] == 0.0:
 		return false
 	rig.turn(side + "Shoulder", Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))
 	return true

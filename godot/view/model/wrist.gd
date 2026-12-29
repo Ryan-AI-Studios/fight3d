@@ -199,7 +199,8 @@ func _search(rig: Rig, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis,
 		var was: Vector2 = best
 		# A followed one looks at the last answer and a step either side of it,
 		# within the swing's limits.
-		var turns: Array = [best.x - gap, best.x, best.x + gap] if follow else _span(from.x, to.x, gap)
+		var turns: Array = [wrapf(best.x - gap, -180.0, 180.0), best.x, wrapf(best.x + gap, -180.0, 180.0)] \
+				if follow else _span(from.x, to.x, gap)
 		var swings: Array = [maxf(best.y - gap, -SWING), best.y, minf(best.y + gap, SWING)] if follow \
 				else _span(from.y, to.y, gap)
 		for turned: float in turns:
