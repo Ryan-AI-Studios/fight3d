@@ -158,6 +158,7 @@ func _guards() -> Dictionary:
 	level.sidestep_percent = 0
 	level.defend_percent = 100
 	level.right_guard_percent = 100
+	level.reaction_ticks = 0
 	return level
 
 
@@ -180,8 +181,6 @@ func _next_strike(t: Check) -> void:
 		_striking(case[0])
 		s.k.state.tick = case[1]
 		mind.look(s.k.state)
-		s.k.state.tick = int(case[1]) + 50
-		mind.look(s.k.state)
 		words.append(use.answer())
 	t.equal(words, [InputWord.GUARD | InputWord.DOWN, InputWord.GUARD],
 			"the second strike is guarded at its own height")
@@ -191,12 +190,17 @@ func _next_strike(t: Check) -> void:
 func _shot_and_copy(t: Check) -> void:
 	s.apart(Echoes.FAR)
 	_striking("Lazy Swing")
-	s.k.state.projectiles = [{"who": s.who, "x": s.me().x, "y": 0, "z": s.me().z,
-			"vx": s.me().side * -1500, "vz": 0}]
+	# A shot some ten ticks short of the computer: too far off to press against yet.
+	s.k.state.tick = 100
+	var toward: int = signi(s.foe().x - s.me().x)
+	s.k.state.projectiles = [{"who": s.who, "x": s.foe().x - toward * 18000, "y": 0,
+			"z": s.foe().z, "vx": toward * 1500, "vz": 0}]
 	var computer := Computer.new(s.k.rules, "hard", 7, 1 - s.who)
 	computer.mind.level = _guards()
 	computer.mind.level.energy_percent = 100
+	computer.mind.level.deflect_percent = 100
 	var word: int = computer.word(s.k.state)
+	t.equal(computer._energy.answer_shot(), 0, "a shot is being waited for")
 	t.ok(word & InputWord.GUARD != 0, "the copy's strike is guarded: %d" % word)
 
 
