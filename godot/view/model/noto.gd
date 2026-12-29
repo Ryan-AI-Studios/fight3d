@@ -38,6 +38,9 @@ const ELBOW_LEFT := Vector3(-0.7, -0.1, -0.1)
 const ELBOW_RIGHT := Vector3(0.0, -0.2, 1.0)
 ## When the hilt goes over to the scene's own, before it is brought home.
 const HAND_OVER := Vector2(-26.0, -14.0)
+## Where the second thumb points its last joint, in the scabbard's space: over the
+## top and across, toward the guard.
+const THUMB := Vector3(-0.022, 0.03, MOUTH - 0.004)
 ## Ticks of each part, from the tick the sword starts home: the hand takes the
 ## scabbard, levels it, the point is brought to the mouth; after the click the
 ## scabbard eases back.
@@ -199,6 +202,18 @@ static func _from(rig: RefCounted, side: String, was: Array, part: float) -> voi
 				rig.skeleton.get_bone_pose_rotation(bone), part))
 
 
+# The thumb straight along the top to the guard, where a grip would fold it under.
+static func _thumb(rig: RefCounted, sheath: Transform3D, amount: float) -> void:
+	for part: String in ["ThumbProximal", "ThumbDistal"]:
+		var bone: int = rig.id("Left" + part)
+		rig.skeleton.set_bone_pose_rotation(bone, rig.skeleton.get_bone_pose_rotation(bone).slerp(
+				Quaternion.IDENTITY, amount))
+	var root: Vector3 = rig.at("LeftThumbMetacarpal")
+	var swing := Quaternion(rig.at("LeftThumbDistal") - root, sheath * THUMB - root)
+	rig.turn("LeftThumbMetacarpal", Basis(Quaternion.IDENTITY.slerp(swing.normalized(), amount))
+			* rig.turned("LeftThumbMetacarpal"))
+
+
 # Places a hand round what it holds, rolled about it as far as the limit toward
 # meeting its forearm, and says how the hand then lies.
 static func _wrap(rig: RefCounted, arms: RefCounted, i: int, palm: Vector3, hand: Basis,
@@ -248,6 +263,7 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	if amount < 1.0:
 		_from(rig, "Left", was, amount)
 	arms.close("Left", lerpf(1.0, CURL, amount))
+	_thumb(rig, sheath, amount)
 
 
 static func _square(vector: Vector3, to: Vector3) -> Vector3:
