@@ -79,21 +79,19 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 		var long: bool = move.has("long") and _strong(move.long, rules)
 		if not _strong(move, rules) and not long:
 			continue
-		var edge: float = _edge(name, seat)
-		if edge < 0.0:
-			print("MISSED %s never lands" % name)
-			continue
-		var kept: Array = [[0, 0]]
-		if long:
-			kept = [[InputWord.BUTTONS[int(move.button)], HELD]]
-		if _folder != "":
-			var countered: bool = "counter" in OS.get_cmdline_user_args()
-			await _count(attacker, name, name + (" counter" if countered else ""), "near", seat,
-					minf(edge, 1.8), countered, [[0, 0]], [])
-			continue
+		var kept: Array = [[InputWord.BUTTONS[int(move.button)], HELD]] if long else [[0, 0]]
 		var all: bool = not "counter" in OS.get_cmdline_user_args()
 		for own: Array in ([[[0, 0]], kept] if long and _strong(move, rules) else [kept]):
 			var label: String = name + (" long" if long and own == kept else "")
+			# Each version at its own edge: a held move may reach further.
+			var edge: float = _edge(name, seat, own)
+			if edge < 0.0:
+				print("MISSED %s never lands" % label)
+				continue
+			if _folder != "":
+				await _count(attacker, name, label + ("" if all else " counter"), "near", seat,
+						minf(edge, 1.8), not all, own, [])
+				continue
 			if all:
 				await _count(attacker, name, label, "near", seat, NEAR, false, own, [])
 				await _count(attacker, name, label, "edge", seat, edge, false, own, [])
@@ -166,15 +164,17 @@ func _lands(events: Array, by: int) -> bool:
 			return event.kind in ["hit", "counter", "launch"] and int(event.who) == by)
 
 
-# The farthest the move still lands from, by the rules alone, or -1.
-func _edge(name: String, by: int) -> float:
+# The farthest the move still lands from with these presses, by the rules alone, or -1.
+func _edge(name: String, by: int, own: Array) -> float:
 	var rules: Dictionary = _scene.session.rules
 	var gap: float = FAR
 	while gap >= 0.8:
 		var state: Dictionary = _placed(gap)
 		Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
 		for i: int in 90:
-			if _lands(Match.advance(state, rules, [0, 0]), by):
+			var words: Array = [0, 0]
+			words[by] = _word(own, i, by == 1)
+			if _lands(Match.advance(state, rules, words), by):
 				return gap
 		gap -= 0.1
 	return -1.0
@@ -275,6 +275,8 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		_scene.effects.effects.screen.visible = true
 	if countered and (not "counter" in kinds or struck.find("own") >= 0):
 		print("MISSED %s was not the Counter Hit: %s %s" % [name, kinds, struck])
+	elif contact < 0:
+		print("MISSED %s %s at %.1f m" % [name, where, gap])
 	if _folder == "":
 		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s|%s|%s" % [_mode, name, where, by + 1, gap,
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,
