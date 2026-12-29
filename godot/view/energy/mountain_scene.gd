@@ -122,6 +122,7 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	var turned: Array[float] = [yaw + PI, yaw + PI]
 	var pose: Array[Dictionary] = [{}, {}]
 	var face: Array[String] = ["pain", "pain"]
+	face[1 - who] = "shock" if t < float(HOP) else "pain"
 	var ride: Dictionary = path(t, spots)
 	var place: Vector3 = spots.from
 	if t >= float(EASED):
@@ -149,7 +150,9 @@ static func bodies(t: float, state: Dictionary, rules: Dictionary, heights: Arra
 	# He falls under the peak, where turning him is not seen.
 	if t >= float(LAND) and (spots.head as Vector3).dot(way) < 0.0:
 		turned[1 - who] = yaw
-	face[who] = "shout" if t >= float(DROP) - 6.0 and t < float(RING) else "neutral"
+	# At his ease up there, until it all comes down.
+	face[who] = "shout" if t >= float(DROP) - 6.0 and t < float(RING) \
+			else ("serene" if t >= float(GROW) and t < float(DROP) else "neutral")
 	pose[1 - who] = _struck(t, rules, heights[1 - who])
 	return {"at": at, "yaw": turned, "pose": pose, "face": face, "sheathed": 0.0}
 

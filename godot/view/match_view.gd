@@ -190,6 +190,8 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].position = at
 			_models[i].rotation.y = yaw
 			_models[i].face_wanted = "" if scene.is_empty() else scene.face[i]
+			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
+					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
 			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 					else ViewMoves.for_body(move), float(newer.tick) + into,
 					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
@@ -202,6 +204,12 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		# One who is gone leaves no dark spot on the floor behind.
 		arena.back.ground(i, _bodies[i].transform if there
 				else Transform3D(Basis(), Vector3.UP * 100.0), _bodies[i].call("joints"))
+	# Both are posed now: each looks at where the other's head has got to.
+	for i: int in 2:
+		if _models[i] != null:
+			var there: Vector3 = _models[1 - i].head_point() if _models[1 - i] != null \
+					else (drawn[1 - i].at as Vector3) + Vector3.UP * 1.45
+			_models[i].look(there, float(newer.tick) + into)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	var room := Vector3.UP * _loft(float(older.tick) + blend)
 	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU)
