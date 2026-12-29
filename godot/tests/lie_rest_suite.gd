@@ -8,7 +8,6 @@ const Front := preload("res://modes/front.gd")
 const MatchMode := preload("res://modes/match_mode.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Art := preload("res://view/model/art.gd")
-const Attacks := preload("res://sim/attacks.gd")
 const Daze := preload("res://view/final/daze.gd")
 const Loader := preload("res://data/loader.gd")
 const InputWord := preload("res://sim/input_word.gd")
@@ -86,7 +85,8 @@ func _open(names: Array, apart: float) -> void:
 # most strikes only stagger.
 func _sweep(attacker: int) -> void:
 	var mine: Dictionary = _game.session.state.fighters[attacker]
-	var slide: String = "Slide" if mine.who == 0 else "Baseball Slide"
+	var name: String = _game.session.rules.fighters[attacker].name
+	var slide: String = "Slide" if name == "itsuki" else "Baseball Slide"
 	Attacks.begin(mine, _game.session.state.fighters[1 - attacker], slide, true)
 
 

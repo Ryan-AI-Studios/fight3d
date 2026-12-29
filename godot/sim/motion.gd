@@ -98,9 +98,11 @@ static func _travel(fighter: Dictionary, move: Dictionary) -> Array[int]:
 static func _chase(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		move: Dictionary, own: Array[int]) -> Array[int]:
 	var combat: Dictionary = rules.combat
+	# The one blow from the staff that leaps is carried on through the air too.
+	var leap: bool = move.direction == "perch" and int(move.travel) > 0
 	if not move.kind in ["horizontal", "vertical", "kick"] or int(move.energy) != 0 \
-			or int(move.ultimate) != 0 or move.direction in ["up", "air", "perch"] \
-			or int(fighter.attack_tick) > int(move.start) or int(fighter.y) > 0:
+			or int(move.ultimate) != 0 or int(fighter.attack_tick) > int(move.start) \
+			or not leap and (move.direction in ["up", "air", "perch"] or int(fighter.y) > 0):
 		return own
 	# Thrown up by a launch, and not yet out of the combo.
 	if opponent.action != Reactions.LAUNCHED or int(opponent.down_by) != Reactions.LAUNCH \

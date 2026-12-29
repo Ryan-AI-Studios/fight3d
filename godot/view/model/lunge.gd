@@ -4,6 +4,8 @@
 # little, so a move cut short or followed by another carries on from there.
 extends RefCounted
 
+const ChaseStep := preload("res://view/model/chase_step.gd")
+
 ## A blow this far ahead or farther is stepped into.
 const FROM: float = 1.7
 const MOST: float = 1.0
@@ -38,6 +40,7 @@ var hips: float = 0.0
 var feet: Array[float] = [0.0, 0.0]
 var lifts: Array[float] = [0.0, 0.0]
 var one_handed: bool = false
+var chase := ChaseStep.new()
 var _turn: float = 0.0
 ## The step the move asks for, set in the wind-up and kept from then on.
 var _asked: float = 0.0
@@ -48,6 +51,7 @@ var _front: int = -1
 
 
 func reset() -> void:
+	chase.reset()
 	hips = 0.0
 	feet = [0.0, 0.0]
 	lifts = [0.0, 0.0]
@@ -108,6 +112,7 @@ func hand_out(hand: Vector3, along: Vector3, beyond: float) -> float:
 
 ## Moves a stand-in's joints along the step.
 func into(joints: Dictionary) -> void:
+	chase.into(joints)
 	if _turn > 0.0:
 		var trunk: Transform3D = joints.trunk
 		trunk.basis = Basis(Vector3.UP, _turn) * trunk.basis

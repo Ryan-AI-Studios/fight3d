@@ -18,6 +18,7 @@ func run(t: Check) -> void:
 	_margin(t)
 	_only_launched(t)
 	_alike(t)
+	_from_the_staff(t)
 
 
 # The easy combo from each of the four distances, in the open and with the other
@@ -169,3 +170,28 @@ func _alike(t: Check) -> void:
 			k.hold(0)
 		gaps.append(absi(int(k.fighter(1).x) - int(k.fighter(0).x)))
 	t.equal(gaps[0], gaps[1], "either player chases alike")
+
+
+# Dive Kick leaps from the staff and is carried on; Felled Tree stays up there.
+func _from_the_staff(t: Check) -> void:
+	var k := Kit.new(["shihou", "itsuki"])
+	for case: Array in [["Dive Kick", true], ["Felled Tree", false]]:
+		var told: Array[int] = []
+		for speed: int in [0, 800]:
+			k.reset()
+			k.rules.combat.chase_speed = speed
+			k.place(0, -20000, 0)
+			k.place(1, 20000, 0)
+			var other: Dictionary = k.fighter(1)
+			Attacks.begin(k.fighter(0), other, case[0], true)
+			k.fighter(0).y = 8000
+			for i: int in 10:
+				other.action = Reactions.LAUNCHED
+				other.down_by = Reactions.LAUNCH
+				other.y = 8000
+				other.rise = 0
+				other.gravity = 0
+				other.combo_hits = 1
+				k.hold(0)
+			told.append(int(k.fighter(0).x))
+		t.equal(told[1] > told[0] + 4000, case[1], "%s: %s" % [case[0], told])

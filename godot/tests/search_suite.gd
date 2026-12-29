@@ -190,7 +190,9 @@ func _children(node: Dictionary) -> Array:
 				child = _until_hit(name, node.hits, node.route + [name])
 			# A link that fails must not have swung anything else either.
 			for event: Dictionary in k.events:
-				if event.kind == "swing" and event.who == 0 and event.move != _real(name):
+				# After a string's blow its button is the next of the string.
+				if event.kind == "swing" and event.who == 0 and event.move != _real(name) \
+						and not (last.follow as Array).has(event.move):
 					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])
 			if not child.is_empty():
 				_tally(child)
