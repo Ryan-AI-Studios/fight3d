@@ -37,6 +37,7 @@ var _bodies: Array[Node3D] = []
 var _models: Array[ModelFighter] = [null, null]
 var _named: Array[String] = []
 var _camera: Camera3D
+var _falls := preload("res://view/fall_record.gd").new()
 ## How high the camera is making room, for one who is up on his staff, and the
 ## tick it was last moved on.
 var _lofted: float = 0.0
@@ -99,6 +100,12 @@ func model(i: int) -> ModelFighter:
 	return _models[i]
 
 
+## Whether a fighter's art has him crumple when struck down.
+func crumples(i: int) -> bool:
+	var lie: RefCounted = _models[i].get("_lie") if _models[i] != null else null
+	return lie != null and lie.get("crumple") != null
+
+
 func body(i: int) -> Node3D:
 	return _bodies[i]
 
@@ -106,6 +113,7 @@ func body(i: int) -> Node3D:
 ## Follows the feet. Call with every state, in order, even those not drawn.
 func observe(state: Dictionary) -> void:
 	_throws.observe(state)
+	_falls.observe(state)
 	for i: int in 2:
 		_gaits[i].observe(state.fighters[i], _rules, state.tick)
 
@@ -117,6 +125,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	if newer.phase == "opening" and older.phase != "opening":
 		older = newer
 		_lofted = 0.0
+		_falls.clear()
 		_gaits = [Gait.new(), Gait.new()]
 		for model: ModelFighter in _models:
 			if model != null:
@@ -193,6 +202,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
 					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
 			_models[i].toppled = shape.get("over", {}).get("down", false)
+			_models[i].fell = _falls.of(i)
 			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 					else ViewMoves.for_body(move), float(newer.tick) + into,
 					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
