@@ -66,7 +66,7 @@ const FALLING: Array[Dictionary] = [
 const LYING: Array[Dictionary] = [
 	{"t": 22.0, "hips": Vector3(-0.3, 0.27, 0.14), "pitch": 48.0, "roll": 72.0, "yaw": 0.0, "neck": 15.0,
 			"tilt": 2.0, "toes": 20.0, "footL": Vector3(-0.2, 0.2, -0.3), "kneeL": Vector3(0.25, 0.4, -0.45),
-			"footR": Vector3(-0.45, 0.1, -0.05), "kneeR": Vector3(0.6, 0.15, -0.05),
+			"footR": Vector3(-0.75, 0.1, -0.05), "kneeR": Vector3(0.6, 0.15, -0.05),
 			"handL": Vector3(0.2, 0.35, -0.15), "handR": Vector3(0.55, 0.1, -0.2),
 			"staff": Vector3(1.0, 0.0, 0.1)},
 	# The head is down; one small bounce of the hips.
