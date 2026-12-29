@@ -25,7 +25,7 @@ const HILT_MOVE: float = 0.22
 var firm: float = 0.0
 ## In a scene that sheathes, whose poses go on from one another.
 var sheathing: bool = false
-## A shoulder rises from 30 degrees of the arm's lift to 150, as a person's does.
+## A shoulder rises from 30 degrees of the arm's lift to 150.
 const RISE_FROM: float = PI / 6.0
 ## A rise under this is not worth a second solve, as in guard.
 const RISE_LEAST: float = 0.01
@@ -52,11 +52,11 @@ var _risen: Array[float] = [0.0, 0.0]
 var _had: Array[float] = [0.0, 0.0]
 var _may: float = INF
 var _fresh: bool = true
+var _bare: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
 ## Ticks in which the rule comes back to a dazed fighter.
 const COMES: float = 10.0
 var _share: float = 1.0
-## The rule a sword fighter has. A cast and being struck, in the air or lying
-## are not held to it: it would snap the arms as one gave way to the other.
+## A sword fighter's rule, not held in a cast or struck: the arms would snap.
 var minded: SwordElbow:
 	set(value):
 		minded = value
@@ -68,10 +68,9 @@ func mind(action: String, ticks: float, move: Dictionary, step: float = INF) -> 
 	_had = _risen.duplicate()
 	_risen = [0.0, 0.0]
 	# Trunk and second hand go by the shoulders: left risen, they swap every tick.
-	if rise > 0.0 and not sheathing:
-		for side: String in ["Left", "Right"]:
-			var bone: int = rig.id(side + "Shoulder")
-			rig.skeleton.set_bone_pose_rotation(bone, rig.skeleton.get_bone_rest(bone).basis.get_rotation_quaternion())
+	for i: int in 2:
+		if _had[i] > 0.0 and not sheathing:
+			rig.skeleton.set_bone_pose_rotation(rig.id(["Left", "Right"][i] + "Shoulder"), _bare[i])
 	_share = smoothstep(0.0, COMES, ticks) if action == "dazed" else 1.0
 	elbows = null if move.has("cast") or action in STRUCK else minded
 	# A thrust holds no arm high, and its chest turn is chosen so finely that a part
@@ -117,10 +116,9 @@ func reset() -> void:
 		minded.forget()
 
 
-## Puts both hands on the hilt: the main one at palm, the second at the hilt's
-## end. The chest turns to bring the second shoulder in, and when may_move the
-## hilt comes toward it too, turning so that the point stays where it was. Returns
-## where the main hand got to.
+## Puts both hands on the hilt: the main one at palm, the second at its end. The
+## chest turns to bring the second shoulder in, and when may_move the hilt comes
+## too, the point staying where it was. Returns where the main hand got to.
 func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float, trunk: Basis,
 		may_move: bool, length: float) -> Vector3:
 	var tip: Vector3 = palm + way * length
@@ -272,6 +270,7 @@ func _raise(side: String, trunk: Basis) -> bool:
 	_risen[i] = by if by >= RISE_LEAST and axis.length() >= 0.0001 else 0.0
 	if _risen[i] == 0.0:
 		return false
+	_bare[i] = rig.skeleton.get_bone_pose_rotation(rig.id(side + "Shoulder"))
 	rig.turn(side + "Shoulder", Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))
 	return true
 

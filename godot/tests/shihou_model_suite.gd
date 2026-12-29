@@ -124,10 +124,16 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 	model.arms.mind("idle", 0.0, {})
 	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
 	# Left risen, it would be read by the next pose's trunk and second hand.
+	var joint: int = rig.id("RightShoulder")
+	model.arms.rise = 0.0
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	var bare: Quaternion = rig.skeleton.get_bone_pose_rotation(joint)
+	model.arms.rise = deg_to_rad(24.0)
 	model.arms.mind("idle", 0.0, {})
-	var bare: Quaternion = rig.skeleton.get_bone_pose_rotation(rig.id("RightShoulder"))
-	t.ok(bare.angle_to(rig.skeleton.get_bone_rest(rig.id("RightShoulder")).basis.get_rotation_quaternion()) < 0.001,
-			"a pose starts with its shoulders where they rest")
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	model.arms.mind("idle", 0.0, {})
+	t.ok(rig.skeleton.get_bone_pose_rotation(joint).angle_to(bare) < 0.001,
+			"a pose starts with its shoulders not risen")
 	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
 	# And a tick changes it only so far: struck with his arm up, it comes down.
 	model.arms.mind("stagger", 0.0, {}, 1.0)
