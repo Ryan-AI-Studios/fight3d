@@ -72,7 +72,6 @@ const LET_GO := Vector2(8.0, 32.0)
 # Before he is posed, with the scene he sheathes in, or {}.
 static func carry(arms: RefCounted, scene: Dictionary) -> void:
 	var since: float = scene.get("sheathed", -1000.0)
-	arms.sheathing = since > -1000.0
 	arms.firm = smoothstep(TAKE.x + 12.0, TAKE.x + 20.0, since)
 
 
