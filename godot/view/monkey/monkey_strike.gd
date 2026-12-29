@@ -23,7 +23,7 @@ const STEP: float = 0.9
 ## Along the staff from the hand, the nearest and furthest a blow is met.
 const NEAR: float = 0.95
 ## Blows that would otherwise lay the staff along his cheek.
-const UNDER_ARM: Array[String] = ["Toe Crusher", "Pole Drop", "Double Drop", "Felled Tree", "Stone Rhythm"]
+const UNDER_ARM: Array[String] = ["Toe Crusher", "Pole Drop", "Double Drop", "Felled Tree"]
 const FAR: float = 1.55
 ## How far the free hand reaches from the left shoulder, its claws included.
 const CLAW: float = 0.74
