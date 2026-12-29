@@ -100,6 +100,9 @@ func _run_past(t: Check) -> void:
 			"on the same spot, run past the way it faces")
 	there.action = "launched"
 	there.x = 10000
+	# High enough to be up all the while he runs.
+	there.merge({"y": 20000, "rise": 0, "gravity": 40, "air_hits": 1})
 	Results._run_past(attacker, there, combat)
-	t.equal(attacker.push_left, 10000 + int(combat.air_drift) + int(combat.run_past_gap),
-			"a launched target only drifts, so go less far")
+	t.equal(attacker.push_left,
+			10000 + int(combat.air_drift_speed) * int(combat.run_past_ticks) + int(combat.run_past_gap),
+			"past where a launched target will have drifted to")
