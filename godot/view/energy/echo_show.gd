@@ -117,7 +117,8 @@ func _crumble(i: int, state: Dictionary, into: float) -> void:
 			_rubble[i] = StoneRubble.new()
 			add_child(_rubble[i])
 		_rubble[i].take(model.pieces(), model.global_position)
-	var age: float = float(int(state.tick) - _gone[i]) + into
+	# into is below 0: the tick drawn lies before the newest one.
+	var age: float = maxf(float(int(state.tick) - _gone[i]) + into, 0.0)
 	if age >= StoneRubble.TICKS or int(state.tick) < _gone[i]:
 		model.visible = false
 		_rubble[i].visible = false
