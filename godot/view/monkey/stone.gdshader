@@ -18,6 +18,9 @@ uniform vec3 jade : source_color = vec3(0.08, 0.62, 0.44);
 uniform vec3 sky : source_color = vec3(0.62);
 uniform vec3 ground : source_color = vec3(0.40);
 uniform float crumble = 0.0; // 0 whole, 1 all broken away
+// How much lighter the faces turned up are, from this height in the world.
+uniform float top = 0.0;
+uniform float top_from = 0.0;
 
 float lattice(vec2 at) {
 	return fract(sin(dot(at, vec2(127.1, 311.7))) * 43758.5453);
@@ -63,6 +66,10 @@ void fragment() {
 	}
 	ALBEDO = mix(colour, jade * 0.7, crack);
 	ROUGHNESS = 0.9;
-	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
+	float rise = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float height = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y;
+	// As if light fell on it from above, so that it stands out from the floor.
+	ALBEDO *= 1.0 + top * smoothstep(-0.15, 0.65, rise) * smoothstep(top_from, top_from + 0.15, height) * (1.0 - crack);
+	float up = rise * 0.5 + 0.5;
 	EMISSION = ALBEDO * mix(ground, sky, up) * 0.38 + jade * crack * 0.22;
 }
