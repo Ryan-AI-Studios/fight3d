@@ -12,6 +12,7 @@ const LieClear := preload("res://view/model/lie_clear.gd")
 const HeldWeapon := preload("res://view/model/held_weapon.gd")
 const Join := preload("res://view/model/join.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+const SpringKeys := preload("res://view/model/spring_keys.gd")
 
 ## Ticks in which the rest he lay in gives way.
 const TAKE: float = 2.0
@@ -19,6 +20,14 @@ const TAKE: float = 2.0
 ## which it goes there.
 const PALM := Vector3(0.0, 0.0, -0.135)
 const TAKES := Vector2(11.0, 14.0)
+## The spring's: the get-up's tick of the squat and the spring's own, how much
+## of the time it takes to unfold, when the staff's end comes down and when the
+## left hand takes the hilt. cloth is held to him this much in the turn over.
+const SQUAT := Vector2(9.0, 16.0)
+const UNFOLDS: float = 0.8
+const HELD: float = 0.85
+const SPRING_PLANTS := Vector2(13.5, 16.0)
+const SPRING_TAKES := Vector2(17.0, 20.0)
 ## His wrists stay this far above the floor, in metres.
 const HAND_UP: float = 0.07
 ## The ticks in which the staff's end comes to the floor and leaves it, the hand
@@ -124,18 +133,22 @@ const STAFF: Array[Dictionary] = [
 ## the part of one; rest is the LieRest whose helpers it shares.
 static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, tick: float,
 		floor_at: float, rest: RefCounted) -> bool:
-	if String(fighter.get("action", "")) != "rise":
+	var action: String = fighter.get("action", "")
+	if action != "rise" and action != "spring":
 		return false
+	var spring: bool = action == "spring"
 	var staff: bool = retarget.has_method("grow")
-	var keys: Array[Dictionary] = STAFF if staff else KEYS
+	var keys: Array[Dictionary] = _spring(staff) if spring else STAFF if staff else KEYS
+	# The spring lands in the squat this much later than the get-up reaches it.
+	var late: float = SQUAT.x + (tick - SQUAT.y) / UNFOLDS if spring else tick
 	var rig: Rig = retarget.rig
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var high: float = rig.rest("Hips").y
 	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
-	if staff and tick > FREED.x:
+	if staff and late > FREED.x:
 		# The curve would take it off the floor early and all at once.
-		var free: float = clampf((tick - FREED.x) / (FREED.y - FREED.x), 0.0, 1.0)
+		var free: float = clampf((late - FREED.x) / (FREED.y - FREED.x), 0.0, 1.0)
 		key.handL = (STAFF[4].handL as Vector3).lerp(STAFF.back().handL,
 				lerpf(free, smoothstep(0.0, 1.0, free), 0.4))
 	for name: String in key:
@@ -155,18 +168,27 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		rig.place("Hips", from.lerp(at, smoothstep(0.0, 1.0, part)))
 		LieClear.limbs(rig, floor_at, false)
 	if staff:
-		_press(rig, rest, smoothstep(PRESSES.x, PRESSES.y, tick)
-				* (1.0 - smoothstep(UNPRESSES.x, UNPRESSES.y, tick)))
+		var press: float = smoothstep(PRESSES.x, PRESSES.y, late) \
+				* (1.0 - smoothstep(UNPRESSES.x, UNPRESSES.y, late))
+		if spring:
+			# On the way over, it carries him as well.
+			press = maxf(press, smoothstep(2.0, 4.0, tick) * (1.0 - smoothstep(11.0, 13.0, tick)))
+		_press(rig, rest, press)
+	if spring:
+		joints.held = HELD * smoothstep(0.0, TAKE * 2.0, tick) \
+				* (1.0 - smoothstep(SQUAT.y - TAKE, keys.back().t, tick))
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if staff:
-		var plant: float = smoothstep(PLANTS.x, PLANTS.y, tick) \
-				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, tick))
+		var plants: Vector2 = SPRING_PLANTS if spring else PLANTS
+		var plant: float = smoothstep(plants.x, plants.y, tick) \
+				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
 		var clear: float = smoothstep(0.0, TAKE, tick)
 		carried = _planted(carried, joints, floor_at, plant, clear)
 	carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	HeldWeapon.carry(retarget, carried)
-	var takes: float = smoothstep(TAKES.x, TAKES.y, tick)
+	var at_hilt: Vector2 = SPRING_TAKES if spring else TAKES
+	var takes: float = smoothstep(at_hilt.x, at_hilt.y, tick)
 	if staff and joints.has("tail"):
 		var wanted: Vector3 = (joints.tail as Vector3).lerp(key.tail, part)
 		Crumple._wag(rig, joints, part, 1.0)
@@ -175,6 +197,19 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var place: Vector3 = carried.affine_inverse() * rig.at("WeaponL")
 		Join.grip(retarget, place.lerp(PALM, takes))
 	return true
+
+
+## The spring's poses; the staff's ends as its get-up does from the squat.
+static func _spring(staff: bool) -> Array[Dictionary]:
+	if not staff:
+		return SpringKeys.SWORD
+	var keys: Array[Dictionary] = SpringKeys.STAFF.duplicate()
+	for key: Dictionary in STAFF:
+		if float(key.t) >= SQUAT.x:
+			var later: Dictionary = key.duplicate()
+			later.t = SQUAT.y + (float(key.t) - SQUAT.x) * UNFOLDS
+			keys.append(later)
+	return keys
 
 
 ## The free hand laid on the floor, palm down and fingers spread, by this much.
