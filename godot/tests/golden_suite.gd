@@ -10,7 +10,7 @@ const StateHash := preload("res://session/state_hash.gd")
 const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
-const EXPECTED: int = 1919936658
+const EXPECTED: int = 3877009770
 const TICKS: int = 6000
 ## What a fighter carries for the stances, which nobody here has: left out of the
 ## hash, which therefore says that this match is as it was before they came.

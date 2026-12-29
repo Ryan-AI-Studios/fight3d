@@ -231,9 +231,11 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 static func _coming(fighter: Dictionary) -> float:
 	var past: float = -float(fighter.rise) / maxf(float(fighter.gravity), 1.0)
 	var share: float = smoothstep(0.0, SETTLING, past)
-	# A blow in the air found him coming down: that goes out of him over as long.
+	# A blow that found him coming down: what there was of that goes out of him
+	# over as long. One that found him at the top found none.
 	if int(fighter.air_hits) > 0:
-		share = maxf(share, 1.0 - smoothstep(0.0, SETTLING, float(fighter.action_tick)))
+		var had: float = smoothstep(0.0, SETTLING, float(fighter.down_fell))
+		share = maxf(share, had * (1.0 - smoothstep(0.0, SETTLING, float(fighter.action_tick))))
 	return share
 
 

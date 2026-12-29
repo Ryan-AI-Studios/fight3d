@@ -5,6 +5,7 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const Flight := preload("res://view/model/flight.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Stance := preload("res://tests/stance_kit.gd")
 
@@ -17,6 +18,7 @@ func run(t: Check) -> void:
 	_hit_again(t)
 	_out_of_a_jump(t)
 	_off_the_staff(t)
+	_drawn_coming_down(t)
 
 
 func _launched(t: Check) -> void:
@@ -85,6 +87,17 @@ func _off_the_staff(t: Check) -> void:
 	t.ok(off, "knocked off the staff")
 	if off:
 		_follow(t, s.k, "off the staff", Reactions.FALL)
+
+
+# How far he is drawn as landing: not at all on the way up, and no step when a
+# blow meets him, at the top or falling.
+func _drawn_coming_down(t: Check) -> void:
+	for case: Array in [["at the top", 0, 0.0], ["falling", 20, 1.0]]:
+		var before: float = Flight._coming({"rise": -40 * int(case[1]), "gravity": 40,
+				"air_hits": 0, "action_tick": 30, "down_fell": 0})
+		var after: float = Flight._coming({"rise": 800, "gravity": 54, "air_hits": 1,
+				"action_tick": 0, "down_fell": case[1]})
+		t.equal([before, after], [case[2], case[2]], "struck %s, drawn as before" % case[0])
 
 
 func _begin(who: String, move: String, distance: int) -> Kit:

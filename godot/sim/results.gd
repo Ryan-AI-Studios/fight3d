@@ -134,6 +134,7 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		var twisted: int = Tumble.twist(target)
 		var rate: int = turned - Tumble.at(target, 1)
 		var since: int = target.action_tick
+		var fell: int = maxi(-int(target.rise), 0) / maxi(int(target.gravity), 1)
 		var was: String = target.reeled_by if int(target.air_hits) > 0 else ""
 		_air_hit(attacker, target, combat)
 		Reactions.put_down(target, Reactions.LAUNCH)
@@ -142,6 +143,7 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		target.down_rate = rate
 		target.down_since = since
 		target.down_was = was
+		target.down_fell = fell
 		target.reeled_by = move.name
 	elif airborne or before[1 - index][2]:
 		# Off the ground without having been launched: a knockdown.
