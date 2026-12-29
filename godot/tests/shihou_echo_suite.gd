@@ -87,10 +87,10 @@ func _repeats(t: Check) -> void:
 	t.ok(absi(int(s.me().x) - int(s.foe().x)) > 30000, "he has walked off")
 	s.run_out(5)
 	full = s.foe().health
-	if s.me().echo != 0:
-		s.hold(V)
-		s.run_out(60)
-		t.equal(full - int(s.foe().health), 37, "Pole Drop by the copy alone")
+	t.ok(int(s.me().echo) != 0, "the copy still stands")
+	s.hold(V)
+	s.run_out(60)
+	t.equal(full - int(s.foe().health), 37, "Pole Drop by the copy alone")
 
 
 func _answered(t: Check) -> void:
@@ -156,6 +156,11 @@ func _crumbles(t: Check) -> void:
 	# Hit while casting: the bar is spent and no copy comes.
 	s.apart(NEAR)
 	s.me().energy = s.full()
+	var hits: int = s.events("hit").size()
 	s.hold(s.away() | E, H)
+	t.equal(s.me().action, "stone_echo", "the cast began")
 	s.run_out(60)
+	t.equal([s.events("hit").size() - hits,
+			s.full() - int(s.me().energy) > int(s.k.rules.combat.energy_segment) / 2],
+			[1, true], "he was hit, and the bar is spent")
 	t.equal([s.me().echo, s.events("echo").size()], [0, 0], "no copy when the cast is broken")

@@ -40,7 +40,7 @@ func draw(state: Dictionary, rules: Dictionary, into: float) -> void:
 		shown.merge({"action": Attacks.ACTION if striking else "idle",
 				"attack": fighter.echo_move if striking else "", "attack_tick": fighter.echo_tick,
 				"long": 0, "perch": 0, "off_perch": 0, "y": 0,
-				"x": fighter.echo_x, "z": fighter.echo_z}, true)
+				"facing": fighter.echo_facing, "x": fighter.echo_x, "z": fighter.echo_z}, true)
 		var time: float = 1.0
 		if striking:
 			var tick: int = fighter.echo_tick

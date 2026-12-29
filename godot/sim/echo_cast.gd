@@ -11,20 +11,23 @@ static func of(fighter: Dictionary, rules: Dictionary) -> Dictionary:
 	return rules.fighters[fighter.who].get("stone_echo", {})
 
 
-## Starts to cast, facing the opponent. A bar that cannot pay only says so.
-static func begin(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> bool:
-	var cost: int = int(of(fighter, rules).cost) * int(rules.combat.energy_segment)
-	if cost > int(fighter.energy):
-		fighter.denied = 1
-		return false
-	fighter.energy = int(fighter.energy) - cost
+static func pays(fighter: Dictionary, rules: Dictionary) -> bool:
+	return int(fighter.energy) >= _cost(fighter, rules)
+
+
+static func _cost(fighter: Dictionary, rules: Dictionary) -> int:
+	return int(of(fighter, rules).cost) * int(rules.combat.energy_segment)
+
+
+## Starts to cast, facing the opponent. The bar must pay.
+static func begin(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> void:
+	fighter.energy = int(fighter.energy) - _cost(fighter, rules)
 	fighter.action = ACTION
 	fighter.action_tick = 1
 	var dx: int = int(opponent.x) - int(fighter.x)
 	var dz: int = int(opponent.z) - int(fighter.z)
 	if dx != 0 or dz != 0:
 		fighter.facing = Fx.angle_of(dx, dz)
-	return true
 
 
 ## How far he hops back on this tick, in the recovery: quick off the mark and

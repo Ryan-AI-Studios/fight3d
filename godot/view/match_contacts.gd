@@ -49,10 +49,10 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 			continue
 		match kind:
 			"swing", "block", "counter":
-				result.append(_blow(event, state, rules))
+				result.append(_blow(event, state, rules, events))
 			"hit":
 				if not countered.has(event.who) and not thrown.has(event.who):
-					result.append(_blow(event, state, rules))
+					result.append(_blow(event, state, rules, events))
 			"deflected":
 				result.append(_deflected(event, state, rules))
 			"escape":
@@ -60,13 +60,13 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 			"grab":
 				result.append(_grip(event, state, rules))
 			"launch":
-				var blow: Dictionary = _blow(event, state, rules)
+				var blow: Dictionary = _blow(event, state, rules, events)
 				blow.flash = not countered.has(event.who)
 				result.append(blow)
 			"knockdown":
 				# One a scene has already laid down has nothing left to fall.
 				if state.fighters[1 - int(event.who)].action != "lie":
-					result.append(_blow(event, state, rules))
+					result.append(_blow(event, state, rules, events))
 			"land", "dash":
 				result.append(_dust(event, state, rules))
 			"staff_grow":
@@ -156,7 +156,17 @@ static func _grip(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	return result
 
 
-static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Dictionary:
+# Where the copy stood to strike. Cleared on the tick its blow landed, it has
+# left its place with the event that says so.
+static func _copy_at(owner: Dictionary, who: int, events: Array) -> Vector3:
+	for event: Dictionary in events:
+		if event.kind == "echo_gone" and int(event.who) == who:
+			return Units.point(event.x, 0, event.z)
+	return Units.point(owner.echo_x, 0, owner.echo_z)
+
+
+static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary,
+		events: Array) -> Dictionary:
 	var who: int = event.who
 	var attacker: Dictionary = state.fighters[who]
 	var target: Dictionary = state.fighters[1 - who]
@@ -165,8 +175,8 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 			else rules.fighters[attacker.who].moves[event.move]
 	var height: float = float(rules.fighters[target.who].height) / Units.METER
 	# A copy strikes from where it stands, with nothing of its owner's weapon.
-	var copied: bool = event.get("echo", false) and int(attacker.echo) != 0
-	var from: Vector3 = Units.point(attacker.echo_x, 0, attacker.echo_z) if copied \
+	var copied: bool = event.get("echo", false)
+	var from: Vector3 = _copy_at(attacker, who, events) if copied \
 			else Units.point(attacker.x, attacker.y, attacker.z)
 	var stands: Vector3 = Units.point(target.x, target.y, target.z)
 	var forward := Vector3(stands.x - from.x, 0.0, stands.z - from.z)

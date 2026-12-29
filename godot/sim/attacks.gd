@@ -60,12 +60,18 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 			FalseStep.begin(fighter, opponent, rules)
 			return true
 		if not air and EchoCast.of(fighter, rules).get("input", "") == key:
-			# One copy at a time.
+			# One copy at a time: this press is spent, and one made with it still counts.
 			if int(fighter.echo) != 0:
-				return false
+				buffers[button] = 0
+				continue
 			consume(buffers, button)
+			# Short of Energy, as for any Energy move: nothing else takes its place.
+			if not EchoCast.pays(fighter, rules):
+				fighter.denied = 1
+				return false
 			clear(fighter)
-			return EchoCast.begin(fighter, opponent, rules)
+			EchoCast.begin(fighter, opponent, rules)
+			return true
 		if not book.has(key):
 			# A direction with no move of its own gives the plain attack.
 			if air or not book.has(plain):

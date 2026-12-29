@@ -7,6 +7,8 @@ const Echoes := preload("res://tests/echo_kit.gd")
 const Match := preload("res://sim/match.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const Contacts := preload("res://view/match_contacts.gd")
+const Units := preload("res://view/units.gd")
 
 const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
@@ -27,6 +29,8 @@ func run(t: Check) -> void:
 		_round(t)
 		_combo(t)
 		_rewound(t)
+		_spent_press(t)
+		_spark(t)
 
 
 func _not_repeated(t: Check) -> void:
@@ -37,6 +41,10 @@ func _not_repeated(t: Check) -> void:
 			s.run_out(8)
 			s.hold(int(case[1]))
 			t.ok(s.me().attack != "", "an air attack came")
+		elif int(case[0]) == E:
+			t.equal(s.me().attack, "Spat Pebble", "an Energy attack came")
+		else:
+			t.equal(s.me().action, "throw", "a Throw came")
 		s.run_out(3)
 		t.equal(s.me().echo_move, "", "Energy, Throws and air attacks are not repeated")
 	s.stand()
@@ -176,3 +184,43 @@ func _play(state: Dictionary, pair: Array) -> Array:
 	words[s.who] = pair[0]
 	words[1 - s.who] = pair[1]
 	return Match.advance(state, s.k.rules, words)
+
+
+# A cast that cannot happen still takes its press.
+func _spent_press(t: Check) -> void:
+	s.stand()
+	s.me().energy = s.full()
+	s.hold(s.away() | E)
+	t.equal([s.me().buffers[3], s.me().action != "stone_echo", int(s.me().energy) == s.full()],
+			[0, true, true], "with a copy standing the press is spent and costs nothing")
+	s.stand()
+	s.me().energy = s.full()
+	s.hold(s.away() | E | H)
+	t.ok(s.me().attack != "", "and a strike pressed with it comes out")
+	s.apart(FAR)
+	s.run_out(100)
+	s.me().energy = 0
+	var refused: int = s.events("no_energy").size()
+	s.hold(s.away() | E | H)
+	t.equal([s.me().buffers[3], s.me().attack, s.events("no_energy").size() - refused],
+			[0, "", 1], "short of Energy it says so, and nothing takes its place")
+
+
+# The copy gone on the tick its blow lands, the spark is still where it stood.
+func _spark(t: Check) -> void:
+	s.stand()
+	s.hold(H)
+	var here: int = s.who
+	var spot: Vector3 = Units.point(s.me().echo_x, 0, s.me().echo_z)
+	var gone: Array = [{"kind": "echo_gone", "who": here, "x": s.me().echo_x, "y": 0,
+			"z": s.me().echo_z}]
+	var state: Dictionary = s.k.state.duplicate(true)
+	state.fighters[here].echo_x = 0
+	state.fighters[here].echo_z = 0
+	var swing: Dictionary = {"id": 1, "tick": 1, "kind": "hit", "who": here, "x": s.foe().x,
+			"y": 0, "z": s.foe().z, "move": "Lazy Swing", "echo": true, "strength": 0}
+	var drawn: Array = Contacts.read(gone + [swing], state, s.k.rules)
+	var foe: Vector3 = Units.point(s.foe().x, 0, s.foe().z)
+	var from_copy := Vector3(foe.x - spot.x, 0, foe.z - spot.z).normalized()
+	t.ok(drawn.size() == 1 and (drawn[0].direction as Vector3).dot(from_copy) > 0.3,
+			"a copy cleared as it struck still gives its own side")

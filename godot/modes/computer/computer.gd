@@ -132,7 +132,7 @@ func _decide() -> int:
 		return shot
 	var guard: int = _defence.answer()
 	# The opponent's copy, unless the opponent's own blow is being met.
-	if guard <= 0 and shot <= 0:
+	if guard < 0 and shot < 0:
 		var copied: int = _echo.answer()
 		if copied >= 0:
 			return copied

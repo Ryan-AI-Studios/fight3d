@@ -174,7 +174,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			# Placed on the blade or foot, which is drawn there with the next frame.
 			var fighter: Dictionary = state.fighters[who]
 			var move: Dictionary = Attacks.move_of(fighter, rules) if fighter.attack == event.move \
-					and not event.has("echo") and not ViewMoves.thrown_or_fired(
+					and not event.get("echo", false) and not ViewMoves.thrown_or_fired(
 							Attacks.move_of(fighter, rules)) else {}
 			_landing.append([event, move])
 		# One on the staff is not moved to a body; dust waits for the drawn staff.

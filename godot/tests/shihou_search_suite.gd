@@ -63,6 +63,7 @@ func run(t: Check) -> void:
 			_beam = BEAM if full else BEAM / 3
 			_with_a_copy(t, other, all, [false, true] if full else [false],
 					CAST_FROM if full else CAST_FROM.slice(0, 1))
+			_beam = BEAM * 4
 
 
 # A copy left standing before the combo, its blow among the others. It was paid

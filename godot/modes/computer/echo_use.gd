@@ -30,8 +30,9 @@ var _mind: Mind
 ## is held.
 var _seen_strike: bool = false
 var _word: int = -1
-## The distance at the last look, or 0 before one.
+## The distance at the last look, and its tick, or -1 before one.
 var _was: int = 0
+var _was_tick: int = -1
 ## Whether this fall of the opponent's has been thought about.
 var _fallen: bool = false
 
@@ -42,7 +43,7 @@ func _init(mind: Mind) -> void:
 
 func reset() -> void:
 	_forget()
-	_was = 0
+	_was_tick = -1
 	_fallen = false
 
 
@@ -90,6 +91,7 @@ func _decide(move: Dictionary) -> int:
 ## repeat, and returns whether it did.
 func start() -> bool:
 	var block: Dictionary = EchoCast.of(_mind.me, _mind.rules)
+	# A level at 0 does not cast: it lost more than it gained by it.
 	if block.is_empty() or int(_mind.level.echo_percent) == 0 or int(_mind.me.echo) != 0 \
 			or int(_mind.me.energy) < int(block.cost) * int(_mind.rules.combat.energy_segment):
 		return false
@@ -104,8 +106,11 @@ func start() -> bool:
 		_fallen = false
 		if _mind.tick % LOOK != 0:
 			return false
-		var closing: int = maxi(_was - _mind.distance, 0)
+		# Only the look just before says whether the opponent is coming in.
+		var closing: int = maxi(_was - _mind.distance, 0) \
+				if _was_tick >= 0 and _mind.tick - _was_tick == LOOK else 0
 		_was = _mind.distance
+		_was_tick = _mind.tick
 		if _mind.distance < CAST_FROM or seen.action == Actions.RUN \
 				or _strike(_mind.distance - closing * AHEAD / LOOK).is_empty():
 			return false
