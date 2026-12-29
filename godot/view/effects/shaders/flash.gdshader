@@ -1,4 +1,5 @@
-// The impact shape. One hard first frame, then it breaks apart and thins.
+// The impact shape. It arrives all but full size, then only breaks apart and
+// thins: a second opening would be a second flash.
 // shape: 0 anime (cut spikes), 1 donghua (ink splash), 2 manhwa (torn ink).
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
@@ -16,6 +17,9 @@ uniform float power = 1.0;
 // 0 keeps the middle in the signature color, for reduced flash.
 uniform float white = 1.0;
 uniform int shape = 0;
+// Times the white-hot heart's size, and the age at which all begins to fade.
+uniform float heart = 1.0;
+uniform float hold = 0.45;
 
 // The longest spikes reach past `size`; the square is that much bigger, so
 // none is cut straight at its edge. The shape itself stays as big.
@@ -43,10 +47,10 @@ void fragment() {
 	float r = length(p);
 	float angle = atan(p.y, p.x);
 	float open = 1.0 - pow(1.0 - clamp(age * 3.2, 0.0, 1.0), 3.0);
-	float fade = 1.0 - smoothstep(0.45, 1.0, age);
+	float fade = 1.0 - smoothstep(hold, 1.0, age);
 	// The middle empties as it ages, so the shape reads as a burst, not a disc.
 	float hollow = smoothstep(0.12, 0.85, age) * 0.75;
-	vec4 n = texture(noise, vec2(angle / PI2 * 2.0 + seed, r * 0.7 - age * 0.35));
+	vec4 n = texture(noise, vec2(angle / PI2 * 2.0 + seed, r * 0.7));
 	vec4 n2 = texture(noise, p * 0.55 + vec2(seed, age * 0.2));
 	float radius = 0.0;
 	if (shape == 0) {
@@ -55,7 +59,7 @@ void fragment() {
 		radius = max(radius, long_axis + 0.12);
 	} else if (shape == 1) {
 		// Brush strokes flung round in a spiral, fat at the root and curling out.
-		float curl = angle + r * 2.3 - age * 1.6 + (n2.r - 0.5) * 0.2;
+		float curl = angle + r * 2.3 + (n2.r - 0.5) * 0.2;
 		float arm = pow(max(0.5 + 0.5 * sin(curl * 5.0 + seed), 0.0), 2.2);
 		// Five arms round the circle: the index wraps where atan() jumps. The
 		// window keeps the numbers of the arms away from that jump.
@@ -67,8 +71,7 @@ void fragment() {
 		radius = 0.24 + spikes(angle, 17.0, seed) * 0.6 + spikes(angle + 0.2, 6.0, seed + 5.0) * 0.55
 				+ (n.g - 0.5) * 0.28;
 	}
-	radius *= mix(0.45, 1.0, open) * (shape == 1 ? 1.0 + 0.3 * smoothstep(0.25, 1.0, age)
-			: mix(1.0, 0.82, smoothstep(0.55, 1.0, age)));
+	radius *= mix(0.92, 1.0, open) * mix(1.0, 0.85, smoothstep(hold, 1.0, age));
 	float d = r - radius;
 	float soft = max(fwidth(r), 0.002) * 1.2;
 	float body = 1.0 - smoothstep(-soft, soft, d);
@@ -76,7 +79,7 @@ void fragment() {
 	float whole = body;
 	float opened = mix(1.0, inner, step(0.12, age));
 	body *= opened;
-	float core_r = min(radius * 0.62, 0.27 + (radius - 0.27) * 0.22) * mix(1.0, 0.0, smoothstep(0.05, 0.55, age));
+	float core_r = min(radius * 0.62, 0.27 + (radius - 0.27) * 0.22) * heart * mix(1.0, 0.0, smoothstep(hold * 0.3, hold + 0.1, age));
 	// Gone with its radius, or half of it would stay as a dot in the middle.
 	float core = (1.0 - smoothstep(-soft, soft, r - core_r)) * smoothstep(0.0, soft, core_r);
 	vec4 out_color = vec4(0.0);

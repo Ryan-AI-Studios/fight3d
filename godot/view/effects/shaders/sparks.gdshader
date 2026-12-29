@@ -1,5 +1,6 @@
 // A burst of streaks. Every quad is moved here from its own random numbers, so
-// a burst costs the processor nothing. CUSTOM0: angle, speed, size, lag.
+// a burst costs the processor nothing. CUSTOM0: angle, speed, size and one more
+// draw. All leave at once: a late batch would light the picture a second time.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, skip_vertex_transform;
 
@@ -27,13 +28,14 @@ varying float fade_v;
 varying float hot_v;
 
 void vertex() {
-	float lag = CUSTOM0.w;
-	float t = clamp((age - lag * 0.12) / (1.0 - lag * 0.12), 0.0, 1.0);
+	float t = clamp(age, 0.0, 1.0);
 	float speed = mix(0.25, 1.0, CUSTOM0.y * CUSTOM0.y);
 	float a = aim + (CUSTOM0.x - 0.5) * PI2 * spread;
-	float drag = 1.0 - pow(1.0 - t, 3.0);
-	float before = 1.0 - pow(1.0 - max(t - mix(0.26, 0.1, t), 0.0), 3.0);
-	float fall = gravity * t * t * life;
+	// Out in the first few ticks and all but still from then: a streak that goes
+	// on travelling lights new ground every tick, which counts as twinkling.
+	float drag = 1.0 - pow(1.0 - t, 7.0);
+	float before = 1.0 - pow(1.0 - max(t - mix(0.26, 0.1, t), 0.0), 7.0);
+	float fall = gravity * t * t * life * 0.35;
 	vec2 dir = vec2(cos(a), sin(a));
 	vec2 head = dir * (0.08 + drag * speed * reach) - vec2(0.0, fall * 1.6);
 	vec2 tail = dir * (0.08 + before * speed * reach) - vec2(0.0, fall * 0.9);
@@ -47,7 +49,7 @@ void vertex() {
 	vec2 centre = mix((head + tail) * 0.5, head, motes);
 	vec2 offset = centre + u * VERTEX.x * len + vec2(-u.y, u.x) * VERTEX.y * wide * mix(2.0, 3.0, motes);
 	float pick = hash(CUSTOM0.x * 91.7 + CUSTOM0.w * 43.1);
-	fade_v = (CUSTOM0.z < fraction && pick < share && age >= lag * 0.12 && age < 1.0) ? 1.0 - smoothstep(0.6, 1.0, t) : 0.0;
+	fade_v = (CUSTOM0.z < fraction && pick < share && age < 1.0) ? 1.0 - smoothstep(0.1, 0.9, t) : 0.0;
 	if (fade_v <= 0.0) {
 		offset = vec2(0.0);
 	}

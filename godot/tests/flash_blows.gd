@@ -148,8 +148,16 @@ func _count(attacker: String, name: String, where: String, by: int, gap: float,
 	Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
 	var contact: int = -1
 	var kinds: Array = []
+	var health: Array = state.fighters.map(func(fighter: Dictionary) -> int: return fighter.health)
+	# Who lost health: a countered move may be met by the other's blow first.
+	var struck: Array = []
 	for i: int in int(move.total) + AFTER:
 		await _tick()
+		for who: int in 2:
+			var left: int = _scene.session.state.fighters[who].health
+			if left < health[who]:
+				struck.append("own" if who == by else "other")
+			health[who] = left
 		for kind: String in _scene.effects.last_kinds:
 			if kind in ["hit", "counter", "launch"]:
 				kinds.append(kind)
@@ -170,12 +178,18 @@ func _count(attacker: String, name: String, where: String, by: int, gap: float,
 		effects.visible = true
 		_scene.effects.effects.screen.visible = true
 	if _folder == "":
-		var after := PackedInt32Array()
-		for tick: int in shown.changes:
-			after.append(tick - contact)
-		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s" % [_mode, name, where, by + 1, gap,
+		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s|%s|%s" % [_mode, name, where, by + 1, gap,
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,
-				",".join(kinds), after])
+				",".join(kinds), _after(shown.changes, contact), _after(plain.changes, contact),
+				",".join(struck)])
+
+
+# The ticks of the changes, counted from the contact.
+static func _after(changes: PackedInt32Array, contact: int) -> PackedInt32Array:
+	var after := PackedInt32Array()
+	for tick: int in changes:
+		after.append(tick - contact)
+	return after
 
 
 func _tick() -> void:

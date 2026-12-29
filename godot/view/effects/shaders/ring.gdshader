@@ -33,8 +33,11 @@ void fragment() {
 	float grow = 1.0 - pow(1.0 - clamp(age, 0.0, 1.0), 3.0);
 	float fade = 1.0 - smoothstep(0.35, 1.0, age);
 	vec4 n = texture(noise, vec2(angle / PI2 * 3.0 + seed, r * 0.4 + seed));
-	float radius = mix(0.12, 0.88, grow);
-	float wide = thickness * mix(1.0, 0.18, age);
+	// Dust rolls out. A ring of light arrives with the burst and only widens a
+	// little as it fades, or every tick of it would light new ground.
+	float radius = style >= 3 ? mix(0.12, 0.88, grow) : mix(0.85, 0.88, grow);
+	// The stroke keeps its width: thinning and widening at once, both edges move.
+	float wide = thickness * (style >= 3 ? mix(1.0, 0.18, age) : 0.8);
 	float soft = max(fwidth(r), 0.002);
 	vec4 out_color = vec4(0.0);
 	if (style == 3) {
@@ -70,7 +73,8 @@ void fragment() {
 		}
 		if (style == 1) {
 			// One brush stroke: fat where it starts, dry where it ends.
-			float sweep = fract((angle + seed * PI2) / PI2 - age * 0.3);
+			// It stays where it was painted: turning, it would light new ground.
+			float sweep = fract((angle + seed * PI2) / PI2);
 			w *= mix(1.9, 0.2, sweep);
 			float bristle = texture(noise, vec2(sweep * 0.3 + seed, (r - radius) * 3.5)).g;
 			breaks = smoothstep(0.34, 0.5, bristle + 0.42 - sweep * 0.55) * (1.0 - smoothstep(0.7, 0.85, sweep))

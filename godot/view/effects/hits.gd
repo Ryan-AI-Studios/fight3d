@@ -13,8 +13,11 @@ var layers: Layers
 var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
 var heat: float = 1.0
-## False with reduced flash: no white middle.
+## False with reduced flash: no white middle, and a strong blow is one opening at
+## two thirds of the size with no ring.
 var glare: bool = true
+## The size of a strong blow's burst with reduced flash.
+const CALM: float = 2.0 / 3.0
 ## Screen right in the world, for layers placed side by side.
 var right: Vector3 = Vector3.RIGHT
 ## Screen angle of the event's direction, set before each play.
@@ -33,9 +36,10 @@ func _next_seed() -> float:
 	return _seed
 
 
-func _flash(s: Spec, size: float, life: float, color: Color, delay: float = 0.0, turn: float = 0.0) -> void:
-	layers.spawn("flash", s.at, life, delay, {"color": color, "size": Vector2.ONE * size,
-			"shape": s.style, "seed": _next_seed(), "power": heat, "turn": turn, "white": 1.0 if glare else 0.0}.merged(_opening))
+func _flash(s: Spec, size: float, life: float, color: Color, turn: float = 0.0,
+		extra: Dictionary = {}) -> void:
+	layers.spawn("flash", s.at, life, 0.0, {"color": color, "size": Vector2.ONE * size,
+			"shape": s.style, "seed": _next_seed(), "power": heat, "turn": turn, "white": 1.0 if glare else 0.0}.merged(extra).merged(_opening))
 
 
 func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, spread: float,
@@ -45,7 +49,7 @@ func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, sprea
 			"motes": 0.0, "thickness": [0.032, 0.034, 0.038][s.style]}
 	values.merge(extra, true)
 	values.merge(_opening)
-	layers.spawn("sparks", s.at, life, 0.02, values)
+	layers.spawn("sparks", s.at, life, 0.0, values)
 
 
 func _ring(s: Spec, color: Color, size: float, life: float, delay: float, thickness: float,
@@ -65,7 +69,7 @@ func _cut(s: Spec, color: Color, length: float, width: float, turn: float, life:
 func _flecks(s: Spec, color: Color, reach: float, amount: float) -> void:
 	if s.style == Look.Style.DONGHUA:
 		var pale: Color = color.lerp(Color(0.85, 1.0, 0.7), 0.5)
-		_sparks(s, pale, 0.75, reach * 0.8, lean, 0.8, amount * 0.6,
+		_sparks(s, pale, 0.5, reach * 0.8, lean, 0.8, amount * 0.6,
 				{"motes": 1.0, "gravity": 0.35, "thickness": 0.022})
 	elif s.style == Look.Style.MANHWA:
 		_sparks(s, color.darkened(0.5), 0.5, reach, lean + 0.6, 1.0, amount * 0.5,
@@ -88,15 +92,17 @@ func _open_over(s: Spec, big: bool) -> void:
 func hit(s: Spec) -> void:
 	var heavy: bool = s.strength >= 0.6
 	_open_over(s, heavy)
-	var scale: float = lerpf(0.75, 1.25, s.strength)
-	_flash(s, (2.1 if heavy else 1.35) * scale, 0.3 if heavy else 0.2, s.color, 0.0, lean)
+	var calm: bool = heavy and not glare
+	var scale: float = lerpf(0.75, 1.25, s.strength) * (CALM if calm else 1.0)
+	_flash(s, (2.1 if heavy else 1.35) * scale, 0.3 if heavy else 0.2, s.color, lean)
 	_sparks(s, s.color, 0.42 if heavy else 0.28, 1.5 * scale if heavy else 0.85,
-			lean, 0.42, 1.0 if heavy else 0.55)
-	_flecks(s, s.color, 1.1 * scale, 1.0 if heavy else 0.5)
+			lean, 0.42, 0.5 if calm else (1.0 if heavy else 0.55))
+	if not calm:
+		_flecks(s, s.color, 1.1 * scale, 1.0 if heavy else 0.5)
 	# The line of the blow, straight through the point of contact.
 	_cut(s, s.color, 2.4 * scale if heavy else 1.2, 0.13 if heavy else 0.08, lean, 0.18)
-	if heavy:
-		_ring(s, s.color, 2.3, 0.28, 0.035, 0.065, s.style)
+	if heavy and not calm:
+		_ring(s, s.color, 2.3, 0.28, 0.0, 0.05, s.style)
 		_cut(s, s.color, 1.7, 0.09, lean + 1.45, 0.16)
 	layers.flare(s.at, s.color, 2.2 if heavy else 1.2, 0.18)
 
@@ -105,7 +111,7 @@ func hit(s: Spec) -> void:
 ## the body is read again at once.
 func pierced(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 1.7, 0.08, s.color, 0.0, lean)
+	_flash(s, 1.7, 0.08, s.color, lean)
 	_sparks(s, s.color, 0.3, 1.25, lean, 0.42, 0.8)
 	_cut(s, s.color, 1.9, 0.09, lean, 0.1)
 	layers.flare(s.at, s.color, 1.6, 0.14)
@@ -114,7 +120,7 @@ func pierced(s: Spec) -> void:
 ## Two beams meeting: a white burst that each one's color leaves from its side.
 func clash(s: Spec) -> void:
 	_open_over(s, false)
-	_flash(s, 2.2, 0.28, s.color.lerp(s.other, 0.5).lerp(Color.WHITE, 0.65), 0.0, lean)
+	_flash(s, 2.2, 0.28, s.color.lerp(s.other, 0.5).lerp(Color.WHITE, 0.65), lean)
 	var middle: Vector3 = s.at
 	for side: Array in [[s.color, lean + PI], [s.other, lean]]:
 		s.at = middle + right * 0.4 * cos(side[1])
@@ -136,18 +142,20 @@ func block(s: Spec) -> void:
 	_sparks(s, dull, 0.24, 0.7, back, 0.3, 0.3, {"power": heat * 0.4, "thickness": 0.03})
 
 
-## Counter Hit: a second, crossing cut arrives just after the first impact.
+## Counter Hit: told apart by a larger heart held longer and by crossed cuts and a
+## ring gone pale, all in the one opening.
 func counter(s: Spec) -> void:
 	_open_over(s, true)
 	# A countered tap is still a tap: the whole burst grows with the blow.
-	var scale: float = lerpf(0.55, 1.1, s.strength)
-	_flash(s, 2.3 * scale, 0.34, s.color, 0.0, lean)
-	_cut(s, s.color, 3.4 * scale, 0.24 * scale, lean + 0.75, 0.34, 0.05)
-	_cut(s, s.color, 3.4 * scale, 0.24 * scale, lean - 0.75, 0.34, 0.1)
-	_flash(s, 1.3 * scale, 0.2, s.color, 0.1, lean + 0.7)
-	_sparks(s, s.color, 0.5, 1.7 * scale, lean, 1.0, scale)
-	_flecks(s, s.color, 1.4 * scale, scale)
-	_ring(s, s.color, 3.0 * scale, 0.36, 0.1, 0.06, s.style)
+	var scale: float = lerpf(0.55, 1.1, s.strength) * (1.0 if glare else CALM)
+	var pale: Color = s.color.lerp(Color.WHITE, 0.6)
+	_flash(s, 2.3 * scale, 0.36, s.color, lean, {"heart": 1.5, "hold": 0.6})
+	_cut(s, pale, 3.0 * scale, 0.2 * scale, lean + 0.75, 0.34)
+	_sparks(s, s.color, 0.5, 1.6 * scale, lean, 1.0, scale if glare else 0.5 * scale)
+	if glare:
+		_cut(s, pale, 3.0 * scale, 0.2 * scale, lean - 0.75, 0.34)
+		_flecks(s, s.color, 1.4 * scale, scale)
+		_ring(s, pale, 2.8 * scale, 0.36, 0.0, 0.05, s.style)
 	layers.flare(s.at, s.color, 2.6, 0.24)
 
 
@@ -172,7 +180,7 @@ func muzzle(s: Spec) -> void:
 	var along := Vector3(s.direction.x, 0.0, s.direction.z).normalized()
 	var body: Vector3 = s.at - along * 0.55
 	_opening = {"hole_low": body + Vector3(0.0, -0.42, 0.0), "hole_high": body + Vector3(0.0, 0.3, 0.0)}
-	_flash(s, 3.1, 0.24, s.color, 0.0, lean)
+	_flash(s, 3.1, 0.24, s.color, lean)
 	_cut(s, s.color, 3.4, 0.3, lean + PI * 0.5, 0.22)
 	_cut(s, s.color, 2.2, 0.16, lean + PI * 0.5 + 0.6, 0.18, 0.02)
 	_cut(s, s.color, 2.2, 0.16, lean + PI * 0.5 - 0.6, 0.18, 0.02)
@@ -187,17 +195,23 @@ func muzzle(s: Spec) -> void:
 ## The hit that sends someone up: everything drives skyward off a floor ring.
 func launch(s: Spec) -> void:
 	_open_over(s, true)
+	var scale: float = 1.0 if glare else CALM
 	if s.flash:
-		_flash(s, 2.0, 0.3, s.color, 0.0, lean)
-	for i: int in 4:
-		var side: float = (i - 1.5) * 0.24
+		_flash(s, 2.0 * scale, 0.3, s.color, lean)
+	var count: int = 4 if glare else 2
+	for i: int in count:
+		var side: float = (i - (count - 1) * 0.5) * 0.24
 		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + right * side,
-				0.3, 0.02 * i, {"color": s.color, "size": Vector2(2.3 - absf(side), 0.11),
+				0.3, 0.0, {"color": s.color, "size": Vector2(2.3 - absf(side), 0.11) * scale,
 				"turn": PI * 0.5 - side * 0.35, "bend": 0.0, "power": heat, "ink": [1.0, 0.0, 1.0][s.style]}.merged(_opening))
-	_sparks(s, s.color, 0.55, 1.8, PI * 0.5, 0.2, 0.9)
-	_flecks(s, s.color, 1.2, 0.8)
+	_sparks(s, s.color, 0.55, 1.8 * scale, PI * 0.5, 0.2, 0.7 if glare else 0.35)
 	var floor_at := Vector3(s.at.x, 0.0, s.at.z)
-	_ring(s, s.color, 3.2, 0.45, 0.0, 0.05, s.style, true, floor_at)
+	if glare:
+		_flecks(s, s.color, 1.2, 0.8)
+		# Small, clean and unlit: a wide brush stroke on the floor counted by itself.
+		layers.spawn("ring", floor_at, 0.3, 0.0, {"color": s.color, "size": Vector2.ONE * 2.0,
+				"thickness": 0.025, "style": 0, "flat_ground": true, "seed": _next_seed(),
+				"power": 0.0, "turn": 0.0, "lift": 0.0})
 	_dust(floor_at, 2.6, 0.6)
 	layers.flare(s.at, s.color, 2.2, 0.25)
 

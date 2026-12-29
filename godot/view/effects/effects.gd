@@ -130,8 +130,6 @@ func play(event: Dictionary) -> bool:
 		"counter":
 			hits.counter(s)
 			_heavy(s, 1.0 if s.strength >= 0.6 else 0.0, 0.055 if s.strength >= 0.6 else 0.02)
-			if s.strength >= 0.6:
-				screen.flash(Color(0.01, 0.01, 0.03), 0.55)
 		"deflect":
 			hits.deflect(s)
 			screen.shake(0.025)
