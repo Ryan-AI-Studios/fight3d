@@ -4,9 +4,13 @@ extends RefCounted
 
 const AttackPose := preload("res://view/attack_pose.gd")
 
-## How far up the scabbard's line the hilt is when a blade starts home, in meters:
-## no further, or the hands come up before the chest.
-const SLIDE: float = 0.3
+
+
+# Before a blade starts home: the hilt low, before and to the right of the
+# scabbard's mouth, and the point across the front of it, never through it.
+static func ready_to_sheathe(pose: Dictionary, mouth: Vector3) -> void:
+	pose.hand = mouth + Vector3(0.12, 0.04, 0.22)
+	pose.blade = Vector3(0.85, 0.1, -0.5).normalized()
 
 
 # hand and hip are in fractions of the height where they go up.

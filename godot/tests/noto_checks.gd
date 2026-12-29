@@ -1,0 +1,137 @@
+# The sword going home in the scene that ends a match, tick by tick, with the
+# finished models, where their art is present.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Noto := preload("res://view/model/noto.gd")
+const FinalScene := preload("res://view/final/final_scene.gd")
+const InputWord := preload("res://sim/input_word.gd")
+const Units := preload("res://view/units.gd")
+
+const BONES: Array[String] = ["WeaponL", "WeaponR", "LeftLowerArm", "RightLowerArm"]
+## The most a hand or an elbow goes in a tick, and how near the scabbard's centre
+## a blade must run where it is inside it or going through it, in meters.
+const JUMP: float = 0.11
+const NEAR: float = 0.06
+const INSIDE: float = 0.015
+
+
+func run(t: Check, g: RefCounted) -> void:
+	g.begin()
+	g.frames()
+	var view: Node = g.game.view
+	var model: Node3D = view._models[0]
+	if model != null:
+		model.retarget.arms.rise = deg_to_rad(20.0)
+		var sheath: Transform3D = model.scabbard()
+		model.sheathe()
+		t.ok(model.weapon.transform.origin.distance_to(sheath * Vector3(0, 0, Noto.HOME)) < 0.001,
+				"at ease the hilt is at the scabbard's mouth")
+		model.sheathe(0.0, 1.0, false)
+		t.ok(model.weapon.transform.is_equal_approx(Noto.along_bend(model.scabbard(), 0.0)),
+				"a sword only stowed away is home")
+		_scene(t, g, model)
+	await g.leave()
+
+
+# The match's last blow, and its whole scene a tick at a time.
+func _scene(t: Check, g: RefCounted, model: Node3D) -> void:
+	var game: Node = g.game
+	var state: Dictionary = game.session.state
+	state.phase = "fight"
+	game.session.rules.combat.endless = 0
+	state.wins[0] = int(game.session.rules.combat.rounds_to_win) - 1
+	state.fighters[0].x = int(Units.METER * -0.7)
+	state.fighters[1].x = int(Units.METER * 0.7)
+	state.fighters[1].health = 1
+	state.fighters[0].energy = 300
+	var older: Dictionary = state.duplicate(true)
+	var full: int = 0
+	var was: Array = []
+	var worst: Dictionary = {"jump": 0.0, "thumb": 1.0, "wrist": 0.0, "palm": 0.0, "sword": 0.0,
+			"blade": 0.0, "elbow": -1.0, "mouth": 0.0}
+	var at: Dictionary = {}
+	for tick: int in range(-30, 700):
+		var pressed: int = InputWord.HORIZONTAL if tick == 1 else 0
+		if tick in [90, 91]:
+			pressed = InputWord.DOWN
+		elif tick in [93, 94, 95]:
+			pressed = InputWord.RIGHT | InputWord.ENERGY
+		game.step([pressed, 0])
+		game.view.draw_between(older, game.session.state, 1.0)
+		older = game.session.state.duplicate(true)
+		var left: int = int(game.session.state.get("scene_left", 0))
+		full = maxi(full, left)
+		if full > 0 and left == 0:
+			break
+		var since: int = full - left - FinalScene.SHEATHE
+		if full == 0 or since < int(Noto.TAKE.x) - 4:
+			continue
+		var rig: RefCounted = model.retarget.rig
+		var now: Array = BONES.map(func(name: String) -> Vector3: return rig.at(name))
+		for i: int in was.size():
+			var far: float = (now[i] as Vector3).distance_to(was[i])
+			_note(worst, at, "jump", far, since)
+		was = now
+		var sheath: Transform3D = model.scabbard()
+		_note(worst, at, "blade", _astray(model, sheath), since)
+		if since < int(Noto.TAKE.y):
+			continue
+		var thumb: Vector3 = rig.turned("LeftHand") * (rig.rest("LeftThumbMetacarpal") - rig.rest("LeftHand"))
+		if thumb.dot(sheath.basis.z) < 0.0:
+			worst.thumb = -1.0
+		_note(worst, at, "wrist", _bent(rig, "Left"), since)
+		_note(worst, at, "sword", _bent(rig, "Right"), since)
+		_note(worst, at, "palm", _palm(rig, sheath.basis.z), since)
+		_note(worst, at, "mouth", (now[0] as Vector3).distance_to(sheath.origin), since)
+		_note(worst, at, "elbow", rig.at("RightLowerArm").y - rig.at("RightUpperArm").y, since)
+	print("NOTO %s at %s" % [worst, at])
+	t.ok(full > 0, "the scene played")
+	t.ok(worst.jump <= JUMP, "no hand or elbow jumps: %.3f at %s" % [worst.jump, at.get("jump")])
+	t.ok(worst.thumb > 0.0, "the second thumb stays on the mouth's side")
+	t.ok(worst.wrist <= 30.0, "the second wrist nearly straight: %.0f at %s" % [worst.wrist, at.get("wrist")])
+	t.ok(worst.palm <= 60.0, "its palm toward the body: %.0f at %s" % [worst.palm, at.get("palm")])
+	t.ok(worst.mouth < 0.12, "it stays at the mouth: %.3f at %s" % [worst.mouth, at.get("mouth")])
+	t.ok(worst.sword <= 70.0, "the sword wrist in range: %.0f at %s" % [worst.sword, at.get("sword")])
+	t.ok(worst.elbow < 0.0, "the sword elbow below its shoulder: %.3f at %s" % [worst.elbow, at.get("elbow")])
+	t.ok(worst.blade <= INSIDE, "no blade through the scabbard's side: %.3f at %s" % [worst.blade, at.get("blade")])
+
+
+func _note(worst: Dictionary, at: Dictionary, name: String, value: float, since: int) -> void:
+	if value > float(worst[name]):
+		worst[name] = value
+		at[name] = since
+
+
+func _bent(rig: RefCounted, side: String) -> float:
+	var fingers: Vector3 = rig.turned(side + "Hand") * (rig.rest(side + "MiddleProximal") - rig.rest(side + "Hand"))
+	return rad_to_deg(fingers.angle_to(rig.at(side + "Hand") - rig.at(side + "LowerArm")))
+
+
+# How far round the scabbard the second palm faces from the body: degrees.
+func _palm(rig: RefCounted, rod: Vector3) -> float:
+	var hand: Vector3 = rig.rest("LeftHand")
+	var facing: Vector3 = (rig.rest("LeftMiddleProximal") - hand).cross(
+			rig.rest("LeftThumbMetacarpal") - hand)
+	if facing.dot(rig.rest("WeaponL") - hand) < 0.0:
+		facing = -facing
+	var to_body: Vector3 = rig.at("Spine") - rig.at("WeaponL")
+	to_body.y = 0.0
+	var now: Vector3 = rig.turned("LeftHand") * facing
+	return rad_to_deg((now - rod * now.dot(rod)).angle_to(to_body - rod * to_body.dot(rod)))
+
+
+# How far off the scabbard's centre the blade is, where it is by the scabbard.
+func _astray(model: Node3D, sheath: Transform3D) -> float:
+	var most: float = 0.0
+	var to_sheath: Transform3D = sheath.affine_inverse() * model.weapon.transform
+	for step: int in 45:
+		var far: float = 0.06 + step * 0.023
+		var point: Vector3 = to_sheath * Vector3(0.0, -far * far / (2.0 * Noto.BEND), -far)
+		var along: float = Noto.MOUTH - point.z
+		if along <= 0.01 or point.z < -1.03:
+			continue
+		var off: float = Vector2(point.x, point.y + along * along / (2.0 * Noto.BEND)).length()
+		if off < NEAR:
+			most = maxf(most, off)
+	return most

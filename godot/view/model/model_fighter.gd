@@ -229,10 +229,11 @@ func sheath_mouth() -> Array[Vector3]:
 
 
 ## Puts the sword away: since is the ticks since it started home, and click those
-## it takes. Call after follow(), which lays it in the hand again.
-func sheathe(since: float = 1000.0, click: float = 54.0) -> void:
+## it takes; hands false only stows it. Call after follow(), which lays it in the
+## hand again.
+func sheathe(since: float = 1000.0, click: float = 54.0, hands: bool = true) -> void:
 	if weapon != null and _sheath != null:
-		Noto.pose(self, since, click)
+		Noto.pose(self, since, click, hands)
 
 
 ## The scabbard as the bones are now, its mouth opening along z, in this node's space.
