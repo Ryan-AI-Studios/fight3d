@@ -144,13 +144,6 @@ func _tick(words: Array = [0, 0]) -> void:
 		_ready_copy(_scene.session.state.fighters[_by])
 	var frozen: bool = _moved >= 0 and int(_scene.session.state.freeze) > 0
 	await super(words)
-	# Cloth and tail move by a tick, not by how long the picture took, or the same
-	# case would not count the same twice.
-	for i: int in 2:
-		var model: Node3D = _scene.view.model(i)
-		if model != null:
-			model.set_process(false)
-			model.call("settle", 1.0 / 60.0)
 	if _moved < 0:
 		return
 	var fighter: Dictionary = _scene.session.state.fighters[_by]

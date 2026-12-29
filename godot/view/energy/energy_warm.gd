@@ -31,6 +31,9 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 		effects.call("advance", 1.0 / 60.0)
 		await effects.get_tree().process_frame
 		if not is_instance_valid(effects) or not effects.is_inside_tree():
+			# Cut short, the copies would otherwise stay held back from the picture.
+			if is_instance_valid(view):
+				view.ready_echoes(false, at)
 			return
 	effects.get("screen").call("hold_drain", 0.0, Color.BLUE)
 	effects.get("screen").call("clear")

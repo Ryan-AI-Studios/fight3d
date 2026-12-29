@@ -5,7 +5,7 @@
 # Only the picture: a view with no pose before this one draws the new pose at once.
 extends RefCounted
 
-const LieRest := preload("res://view/model/lie_rest.gd")
+const HeldWeapon := preload("res://view/model/held_weapon.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 
 ## The ticks each of these is reached over, and after what: "" is after anything.
@@ -54,17 +54,22 @@ func apply(retarget: RefCounted, action: String, ticks: float, time: float, join
 	if not _from.is_empty() and ticks > OVER[action]:
 		_from = {}
 	if not _from.is_empty():
-		_close(retarget, smoothstep(0.0, OVER[action] + 1.0, ticks), action != "dazed")
+		var second: Variant = _close(retarget, smoothstep(0.0, OVER[action] + 1.0, ticks),
+				action != "dazed")
 		# Between two clear poses the weapon can pass under the floor.
 		if action != "dazed":
 			_clear(retarget, joints, floor_at)
+		# Last, or a weapon lifted off the floor would leave the hand behind.
+		if second != null:
+			grip(retarget, second)
 	_keep(retarget)
 
 
 # Lays what is left of the step from the old pose over the new one. Getting up,
 # only the gap between the two is eased away, so the new pose moves as fast as it
 # did. Dazed, the pose goes on settling: the gap is taken anew, from the old pose.
-func _close(retarget: RefCounted, share: float, stepping: bool) -> void:
+# Returns where on the weapon the second hand belongs, or null if not on it.
+func _close(retarget: RefCounted, share: float, stepping: bool) -> Variant:
 	var rig: RefCounted = retarget.rig
 	var skeleton: Skeleton3D = rig.skeleton
 	var new: Dictionary = _pose(retarget)
@@ -100,16 +105,17 @@ func _close(retarget: RefCounted, share: float, stepping: bool) -> void:
 			weapon.origin + (_gap.origin as Vector3) * left)
 	if kind == "from_hand":
 		weapon = Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
-	LieRest.carry(retarget, weapon)
+	HeldWeapon.carry(retarget, weapon)
 	# Held in both hands before and after, it does not leave one between.
-	if new.second != null and _from.second != null:
-		_grip(retarget, (_from.second as Vector3).lerp(new.second, share))
+	if new.second == null or _from.second == null:
+		return null
+	return (_from.second as Vector3).lerp(new.second, share)
 
 
 # One in the hand tips about it; one lying apart is lifted as it lies.
 func _clear(retarget: RefCounted, joints: Dictionary, floor_at: float) -> void:
-	var weapon: Transform3D = LieRest.weapon_of(retarget)
-	LieRest.carry(retarget, LieClear.weapon(retarget, weapon, retarget.rig.at("WeaponR"), joints,
+	var weapon: Transform3D = HeldWeapon.of(retarget)
+	HeldWeapon.carry(retarget, LieClear.weapon(retarget, weapon, retarget.rig.at("WeaponR"), joints,
 			floor_at) if _gap.kind == "from_hand"
 			else LieClear.above(retarget, weapon, joints, floor_at))
 
@@ -125,7 +131,7 @@ static func _pose(retarget: RefCounted) -> Dictionary:
 	for bone: int in skeleton.get_bone_count():
 		bones.append([skeleton.get_bone_pose_position(bone),
 				skeleton.get_bone_pose_rotation(bone).normalized()])
-	var weapon: Transform3D = LieRest.weapon_of(retarget)
+	var weapon: Transform3D = HeldWeapon.of(retarget)
 	var hand := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	return {"bones": bones, "feet": [rig.at("LeftFoot"), rig.at("RightFoot")], "weapon": weapon,
 			"from_hand": hand.affine_inverse() * weapon,
@@ -134,7 +140,7 @@ static func _pose(retarget: RefCounted) -> Dictionary:
 
 # How far a point is from the weapon's line.
 static func _off_line(retarget: RefCounted, point: Vector3) -> float:
-	var weapon: Transform3D = LieRest.weapon_of(retarget)
+	var weapon: Transform3D = HeldWeapon.of(retarget)
 	var along: Vector3 = (weapon.basis.y if retarget.has_method("grow") else weapon.basis.z) \
 			.normalized()
 	return (point - weapon.origin).slide(along).length()
@@ -142,7 +148,7 @@ static func _off_line(retarget: RefCounted, point: Vector3) -> float:
 
 # The left palm in the weapon's own space, or null if it is not on the weapon.
 static func _second(retarget: RefCounted) -> Variant:
-	var weapon: Transform3D = LieRest.weapon_of(retarget)
+	var weapon: Transform3D = HeldWeapon.of(retarget)
 	var palm: Vector3 = retarget.rig.at("WeaponL")
 	if _off_line(retarget, palm) > ON or palm.distance_to(weapon.origin) > 0.5:
 		return null
@@ -150,11 +156,11 @@ static func _second(retarget: RefCounted) -> Variant:
 
 
 # Brings the left palm to this place on the weapon, its elbow going as it went.
-static func _grip(retarget: RefCounted, place: Vector3) -> void:
+static func grip(retarget: RefCounted, place: Vector3) -> void:
 	var rig: RefCounted = retarget.rig
 	var hand: Basis = rig.turned("LeftHand")
 	var elbow: Vector3 = rig.at("LeftLowerArm") - rig.at("LeftUpperArm")
-	var short: Vector3 = LieRest.weapon_of(retarget) * place - rig.at("WeaponL")
+	var short: Vector3 = HeldWeapon.of(retarget) * place - rig.at("WeaponL")
 	rig.reach("LeftUpperArm", "LeftLowerArm", "LeftHand", rig.at("LeftHand") + short, elbow,
 			Vector3.LEFT)
 	rig.turn("LeftHand", hand)

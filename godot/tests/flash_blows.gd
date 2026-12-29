@@ -9,19 +9,15 @@
 # "shots" saves pictures at contact and 3, 6 and 12 ticks later into the folder
 # of the fourth, in place of counting; the word "counter" at the end meets
 # each in a start-up, and counts or pictures only that.
-extends SceneTree
+extends "res://tests/flash_scene.gd"
 
 const FlashCount := preload("res://tests/flash_count.gd")
-const Match := preload("res://sim/match.gd")
-const Attacks := preload("res://sim/attacks.gd")
-const InputWord := preload("res://sim/input_word.gd")
 
 ## The share of the picture this project limits.
 const AREA: float = 0.025
 const NAMES: Array[String] = ["itsuki", "shihou"]
-## Meters apart: the near case, and where the search for the edge starts.
+## Meters apart in the near case.
 const NEAR: float = 1.2
-const FAR: float = 6.0
 const SHOT_AFTER: Array[int] = [0, 3, 6, 12]
 ## Ticks still counted after the move is over.
 const AFTER: int = 45
@@ -40,9 +36,8 @@ const SCRIPTED: Array[Dictionary] = [
 			"other": [[CLIMB, 1]], "gaps": [1.2, 1.8]},
 ]
 
-var _scene: Node
-var _mode: String = ""
 var _folder: String = ""
+
 
 
 func _initialize() -> void:
@@ -111,19 +106,6 @@ static func _scripted(name: String) -> bool:
 	return SCRIPTED.any(func(script: Dictionary) -> bool: return script.name == name)
 
 
-# The word pressed on a tick, mirrored for the player on the right.
-static func _word(presses: Array, tick: int, mirrored: bool) -> int:
-	var passed: int = 0
-	for press: Array in presses:
-		passed += int(press[1])
-		if tick < passed:
-			var word: int = press[0]
-			if mirrored and word & (InputWord.LEFT | InputWord.RIGHT) != 0:
-				word ^= InputWord.LEFT | InputWord.RIGHT
-			return word
-	return 0
-
-
 static func _strong(move: Dictionary, rules: Dictionary) -> bool:
 	if move.kind in ["beam", "projectile"] or int(move.get("scene", 0)) > 0:
 		return false
@@ -131,86 +113,16 @@ static func _strong(move: Dictionary, rules: Dictionary) -> bool:
 			or str(move.on_hit) in ["launch", "knockdown"]
 
 
-func _open(one: String, two: String) -> void:
-	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
-	_scene.fighters.assign([one, two])
-	root.add_child(_scene)
-	_scene.session.rules.combat.endless = 1
-	_scene.set_physics_process(false)
-	while _scene.effects.warming:
-		await process_frame
-	_scene.set_process(false)
-	_scene.hud.visible = false
-	_scene.effects.effects.set_reduced_flash(_mode == "reduced")
-
-
-func _fresh() -> Dictionary:
-	var state: Dictionary = Match.new_state(_scene.session.rules)
-	state.phase = "fight"
-	return state
-
-
-# The state with the two this far apart.
-func _placed(gap: float) -> Dictionary:
-	var state: Dictionary = _fresh()
-	var half: int = roundi(gap * 5000.0)
-	state.fighters[0].x = -half
-	state.fighters[1].x = half
-	return state
-
-
-func _lands(events: Array, by: int) -> bool:
-	return events.any(func(event: Dictionary) -> bool:
-			return event.kind in ["hit", "counter", "launch"] and int(event.who) == by)
-
-
-# The farthest the move still lands from with these presses, by the rules alone, or -1.
-func _edge(name: String, by: int, own: Array) -> float:
-	var rules: Dictionary = _scene.session.rules
-	var gap: float = FAR
-	while gap >= 0.8:
-		var state: Dictionary = _placed(gap)
-		Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
-		for i: int in 90:
-			var words: Array = [0, 0]
-			words[by] = _word(own, i, by == 1)
-			if _lands(Match.advance(state, rules, words), by):
-				return gap
-		gap -= 0.1
-	return -1.0
-
-
-# The other's move to be caught in and the tick to begin it, by the rules alone,
-# so that the forced move lands as a Counter Hit: the slow cut where that does,
-# else another slow move, as some attacks pass by the cut's wind-up. Empty if
-# none does.
-func _catch(name: String, by: int, gap: float, own: Array, slow: String) -> Array:
-	var rules: Dictionary = _scene.session.rules
-	var names: Array = [slow]
-	var theirs: Dictionary = rules.fighters[_fresh().fighters[1 - by].who].moves
-	names.append_array(theirs.keys().filter(func(other: String) -> bool:
-			return not theirs[other].kind in ["beam", "projectile"] and int(theirs[other].start) >= 18))
-	for other: String in names:
-		for begins: int in range(0, 50, 2):
-			var state: Dictionary = _placed(gap)
-			Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
-			for i: int in 90:
-				if i == begins:
-					Attacks.begin(state.fighters[1 - by], state.fighters[by], other, true)
-				var words: Array = [0, 0]
-				words[by] = _word(own, i, by == 1)
-				var events: Array = Match.advance(state, rules, words)
-				if events.any(func(event: Dictionary) -> bool: return event.kind in ["hit", "counter", "launch"]):
-					if i > begins and events.any(func(event: Dictionary) -> bool:
-							return event.kind == "counter" and int(event.who) == by):
-						return [other, begins]
-					break
-	return []
-
-
 # move_name is the move to force, or empty for one the presses bring by themselves.
 func _count(attacker: String, move_name: String, name: String, where: String, by: int,
 		gap: float, countered: bool, own: Array, other: Array) -> void:
+	# Each case its own scene: effect seeds, the shake's clock, the tick and the
+	# cloth would otherwise carry from one into the next and change its count.
+	if _used:
+		_scene.queue_free()
+		await process_frame
+		await _open(_pair[0], _pair[1])
+	_used = true
 	var shown := FlashCount.new(AREA)
 	var plain := FlashCount.new(AREA)
 	var effects: Node3D = _scene.effects.effects
@@ -282,18 +194,3 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,
 				",".join(kinds), _after(shown.changes, contact), _after(plain.changes, contact),
 				",".join(struck)])
-
-
-# The ticks of the changes, counted from the contact.
-static func _after(changes: PackedInt32Array, contact: int) -> PackedInt32Array:
-	var after := PackedInt32Array()
-	for tick: int in changes:
-		after.append(tick - contact)
-	return after
-
-
-func _tick(words: Array = [0, 0]) -> void:
-	_scene.step(words)
-	_scene.view.draw_between(_scene._older, _scene.session.state, 1.0)
-	_scene.effects.frame(1.0 / 60.0, false, _scene.session.state, _scene.session.rules)
-	await process_frame
