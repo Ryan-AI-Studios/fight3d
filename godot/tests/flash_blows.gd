@@ -27,8 +27,6 @@ const SHOT_AFTER: Array[int] = [0, 3, 6, 12]
 const AFTER: int = 45
 ## A slow cut to be countered in.
 const SLOW: Dictionary = {"itsuki": "Heaven Splitter", "shihou": "Mountain Fall"}
-## The slow cut begins this long before ours lands, to be caught drawing back.
-const CAUGHT: int = 12
 ## Ticks a button is held to draw a move out.
 const HELD: int = 14
 ## Onto the staff: back and Kick, as the player on the left presses it.
@@ -93,18 +91,16 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 			await _count(attacker, name, name + (" counter" if countered else ""), "near", seat,
 					minf(edge, 1.8), countered, [[0, 0]], [])
 			continue
-		if "counter" in OS.get_cmdline_user_args():
-			if seat == 0:
-				await _count(attacker, name, name, "counter", seat, NEAR, true, [[0, 0]], [])
-			continue
+		var all: bool = not "counter" in OS.get_cmdline_user_args()
 		for own: Array in ([[[0, 0]], kept] if long and _strong(move, rules) else [kept]):
 			var label: String = name + (" long" if long and own == kept else "")
-			await _count(attacker, name, label, "near", seat, NEAR, false, own, [])
-			await _count(attacker, name, label, "edge", seat, edge, false, own, [])
+			if all:
+				await _count(attacker, name, label, "near", seat, NEAR, false, own, [])
+				await _count(attacker, name, label, "edge", seat, edge, false, own, [])
 			if seat == 0:
 				await _count(attacker, name, label, "counter", seat, NEAR, true, own, [])
 	for script: Dictionary in SCRIPTED:
-		if script.who != attacker or (not wanted.is_empty() and not str(script.name) in wanted):
+		if "counter" in OS.get_cmdline_user_args() or script.who != attacker or (not wanted.is_empty() and not str(script.name) in wanted):
 			continue
 		for i: int in (1 if _folder != "" else 2):
 			await _count(attacker, "", str(script.name), "near" if i == 0 else "far", seat,
@@ -184,6 +180,34 @@ func _edge(name: String, by: int) -> float:
 	return -1.0
 
 
+# The other's move to be caught in and the tick to begin it, by the rules alone,
+# so that the forced move lands as a Counter Hit: the slow cut where that does,
+# else another slow move, as some attacks pass by the cut's wind-up. Empty if
+# none does.
+func _catch(name: String, by: int, gap: float, own: Array, slow: String) -> Array:
+	var rules: Dictionary = _scene.session.rules
+	var names: Array = [slow]
+	var theirs: Dictionary = rules.fighters[_fresh().fighters[1 - by].who].moves
+	names.append_array(theirs.keys().filter(func(other: String) -> bool:
+			return not theirs[other].kind in ["beam", "projectile"] and int(theirs[other].start) >= 18))
+	for other: String in names:
+		for begins: int in range(0, 50, 2):
+			var state: Dictionary = _placed(gap)
+			Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
+			for i: int in 90:
+				if i == begins:
+					Attacks.begin(state.fighters[1 - by], state.fighters[by], other, true)
+				var words: Array = [0, 0]
+				words[by] = _word(own, i, by == 1)
+				var events: Array = Match.advance(state, rules, words)
+				if events.any(func(event: Dictionary) -> bool: return event.kind in ["hit", "counter", "launch"]):
+					if i > begins and events.any(func(event: Dictionary) -> bool:
+							return event.kind == "counter" and int(event.who) == by):
+						return [other, begins]
+					break
+	return []
+
+
 # move_name is the move to force, or empty for one the presses bring by themselves.
 func _count(attacker: String, move_name: String, name: String, where: String, by: int,
 		gap: float, countered: bool, own: Array, other: Array) -> void:
@@ -200,13 +224,17 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		await _tick()
 	var state: Dictionary = _scene.session.state
 	var total: int = 90
-	# The tick on which the other starts the move he is caught in, or never.
-	var caught: int = -1
+	# The move the other is caught in and the tick he starts it, or never.
+	var caught: Array = ["", -1]
 	if move_name != "":
 		var forced: Dictionary = _scene.session.rules.fighters[state.fighters[by].who].moves[move_name]
 		total = int(forced.total) + (HELD if forced.has("long") else 0)
 		if countered:
-			caught = maxi(int(forced.start) - CAUGHT, 0)
+			var slow: String = SLOW[NAMES[1 - NAMES.find(attacker)]]
+			caught = _catch(move_name, by, gap, own, slow)
+			if caught.is_empty():
+				print("MISSED %s cannot be met as a Counter Hit" % name)
+				return
 		Attacks.begin(state.fighters[by], state.fighters[1 - by], move_name, true)
 	var contact: int = -1
 	var kinds: Array = []
@@ -217,10 +245,9 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		var words: Array = [0, 0]
 		words[by] = _word(own, i, by == 1)
 		words[1 - by] = _word(other, i, by == 0)
-		if i == caught:
+		if i == caught[1]:
 			var now: Dictionary = _scene.session.state
-			Attacks.begin(now.fighters[1 - by], now.fighters[by],
-					SLOW[NAMES[1 - NAMES.find(attacker)]], true)
+			Attacks.begin(now.fighters[1 - by], now.fighters[by], caught[0], true)
 		await _tick(words)
 		for who: int in 2:
 			var left: int = _scene.session.state.fighters[who].health
