@@ -1,5 +1,6 @@
 # The combo search over Shihou's moves, with and without Energy, against himself
-# and against Itsuki, and the page's two combos performed. Everything a player
+# and against Itsuki, and the page's two combos performed. Each opponent, without
+# and with Energy, is a shihou_search_*_suite.gd of its own. Everything a player
 # can do is tried: a press held for Long Staff, Down then Toward, the timed
 # second poke, and a climb into Perch with a blow from the top.
 extends "res://tests/search_suite.gd"
@@ -29,7 +30,7 @@ var _copied: int = 0
 func run(t: Check) -> void:
 	# More ways to begin than the other fighter has, so more are carried on.
 	_beam = BEAM * 4
-	for other: String in ["shihou", "itsuki"]:
+	for other: String in [_other]:
 		var names: Array[String] = ["shihou", other]
 		s = Strike.new(names)
 		k = s.k
@@ -43,15 +44,19 @@ func run(t: Check) -> void:
 		_least = 1
 		_spending = false
 		_routes.clear()
-		_search(t, k.rules.combat.combo_damage_limit)
-		t.ok(_routes.has(" > ".join(PackedStringArray(Easy))), "the search finds the easy combo too")
-		t.ok(_routes.has(" > ".join(PackedStringArray(Advanced))),
-				"and the advanced one, through Perch")
-		var strongest: Array = _routes.keys()
-		strongest.sort_custom(func(a: String, b: String) -> bool: return _routes[a] > _routes[b])
-		for route: String in strongest.slice(0, 5):
-			print("  Shihou on %s: %d  %s" % [other, _routes[route], route])
-		var best: int = _best.damage
+		if not _energy:
+			_search(t, k.rules.combat.combo_damage_limit)
+			t.ok(_routes.has(" > ".join(PackedStringArray(Easy))), "the search finds the easy combo too")
+			t.ok(_routes.has(" > ".join(PackedStringArray(Advanced))),
+					"and the advanced one, through Perch")
+			var strongest: Array = _routes.keys()
+			strongest.sort_custom(func(a: String, b: String) -> bool: return _routes[a] > _routes[b])
+			for route: String in strongest.slice(0, 5):
+				print("  Shihou on %s: %d  %s" % [other, _routes[route], route])
+			t.ok(_best.damage <= PLAIN_BEST,
+					"the best without Energy is at most %d, got %d" % [PLAIN_BEST, _best.damage])
+			continue
+		var best: int = PLAIN_BEST
 		_spending = true
 		s.moves = all
 		_search(t, k.rules.combat.combo_damage_limit_energy)
@@ -112,12 +117,16 @@ func _tally(node: Dictionary) -> void:
 func _play_out(node: Dictionary) -> void:
 	var state: Dictionary = (node.state as Dictionary).duplicate(true)
 	var copied: bool = k.events.any(_echo_hit)
+	var hits: int = int(state.fighters[1].combo_hits)
 	for tick: int in 150:
 		if state.fighters[0].echo_move == "":
 			break
 		var events: Array = Match.advance(state, k.rules, [0, 0])
-		if int(state.fighters[1].combo_hits) == 0:
+		# Gone, or a new combo begun on the very tick the old one ended.
+		var now: int = int(state.fighters[1].combo_hits)
+		if now == 0 or now < hits:
 			break
+		hits = now
 		node.damage = maxi(int(node.damage), int(state.fighters[1].combo_damage))
 		copied = copied or events.any(_echo_hit)
 	if copied:
@@ -256,3 +265,11 @@ func _from_above(move: Dictionary) -> bool:
 		if k.fighter(0).attack == move.name:
 			return true
 	return false
+
+
+## The best the search without Energy may reach. The search with Energy, in a
+## suite of its own, must beat it.
+const PLAIN_BEST: int = 229
+## Set by each suite: the dummy, and whether the bar is full.
+var _other: String = ""
+var _energy: bool = false

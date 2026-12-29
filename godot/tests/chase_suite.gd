@@ -148,6 +148,11 @@ func _alike(t: Check) -> void:
 	k.hold(0, 0, 5)
 	var mid: Dictionary = k.state.duplicate(true)
 	k.hold(0, 0, 8)
+	var first: Dictionary = k.rules.fighters[0].moves["First Wind"]
+	var moved: int = absi(int(k.fighter(0).x) - int(mid.fighters[0].x))
+	t.ok(mid.fighters[1].action == Reactions.LAUNCHED and int(mid.fighters[1].y) > 0
+			and moved > int(first.travel) * 8 / int(first.start),
+			"a chase is going on: moved %d" % moved)
 	var after: Array = [k.fighter(0).x, k.fighter(0).z, k.fighter(1).x]
 	k.state = mid
 	k.hold(0, 0, 8)

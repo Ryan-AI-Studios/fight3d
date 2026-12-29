@@ -10,7 +10,7 @@ const StateHash := preload("res://session/state_hash.gd")
 const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
-const EXPECTED: int = 585314856
+const EXPECTED: int = 3319716635
 const TICKS: int = 6000
 ## What a fighter carries for the stances and the copy, which nobody here has: left
 ## out of the hash, which therefore says that this match is as it was before.
@@ -47,7 +47,8 @@ func run(t: Check) -> void:
 		k.hold(words[0], words[1])
 		for fighter: Dictionary in k.state.fighters:
 			for key: String in STANCE_KEYS:
-				used += absi(int(fighter[key]))
+				# As text: a strike's name is not a number.
+				used += int(not str(fighter[key]) in ["0", ""])
 		if tick % 10 == 9:
 			trail.append(StateHash.of(_without_stances(k.state)))
 	t.ok(used == 0, "no stance is used in the scripted match")

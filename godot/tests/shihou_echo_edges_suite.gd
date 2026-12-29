@@ -33,6 +33,7 @@ func run(t: Check) -> void:
 		_spark(t)
 		_chase(t)
 		_no_knockdown(t)
+		_both(t)
 
 
 func _not_repeated(t: Check) -> void:
@@ -209,8 +210,10 @@ func _spark(t: Check) -> void:
 	s.hold(H)
 	var here: int = s.who
 	var spot: Vector3 = Units.point(s.me().echo_x, 0, s.me().echo_z)
-	var gone: Array = [{"kind": "echo_gone", "who": here, "x": s.me().echo_x, "y": 0,
-			"z": s.me().echo_z}]
+	# Off the line the fighters stand on, so that neither his own place nor the
+	# cleared fields give the same side.
+	spot = Units.point(s.foe().x, 0, NEAR)
+	var gone: Array = [{"kind": "echo_gone", "who": here, "x": s.foe().x, "y": 0, "z": NEAR}]
 	var state: Dictionary = s.k.state.duplicate(true)
 	state.fighters[here].echo_x = 0
 	state.fighters[here].echo_z = 0
@@ -252,8 +255,25 @@ func _chase(t: Check) -> void:
 func _no_knockdown(t: Check) -> void:
 	s.stand()
 	s.hold(InputWord.UP | V)
+	var landed: bool = false
 	for i: int in 100:
 		s.run_out(1)
-		if s.events("hit").any(func(e: Dictionary) -> bool: return e.get("echo", false)):
+		landed = s.events("hit").any(func(e: Dictionary) -> bool: return e.get("echo", false))
+		if landed:
 			break
-	t.equal(s.foe().action, "stagger", "the copy staggers, it does not fell")
+	t.equal([landed, s.foe().action], [true, "stagger"], "the copy staggers, it does not fell")
+
+
+# His own Counter Hit and his copy's blow on one tick are drawn as two.
+func _both(t: Check) -> void:
+	s.stand()
+	var here: int = s.who
+	var events: Array = []
+	for copy: bool in [false, true]:
+		var event: Dictionary = {"id": 1, "tick": 1, "kind": "hit" if copy else "counter",
+				"who": here, "x": s.foe().x, "y": 0, "z": s.foe().z, "move": "Lazy Swing",
+				"strength": 0}
+		if copy:
+			event.echo = true
+		events.append(event)
+	t.equal(Contacts.read(events, s.k.state, s.k.rules).size(), 2, "both blows are drawn")
