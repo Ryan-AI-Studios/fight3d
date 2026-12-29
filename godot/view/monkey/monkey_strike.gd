@@ -23,7 +23,7 @@ const STEP: float = 0.9
 ## Along the staff from the hand, the nearest and furthest a blow is met.
 const NEAR: float = 0.95
 ## Blows that would otherwise lay the staff along his cheek.
-const UNDER_ARM: Array[String] = ["Toe Crusher", "Double Drop"]
+const UNDER_ARM: Array[String] = ["Toe Crusher", "Pole Drop", "Double Drop", "Felled Tree", "Stone Rhythm"]
 const FAR: float = 1.55
 ## How far the free hand reaches from the left shoulder, its claws included.
 const CLAW: float = 0.74
@@ -148,7 +148,7 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	# A long sweep is struck with the rear elbow low, never up beside his face.
 	if int(move.get("grown", 0)) != 0 and move.kind == "horizontal":
 		hand.y = minf(hand.y, float(pose.hip) + 0.22)
-	# The low stab and the second drop are struck with the staff beside the ribs.
+	# The low stab and the drops are struck with the staff beside the ribs.
 	if move.name in UNDER_ARM:
 		hand = Vector3(hand.x, minf(hand.y, float(pose.hip) + 0.1), hand.z + 0.08)
 	var span: float = hand.distance_to(mark)
