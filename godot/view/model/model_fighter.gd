@@ -149,7 +149,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))
 	if _lie != null:
 		_lie.apply(retarget, joints, "side" if toppled else ("back" if fighter.action == "lie" else ""),
-				time, -position.y, fighter, fell)
+				time, -position.y, fighter, fell, attack_time - float(fighter.attack_tick))
 	Helpers.drive(skeleton)
 	if staff != null:
 		staff.transform = (retarget as StaffPose).staff

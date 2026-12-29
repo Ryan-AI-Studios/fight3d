@@ -53,13 +53,13 @@ func reset() -> void:
 ## wanted is "back", "side" or "" for a fighter not at rest; time is in ticks.
 ## retarget has posed the model from joints; its weapon goes with the hand.
 func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
-		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}) -> void:
+		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}, into: float = 0.0) -> void:
 	if crumple != null and wanted != "side" and crumple.apply(retarget, joints, fighter, time, floor_at, self,
 			record):
 		weight = 0.0
 		_time = -1.0
 		return
-	if Flight.apply(retarget, joints, fighter, time, floor_at, self):
+	if Flight.apply(retarget, joints, fighter, float(fighter.get("action_tick", 0)) + into, floor_at, self):
 		weight = 0.0
 		_time = time
 		return

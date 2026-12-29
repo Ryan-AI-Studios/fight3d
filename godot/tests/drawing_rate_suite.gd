@@ -27,7 +27,54 @@ func run(t: Check) -> void:
 		var fast: float = await _largest(case[1], case[2], FAST)
 		t.ok(fast <= slow + SPARE, "%s: %.3f m at most from picture to picture, %.3f at 60"
 				% [case[0], fast, slow])
+	await _shapes(t)
 	MatchView.models = models
+
+
+# Each kind of blow in the air changes his shape as the ticks after it pass: the
+# drawing is told how long ago it was, not the match's clock.
+func _shapes(t: Check) -> void:
+	for case: Array in [["level", "Millwheel", 9], ["rising", "Skyhook", 3], ["downward", "Double Drop", 2]]:
+		var s: RefCounted = Lie.new()
+		await s._open(["shihou", "itsuki"], 1.2)
+		var game: Node = s._game
+		_begin(game, "Skyhook")
+		var kept: Dictionary = {}
+		for i: int in 120:
+			var his: Dictionary = game.session.state.fighters[1]
+			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 0 \
+					and int(his.action_tick) == case[2]:
+				_begin(game, case[1])
+			await s._tick()
+			his = game.session.state.fighters[1]
+			# Lying, he counts his ticks from nothing again.
+			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 1 \
+					and int(game.session.state.freeze) == 0:
+				kept[int(his.action_tick)] = _shape(game.view.model(1))
+		var changed: float = 0.0
+		for i: int in 21 if kept.has(7) and kept.has(22) else 0:
+			changed = maxf(changed, absf(float(kept[7][i]) - float(kept[22][i])))
+		t.ok(changed > 0.25, "%s: 7 and 22 ticks after it, two joints are %.2f m further apart"
+				% [case[0], changed])
+		s._front.queue_free()
+
+
+static func _begin(game: Node, move: String) -> void:
+	Attacks.begin(game.session.state.fighters[0], game.session.state.fighters[1], move, true)
+
+
+# How far his head, hands, knees and feet are from one another, however he is turned.
+static func _shape(model: Node3D) -> Array[float]:
+	var sk: Skeleton3D = model.get("skeleton")
+	var at: Array[Vector3] = []
+	for name: String in ["Head", "LeftHand", "RightHand", "LeftLowerLeg", "RightLowerLeg", "LeftFoot",
+			"RightFoot"]:
+		at.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(name)).origin)
+	var far: Array[float] = []
+	for i: int in at.size():
+		for j: int in range(i + 1, at.size()):
+			far.append(at[i].distance_to(at[j]))
+	return far
 
 
 # Sixteen ticks of a body going this far a tick, drawn this many times a second.
@@ -100,8 +147,8 @@ static func _largest(blow: String, ticks: int, rate: float) -> float:
 		while tick < ceili(picture - 0.0001):
 			older = game.session.state.duplicate(true)
 			var his: Dictionary = game.session.state.fighters[1]
-			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 0 and int(his.rise) < 0 \
-					and int(his.y) < 9000:
+			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 0 \
+					and int(his.action_tick) == 9 and int(game.session.state.freeze) == 0:
 				Attacks.begin(game.session.state.fighters[0], his, "Lazy Swing", true)
 			game.step([0, 0])
 			game.view.observe(game.session.state)

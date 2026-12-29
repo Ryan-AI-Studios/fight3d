@@ -64,7 +64,7 @@ const LOOSE: Array = [32.0, 8.0, 12.0, -0.02, 56.0, 66.0, 18.0, 28.0,
 ## Poses the rig for a launched fighter and says so. On the first ticks of lying
 ## after a flight it leaves the landing shape for the rest to be eased from, and
 ## says false. floor_at is the floor's height in the model's space.
-static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: float,
+static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, ticks: float,
 		floor_at: float, rest: RefCounted) -> bool:
 	if fighter.is_empty():
 		return false
@@ -75,7 +75,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		return false
 	var rig: Rig = retarget.rig
 	var staff: bool = retarget.has_method("grow")
-	var since: float = maxf(time, 0.0) if flying else 0.0
+	var since: float = maxf(ticks, 0.0) if flying else 0.0
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	var weapon: Transform3D = held.affine_inverse() * rest.weapon_of(retarget)
 	var posed: Array[Quaternion] = rest.read(rig)
