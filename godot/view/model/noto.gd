@@ -23,8 +23,8 @@ const LOOP: float = 0.01
 const TWIST: float = 0.45
 ## The most of its length a blade changes in a tick, and the tick it starts to
 ## shorten.
-const SHRINK: float = 0.0175
-const SHRINK_FROM: float = -14.0
+const SHRINK: float = 0.02
+const SHRINK_FROM: float = -5.0
 const THUMBS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"]
 ## The second hand's way: how far before the body it swings, in meters, how far
 ## its elbow goes out on the way (a share of a quarter turn), how far closed it is
