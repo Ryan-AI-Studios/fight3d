@@ -10,6 +10,11 @@ const Moon := preload("res://view/final/moon_scene.gd")
 const FinalSounds := preload("res://view/sound/final_sounds.gd")
 const Shaders := preload("res://view/final/moon_shaders.gd")
 const InkSky := preload("res://view/energy/mountain_sky.gd")
+const Line := preload("res://view/final/final_scene.gd")
+const Units := preload("res://view/units.gd")
+
+## Meters a hand may move in one tick.
+const HAND_STEP: float = 0.085
 
 
 func run(t: Check) -> void:
@@ -144,7 +149,7 @@ func _pictures(t: Check, g: Game) -> void:
 		t.ok(absf(Vector2(off.x, off.z).length() - Moon.COLUMN_RADIUS) < 0.02,
 				label + ": the knuckles touch the stone, %.3f from its middle"
 				% Vector2(off.x, off.z).length())
-		for tick: int in [Moon.KNOCK - 4, Moon.KNOCK + 4]:
+		for tick: int in [Moon.KNOCK - 5, Moon.KNOCK + 7]:
 			var back: Dictionary = Moon.bodies(tick, state, rules, heights, Vector3.ZERO,
 					Vector3.ZERO)
 			var away: Vector3 = (back.at[winner] as Vector3) - Moon.column(spots) \
@@ -153,9 +158,52 @@ func _pictures(t: Check, g: Game) -> void:
 					label + ": and are well off it before and between the raps, at %d" % tick)
 		t.ok((Moon.column(spots) - (spots.winner as Vector3)).dot(Moon.right(spots)) < -0.5,
 				label + ": the column stands to the left of him")
+		_no_jumps(t, state, rules, label)
+		_holds(t, state, rules, label)
 		g.frames(360)
 		var body: Node3D = g.game.view.body(winner)
 		var ahead: Vector3 = -(g.game.view._camera as Camera3D).global_basis.z
 		t.ok(absf(body.global_basis.z.normalized().dot(ahead)) < 0.6,
 				label + ": afterwards the staff on his shoulders is not seen end on")
 		await g.leave()
+
+
+# Between two ticks of one picture no hand is moved further than the eye follows.
+func _no_jumps(t: Check, state: Dictionary, rules: Dictionary, label: String) -> void:
+	var heights: Array[float] = []
+	for i: int in 2:
+		heights.append(float(rules.fighters[state.fighters[i].who].height) / Units.METER)
+	var jumps: Array[String] = []
+	var before: Dictionary = {}
+	for tick: int in Moon.END + 1:
+		var now: Dictionary = Moon.bodies(tick, state, rules, heights, Vector3.ZERO, Vector3.ZERO)
+		# At a cut, and as the beaten one is taken away unseen, they may be anywhere.
+		if not before.is_empty() and not tick in [Moon.AWAY, Moon.CLOUDS, Moon.MOON, Moon.GROUND]:
+			for i: int in 2:
+				for hand: String in ["hand", "off_hand"]:
+					if now.pose[i].has(hand) and before.pose[i].has(hand):
+						var moved: float = (now.pose[i][hand] as Vector3).distance_to(before.pose[i][hand])
+						if moved > HAND_STEP:
+							jumps.append("%d %d %s %.2f" % [tick, i, hand, moved])
+		before = now
+	t.equal(jumps, [] as Array[String], label + ": no hand jumps (tick, body, hand, meters)")
+
+
+# While the stone thins to the staff, his hand stays on it.
+func _holds(t: Check, state: Dictionary, rules: Dictionary, label: String) -> void:
+	var winner: int = Line.striker(state)
+	var heights: Array[float] = []
+	for i: int in 2:
+		heights.append(float(rules.fighters[state.fighters[i].who].height) / Units.METER)
+	var spots: Dictionary = Moon.places(state, rules)
+	var off: float = 0.0
+	for tick: int in range(Moon.SHRINK, Moon.SHRUNK):
+		var now: Dictionary = Moon.bodies(tick, state, rules, heights, Vector3.ZERO, Vector3.ZERO)
+		var hand: Vector3 = (now.at[winner] as Vector3) \
+				+ Basis(Vector3.UP, float(now.yaw[winner])) * (now.pose[winner].hand as Vector3)
+		var stone: Array = Moon.staff(tick, state, rules, heights)
+		var middle: Vector3 = stone[0]
+		var from: float = Vector2(hand.x - middle.x, hand.z - middle.z).length()
+		off = maxf(off, absf(from - float(stone[2])))
+	t.ok(off < 0.03, label + ": the hand stays on the thinning stone, off %.3f m" % off)
+

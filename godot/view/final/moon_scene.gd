@@ -24,12 +24,12 @@ const SET_DOWN: int = 174
 const LOOKS_DOWN: int = 180
 const LOOKS_UP: int = 193
 const GROUND: int = 215
-const YAWN: int = 228
-const KNOCK: int = 252
+const YAWN: int = 222
+const KNOCK: int = 249
 ## The knock is answered by a short beat before the stone gives.
 const SHRINK: int = 266
 const SHRUNK: int = 281
-const SHOULDERED: int = 291
+const SHOULDERED: int = 293
 ## The sky starts back before the scene ends, to have time to change slowly.
 const DAWN: int = 262
 const END: int = 300
@@ -169,11 +169,24 @@ static func staff(t: float, state: Dictionary, rules: Dictionary,
 		var back: float = LET_GO * smoothstep(float(SET_DOWN) + 6.0, float(SET_DOWN) + 22.0, t)
 		return [at + way * 24.0, at + way * back, 0.06]
 	if t >= float(GROUND) and t < float(SHRUNK):
-		var shrunk: float = smoothstep(float(SHRINK), float(SHRUNK), t)
-		var foot: Vector3 = column(spots).lerp(column(spots, 0.5), shrunk)
-		return [foot, foot + Vector3.UP * lerpf(9.0, MonkeyPose.STAFF, shrunk),
-				lerpf(COLUMN_RADIUS, 0.024, shrunk)]
+		var by: float = shrunk(t)
+		var foot: Vector3 = column(spots, part(by))
+		return [foot, foot + Vector3.UP * lerpf(9.0, MonkeyPose.STAFF, by), radius(by)]
 	return []
+
+
+## How far the column has thinned to the staff again, from 0 to 1.
+static func shrunk(t: float) -> float:
+	return smoothstep(float(SHRINK), float(SHRUNK), t)
+
+
+## How far out from him its middle is then, as column() takes it, and how thick.
+static func part(by: float) -> float:
+	return lerpf(1.0, 0.5, by)
+
+
+static func radius(by: float) -> float:
+	return lerpf(COLUMN_RADIUS, 0.024, by)
 
 
 ## Where the column stands, or a point this part of the way to it.

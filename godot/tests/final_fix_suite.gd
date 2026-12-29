@@ -20,6 +20,7 @@ func run(t: Check) -> void:
 	var g := Game.new()
 	await _half_speed_ends(t, g)
 	await _early_end(t, g)
+	await _backed_again(t, g)
 	g.end()
 	MatchView.models = models
 
@@ -41,7 +42,7 @@ func _ring(t: Check) -> void:
 	ring.lay(Vector3.ZERO, 2.5, true, 1.0)
 	var mesh: Mesh = ring.mesh
 	ring.lay(Vector3.ONE, 2.5, false, 1.0)
-	t.ok(ring.mesh == mesh, "the ring's mesh is made once for a reach")
+	t.ok(mesh != null and ring.mesh == mesh, "the ring's mesh is made once for a reach")
 	ring.free()
 
 
@@ -85,11 +86,28 @@ func _early_end(t: Check, g: Game) -> void:
 		g.frames()
 		most = maxf(most, final.shown("dim"))
 	t.equal(str(final.after.became), "fell", "the offer ran out")
-	t.ok(most <= level + 0.05, "no darker than it had got: %.3f after %.3f" % [most, level])
+	t.ok(level > 0.0 and most <= level + 0.05, "no darker than it had got: %.3f after %.3f" % [most, level])
 	final._dusted = true
 	final._shows["Itsuki"]._backed = true
 	final._warming = true
 	final.clear()
 	t.equal([final._dusted, final._shows["Itsuki"]._backed, final._warming], [false, false, false],
 			"cleared for the next match")
+	await g.leave()
+
+
+# A second playing of the Last Line stills the cloth again, with no clear() between.
+func _backed_again(t: Check, g: Game) -> void:
+	g.begin()
+	g.offer()
+	g.stroke()
+	g.frames(10)
+	var show: Node3D = g.game.view.final._shows["Itsuki"]
+	t.ok(show._was_playing, "the Last Line is playing")
+	show._backed = true
+	for i: int in 400:
+		g.frames()
+		if not show._was_playing:
+			break
+	t.equal([show._was_playing, show._backed], [false, false], "reset as the scene ends")
 	await g.leave()

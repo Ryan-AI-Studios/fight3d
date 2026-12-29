@@ -11,18 +11,26 @@ uniform float amount = 0.0;
 uniform float whole = 0.0;
 uniform float stars = 0.0;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
+// Squares of stars round the sky: a whole number, about 11 to the radian.
+const float STAR_COLUMNS = 69.0;
 varying vec3 way;
 void vertex() { way = normalize(VERTEX); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 17431.7); }
 void fragment() {
-	vec2 p = vec2(atan(way.z, way.x), asin(clamp(way.y, -1.0, 1.0)));
+	// Once round the sky, from 0 to 1. Everything read across it repeats a whole
+	// number of times, and at one level of detail, so no line shows where it ends.
+	float round_sky = atan(way.z, way.x) / TAU + 0.5;
+	float up = asin(clamp(way.y, -1.0, 1.0));
 	// One slow wash, dark at the top and lighter below.
-	float high = smoothstep(-0.3, 0.45, way.y + (texture(noise, p * 0.3).r - 0.5) * 0.08);
+	float high = smoothstep(-0.3, 0.45,
+			way.y + (textureLod(noise, vec2(round_sky * 2.0, up * 0.3), 0.0).r - 0.5) * 0.08);
 	vec3 color = mix(vec3(0.07, 0.1, 0.2), vec3(0.018, 0.028, 0.075), high);
-	color *= 0.97 + 0.06 * texture(noise, p * vec2(0.8, 5.0)).r;
+	color *= 0.97 + 0.06 * textureLod(noise, vec2(round_sky * 5.0, up * 5.0), 0.0).r;
 	// Painted stars: a dot with four short strokes, one to some of the squares.
-	vec2 cell = floor(p * 11.0);
-	vec2 q = fract(p * 11.0) - 0.5 - (vec2(hash(cell + 3.0), hash(cell + 7.0)) - 0.5) * 0.6;
+	vec2 square = vec2(round_sky * STAR_COLUMNS, up * 11.0);
+	vec2 cell = floor(square);
+	cell.x = mod(cell.x, STAR_COLUMNS);
+	vec2 q = fract(square) - 0.5 - (vec2(hash(cell + 3.0), hash(cell + 7.0)) - 0.5) * 0.6;
 	float rays = max(1.0 - smoothstep(0.004, 0.014, abs(q.x) + abs(q.y) * 0.1),
 			1.0 - smoothstep(0.004, 0.014, abs(q.y) + abs(q.x) * 0.1));
 	float star = max(1.0 - smoothstep(0.018, 0.035, length(q)), rays * step(length(q), 0.09));

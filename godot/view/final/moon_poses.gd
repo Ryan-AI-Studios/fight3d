@@ -13,7 +13,11 @@ const SEAT: float = 0.4
 ## How far round the column the hand is, from facing him toward facing us.
 const ROUND: float = 1.0
 ## How far off the stone the knuckles are drawn back to knock.
-const BACK: float = 0.36
+const BACK: float = 0.26
+## When he lets the yawn's hand drop and draws the other back to knock.
+const DRAWS_BACK: int = 238
+## Ticks his hand takes from the staff to where the watching has it.
+const LETS_GO: float = 19.0
 
 
 static func swaying(t: float, rules: Dictionary, height: float) -> Dictionary:
@@ -79,12 +83,14 @@ static func _to(from: Dictionary, to: Dictionary, t: float, start: float, end: f
 
 ## A point this far out from the column's stone, in his own space as he stands
 ## facing us and in the figures' measure: the column is on his right, and the
-## point is round toward us, where the hand is seen against it.
-static func _stone(height: float, out: float) -> Vector3:
+## point is round toward us, where the hand is seen against it. shrunk is how far
+## the stone has thinned, which the hand on it follows.
+static func _stone(height: float, out: float, shrunk: float = 0.0) -> Vector3:
 	var scale: float = height / MonkeyPose.TALL
-	var far: float = Scene.COLUMN_RADIUS + out
-	return Vector3(-Scene.COLUMN.y + far * sin(ROUND), height * 0.68,
-			Scene.COLUMN.x - far * cos(ROUND)) / scale
+	var far: float = Scene.radius(shrunk) + out
+	var middle: Vector2 = Scene.COLUMN * Scene.part(shrunk)
+	return Vector3(-middle.y + far * sin(ROUND), height * 0.68,
+			middle.x - far * cos(ROUND)) / scale
 
 
 ## The winner's pose. other is the beaten one's height.
@@ -107,7 +113,7 @@ static func striker(t: float, height: float, spots: Dictionary, other: float) ->
 	# The other hand before his mouth, his head back.
 	var yawning: Dictionary = leaning.merged({"claw": Vector3(0.22, 1.18, -0.03), "recline": 0.3,
 			"hip": 0.63, "lean": -0.12}, true)
-	var knocking: Dictionary = leaning.merged({"hand": _stone(height, BACK), "glance": -0.7,
+	var knocking: Dictionary = leaning.merged({"glance": -0.7,
 			"tilt": 0.05}, true)
 	# Across his shoulders, an arm hung over each end.
 	var shouldered: Dictionary = _figure({"hand": Vector3(-0.08, 1.2, 0.44),
@@ -120,19 +126,23 @@ static func striker(t: float, height: float, spots: Dictionary, other: float) ->
 	if t >= float(Scene.TAP) - 6.0:
 		figure = _to(sliding, tapping, t, Scene.TAP - 6.0, Scene.TAP)
 	if t >= float(Scene.TAP) + 2.0:
-		figure = _to(tapping, sliding, t, Scene.TAP + 2.0, Scene.TAP + 7.0)
+		figure = _to(tapping, sliding, t, Scene.TAP + 2.0, Scene.TAP + 8.0)
 	if t >= float(Scene.LAUNCH):
 		figure = _to(sliding, watching, t, Scene.LAUNCH, Scene.LAUNCH + 16.0)
 	if t >= float(Scene.GROUND):
-		figure = _to(leaning, yawning, t, Scene.YAWN, Scene.YAWN + 10.0)
-	if t >= float(Scene.KNOCK) - 10.0:
-		figure = _to(yawning, knocking, t, Scene.KNOCK - 10.0, Scene.KNOCK - 4.0)
-		# Two raps from well back, the second left resting on the stone for the beat.
-		var touch: float = maxf(_rap(t, Scene.KNOCK),
-				smoothstep(Scene.KNOCK + 6.0, Scene.KNOCK + 9.0, t))
-		figure.hand = (figure.hand as Vector3).lerp(_stone(height, 0.0), touch)
+		figure = _to(leaning, yawning, t, Scene.YAWN, Scene.YAWN + 13.0)
+	if t >= float(DRAWS_BACK):
+		figure = _to(yawning, knocking, t, DRAWS_BACK, DRAWS_BACK + 13.0)
+		# Drawn back, two raps, the second left resting on the stone for the beat.
+		var out_at: float = lerpf(0.02, BACK, smoothstep(float(DRAWS_BACK), Scene.KNOCK - 5.0, t))
+		var touch: float = maxf(smoothstep(Scene.KNOCK - 5.0, float(Scene.KNOCK), t)
+				- smoothstep(Scene.KNOCK + 2.0, Scene.KNOCK + 7.0, t),
+				smoothstep(Scene.KNOCK + 7.0, Scene.KNOCK + 12.0, t))
+		figure.hand = _stone(height, lerpf(out_at, 0.0, touch), Scene.shrunk(t))
 	if t >= float(Scene.SHRUNK):
-		figure = _to(knocking, shouldered, t, Scene.SHRUNK, Scene.SHOULDERED)
+		# From the hand as it rests, on the stone.
+		var resting: Dictionary = knocking.merged({"hand": _stone(height, 0.0, 1.0)}, true)
+		figure = _to(resting, shouldered, t, Scene.SHRUNK, Scene.SHOULDERED)
 	var nod: float = 0.0
 	# He looks up at the other, then at us.
 	if t < float(Scene.LAUNCH):
@@ -143,29 +153,34 @@ static func striker(t: float, height: float, spots: Dictionary, other: float) ->
 		figure.recline = 0.3 * up
 		figure.glance = us * 0.9 * smoothstep(float(Scene.GLANCE), float(Scene.GLANCE) + 7.0, t)
 	elif t >= float(Scene.GROUND):
-		nod = -0.4 * (smoothstep(float(Scene.YAWN), float(Scene.YAWN) + 10.0, t)
-				- smoothstep(float(Scene.KNOCK) - 10.0, float(Scene.KNOCK) - 4.0, t))
+		nod = -0.4 * (smoothstep(float(Scene.YAWN), float(Scene.YAWN) + 13.0, t)
+				- smoothstep(float(DRAWS_BACK), float(DRAWS_BACK) + 13.0, t))
 	var out: Dictionary = Strike._out(figure, height)
 	out.merge({"monkey": true, "tip": 0.0, "spin": 0.0, "lift": 0.0, "nod": nod,
 			"rides": t >= float(Scene.LAUNCH) and t < float(Scene.SHRUNK)}, true)
 	if t >= float(Scene.UNDER_FROM) and t < float(Scene.LAUNCH):
 		# The staff from the floor to the other's belt, held where his hand meets it.
-		var down: Array[Vector3] = Scene.laid(spots, other)
-		var into := Basis(Vector3.UP, -Scene.facing(spots.way))
-		var foot: Vector3 = into * (down[0] - (spots.winner as Vector3))
-		var tip: Vector3 = into * (down[1] - (spots.winner as Vector3))
-		var along: Vector3 = (tip - foot).normalized()
+		var along: Vector3 = _under(spots, other)[1]
 		var come: float = smoothstep(float(Scene.UNDER_FROM), float(Scene.UNDER), t)
-		var held: Vector3 = foot + along * (tip.distance_to(foot) - MonkeyPose.HALF - 0.25)
-		out.hand = (out.hand as Vector3).lerp(held, come)
+		out.hand = (out.hand as Vector3).lerp(_under(spots, other)[0], come)
 		out.blade = (out.blade as Vector3).slerp(along, come)
 		out.grip = lerpf(out.get("grip", 0.0), -0.25, come)
 		out.length = MonkeyPose.HALF + 0.25
 	elif not out.rides:
 		out.length = MonkeyPose.HALF - float(figure.grip)
+	if t >= float(Scene.LAUNCH) and t < float(Scene.LAUNCH) + LETS_GO:
+		out.hand = (_under(spots, other)[0] as Vector3).lerp(out.hand,
+				smoothstep(float(Scene.LAUNCH), Scene.LAUNCH + LETS_GO, t))
 	out.grip = out.get("grip", float(figure.grip) * scale)
 	return out
 
 
-static func _rap(t: float, at: int) -> float:
-	return smoothstep(at - 3.0, float(at), t) - smoothstep(at + 2.0, at + 5.0, t)
+# [where his hand holds the staff that is under the other's belt, the way the
+# staff points], in his own space.
+static func _under(spots: Dictionary, other: float) -> Array[Vector3]:
+	var down: Array[Vector3] = Scene.laid(spots, other)
+	var into := Basis(Vector3.UP, -Scene.facing(spots.way))
+	var foot: Vector3 = into * (down[0] - (spots.winner as Vector3))
+	var tip: Vector3 = into * (down[1] - (spots.winner as Vector3))
+	var along: Vector3 = (tip - foot).normalized()
+	return [foot + along * (tip.distance_to(foot) - MonkeyPose.HALF - 0.25), along]

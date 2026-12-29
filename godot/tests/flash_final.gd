@@ -56,12 +56,12 @@ func _run(args: PackedStringArray) -> void:
 
 func _case(label: String, winner: int, skip: int) -> void:
 	var pair: Array = ["shihou", "itsuki"] if _mode.begins_with("moon") else ["itsuki", "shihou"]
-	if winner == 1:
-		pair.reverse()
 	# A second word names the two instead, such as shihou,shihou.
 	var named: PackedStringArray = OS.get_cmdline_user_args()
 	if named.size() > 1:
 		pair = Array(named[1].split(","))
+	if winner == 1:
+		pair.reverse()
 	_front.fighters.chosen.assign(pair)
 	_front.start("two")
 	_game = _front.running

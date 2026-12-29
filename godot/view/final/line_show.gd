@@ -50,6 +50,8 @@ func draw(view: Node3D, state: Dictionary, blend: float, mine: bool, since: floa
 	elif _was_playing:
 		# Over or skipped: the last picture is kept for the ink to close over.
 		_closing = true
+		# The next one is backed, and its cloth stilled, afresh.
+		_backed = false
 		_keep_picture()
 	_was_playing = playing
 	if _closing and since >= 0.0:
