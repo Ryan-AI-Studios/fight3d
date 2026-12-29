@@ -23,8 +23,9 @@ func run(t: Check) -> void:
 	var models: bool = MatchView.models
 	MatchView.models = true
 	for case: Array in [["a reel", "Turning Tide", 40], ["a flight", "Skyhook", 110]]:
-		var slow: float = await _largest(case[1], case[2], 60.0)
-		var fast: float = await _largest(case[1], case[2], FAST)
+		var slow: float = await _largest(t, case[1], case[2], 60.0)
+		var fast: float = await _largest(t, case[1], case[2], FAST)
+		t.ok(slow > 0.0, "%s: something is drawn moving" % case[0])
 		t.ok(fast <= slow + SPARE, "%s: %.3f m at most from picture to picture, %.3f at 60"
 				% [case[0], fast, slow])
 	await _shapes(t)
@@ -53,6 +54,7 @@ func _shapes(t: Check) -> void:
 					and int(game.session.state.freeze) == 0:
 				kept[int(his.action_tick)] = _shape(game.view.model(1))
 				ends[int(his.action_tick)] = _ends(game.view.model(1))
+		t.ok(kept.has(7) and kept.has(22), "%s: he is launched and hit again in the air" % case[0])
 		var changed: float = 0.0
 		for i: int in 21 if kept.has(7) and kept.has(22) else 0:
 			changed = maxf(changed, absf(float(kept[7][i]) - float(kept[22][i])))
@@ -163,7 +165,7 @@ func _steps(t: Check, what: String, speed: float, back: bool) -> void:
 
 # The furthest any joint of player 2 moves from one picture to the next as this
 # blow of player 1 lands on him; a flight gets one blow in the air.
-static func _largest(blow: String, ticks: int, rate: float) -> float:
+static func _largest(t: Check, blow: String, ticks: int, rate: float) -> float:
 	var s: RefCounted = Lie.new()
 	await s._open(["shihou", "itsuki"] if blow == "Skyhook" else ["itsuki", "shihou"], 1.2)
 	var game: Node = s._game
@@ -174,6 +176,8 @@ static func _largest(blow: String, ticks: int, rate: float) -> float:
 	var picture: float = 0.0
 	var tick: int = 0
 	var older: Dictionary = game.session.state.duplicate(true)
+	# Whether the blow did what the case is named for.
+	var done: bool = false
 	while picture < float(ticks):
 		picture += 60.0 / rate
 		while tick < ceili(picture - 0.0001):
@@ -181,14 +185,18 @@ static func _largest(blow: String, ticks: int, rate: float) -> float:
 			var his: Dictionary = game.session.state.fighters[1]
 			if his.action == Reactions.LAUNCHED and int(his.air_hits) == 0 \
 					and int(his.action_tick) == 9 and int(game.session.state.freeze) == 0:
-				Attacks.begin(game.session.state.fighters[0], his, "Lazy Swing", true)
+				Attacks.begin(game.session.state.fighters[0], his, "Millwheel", true)
 			game.step([0, 0])
 			game.view.observe(game.session.state)
+			var now_his: Dictionary = game.session.state.fighters[1]
+			done = done or (now_his.action == Reactions.LAUNCHED and int(now_his.air_hits) == 1
+					if blow == "Skyhook" else now_his.action == Reactions.STAGGER)
 			tick += 1
 		game.view.draw_between(older, game.session.state, 1.0 - (tick - picture))
 		var now: Array[Vector3] = Lie._joints(game.view.model(1))
 		for i: int in last.size():
 			furthest = maxf(furthest, now[i].distance_to(last[i]))
 		last = now
+	t.ok(done, "%s does what is measured" % blow)
 	s._front.queue_free()
 	return furthest

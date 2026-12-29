@@ -27,6 +27,8 @@ const CREEP: int = 10
 ## Never more upright than this after a hit in the air.
 const LEAST: int = 75
 const FASTEST: int = 6
+## The fewest ticks a twist is taken out over, short of the floor.
+const UNTWIST: int = 14
 ## [thousandths of the flight, degrees], from the launch. Fastest at the top.
 const TRACK: Array = [[0, 8], [100, 16], [270, 32], [360, 46], [560, 94], [680, 106],
 		[840, 116], [1000, 96]]
@@ -76,10 +78,14 @@ static func twist(fighter: Dictionary, ago: int = 0) -> int:
 	var wanted: int = from - signi(from) * mini(3 * since, absi(from))
 	if kind(fighter.reeled_by) == LEVEL:
 		var side: int = 1 if hits % 2 == 1 else -1
-		var back: int = maxi(since + maxi(f.rise, 0) / f.pull, 14)
+		# The tick of the top: past it what is left of the rise is below 0, and
+		# that has to round down, where a division of integers rounds to 0.
+		var top: int = since + (f.rise - posmod(f.rise, f.pull)) / f.pull
+		# Sooner, where the way down from the top is too short to untwist evenly.
+		var back: int = maxi(mini(top, f.whole - 4 - UNTWIST), 14)
 		var held: int = side * (TWIST + clampi(mini(since, back) - 12, 0, CREEP))
-		wanted = held if since <= back \
-				else held * maxi(left - 4, 0) / maxi(f.whole - 4 - back, 1)
+		var span: int = maxi(f.whole - 4 - back, UNTWIST)
+		wanted = held if since <= back else held * maxi(back + span - since, 0) / span
 	wanted = clampi(wanted, -FASTEST * left, FASTEST * left)
 	return clampi(wanted, from - FASTEST * since, from + FASTEST * since)
 

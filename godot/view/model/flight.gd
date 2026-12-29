@@ -93,11 +93,12 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var late: float = _turn(fighter, flying, since - SCABBARD_LATE) \
 				- _turn(fighter, flying, since)
 		rig.turn("Scabbard", Basis(Vector3.BACK, deg_to_rad(late)) * rig.turned("Scabbard"))
-	carried = Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
-	rest.carry(retarget, carried)
 	# Lying, it is where the pose's own lie is that the rest is laid.
 	if not flying:
 		rig.place("Hips", Vector3(hips.x, rig.at("Hips").y, hips.z))
+	# The weapon goes with the hand, so only once nothing moves the body again.
+	carried = Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
+	rest.carry(retarget, carried)
 	var before: Variant = joints.get("tail")
 	Crumple._wag(rig, joints, taken, 1.0)
 	if before != null:

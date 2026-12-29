@@ -226,7 +226,12 @@ func _pole(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) 
 	var pole: Vector3 = SwordElbow.pole(shoulder, wrist, trunk, outward, asked)
 	if _share >= 1.0:
 		return pole
-	return _free(i, wrist, trunk, swing, toward).normalized().slerp(pole.normalized(), _share)
+	var from: Vector3 = _free(i, wrist, trunk, swing, toward).normalized()
+	var to: Vector3 = pole.normalized()
+	# Two opposite ways have no way between them: it goes round the arm's line.
+	if from.dot(to) < -0.999:
+		return from.rotated((wrist - rig.at(side + "UpperArm")).normalized(), PI * _share)
+	return from.slerp(to, _share)
 
 
 # The way an elbow goes under no rule.
