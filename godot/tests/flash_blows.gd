@@ -8,7 +8,7 @@
 # A second word is the moves to run, with commas, or "all"; a third word
 # "shots" saves pictures at contact and 3, 6 and 12 ticks later into the folder
 # of the fourth, in place of counting; a fifth word "counter" meets each in a
-# start-up.
+# start-up, and counts or pictures only that.
 extends SceneTree
 
 const FlashCount := preload("res://tests/flash_count.gd")
@@ -27,6 +27,8 @@ const SHOT_AFTER: Array[int] = [0, 3, 6, 12]
 const AFTER: int = 45
 ## A slow cut to be countered in.
 const SLOW: Dictionary = {"itsuki": "Heaven Splitter", "shihou": "Mountain Fall"}
+## The slow cut begins this long before ours lands, to be caught drawing back.
+const CAUGHT: int = 12
 ## Ticks a button is held to draw a move out.
 const HELD: int = 14
 ## Onto the staff: back and Kick, as the player on the left presses it.
@@ -90,6 +92,10 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 			var countered: bool = OS.get_cmdline_user_args().size() > 4
 			await _count(attacker, name, name + (" counter" if countered else ""), "near", seat,
 					minf(edge, 1.8), countered, [[0, 0]], [])
+			continue
+		if OS.get_cmdline_user_args().size() > 4:
+			if seat == 0:
+				await _count(attacker, name, name, "counter", seat, NEAR, true, [[0, 0]], [])
 			continue
 		for own: Array in ([[[0, 0]], kept] if long and _strong(move, rules) else [kept]):
 			var label: String = name + (" long" if long and own == kept else "")
@@ -194,12 +200,13 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		await _tick()
 	var state: Dictionary = _scene.session.state
 	var total: int = 90
-	if countered:
-		Attacks.begin(state.fighters[1 - by], state.fighters[by],
-				SLOW[NAMES[1 - NAMES.find(attacker)]], true)
+	# The tick on which the other starts the move he is caught in, or never.
+	var caught: int = -1
 	if move_name != "":
 		var forced: Dictionary = _scene.session.rules.fighters[state.fighters[by].who].moves[move_name]
 		total = int(forced.total) + (HELD if forced.has("long") else 0)
+		if countered:
+			caught = maxi(int(forced.start) - CAUGHT, 0)
 		Attacks.begin(state.fighters[by], state.fighters[1 - by], move_name, true)
 	var contact: int = -1
 	var kinds: Array = []
@@ -210,6 +217,10 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		var words: Array = [0, 0]
 		words[by] = _word(own, i, by == 1)
 		words[1 - by] = _word(other, i, by == 0)
+		if i == caught:
+			var now: Dictionary = _scene.session.state
+			Attacks.begin(now.fighters[1 - by], now.fighters[by],
+					SLOW[NAMES[1 - NAMES.find(attacker)]], true)
 		await _tick(words)
 		for who: int in 2:
 			var left: int = _scene.session.state.fighters[who].health
@@ -235,6 +246,8 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		plain.add(FlashCount.luminances(root.get_texture().get_image()))
 		effects.visible = true
 		_scene.effects.effects.screen.visible = true
+	if countered and (not "counter" in kinds or struck.find("own") >= 0):
+		print("MISSED %s was not the Counter Hit: %s %s" % [name, kinds, struck])
 	if _folder == "":
 		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s|%s|%s" % [_mode, name, where, by + 1, gap,
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,

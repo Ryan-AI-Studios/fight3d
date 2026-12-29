@@ -15,6 +15,22 @@ func run(t: Check) -> void:
 	for kind: String in KINDS:
 		for style: String in ["anime", "donghua", "manhwa"]:
 			_one_opening(t, kind, style)
+	_others_as_before(t)
+
+
+# The quick contacts keep their own movement: only a strong blow holds still.
+func _others_as_before(t: Check) -> void:
+	for kind: String in ["hit", "block", "deflect", "land", "clash", "muzzle", "pierced"]:
+		var effects := Effects.new()
+		effects.play({"kind": kind, "position": Vector3(0.0, 1.0, 0.0), "strength": 0.3})
+		var held: int = 0
+		var pools: Dictionary = effects.layers.get("_pools")
+		for pool: String in pools:
+			for layer: RefCounted in pools[pool]:
+				if layer.get("active") and (layer.get("values") as Dictionary).has("once"):
+					held += 1
+		t.equal(held, 0, "light " + kind + ": moves as it did")
+		effects.free()
 
 
 func _one_opening(t: Check, kind: String, style: String) -> void:
@@ -43,6 +59,8 @@ func _played(t: Check, kind: String, style: String, reduced: bool) -> Dictionary
 			if not layer.get("active"):
 				continue
 			var values: Dictionary = layer.get("values")
+			if not values.get("once", false):
+				late.append(pool + " moving")
 			found.layers += 1
 			if float(layer.get("delay")) > 0.0:
 				late.append(pool)

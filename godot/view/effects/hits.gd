@@ -24,6 +24,8 @@ var right: Vector3 = Vector3.RIGHT
 var lean: float = 0.0
 ## Shader values that open a big contact over its target; empty otherwise.
 var _opening: Dictionary = {}
+## {"once": true} while playing a strong blow, else empty: see flash.gdshader.
+var _once: Dictionary = {}
 var _seed: float = 0.0
 
 
@@ -39,7 +41,7 @@ func _next_seed() -> float:
 func _flash(s: Spec, size: float, life: float, color: Color, turn: float = 0.0,
 		extra: Dictionary = {}) -> void:
 	layers.spawn("flash", s.at, life, 0.0, {"color": color, "size": Vector2.ONE * size,
-			"shape": s.style, "seed": _next_seed(), "power": heat, "turn": turn, "white": 1.0 if glare else 0.0}.merged(extra).merged(_opening))
+			"shape": s.style, "seed": _next_seed(), "power": heat, "turn": turn, "white": 1.0 if glare else 0.0}.merged(extra).merged(_once).merged(_opening))
 
 
 func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, spread: float,
@@ -48,28 +50,30 @@ func _sparks(s: Spec, color: Color, life: float, reach: float, aim: float, sprea
 			"fraction": amount, "share": spark_share, "power": heat, "weight": 1.0, "gravity": 1.0,
 			"motes": 0.0, "thickness": [0.032, 0.034, 0.038][s.style]}
 	values.merge(extra, true)
+	values.merge(_once)
 	values.merge(_opening)
-	layers.spawn("sparks", s.at, life, 0.0, values)
+	layers.spawn("sparks", s.at, life, 0.02 if _once.is_empty() else 0.0, values)
 
 
 func _ring(s: Spec, color: Color, size: float, life: float, delay: float, thickness: float,
 		style: int, flat: bool = false, at: Vector3 = Vector3.INF) -> void:
 	layers.spawn("ring", s.at if at == Vector3.INF else at, life, delay, {"color": color,
 			"size": Vector2.ONE * size, "thickness": thickness, "style": style, "flat_ground": flat,
-			"seed": _next_seed(), "power": heat, "turn": 0.0, "lift": 0.3}.merged({} if flat else _opening))
+			"seed": _next_seed(), "power": heat, "turn": 0.0, "lift": 0.3}.merged(_once)
+			.merged({} if flat else _opening))
 
 
 func _cut(s: Spec, color: Color, length: float, width: float, turn: float, life: float,
 		delay: float = 0.0, bend: float = 0.0, brightness: float = 1.0) -> void:
 	layers.spawn("slash", s.at, life, delay, {"color": color, "size": Vector2(length, width),
-			"turn": turn, "bend": bend, "power": heat * brightness, "ink": [1.0, 0.0, 1.0][s.style]}.merged(_opening))
+			"turn": turn, "bend": bend, "power": heat * brightness, "ink": [1.0, 0.0, 1.0][s.style]}.merged(_once).merged(_opening))
 
 
 ## Flecks that suit the style: petals and ink drops, or torn chips.
 func _flecks(s: Spec, color: Color, reach: float, amount: float) -> void:
 	if s.style == Look.Style.DONGHUA:
 		var pale: Color = color.lerp(Color(0.85, 1.0, 0.7), 0.5)
-		_sparks(s, pale, 0.5, reach * 0.8, lean, 0.8, amount * 0.6,
+		_sparks(s, pale, 0.75 if _once.is_empty() else 0.5, reach * 0.8, lean, 0.8, amount * 0.6,
 				{"motes": 1.0, "gravity": 0.35, "thickness": 0.022})
 	elif s.style == Look.Style.MANHWA:
 		_sparks(s, color.darkened(0.5), 0.5, reach, lean + 0.6, 1.0, amount * 0.5,
@@ -80,6 +84,7 @@ func _flecks(s: Spec, color: Color, reach: float, amount: float) -> void:
 ## the event says where the target stands.
 func _open_over(s: Spec, big: bool) -> void:
 	_opening = {}
+	_once = {}
 	if not big:
 		return
 	var along := Vector3(s.direction.x, 0.0, s.direction.z)
@@ -92,6 +97,8 @@ func _open_over(s: Spec, big: bool) -> void:
 func hit(s: Spec) -> void:
 	var heavy: bool = s.strength >= 0.6
 	_open_over(s, heavy)
+	if heavy:
+		_once = {"once": true}
 	var calm: bool = heavy and not glare
 	var scale: float = lerpf(0.75, 1.25, s.strength) * (CALM if calm else 1.0)
 	_flash(s, (2.1 if heavy else 1.35) * scale, 0.3 if heavy else 0.2, s.color, lean)
@@ -146,6 +153,7 @@ func block(s: Spec) -> void:
 ## ring gone pale, all in the one opening.
 func counter(s: Spec) -> void:
 	_open_over(s, true)
+	_once = {"once": true}
 	# A countered tap is still a tap: the whole burst grows with the blow.
 	var scale: float = lerpf(0.55, 1.1, s.strength) * (1.0 if glare else CALM)
 	var pale: Color = s.color.lerp(Color.WHITE, 0.6)
@@ -177,6 +185,7 @@ func deflect(s: Spec) -> void:
 ## and back, and cut across so the first frame is hard.
 func muzzle(s: Spec) -> void:
 	# It opens over the one firing a few ticks in, as a heavy hit does.
+	_once = {}
 	var along := Vector3(s.direction.x, 0.0, s.direction.z).normalized()
 	var body: Vector3 = s.at - along * 0.55
 	_opening = {"hole_low": body + Vector3(0.0, -0.42, 0.0), "hole_high": body + Vector3(0.0, 0.3, 0.0)}
@@ -195,6 +204,7 @@ func muzzle(s: Spec) -> void:
 ## The hit that sends someone up: everything drives skyward off a floor ring.
 func launch(s: Spec) -> void:
 	_open_over(s, true)
+	_once = {"once": true}
 	var scale: float = 1.0 if glare else CALM
 	if s.flash:
 		_flash(s, 2.0 * scale, 0.3, s.color, lean)
@@ -203,7 +213,7 @@ func launch(s: Spec) -> void:
 		var side: float = (i - (count - 1) * 0.5) * 0.24
 		layers.spawn("slash", s.at + Vector3(0.0, 0.55 + (i % 2) * 0.3, 0.0) + right * side,
 				0.3, 0.0, {"color": s.color, "size": Vector2(2.3 - absf(side), 0.11) * scale,
-				"turn": PI * 0.5 - side * 0.35, "bend": 0.0, "power": heat, "ink": [1.0, 0.0, 1.0][s.style]}.merged(_opening))
+				"turn": PI * 0.5 - side * 0.35, "bend": 0.0, "power": heat, "ink": [1.0, 0.0, 1.0][s.style]}.merged(_once).merged(_opening))
 	_sparks(s, s.color, 0.55, 1.8 * scale, PI * 0.5, 0.2, 0.7 if glare else 0.35)
 	var floor_at := Vector3(s.at.x, 0.0, s.at.z)
 	if glare:
@@ -211,32 +221,37 @@ func launch(s: Spec) -> void:
 		# Small, clean and unlit: a wide brush stroke on the floor counted by itself.
 		layers.spawn("ring", floor_at, 0.3, 0.0, {"color": s.color, "size": Vector2.ONE * 2.0,
 				"thickness": 0.025, "style": 0, "flat_ground": true, "seed": _next_seed(),
-				"power": 0.0, "turn": 0.0, "lift": 0.0})
+				"power": 0.0, "turn": 0.0, "lift": 0.0}.merged(_once))
 	_dust(floor_at, 2.6, 0.6)
 	layers.flare(s.at, s.color, 2.2, 0.25)
 
 
-## Dim, so that it rolls out after a burst without counting as another one.
+## A strong blow's dust is dim and small, so that it rolls out after the burst
+## without counting as another one.
 func _dust(at: Vector3, size: float, life: float) -> void:
-	size *= 1.0 if glare else CALM
-	layers.spawn("ring", at, life, 0.0, {"color": Color(0.42, 0.38, 0.34), "size": Vector2.ONE * size,
-			"style": 3, "flat_ground": true, "seed": _next_seed(), "power": 0.0, "thickness": 0.1})
+	var dim: bool = not _once.is_empty()
+	if dim and not glare:
+		size *= CALM
+	layers.spawn("ring", at, life, 0.0, {"color": Color(0.42, 0.38, 0.34) if dim else Color(0.55, 0.5, 0.45),
+			"size": Vector2.ONE * size, "style": 3, "flat_ground": true, "seed": _next_seed(),
+			"power": 0.0, "thickness": 0.1}.merged(_once))
 	# A standing bank reads from the side-on camera, where the floor ring is thin.
 	var tall: float = size * 0.34
 	# Set back along the line of sight, which also sinks it: the camera looks down.
-	layers.spawn("ring", at + Vector3(0.0, tall * 0.5 + BEHIND * 0.25, 0.0), life, 0.0, {"color": Color(0.45, 0.4, 0.36),
+	layers.spawn("ring", at + Vector3(0.0, tall * 0.5 + BEHIND * 0.25, 0.0), life, 0.0, {"color": Color(0.45, 0.4, 0.36) if dim else Color(0.6, 0.54, 0.48),
 			"size": Vector2(size * 1.05, tall), "style": 4, "flat_ground": false, "seed": _next_seed(),
-			"power": 0.0, "turn": 0.0, "thickness": 0.1, "lift": -BEHIND})
+			"power": 0.0, "turn": 0.0, "thickness": 0.1, "lift": -BEHIND}.merged(_once))
 
 
 func knockdown(s: Spec) -> void:
 	_open_over(s, false)
+	_once = {"once": true}
 	var at := Vector3(s.at.x, 0.0, s.at.z)
 	_dust(at, 2.4, 0.8)
 	if glare:
 		layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.36, 0.34, 0.32), "size": Vector2.ONE * 2.2,
 				"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
-				"turn": 0.0, "lift": 0.0})
+				"turn": 0.0, "lift": 0.0}.merged(_once))
 	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
 			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
 			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028})
