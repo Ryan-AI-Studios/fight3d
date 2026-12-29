@@ -41,7 +41,8 @@ const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash
 	"beam": "beam_fire", "beam_clash": "beam_clash", "projectile": "wind_release",
 	"projectile_gone": "wind_gone", "shot_deflected": "wind_deflect",
 	"perch": "staff_climb", "hop_off": "staff_hop", "false_step": "false_step",
-	"staff_grow": "staff_grow", "knocked_off": "staff_knocked"}
+	"staff_grow": "staff_grow", "knocked_off": "staff_knocked",
+	"stone_echo": "false_step", "echo": "staff_grow", "echo_gone": "staff_knocked"}
 ## A throw's slam is a hit and a knockdown by this name, which is no move's.
 const THROW: String = "Throw"
 ## Only the weightiest of these is played for one frame: two hits are not louder.

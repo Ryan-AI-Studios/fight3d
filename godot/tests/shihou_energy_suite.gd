@@ -6,7 +6,6 @@ const Kit := preload("res://tests/sim_kit.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Energy := preload("res://sim/energy.gd")
 const Computers := preload("res://tests/computer_kit.gd")
-const Practice := preload("res://modes/practice_match.gd")
 
 const E: int = InputWord.ENERGY
 const U: int = InputWord.ULTIMATE
@@ -33,7 +32,6 @@ func run(t: Check) -> void:
 	_rewind(t)
 	_sidestep(t)
 	_computer(t)
-	_says_so(t)
 
 
 func _move(name: String) -> Dictionary:
@@ -199,7 +197,7 @@ func _away(t: Check) -> void:
 		_hold(_back() | E)
 		_hold(0, 0, 5)
 		t.equal([k.fighter(who).attack, k.fighter(who).energy, k.state.projectiles.size()],
-				["", bar, 0], "away and Energy does nothing yet, side %d" % who)
+				["", maxi(bar - 100, 0), 0], "away and Energy throws nothing, side %d" % who)
 
 
 # A copy taken in the middle of each move plays on as the first did.
@@ -246,17 +244,3 @@ func _computer(t: Check) -> void:
 		for words: Array in log:
 			seen[int(words[0]) & (E | U)] = true
 	t.ok(seen.has(E), "the computer uses his Energy")
-
-
-func _says_so(t: Check) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	var practice := Practice.new()
-	practice.fighters.assign(["shihou", "itsuki"])
-	tree.root.add_child(practice)
-	var side: int = practice.session.state.fighters[0].side
-	var away: int = InputWord.LEFT if side > 0 else InputWord.RIGHT
-	practice.step([away | E, 0])
-	t.equal(practice.status_text(), "Away and Energy does nothing yet", "Free Practice says why")
-	t.equal(practice.session.state.fighters[0].attack, "", "and nothing came")
-	tree.root.remove_child(practice)
-	practice.queue_free()

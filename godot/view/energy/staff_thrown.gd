@@ -129,14 +129,14 @@ func _shot(i: int, state: Dictionary, rules: Dictionary, view: Node3D, facing: V
 	var before: Dictionary = _of(view.older_drawn, i)
 	at = (Units.point(before.x, before.y, before.z) if not before.is_empty() else at - velocity) \
 			.lerp(at, blend)
-	# The same pebble lies ahead of where it was, no further than it can fly.
+	# The same pebble lies along its line from where it was, no further than it
+	# can fly in the time: behind it when time has stepped back.
 	var now := Units.point(shot.x, shot.y, shot.z)
 	var flown: Vector3 = now - _seen
 	var on: float = flown.dot(velocity.normalized())
-	# Time stepped back within its flight keeps it on its line.
-	var back: bool = int(state.tick) < _seen_at
-	var same: bool = (flown - velocity.normalized() * on).length() < 0.01 and (back or (on > -0.01
-			and on < velocity.length() * (int(state.tick) - _seen_at) + 0.01))
+	var most: float = velocity.length() * (int(state.tick) - _seen_at)
+	var same: bool = (flown - velocity.normalized() * on).length() < 0.01 \
+			and on > minf(most, 0.0) - 0.01 and on < maxf(most, 0.0) + 0.01
 	_seen = now
 	_seen_at = state.tick
 	if _thrown_at < 0 or _thrown_at > int(state.tick) or not same:

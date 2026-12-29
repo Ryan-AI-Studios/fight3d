@@ -114,7 +114,7 @@ func play(event: Dictionary) -> bool:
 	if event.get("id") != null and not _first_time("%s/%s/%d" % [event.id, s.kind, s.who]):
 		return false
 	_aim(s)
-	_set_heat()
+	_set_heat(s.calm)
 	match s.kind:
 		"swing":
 			_swing(s)
@@ -180,9 +180,9 @@ func _aim(s: Spec) -> void:
 ## Reduced flash keeps every shape but leaves the middle in the signature color.
 ## Contacts themselves are not rationed: they are too small on screen to count
 ## as flashes. Only the full-picture ones are.
-func _set_heat() -> void:
-	hits.glare = not reduced_flash
-	hits.heat = 0.35 if reduced_flash else 1.0
+func _set_heat(calm: bool = false) -> void:
+	hits.glare = not (reduced_flash or calm)
+	hits.heat = 0.35 if reduced_flash or calm else 1.0
 	beams.calm = reduced_flash
 
 

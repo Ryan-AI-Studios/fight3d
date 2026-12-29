@@ -15,9 +15,13 @@ const H: int = InputWord.HORIZONTAL
 const V: int = InputWord.VERTICAL
 const K: int = InputWord.KICK
 const CLIMB: Array = [[AWAY_K, 1]]
+const AWAY_E: int = InputWord.LEFT | InputWord.ENERGY
+## Stone Echo cast, a walk back out of the way and a Pole Drop.
+const ECHO: Array = [[AWAY_E, 1], [0, 40], [InputWord.LEFT, 30], [0, 4], [V, 1]]
 ## page: the picture it goes on; runs that share one are rows of it, in order. words: what player one holds, as [word, ticks].
 ## other: the same for player two. at: the steps to picture. gap: meters apart.
 ## wall: Shihou's back is to it. front: seen from where the opponent stands.
+## energy: player one starts with a full bar.
 const RUNS: Array = [
 	{"page": "perch_side", "words": CLIMB, "at": [3, 7, 10, 14, 40, 70, 100, 130]},
 	{"page": "perch_front", "words": CLIMB, "front": true, "at": [3, 7, 10, 14, 40, 70, 100, 130]},
@@ -43,6 +47,10 @@ const RUNS: Array = [
 	{"page": "drop", "words": [[V, 14]], "gap": 3.0, "at": [6, 10, 14, 18, 23, 27, 34, 46]},
 	{"page": "false_step", "words": [[InputWord.DOWN, 1], [InputWord.RIGHT | K, 1]], "gap": 1.8,
 			"at": [2, 6, 9, 12, 15, 18, 22, 27]},
+	{"page": "echo_cast", "words": [[AWAY_E, 1]], "gap": 1.8, "energy": true,
+			"at": [4, 12, 19, 20, 26, 34, 40, 52]},
+	{"page": "echo_strike", "words": ECHO, "gap": 1.8, "energy": true,
+			"at": [80, 92, 100, 106, 110, 114, 122, 134]},
 ]
 
 
@@ -98,6 +106,8 @@ func _strip(run: Dictionary, label: Label) -> Array[Image]:
 		places = [-86000, gap - 86000]
 	for i: int in 2:
 		scene.session.state.fighters[i].x = places[i]
+	if run.get("energy", false):
+		scene.session.state.fighters[0].energy = 300
 	for i: int in 20:
 		await _frame(scene, 0, 0)
 	var words: Array = _spread(run.words)

@@ -12,6 +12,7 @@ const Throws := preload("res://sim/throws.gd")
 const Deflect := preload("res://sim/deflect.gd")
 const Perch := preload("res://sim/perch.gd")
 const FalseStep := preload("res://sim/false_step.gd")
+const EchoCast := preload("res://sim/echo_cast.gd")
 
 const IDLE: String = "idle"
 const STEP: String = "step"
@@ -102,6 +103,9 @@ static func choose(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 				return ""
 		FalseStep.ACTION:
 			if FalseStep.advance(fighter, opponent, rules):
+				return ""
+		EchoCast.ACTION:
+			if EchoCast.advance(fighter, rules):
 				return ""
 		Throws.REACH, Throws.HOLD, Throws.HELD, Throws.TOSS, Throws.BROKE:
 			if Throws.advance(fighter, rules.combat):

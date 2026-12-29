@@ -8,6 +8,7 @@ const Motion := preload("res://sim/motion.gd")
 const Dash := preload("res://sim/dash.gd")
 const Perch := preload("res://sim/perch.gd")
 const FalseStep := preload("res://sim/false_step.gd")
+const EchoCast := preload("res://sim/echo_cast.gd")
 
 
 ## Sets vx, vy and vz from the action. Positions are not changed here.
@@ -48,6 +49,15 @@ static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dicti
 			fighter.vx = now[0] - last[0]
 			fighter.vy = -int(fighter.y)
 			fighter.vz = now[1] - last[1]
+			Motion.add_push(fighter)
+			return
+		EchoCast.ACTION:
+			# Away from the opponent, and clear of where the copy stands.
+			var back: Array[int] = Fx.rotate(EchoCast.hop(fighter, rules), 0,
+					angle_to(fighter, opponent))
+			fighter.vx = -back[0]
+			fighter.vy = -int(fighter.y)
+			fighter.vz = -back[1]
 			Motion.add_push(fighter)
 			return
 		_:

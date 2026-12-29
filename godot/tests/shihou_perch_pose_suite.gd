@@ -91,7 +91,9 @@ func _camera(t: Check) -> void:
 func _knocked_feet(t: Check) -> void:
 	var body: Node3D = Bodies.make("Shihou", 1.55, 0)
 	var fighter: Dictionary = Match.new_state(_rules).fighters[0]
-	var before: Array = []
+	fighter.merge({"action": "perch", "perch": 40, "action_tick": 40}, true)
+	body.call("pose", fighter, _rules, 40.0, 0.0, {})
+	var before: Array = (body.call("joints") as Dictionary).ankles.duplicate()
 	var most: float = 0.0
 	for tick: int in range(1, 15):
 		fighter.merge({"action": "fall", "action_tick": tick, "off_perch": 40}, true)
@@ -114,13 +116,25 @@ func _rewound(t: Check) -> void:
 	view.add_child(thrown)
 	var state: Dictionary = Match.new_state(_rules)
 	view.draw_between(state, state, 1.0)
+	var older: Dictionary = state.duplicate(true)
 	for step: Array in [[10, 0], [20, 25000], [19, 22500]]:
-		state.tick = step[0]
-		state.projectiles = [{"who": 0, "x": step[1], "y": 12000, "z": 0, "vx": 2500, "vz": 0}]
-		view.older_drawn = state
-		thrown.call("_shot", 0, state, _rules, view, Vector3.BACK)
+		var next: Dictionary = _shot_at(older, step[0], step[1])
+		view.older_drawn = older
+		thrown.call("_shot", 0, next, _rules, view, Vector3.BACK)
+		older = next
 	t.equal(thrown.get("_thrown_at"), 10, "one tick back it is still the pebble thrown at 10")
+	# Back a tick and ahead on the same line: that cannot be the same one.
+	view.older_drawn = older
+	thrown.call("_shot", 0, _shot_at(older, 18, 30000), _rules, view, Vector3.BACK)
+	t.equal(thrown.get("_thrown_at"), 18, "a shot ahead after a step back is another one")
 	view.free()
+
+
+static func _shot_at(older: Dictionary, tick: int, x: int) -> Dictionary:
+	var state: Dictionary = older.duplicate(true)
+	state.tick = tick
+	state.projectiles = [{"who": 0, "x": x, "y": 12000, "z": 0, "vx": 2500, "vz": 0}]
+	return state
 
 
 # Without the art the staff still grows at both ends, and the right hand stays
