@@ -8,7 +8,12 @@ const SwordElbow := preload("res://view/model/sword_elbow.gd")
 ## The furthest the chest turns right for a second arm in the trunk, in radians,
 ## and how much of it each meter inside asks for.
 const TURN_OUT: float = 0.6
-const TURN_PER_METER: float = 4.0
+const TURN_PER_METER: float = 6.0
+## Each step places both arms, so there are few: a push goes past what is asked,
+## and an arm in by no more than this is left.
+const PUSH: float = 1.5
+const STEPS: int = 2
+const LEFT_IN: float = 0.008
 
 
 # Standing about, what did it last time is tried before anything is placed, and
@@ -46,10 +51,10 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 		else:
 			_moved(arms, best, behind, chest, moved)
 	var deep: float = arms.sunk_arm()
-	for again: int in 5:
-		if deep <= 0.0 or arms.room <= 0.0:
+	for again: int in STEPS:
+		if deep <= LEFT_IN or arms.room <= 0.0:
 			break
-		var next: Vector3 = (moved + chest * Vector3.RIGHT * deep).limit_length(furthest)
+		var next: Vector3 = (moved + chest * Vector3.RIGHT * deep * PUSH).limit_length(furthest)
 		var tried: Array = _moved(arms, best, behind, chest, next)
 		var now: float = arms.sunk_arm()
 		if tried[1] > maxf(arms.gap, arms.ON_HILT) or now >= deep:
@@ -62,8 +67,8 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 		deep = now
 	var turned: float = 0.0
 	var start: Vector3 = held
-	for again: int in 4:
-		if deep <= 0.0 or turned <= -TURN_OUT:
+	for again: int in STEPS:
+		if deep <= LEFT_IN or turned <= -TURN_OUT:
 			break
 		var next: float = maxf(turned - deep * TURN_PER_METER, -TURN_OUT)
 		var round_to: Basis = Basis(Vector3.UP, next) * chest
