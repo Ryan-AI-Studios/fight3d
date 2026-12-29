@@ -21,8 +21,7 @@ const LEVEL := Vector3(0.5, 0.17, 0.85)
 const LOOP: float = 0.01
 ## How far the trunk turns the right shoulder forward to reach, radians.
 const TWIST: float = 0.45
-## The most of its length a blade changes in a tick, and the tick it starts to
-## shorten.
+## The most a blade changes its length in a tick, and when it starts to shorten.
 const SHRINK: float = 0.02
 const SHRINK_FROM: float = -5.0
 const THUMBS: Array[String] = ["ThumbMetacarpal", "ThumbProximal", "ThumbDistal"]
@@ -70,8 +69,15 @@ const BACK := Vector2(4.0, 22.0)
 const LET_GO := Vector2(8.0, 32.0)
 
 
-## since is the ticks since the sword started home, and click those it takes. A
-## model that is already at ease is given a great since.
+# Before he is posed, with the scene he sheathes in, or {}.
+static func carry(arms: RefCounted, scene: Dictionary) -> void:
+	var since: float = scene.get("sheathed", -1000.0)
+	arms.sheathing = since > -1000.0
+	arms.firm = smoothstep(TAKE.x + 12.0, TAKE.x + 20.0, since)
+
+
+## since counts ticks from the sword starting home, great when at ease, and click
+## those it takes.
 static func pose(model: Node3D, since: float, click: float, hands: bool = true) -> void:
 	if not hands:
 		# Stowed away: only the sword, and no hand on either.

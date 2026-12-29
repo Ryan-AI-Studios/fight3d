@@ -1,7 +1,6 @@
 # Draws between two finished states. It never writes to the simulation.
 extends Node3D
 
-const Noto := preload("res://view/model/noto.gd")
 const Units := preload("res://view/units.gd")
 const Arena := preload("res://view/effects/arena_mood.gd")
 const Bodies := preload("res://view/bodies.gd")
@@ -217,10 +216,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].retarget.lunge.reel.see(to, float(to.action_tick) + into)
 			steps.see(_models[i].transform, move, float(to.attack_tick) + into,
 					float(newer.tick) + into, _models[i].retarget.lunge.reel.kind != "")
-			var home: float = float(scene.get("sheathed", -1000.0)) \
-					if not scene.is_empty() and i == scene.who else -1000.0
-			_models[i].retarget.arms.sheathing = home > -1000.0
-			_models[i].retarget.arms.firm = smoothstep(Noto.TAKE.x + 12.0, Noto.TAKE.x + 20.0, home)
+			ModelFighter.Noto.carry(_models[i].retarget.arms, scene if i == scene.get("who", -1) else {})
 			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 					else ViewMoves.for_body(move), float(newer.tick) + into,
 					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
