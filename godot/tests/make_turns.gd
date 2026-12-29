@@ -95,15 +95,21 @@ func _run() -> void:
 # Outside the swing, a tick that turns the hand and straight back is put halfway
 # between its neighbours: the rule tests/model_suite.gd holds the tables to.
 func _still(found: Dictionary, met: Array, start: int) -> void:
-	for i: int in range(1, met.size() - 1):
-		var before: Quaternion = found[met[i - 1]][0]
-		var here: Quaternion = found[met[i]][0]
-		var after: Quaternion = found[met[i + 1]][0]
-		var first: float = before.angle_to(here)
-		var next: float = here.angle_to(after)
-		if absi(met[i] - start) > ModelSuite.SWING and minf(first, next) > deg_to_rad(ModelSuite.SHAKE) \
-				and before.angle_to(after) < 0.4 * maxf(first, next):
-			found[met[i]] = [before.slerp(after, 0.5), found[met[i]][1]]
+	# Putting one tick right can leave its neighbour going there and back.
+	for again: int in met.size():
+		var moved: bool = false
+		for i: int in range(1, met.size() - 1):
+			var before: Quaternion = found[met[i - 1]][0]
+			var here: Quaternion = found[met[i]][0]
+			var after: Quaternion = found[met[i + 1]][0]
+			var first: float = before.angle_to(here)
+			var next: float = here.angle_to(after)
+			if absi(met[i] - start) > ModelSuite.SWING and minf(first, next) > deg_to_rad(ModelSuite.SHAKE) \
+					and before.angle_to(after) < 0.4 * maxf(first, next):
+				found[met[i]] = [before.slerp(after, 0.5), found[met[i]][1]]
+				moved = true
+		if not moved:
+			return
 
 
 # A file with new numbers from the line that starts them, its head as it was, or

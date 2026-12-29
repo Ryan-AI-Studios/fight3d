@@ -110,6 +110,7 @@ var kept: Array = []
 func reset() -> void:
 	kept = []
 	_fresh = true
+	_risen = [0.0, 0.0]
 	if minded != null:
 		minded.forget()
 
@@ -265,10 +266,10 @@ func _raise(side: String, trunk: Basis) -> bool:
 	var by: float = rise * smoothstep(RISE_FROM, RISE_FULL, up) if _willed else 0.0
 	by = clampf(by, _had[i] - _may, _had[i] + _may)
 	var axis: Vector3 = (joint - rig.at(side + "Shoulder")).cross(trunk.y)
-	_risen[i] = by if by >= RISE_LEAST and axis.length() >= 0.0001 else 0.0
-	if _risen[i] == 0.0:
-		return false
+	_risen[i] = by if axis.length() >= 0.0001 else 0.0
 	_bare[i] = rig.skeleton.get_bone_pose_rotation(rig.id(side + "Shoulder"))
+	if _risen[i] < RISE_LEAST:
+		return false
 	rig.turn(side + "Shoulder", Basis(axis.normalized(), by) * rig.turned(side + "Shoulder"))
 	return true
 

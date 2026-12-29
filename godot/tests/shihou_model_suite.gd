@@ -135,6 +135,20 @@ func _high_arm(t: Check, model: StaffPose, rig: Rig) -> void:
 	t.ok(rig.skeleton.get_bone_pose_rotation(joint).angle_to(bare) < 0.001,
 			"a pose starts with its shoulders not risen")
 	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	# A reset forgets the last rise: it puts nothing back over the next pose.
+	model.arms.reset()
+	rig.turn("RightShoulder", Basis(Vector3.RIGHT, 0.2))
+	var posed: Quaternion = rig.skeleton.get_bone_pose_rotation(joint)
+	model.arms.mind("idle", 0.0, {})
+	t.ok(rig.skeleton.get_bone_pose_rotation(joint).angle_to(posed) < 0.001,
+			"after a reset no old shoulder is put back")
+	# Drawn many times a tick, a rise still gathers from nothing.
+	for draw: int in 30:
+		model.arms.mind("idle", 0.0, {}, 0.05)
+		model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
+	t.ok(rig.at("RightUpperArm").y - shoulders[0] > 0.01, "a rise in small steps gathers")
+	model.arms.mind("idle", 0.0, {})
+	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
 	# And a tick changes it only so far: struck with his arm up, it comes down.
 	model.arms.mind("stagger", 0.0, {}, 1.0)
 	model.arms.place(1, asked, Basis.IDENTITY, Basis.IDENTITY)
