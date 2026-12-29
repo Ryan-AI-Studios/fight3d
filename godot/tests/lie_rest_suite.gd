@@ -105,6 +105,10 @@ func _tick() -> void:
 func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 	await _open(names, 1.4)
 	var model: Node3D = _game.view.model(1)
+	# Struck on his feet Shihou crumples on to his side, which crumple_model_suite
+	# measures. A launch still lays him on his back: that rest is measured here.
+	if model.get("_lie").crumple != null:
+		model.get("_lie").crumple = null
 	if not rests:
 		model.set("_lie", null)
 	var other: int = InputWord.RIGHT if int(_game.session.state.fighters[0].side) > 0 else InputWord.LEFT
@@ -114,6 +118,7 @@ func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 	var last: Array[Vector3] = []
 	var most: Dictionary = {}
 	var lain: bool = false
+	var checked: bool = false
 	var deepest: float = 0.0
 	for i: int in 300:
 		var me: Dictionary = _game.session.state.fighters[1]
@@ -132,9 +137,12 @@ func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 				deepest = minf(deepest, low.get(part, 0.0))
 		if me.action == "lie" and int(me.action_tick) == 30:
 			_on_back(t, names[1], _lowest(model), rests)
+			checked = true
 		if lain and me.action == "idle":
 			break
 	t.ok(lain, "%s was knocked down" % names[1])
+	# Rolled out of before tick 30 there is no rest to measure.
+	t.ok(checked or (roll > 0 and roll < 30), "%s, roll at %d: its rest was measured" % [names[1], roll])
 	t.ok(deepest >= DIPPED, "%s, roll at %d: arms and weapon stay above the floor: %.3f"
 			% [names[1], roll, deepest])
 	await _close()
@@ -171,6 +179,7 @@ func _toppled(t: Check, names: Array) -> void:
 	var last: Array[Vector3] = []
 	var most: float = 0.0
 	var over: int = 0
+	var sampled: bool = false
 	for i: int in 800:
 		await _tick()
 		var phase: String = _game.session.state.phase
@@ -179,11 +188,13 @@ func _toppled(t: Check, names: Array) -> void:
 			# Only while it settles: before that the topple is the scene's pose.
 			if _game.view.model(1).get("_lie").weight > 0.0:
 				for k: int in last.size():
+					sampled = true
 					most = maxf(most, now[k].distance_to(last[k]))
 			last = now
 		over += 1 if phase == "over" else 0
 		if over > 90:
 			break
+	t.ok(sampled, "%s: the settling was sampled" % names[1])
 	t.ok(most <= EASED, "%s settles on its side without a jump: %.3f m a tick" % [names[1], most])
 	var low: Dictionary = _lowest(_game.view.model(1))
 	low.knee = minf(low.get("shin R", 9.0), low.get("thigh R", 9.0))

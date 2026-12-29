@@ -24,7 +24,8 @@ func run(t: Check) -> void:
 	MatchView.models = true
 	for who: int in 2:
 		await _struck(t, who)
-		await _rises(t, who)
+		await _rises(t, who, InputWord.GUARD)
+		await _rises(t, who, InputWord.UP)
 	MatchView.models = models
 
 
@@ -116,8 +117,8 @@ func _struck(t: Check, who: int) -> void:
 	await s._close()
 
 
-# Up with Guard: hands and knees, then the stance.
-func _rises(t: Check, who: int) -> void:
+# Up with Guard, or over a roll: hands and knees, then the stance.
+func _rises(t: Check, who: int, press: int) -> void:
 	var s: RefCounted = Lie.new()
 	await _open(s, who)
 	var game: Node = s._game
@@ -131,10 +132,10 @@ func _rises(t: Check, who: int) -> void:
 	var rose: bool = false
 	for i: int in 300:
 		var me: Dictionary = game.session.state.fighters[who]
-		s._words[who] = InputWord.GUARD if me.action == "lie" and int(me.action_tick) >= 30 else 0
+		s._words[who] = press if me.action == "lie" and int(me.action_tick) >= 30 else 0
 		await s._tick()
 		me = game.session.state.fighters[who]
-		if me.action == "rise":
+		if me.action in ["roll", "rise"]:
 			rose = true
 			var now: Array[Vector3] = Lie._joints(model)
 			for k: int in last.size():
@@ -143,6 +144,7 @@ func _rises(t: Check, who: int) -> void:
 			_floor(model, deepest)
 		elif rose:
 			break
+	name += " rolling" if press == InputWord.UP else ""
 	t.ok(rose, "%s got up" % name)
 	t.ok(quick <= RISING, "%s: no jump getting up: %.3f" % [name, quick])
 	for part: String in deepest:
