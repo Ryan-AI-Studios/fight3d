@@ -76,8 +76,8 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 					if i == 0 else posed[i].slerp(_kept[i], share))
 	rig.place("Hips", hips + _shift * share)
 	var between: bool = share < 1.0
-	if between:
-		LieClear.limbs(rig, floor_at, wanted != "")
+	if between and wanted != "side":
+		LieClear.limbs(rig, floor_at, wanted == "back")
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if between:

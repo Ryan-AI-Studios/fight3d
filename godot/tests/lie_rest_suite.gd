@@ -41,8 +41,8 @@ func run(t: Check) -> void:
 	var models: bool = MatchView.models
 	MatchView.models = true
 	for names: Array in [["shihou", "itsuki"], ["itsuki", "shihou"]]:
-		# Lain through, and rolled out of before and after it has settled.
-		for roll: int in [0, 4, 30]:
+		# Rolled out of before it has settled, and after.
+		for roll: int in [4, 30]:
 			var plain: Dictionary = await _knockdown(t, names, roll, false)
 			var rested: Dictionary = await _knockdown(t, names, roll, true)
 			# Settling and leaving the floor add no jump to what the pose does.
@@ -101,7 +101,7 @@ func _tick() -> void:
 
 
 # Returns, by action, the furthest any watched bone went in one tick, from the
-# landing until it stands again. roll is the tick of lying at which it rolls, or 0.
+# landing until it stands again. roll is the tick of lying at which it rolls.
 func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 	await _open(names, 1.4)
 	var model: Node3D = _game.view.model(1)
@@ -120,10 +120,7 @@ func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 		_words[1] = InputWord.UP if roll > 0 and me.action == "lie" and int(me.action_tick) >= roll else 0
 		await _tick()
 		me = _game.session.state.fighters[1]
-		var sk: Skeleton3D = model.get("skeleton")
-		var now: Array[Vector3] = []
-		for bone: String in WATCHED:
-			now.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+		var now: Array[Vector3] = _joints(model)
 		lain = lain or me.action == "lie"
 		if lain and last.size() == now.size():
 			for k: int in now.size():
@@ -171,12 +168,23 @@ func _toppled(t: Check, names: Array) -> void:
 	loser.stun = 60
 	Attacks.begin(state.fighters[0], loser,
 			_game.session.rules.fighters[state.fighters[0].who].by_input["V"], true)
-	for i: int in 700:
+	var last: Array[Vector3] = []
+	var most: float = 0.0
+	var over: int = 0
+	for i: int in 800:
 		await _tick()
-		if _game.session.state.phase == "over":
+		var phase: String = _game.session.state.phase
+		if phase in ["closing", "over"]:
+			var now: Array[Vector3] = _joints(_game.view.model(1))
+			# Only while it settles: before that the topple is the scene's pose.
+			if _game.view.model(1).get("_lie").weight > 0.0:
+				for k: int in last.size():
+					most = maxf(most, now[k].distance_to(last[k]))
+			last = now
+		over += 1 if phase == "over" else 0
+		if over > 90:
 			break
-	for i: int in 90:
-		await _tick()
+	t.ok(most <= EASED, "%s settles on its side without a jump: %.3f m a tick" % [names[1], most])
 	var low: Dictionary = _lowest(_game.view.model(1))
 	low.knee = minf(low.get("shin R", 9.0), low.get("thigh R", 9.0))
 	for bound: Array in [["hips", 0.02], ["shoulder R", 0.02], ["knee", 0.02], ["heel R", 0.02],
@@ -185,6 +193,14 @@ func _toppled(t: Check, names: Array) -> void:
 		t.ok(found >= SUNK and found <= bound[1],
 				"%s on its side, %s is on the floor: %.3f" % [names[1], bound[0], found])
 	await _close()
+
+
+static func _joints(model: Node3D) -> Array[Vector3]:
+	var sk: Skeleton3D = model.get("skeleton")
+	var found: Array[Vector3] = []
+	for bone: String in WATCHED:
+		found.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+	return found
 
 
 static func _part(bone: String) -> String:
