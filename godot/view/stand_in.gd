@@ -2,6 +2,7 @@
 # light visor, a chest plate and the toes point that way.
 extends "res://view/stand_parts.gd"
 
+const Recoil := preload("res://view/recoil.gd")
 const Shapes := preload("res://view/shapes.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
@@ -78,6 +79,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	var shape: Dictionary = _shape_of(fighter.action, action_time, rules)
 	if walking.has("feet"):
 		shape.merge(walking, true)
+	Recoil.into(shape, fighter, action_time, _height)
 	# The one answer to a follow-up is a Deflect made from the stagger.
 	if int(fighter.counter_tick) > 0 \
 			and int(fighter.counter_tick) <= int(rules.combat.deflect_answer_ticks):
