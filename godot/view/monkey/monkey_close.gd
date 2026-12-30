@@ -40,14 +40,14 @@ static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3)
 		"butt":
 			wound = _made(ready, {"hand": Vector3(0.14, 0.7, 0.26), "dir": Vector3(0.8, 0.5, -0.2),
 					"grip": 0.34, "grip2": -0.26, "hip": 0.5, "lean": 0.35})
-			struck = _made(wound, {"hand": Vector3(target.x - 0.45 + low * 1.82, target.y - 0.07 + low, 0.01),
-					"dir": Vector3(0.46, 0.89, -0.08), "grip": 0.42, "grip2": -0.18, "drive": step,
+			struck = _made(wound, {"hand": Vector3(target.x - 0.41 + low * 1.53, target.y - 0.07 + low, 0.14),
+					"dir": Vector3(0.46, 0.89, -0.34), "grip": 0.42, "grip2": -0.18, "drive": step, "elbow_low": 1.0,
 					"lean": 0.2, "hip": 0.64, "feet": stepped})
 		_:
 			wound = _made(ready, {"hand": Vector3(0.22, 0.86, 0.3), "dir": Vector3(0.05, 0.2, -0.98),
 					"grip": -0.3, "grip2": 0.3, "hip": 0.64, "lean": 0.15, "drive": step * 0.4,
 					"feet": [stepped[0] * Vector3(0.6, 1.0, 1.0), Vector3(-0.2, 0.14, 0.24)]})
-			struck = _made(wound, {"hand": Vector3(0.14 + step, 0.98, 0.3), "drive": step,
+			struck = _made(wound, {"hand": Vector3(0.09 + step, 0.9, 0.34), "drive": step,
 					"lean": -0.45, "hip": 0.74,
 					"kneeup": 1.0, "feet": [stepped[0], Vector3(step + 0.12, 0.52, 0.14)]})
 	var through: Dictionary = struck
