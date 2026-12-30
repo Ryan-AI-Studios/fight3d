@@ -147,6 +147,27 @@ test('a cell the spreadsheet only rewrote changes nothing', async t => {
   assert.match(data(root, 'fighters/itsuki'), /"health": 1200/);
 });
 
+test('a move both fighters have is blamed on the one whose file is named', () => {
+  const change = who => ({key: who + ', Air Kick', file: 'moves/' + who.toLowerCase(), field: 'rest',
+    heading: 'Frames after', where: 'row of ' + who});
+  const both = [change('Itsuki'), change('Shihou')];
+  const reason = 'Air Kick: rest must not be negative';
+  assert.match(placed('C:/x/moves/shihou.json: ' + reason, both), /^row of Shihou/);
+  assert.match(placed('moves/itsuki.json: ' + reason, both), /^row of Itsuki/);
+  assert.match(placed('moves/shihou.json: ' + reason, [change('Itsuki')]), /^The game would not take/);
+});
+
+test('a table from before a column was added is compared with the game', async t => {
+  const root = game(t);
+  const path = join(root, '.local', 'balance', 'sent.json');
+  const sent = JSON.parse(readFileSync(path, 'utf8'));
+  sent['moves.csv'] = sent['moves.csv'].map(row => row.slice(0, -1));
+  writeFileSync(path, JSON.stringify(sent));
+  const {done, said} = await load(root, () => assert.fail('nothing to check'));
+  assert.ok(done, said);
+  assert.match(said, /^Nothing to change/);
+});
+
 test('a refusal is placed on the whole name, not on one inside it', () => {
   const change = (name, field, heading) => ({key: 'Shihou, ' + name, field, heading, where: 'row of ' + name});
   const changes = [change('Heel', 'rest', 'Frames after'), change('Back Heel', 'rest', 'Frames after'),

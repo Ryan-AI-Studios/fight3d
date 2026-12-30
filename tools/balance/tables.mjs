@@ -117,7 +117,8 @@ export function compare(name, files, parsed, sent) {
       if (before && text === was) return;
       const read = kind.read(text, parsed.separator);
       // Excel rewrites cells it was not asked to: "1,000", "1000.0", "Knockdown".
-      if (before && !read.problem && read.value === kind.read(was, ',').value) return;
+      // A table written before this column was there has nothing to compare with.
+      if (was !== undefined && !read.problem && read.value === kind.read(was, ',').value) return;
       if (read.problem) return problems.push(`${where}, column "${heading}": ${read.problem}`);
       if (read.value !== row.data[field]) {
         changes.push({table: name, where, heading, field, key, file: row.file, path: row.path + field,

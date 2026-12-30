@@ -19,7 +19,9 @@ export function placed(refusal, changes, names = changes.map(nameOf)) {
   const word = SPOKEN.find(([said]) => new RegExp(`\\b${said}\\b`).test(reason));
   const spoken = [...names, ...changes.map(nameOf)].sort((a, b) => b.length - a.length)
     .find(name => reason.startsWith(name + ':') || reason.startsWith(name + ' '));
-  const named = changes.filter(change => nameOf(change) === spoken);
+  // Both fighters have an "Air Kick": the file the message names says whose.
+  const file = /((?:moves|fighters)\/\w+)\.json: /.exec(refusal)?.[1];
+  const named = changes.filter(change => nameOf(change) === spoken && (!file || change.file === file));
   // A move named that was not edited is not pinned on one that was.
   const near = spoken ? named : changes;
   const hit = near.find(change => change.field === word?.[1]) ?? (near.length === 1 ? near[0] : null);
