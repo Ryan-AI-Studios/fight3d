@@ -23,4 +23,4 @@ static func chip(target: Dictionary, combat: Dictionary, damage: int, power: int
 	if int(target.health) > 0:
 		target.health = maxi(int(target.health)
 				- maxi(Fx.div_round(damage * int(combat.energy_chip_percent) * power, 10000),
-						int(damage > 0)), 1)
+						int(damage > 0 and int(combat.energy_chip_percent) > 0)), 1)
