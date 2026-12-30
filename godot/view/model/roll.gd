@@ -16,6 +16,8 @@ const LONG_R := Vector3(-0.495, 0.364, 0.43)
 const LONG_ALONG := Vector3(1.088, -0.209, 0.246)
 const LONG_LEGS: Dictionary = {"footL": Vector3(0.727, 0.103, -0.063),
 		"footR": Vector3(0.858, 0.328, 0.119), "kneeR": Vector3(0.313, 0.194, 0.27)}
+## Which way the staff's side faces in his fist all through a roll.
+const GRIPPED := Vector3(0.36, -0.31, 0.88)
 ## A roll's ticks in the rules.
 const TICKS: float = 16.0
 ## The ticks in which he draws in, and at the end opens out.
@@ -141,6 +143,12 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var staff: bool = retarget.has_method("grow")
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
+	if staff:
+		# How it is turned about its own length is carried from what was drawn
+		# before, and his arm is posed round it.
+		var along: Vector3 = weapon.basis.y.normalized()
+		var side: Vector3 = (GRIPPED - along * GRIPPED.dot(along)).normalized()
+		weapon.basis = Basis(side, along, side.cross(along))
 	var high: float = rig.rest("Hips").y
 	var under := Vector3(rig.at("Hips").x, floor_at, 0.0)
 	rest.rest_on(rig, "back", under, Vector3.LEFT, weapon, staff)
