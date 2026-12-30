@@ -19,7 +19,7 @@ const LEAN_FULL: float = 0.04
 
 ## The most an arm bone rolls about itself in a tick of a strike that gives its
 ## elbows a path, in radians. An arm folded on itself would roll right over.
-const ROLL_TICK: float = PI * 0.22
+const ROLL_TICK: float = PI * 0.19
 
 ## Where the staff is, for the mesh: its own +Y is the end behind the right hand.
 var staff := Transform3D.IDENTITY

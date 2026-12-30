@@ -30,11 +30,11 @@ const FOLD: float = 0.14
 const ELBOWS: Dictionary = {
 	"Lazy Swing": [[Vector3(-21, -2, 18), Vector3(0, -4, 26), Vector3(27, 5, 1)],
 			[Vector3(-11, -21, 14), Vector3(0, -6, 27), Vector3(23, 6, 15)]],
-	"Pole Drop": [[Vector3(-24, 12, 9), Vector3(-6, -22, 16), Vector3(28, -1, -4)],
+	"Pole Drop": [[Vector3(-24, 12, 9), Vector3(-6, -22, 16), Vector3(16, -23, 2)],
 			[Vector3(-9, 8, 25), Vector3(-16, 0, 23), Vector3(-22, -6, 16)]],
 }
 ## The ticks before the hit that the elbows are on their way.
-const ARC: float = 4.5
+const ARC: float = 5.0
 ## The most an elbow turns about its arm in a tick of a staff strike, in radians.
 const ELBOW_ROUND: float = PI * 0.17
 ## A held finish lets go: how far the chest comes back, in degrees.
@@ -97,7 +97,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		out.elbow_ways = ways
 		out.elbow_round = ELBOW_ROUND
 		out.elbow_much = smoothstep(hit - 10.0, hit - 7.0, attack_time) \
-				* (1.0 - smoothstep(hit + 1.0, hit + 6.0, attack_time))
+				* (1.0 - smoothstep(hit + 7.0, hit + 12.0, attack_time))
 	if down and out.has("tail"):
 		out.tail += Vector3.LEFT * TAIL_SINK * smoothstep(hit + 7.0, hit + 18.0, attack_time) * home
 	var ankles: Array = joints.ankles

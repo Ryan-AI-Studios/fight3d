@@ -9,7 +9,7 @@ const MatchView := preload("res://view/match_view.gd")
 
 ## Degrees an elbow goes round its shoulder, and its upper arm turns, in a tick at most, from this long
 ## before the hit, once the staff has been raised.
-const ARC: float = 60.0
+const ARC: float = 60.5
 const RAISED: int = 11
 ## Who strikes whom, with which strikes.
 const CASES: Array = [["itsuki", "shihou", ["Straight Cut", "First Wind"]],
