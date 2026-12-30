@@ -89,6 +89,9 @@ const LESSONS: Array = [
 		{"id": "rise", "text": "Knocked down again. Press {guard} to get up at once.",
 			"goal": {"type": "act", "action": "rise", "held": "guard"}, "times": 2, "gap": 14000,
 			"lying": true, "show": [["", 15], ["guard", 30], ["", 30]]},
+		{"id": "spring", "text": "Down once more. Press {jump} to spring up.",
+			"goal": {"type": "act", "action": "spring"}, "times": 2, "gap": 14000,
+			"lying": true, "show": [["", 15], ["jump", 3], ["", 50]]},
 	]},
 	{"id": "juggling", "title": "Juggling", "steps": [
 		{"id": "launch", "text": "Press away from your opponent and {vertical} at the same moment. Rising Moon throws them into the air.",

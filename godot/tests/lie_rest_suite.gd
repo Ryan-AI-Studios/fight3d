@@ -260,12 +260,15 @@ static func _lowest(model: Node3D) -> Dictionary:
 					low.weapon = minf(low.get("weapon", 9.0), (mesh.global_transform * point).y)
 			continue
 		var parts: Array[String] = []
+		# The chest is part of the back, and counted by itself too.
+		var chest: Array[bool] = []
 		var poses: Array[Transform3D] = []
 		for i: int in skin.get_bind_count():
 			var bone: int = skin.get_bind_bone(i)
 			if bone < 0:
 				bone = sk.find_bone(skin.get_bind_name(i))
 			parts.append(_part(sk.get_bone_name(bone)))
+			chest.append(sk.get_bone_name(bone).ends_with("Chest"))
 			poses.append(sk.global_transform * sk.get_bone_global_pose(bone) * skin.get_bind_pose(i))
 		for surface: int in mesh.mesh.get_surface_count():
 			var arrays: Array = mesh.mesh.surface_get_arrays(surface)
@@ -285,4 +288,6 @@ static func _lowest(model: Node3D) -> Dictionary:
 						most = k
 				var part: String = parts[index[most]]
 				low[part] = minf(low.get(part, 9.0), height / total)
+				if chest[index[most]]:
+					low.chest = minf(low.get("chest", 9.0), height / total)
 	return low

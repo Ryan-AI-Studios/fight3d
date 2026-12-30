@@ -4,6 +4,8 @@ extends RefCounted
 const Effects := preload("res://view/effects/effects.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Units := preload("res://view/units.gd")
+const Bodies := preload("res://view/bodies.gd")
+const SpringKeys := preload("res://view/model/spring_keys.gd")
 
 ## Ticks before a fall ends at which the body reaches the floor.
 const FLOOR_EARLY: int = 5
@@ -47,10 +49,24 @@ static func message_label(owner: Node) -> Label:
 	return label
 
 
+## The tick of the spring a fighter is in, or 0, if it has moved since seen: a
+## freeze holds it, and nothing may come twice for that.
+static func spring_tick(seen: Array, i: int, fighter: Dictionary) -> int:
+	var now: int = fighter.action_tick if fighter.action == Reactions.SPRING else 0
+	var moved: bool = now != int(seen[i])
+	seen[i] = now
+	return now if moved else 0
+
+
 ## Plays the dust of a fall, and a throw's slam, once the body is down. falling
 ## and slam hold each fighter's waiting event, or null.
-static func land(effects: Effects, falling: Array, slam_wait: Array, i: int, fighter: Dictionary,
-		rules: Dictionary) -> void:
+static func land(effects: Effects, falling: Array, slam_wait: Array, sprung: Array, i: int,
+		fighter: Dictionary, rules: Dictionary) -> void:
+	# A small ring of dust where a spring's feet come down.
+	var tick_up: int = spring_tick(sprung, i, fighter)
+	if tick_up > 0 and tick_up == SpringKeys.lands(Bodies.staffed(rules.fighters[fighter.who].name)):
+		effects.play({"kind": "land", "position": Units.point(fighter.x, 0, fighter.z),
+				"strength": 0.0, "who": i})
 	if falling[i] == null and slam_wait[i] == null:
 		return
 	var tick: int = fighter.action_tick if fighter.action == Reactions.FALL else int(rules.combat.fall_ticks)

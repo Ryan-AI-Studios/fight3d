@@ -60,8 +60,9 @@ static func of(action: String, time: float, rules: Dictionary, height: float) ->
 			# Over its shoulders a body rides higher than on its back.
 			pose.lift = 0.15 + 0.11 * minf(sin(PI * turned) * 2.0, 1.0)
 			pose.spin = TAU * turned
-		"rise":
-			var up: float = clampf(time / float(rules.combat.rise_ticks), 0.0, 1.0)
+		"rise", "spring":
+			var length: int = rules.combat.spring_ticks if action == "spring" else rules.combat.rise_ticks
+			var up: float = clampf(time / float(length), 0.0, 1.0)
 			pose.tip = PI * 0.5 * (1.0 - up)
 			pose.lift = 0.15 * (1.0 - up)
 			# The legs fold to the hip's height, so the feet stay under it.

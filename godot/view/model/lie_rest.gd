@@ -12,6 +12,7 @@ const Join := preload("res://view/model/join.gd")
 const HeldWeapon := preload("res://view/model/held_weapon.gd")
 const GetUp := preload("res://view/model/get_up.gd")
 const Roll := preload("res://view/model/roll.gd")
+const GetUpHold := preload("res://view/model/get_up_hold.gd")
 
 ## Ticks to settle once it lies, and to leave the floor again.
 const SETTLE: float = 9.0
@@ -60,10 +61,17 @@ func reset() -> void:
 ## retarget has posed the model from joints; its weapon goes with the hand.
 func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}, into: float = 0.0) -> void:
+	var curve: Variant = joints.get("tail")  # A get-up starts in it, as a roll does.
 	_lay(retarget, joints, wanted, time, floor_at, fighter, record, into)
 	Flight.land(retarget, fighter)
 	_join.apply(retarget, String(fighter.get("action", "")),
 			float(fighter.get("action_tick", 0)) + into, time, joints, floor_at)
+	if retarget.has_method("grow") and fighter.get("action", "") in ["lie", "rise", "roll", "spring"]:
+		var staff: Transform3D = HeldWeapon.of(retarget)
+		staff.origin += GetUpHold.off_staff(retarget.rig, LieClear._ends(retarget, staff, joints))
+		HeldWeapon.carry(retarget, staff)
+	if curve != null and fighter.get("action", "") == "rise":
+		joints.tail_from = {"shape": curve, "near": float(fighter.action_tick) + into}
 
 
 func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
@@ -133,6 +141,11 @@ func read(rig: Rig) -> Array[Quaternion]:
 		turns.append(Quaternion.IDENTITY if id < 0
 				else rig.skeleton.get_bone_pose_rotation(id).normalized())
 	return turns
+
+
+## Where read() keeps this bone.
+func index_of(bone: String) -> int:
+	return _bones.find(bone)
 
 
 ## Turns every bone this much of the way between two poses that read() gave,
