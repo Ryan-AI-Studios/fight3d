@@ -82,7 +82,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 			done = clampf(tick / Keys.RISE, 0.0, 1.0)
 			if record.rolled:
 				done = lerpf(KNEES, 1.0, done)
-			_weight = 1.0 - smoothstep(STAND, 1.0, done)
+			_weight = 1.0 - clampf((done - STAND) / (1.0 - STAND), 0.0, 1.0)
 		key = Keys.up(minf(done, (Keys.RISING.back() as Dictionary).t), record.left)
 		_loose = 1.0 - smoothstep(0.0, 0.4, done)
 		_tail = 1.0 - smoothstep(STAND, 1.0, done)
