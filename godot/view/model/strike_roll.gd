@@ -33,6 +33,9 @@ const ELBOWS: Dictionary = {
 	"Pole Drop": [[Vector3(-24, 12, 9), Vector3(-6, -22, 16), Vector3(16, -23, 2)],
 			[Vector3(-9, 8, 25), Vector3(-16, 0, 23), Vector3(-22, -6, 16)]],
 }
+## The tick after the hit at which an elbow goes back to the arms' own rules. The
+## drop's hands stand still through the blow's hold, so its elbow waits longer.
+const ELBOWS_LEAVE: Dictionary = {"Lazy Swing": 1.0, "Pole Drop": 7.0}
 ## The ticks before the hit that the elbows are on their way.
 const ARC: float = 5.0
 ## The most an elbow turns about its arm in a tick of a staff strike, in radians.
@@ -97,7 +100,8 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		out.elbow_ways = ways
 		out.elbow_round = ELBOW_ROUND
 		out.elbow_much = smoothstep(hit - 10.0, hit - 7.0, attack_time) \
-				* (1.0 - smoothstep(hit + 7.0, hit + 12.0, attack_time))
+				* (1.0 - smoothstep(hit + ELBOWS_LEAVE[attack], hit + ELBOWS_LEAVE[attack] + 5.0,
+				attack_time))
 	if down and out.has("tail"):
 		out.tail += Vector3.LEFT * TAIL_SINK * smoothstep(hit + 7.0, hit + 18.0, attack_time) * home
 	var ankles: Array = joints.ankles
