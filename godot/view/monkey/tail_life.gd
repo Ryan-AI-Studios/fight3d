@@ -9,10 +9,10 @@ const Answer := preload("res://view/monkey/tail_answer.gd")
 ## How much of the tail's own curve takes the pose's place, how wide its wave is,
 ## and how far it runs stretched out, lies with only the tip moving, shows a
 ## flick, a full Energy bar, a fighter nearly beaten, a heavy blow being wound up,
-## a run away from the opponent and what the body does.
-enum { OWN, WIDE, RUN, TIP, FLICKS, FULL, LOW, TENSE, BACK_AWAY, ANSWER }
+## a run away from the opponent, being up on his staff and what the body does.
+enum { OWN, WIDE, RUN, TIP, FLICKS, FULL, LOW, TENSE, BACK_AWAY, HANG, ANSWER }
 
-const STANDING: Array[String] = ["idle", "guard", "step", "duck", "perch"]
+const STANDING: Array[String] = ["idle", "guard", "step", "duck"]
 ## On the move the body is to lead: a third of the layer.
 const MOVING: Array[String] = ["dash", "takeoff", "air", "land", "false_step"]
 ## Energy moves that are no attack.
@@ -53,6 +53,11 @@ const OUT: float = 7.0
 const BACK: float = 30.0
 const EVERY: int = 300
 const UNEVEN: int = 120
+## On his staff it hangs as the pose has it, a counterweight: the swing and the
+## lazy curl of the tip in radians, and how often the curl comes, in ticks.
+const COUNTER: float = 0.25
+const CURL: float = 0.8
+const CURLS: int = 330
 
 var player: int = 0
 var answer := Answer.new()
@@ -122,7 +127,11 @@ func _wanted(fighter: Dictionary, move: Dictionary) -> PackedFloat32Array:
 	out[FULL] = 1.0 if int(fighter.get("energy", 0)) >= FULL_ENERGY else 0.0
 	out[LOW] = 1.0 if int(fighter.get("health", _best)) <= _best * BEATEN else 0.0
 	out[WIDE] = 1.0
-	if attack:
+	if int(fighter.get("perch", 0)) > 0:
+		# The pose leads up there, in a blow and out of one.
+		out[HANG] = 0.0 if attack else 1.0
+		out[ANSWER] = 0.3
+	elif attack:
 		# A fifth in the wind-up and none from just before the blow lands.
 		if not move.is_empty() and int(fighter.attack_tick) < int(move.start) - 2:
 			out[OWN] = 0.2
@@ -177,6 +186,11 @@ func _shape(clock: float) -> void:
 	# Lying, only the tip lifts, never into the floor.
 	var lift: float = 0.25 * _now[TIP] * (1.0 + sin(wave * 1.3))
 	var sway: float = SIDE * _now[OWN] * _now[WIDE]
+	var counter: float = COUNTER * _now[HANG] * sin(TAU * t / 4.3)
+	var nod: float = 0.4 * COUNTER * _now[HANG] * sin(TAU * t / 6.1 + 1.0)
+	var lazy: float = fposmod(clock + player * 170.0, CURLS)
+	var curl: float = CURL * _now[HANG] * smoothstep(0.0, 45.0, lazy) \
+			* (1.0 - smoothstep(60.0, 120.0, lazy))
 	_added.resize(KNOTS + 1)
 	for k: int in KNOTS + 1:
 		var along: float = float(k) / KNOTS
@@ -184,6 +198,10 @@ func _shape(clock: float) -> void:
 		var add: Vector2 = answer.at(along) * (0.25 + 0.75 * along) * _now[ANSWER] * _clear
 		add.x += (flick + lift) * smoothstep(0.55, 1.0, along)
 		add.y += sway * along * sin(wave - 2.5 * along)
+		# The lower third moves most.
+		var end: float = smoothstep(0.35, 1.0, along)
+		add.x += nod * end + curl * smoothstep(0.65, 1.0, along)
+		add.y += counter * end
 		_added[k] = add
 
 

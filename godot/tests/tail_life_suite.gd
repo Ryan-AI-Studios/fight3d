@@ -25,6 +25,7 @@ func run(t: Check) -> void:
 	_amounts(t)
 	_floor(t)
 	_left_alone(t)
+	_on_staff(t)
 	_state(t)
 	_answer(t)
 	await _still(t)
@@ -195,6 +196,31 @@ func _answer(t: Check) -> void:
 		if tick > 200:
 			most = maxf(most, absf(life.answer.at(1.0).x))
 	t.ok(rad_to_deg(most) < 8.0, "a bounce only ripples it: %.1f deg" % rad_to_deg(most))
+
+
+# Up on his staff it hangs, and swings most at its lower end.
+func _on_staff(t: Check) -> void:
+	var life := Life.new()
+	var highest: float = -INF
+	var low := Vector3(INF, INF, INF)
+	var high := Vector3(-INF, -INF, -INF)
+	var least := Vector3(INF, INF, INF)
+	var most := Vector3(-INF, -INF, -INF)
+	for tick: int in 1200:
+		life.see(_fighter("perch", {"perch": tick + 1}), float(tick), {}, Transform3D.IDENTITY,
+				_hips(1.0))
+		var points: Array[Vector3] = Tail.points(Vector3(0.0, 2.0, 0.0), Basis.IDENTITY,
+				Vector3(-1.25, 0.0, 1.0), LENGTH, 48, 0.0, THICK, null, life)
+		for k: int in range(4, 49):
+			highest = maxf(highest, points[k].y - points[0].y)
+		low = low.min(points[16])
+		high = high.max(points[16])
+		least = least.min(points[48])
+		most = most.max(points[48])
+	t.ok(highest < -0.02, "on the staff it stays under his hips: %.2f" % highest)
+	t.ok((most - least).length() > 2.0 * (high - low).length(),
+			"its lower end moves most: %.2f against %.2f"
+			% [(most - least).length(), (high - low).length()])
 
 
 # A blow holds the match: the view's tick stops and nothing posed changes.
