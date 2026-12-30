@@ -17,6 +17,7 @@ const LieRest := preload("res://view/model/lie_rest.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
 const Noto := preload("res://view/model/noto.gd")
+const StrikeRoll := preload("res://view/model/strike_roll.gd")
 
 var rig: Rig
 var retarget: Retarget
@@ -37,7 +38,6 @@ var _gaze: Gaze
 var toppled: bool = false
 var fell: Dictionary = {} ## how he went down: see view/fall_record.gd
 var _lie: LieRest
-var _hold := preload("res://view/model/hold.gd").new()
 var _lit: Array[ShaderMaterial] = []
 ## How bright painted jade is left at an empty bar.
 const EMPTY_JADE: float = 0.04
@@ -139,8 +139,9 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: float,
 		attack_time: float, chest: Vector3 = Vector3.INF) -> void:
 	retarget.wrist.plan.attack = "" if move.is_empty() else String(fighter.attack)
+	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
-	_hold.pose(retarget, joints, fighter, move, time, attack_time, chest, -position.y)
+	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
 	_joints = joints
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
@@ -192,7 +193,6 @@ func settle(delta: float) -> void:
 ## Forgets how the last round left the hands, the tail and the cloth.
 func reset() -> void:
 	retarget.reset()
-	_hold.reset()
 	if _lie != null:
 		_lie.reset()
 	cloth.reset()
@@ -229,8 +229,9 @@ func sheath_mouth() -> Array[Vector3]:
 	return [opening.origin, opening.basis.z]
 
 
-## Puts the sword away, since ticks after it started home of the click it takes; hands
-## false only stows it. Call after follow(), which lays it in the hand again.
+## Puts the sword away: since is the ticks since it started home, and click those
+## it takes; hands false only stows it. Call after follow(), which lays it in the
+## hand again.
 func sheathe(since: float = 1000.0, click: float = 54.0, hands: bool = true) -> void:
 	if weapon != null and _sheath != null:
 		Noto.pose(self, since, click, hands)
@@ -248,6 +249,7 @@ func scabbard() -> Transform3D:
 			* _sheath.transform).orthonormalized()
 
 
+# After the frame's pose is set.
 func _process(delta: float) -> void:
 	settle(delta)
 

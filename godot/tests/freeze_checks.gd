@@ -13,6 +13,8 @@ const NEAR: int = 16000
 ## as standing still.
 const WANDER: float = 0.03
 const STILL: float = 0.005
+## Draws after the hold that still count: the blow is let go on the first.
+const AFTER: int = 1
 const LIMBS: Array = [["LeftLowerArm", "LeftHand"], ["RightLowerArm", "RightHand"],
 		["LeftLowerLeg", "LeftFoot"], ["RightLowerLeg", "RightFoot"]]
 
@@ -20,9 +22,8 @@ const LIMBS: Array = [["LeftLowerArm", "LeftHand"], ["RightLowerArm", "RightHand
 const UNSEEN: Dictionary = {"itsuki": ["Air Kick"], "shihou": ["Air Kick", "Scratch", "Low Swipe"]}
 
 
-## These still move an elbow on the first tick after the hold, the hands not yet:
-## they wait for arcs of their own.
-const WAITING: Array[String] = ["Double Drop", "Mountain Fall", "Root Splitter", "Heaven Splitter"]
+## This one moved an elbow before and still does: it waits for arcs of its own.
+const WAITING: Array[String] = ["Mountain Fall"]
 
 
 static func run(t: Check) -> void:
@@ -61,8 +62,8 @@ static func _move(strike: Strike, view: MatchView, name: String, wander: Diction
 	model.reset()
 	view.draw_between(strike.k.state, strike.k.state, 1.0)
 	var was: Array[Vector3] = []
-	var on: int = -1
 	var seen: int = 0
+	var watched: int = 0
 	var worst: float = 0.0
 	var where: String = ""
 	# Ticks a blow holds him do not count into total: on until the move is over.
@@ -79,14 +80,17 @@ static func _move(strike: Strike, view: MatchView, name: String, wander: Diction
 			for bone: String in limb:
 				now.append(model.transform * rig.at(bone))
 		# The attack tick standing still is the blow holding him.
-		if fighter.attack == name and int(fighter.attack_tick) == on and not was.is_empty():
+		var held: bool = int(strike.k.state.freeze) > 0
+		if held:
 			seen += 1
+			watched = AFTER
+		if fighter.attack == name and watched > 0 and not was.is_empty():
+			watched -= int(not held)
 			for i: int in LIMBS.size():
 				var moved: float = now[i * 2].distance_to(was[i * 2])
 				if now[i * 2 + 1].distance_to(was[i * 2 + 1]) < STILL and moved > maxf(worst, WANDER):
 					worst = moved
 					where = "%s %.0f cm" % [LIMBS[i][0], moved * 100.0]
-		on = int(fighter.attack_tick)
 		was = now
 	if worst > 0.0:
 		wander[name] = where

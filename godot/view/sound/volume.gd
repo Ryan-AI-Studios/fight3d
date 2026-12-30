@@ -1,23 +1,30 @@
-# The two volume settings, saved beside the controls, in tenths.
+# The two volume settings and the rumble's strength, saved beside the controls,
+# in tenths.
 extends RefCounted
 
 const STEPS: int = 10
 const BUS: String = "Effects"
-const NAMES: Array[String] = ["master", "effects"]
-const TITLES: Dictionary = {"master": "All sound", "effects": "Effects"}
+const NAMES: Array[String] = ["master", "effects", "rumble"]
+const TITLES: Dictionary = {"master": "All sound", "effects": "Effects", "rumble": "Rumble"}
+## Rumble until the player has chosen.
+const RUMBLE: int = 7
 const MAX_BYTES: int = 4096
 ## No sample goes over this, however many sounds meet. Under the true peak of
 ## -1.5 that is wanted, as the wave rises higher between samples.
 const CEILING: float = -3.0
 
 
+## The strength in use, from 0 to 1.
+static var rumble_strength: float = float(RUMBLE) / STEPS
+
+
 static func path(folder: String) -> String:
 	return folder.path_join("sound.json")
 
 
-## Full volume for whatever is missing or cannot be read.
+## Full volume, and RUMBLE, for whatever is missing or cannot be read.
 static func read(folder: String) -> Dictionary:
-	var result: Dictionary = {"master": STEPS, "effects": STEPS}
+	var result: Dictionary = {"master": STEPS, "effects": STEPS, "rumble": RUMBLE}
 	var file: FileAccess = FileAccess.open(path(folder), FileAccess.READ) \
 			if FileAccess.file_exists(path(folder)) else null
 	if file == null or file.get_length() > MAX_BYTES:
@@ -56,6 +63,7 @@ static func turn(volume: Dictionary, name: String, by: int, around: bool) -> boo
 
 
 static func apply(volume: Dictionary) -> void:
+	rumble_strength = float(volume.get("rumble", RUMBLE)) / STEPS
 	_set_bus(0, volume.master)
 	_set_bus(bus(), volume.effects)
 
