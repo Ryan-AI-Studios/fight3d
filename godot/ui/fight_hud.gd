@@ -21,7 +21,7 @@ var _clock: Label
 var _help: Label
 var _notice: Label
 var _advantage: Label
-var _max_health: int = 1000
+var _max_health: Array = [1000, 1000]
 ## Each bar's title without the rounds won, and who the lines speak of.
 var _bases: Array[String] = ["", ""]
 var _speakers: Array = ["Player 1", "Player 2"]
@@ -33,7 +33,7 @@ var _calls := Calls.new()
 var _last_round: bool = false
 
 
-func build(max_health: int, names: Array, colors: Array) -> void:
+func build(max_health: Array, names: Array, colors: Array) -> void:
 	_max_health = max_health
 	for i: int in 2:
 		var holder := Control.new()
@@ -167,7 +167,7 @@ func update(state: Dictionary, events: Array = []) -> void:
 	_clock.text = str(ceili(float(state.clock) / 60.0))
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
-		_fills[i].size.x = WIDTH * float(fighter.health) / float(_max_health)
+		_fills[i].size.x = WIDTH * float(fighter.health) / float(_max_health[i])
 		for event: Dictionary in events:
 			if event.kind == "no_energy" and event.who == i:
 				_energy[i].refuse()

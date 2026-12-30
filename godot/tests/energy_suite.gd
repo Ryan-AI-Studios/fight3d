@@ -189,7 +189,7 @@ func _carry(t: Check) -> void:
 func _shown(t: Check) -> void:
 	var hud := Hud.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(hud)
-	hud.build(1000, ["A", "B"], [Color.BLUE, Color.RED])
+	hud.build([1000, 1000], ["A", "B"], [Color.BLUE, Color.RED])
 	s.start(12000, 150, 300)
 	hud.update(k.state)
 	t.equal([hud.energy_shown(0), hud.energy_shown(1)], [[1.0, 0.5, 0.0], [1.0, 1.0, 1.0]],

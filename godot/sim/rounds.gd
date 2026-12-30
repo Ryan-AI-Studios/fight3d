@@ -55,7 +55,7 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array, fresh: 
 				for fighter: Dictionary in state.fighters:
 					fighter.felled = 0
 				return
-			var winner: int = _decided(state)
+			var winner: int = _decided(state, rules)
 			if winner == NOBODY:
 				return
 			if FinalStroke.due(state, rules, winner):
@@ -96,20 +96,23 @@ static func _refill(state: Dictionary, rules: Dictionary) -> void:
 		fighter.calm = 0 if held else int(fighter.calm) + 1
 		if int(fighter.calm) >= int(rules.combat.endless_refill_ticks):
 			fighter.calm = int(rules.combat.endless_refill_ticks)
-			fighter.health = rules.movement.max_health
+			fighter.health = rules.fighters[int(fighter.who)].health
 			fighter.energy = Energy.full(rules.combat)
 
 
 # NOBODY while the round goes on: it ends at no health or no time, and level
-# health, a double knockout among them, goes to both.
-static func _decided(state: Dictionary) -> int:
+# shares of health, a double knockout among them, go to both.
+static func _decided(state: Dictionary, rules: Dictionary) -> int:
 	var first: int = state.fighters[0].health
 	var second: int = state.fighters[1].health
 	if first > 0 and second > 0 and int(state.clock) > 0:
 		return NOBODY
-	if first == second:
+	# By the share of health left, crossed over so that the numbers stay whole.
+	var share: int = first * int(rules.fighters[int(state.fighters[1].who)].health)
+	var other: int = second * int(rules.fighters[int(state.fighters[0].who)].health)
+	if share == other:
 		return BOTH
-	return 0 if first > second else 1
+	return 0 if share > other else 1
 
 
 # Anything that must happen between the last hit and the closing belongs here.

@@ -56,7 +56,7 @@ static func _fighter(rules: Dictionary, who: int, x: int, side: int) -> Dictiona
 		"up_side": side,
 		"action": Actions.IDLE,
 		"action_tick": 1,
-		"health": int(rules.movement.max_health),
+		"health": int(rules.fighters[who].health),
 		"energy": int(rules.combat.energy_start), "combo_energy": 0, "shot": 0, "denied": 0,
 		"word": 0,
 		"held": 0,
