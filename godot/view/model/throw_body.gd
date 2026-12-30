@@ -13,12 +13,14 @@ const HeldWeapon := preload("res://view/model/held_weapon.gd")
 ## Ticks in which the pose takes over at the grab, and the counts over which the
 ## thrower gives his back to his guard: the last past the toss, when he is free.
 const TAKE: float = 3.0
-const RECOVER: float = 30.0
-const GUARDED: float = 39.0
+const RECOVER: float = 33.0
+const GUARDED: float = 40.0
 ## Ticks of lying that the landing shape is left to be eased from.
 const TOUCHED: int = 12
 ## Where a thrown body's hips lie, from the fighter's own place, facing +x.
 const LIE := Vector3(-0.16, 0.17, 0.0)
+## How far from a staff's middle each hand holds it.
+const GRIPS: float = 0.34
 ## How much of the back's bend each of Spine, Chest and UpperChest has, and of
 ## the chest's turn from the hips.
 const BEND: Array[float] = [0.4, 0.75, 1.0]
@@ -57,6 +59,9 @@ static func apply(retarget: RefCounted, joints: Dictionary, record: Dictionary, 
 	# The weapon goes with the hand, once nothing moves the body again.
 	var carried := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	carried *= weapon
+	if not thrown and keys.WEAPON == "pole":
+		var held_by: float = smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
+		carried.origin += carried.basis.y * GRIPS * held_by
 	HeldWeapon.carry(retarget, carried)
 	return t <= Keys.END
 
@@ -150,7 +155,8 @@ static func _thrower(keys: GDScript, retarget: RefCounted, frame: Transform3D, t
 	var turned: float = clampf(atan2(-local.z, maxf(local.x, 0.05)), -1.1, 1.1)
 	var down: float = clampf(atan2(-local.y, Vector2(local.x, local.z).length()), -0.4, 0.9)
 	# While the two heads pass, his chin goes down and his neck leans away.
-	var close: float = smoothstep(7.0, 10.0, t) * (1.0 - smoothstep(16.0, 19.0, t))
+	var close: float = smoothstep(keys.CLOSE.x, keys.CLOSE.y, t) \
+			* (1.0 - smoothstep(keys.CLOSE.z, keys.CLOSE.w, t))
 	var eyes: Basis = high * Basis(Vector3.UP, turned) * Basis(Vector3.BACK, -down - 0.18 * close)
 	var neck := Basis(rig.turned("UpperChest").get_rotation_quaternion().slerp(
 			eyes.get_rotation_quaternion(), 0.5))
@@ -172,26 +178,54 @@ static func _thrower(keys: GDScript, retarget: RefCounted, frame: Transform3D, t
 		var on: Vector3 = frame * _on_thrown(keys, t, hand[2]) + high * (hand[3] as Vector3)
 		var target: Vector3 = own.lerp(on, Keys.at(keys.THROWER, "grip" + short, t))
 		_arm(rig, hand[0], target, high * Vector3(-0.3, -0.8, float(hand[1])))
-	# The sword turns back past his forearm, pointing away from the other's trunk,
-	# by way of down and out; it ends low and across, and comes up into guard.
+	if keys.WEAPON == "pole":
+		_pole(keys, retarget, frame, t, weapon, guard, rest)
+	else:
+		var aim: Vector3 = (high * (Keys.at(keys.THROWER, "blade", t) as Vector3)).normalized() \
+				if keys.WEAPON == "blade" else _sword_back(keys, rig, frame, t, high)
+		var by_way: Vector3 = (high * Vector3(0.1, -0.75, 0.65)).normalized()
+		var part: float = smoothstep(0.0, 4.0, t)
+		var way: Vector3 = guard.slerp(by_way, part * 2.0) if part < 0.5 \
+				else by_way.slerp(aim, part * 2.0 - 1.0)
+		# From there it rises to guard in one arc.
+		way = way.slerp(guard, smoothstep(Keys.END, GUARDED, t)).normalized()
+		rig.turn("RightHand",
+				(rest.laid(way, retarget.has_method("grow")) as Basis) * weapon.basis.inverse())
+	retarget.arms.close("Right", 1.0)
+	retarget.arms.close("Left", 1.0)
+
+
+# Itsuki's sword in his back throw: it turns back past his forearm, pointing away
+# from the other's trunk, by way of down and out, and ends low to his side.
+static func _sword_back(keys: GDScript, rig: Rig, frame: Transform3D, t: float,
+		high: Basis) -> Vector3:
 	var fore: Vector3 = (rig.at("RightLowerArm") - rig.at("RightHand")).normalized()
-	var away: Vector3 = (rig.at("RightHand") - frame * _on_thrown(keys, t, Vector3(0.0, 0.25, 0.0))).normalized()
+	var away: Vector3 = (rig.at("RightHand")
+			- frame * _on_thrown(keys, t, Vector3(0.0, 0.25, 0.0))).normalized()
 	var back: Vector3 = (away + fore * 0.4 + high * Vector3(0.0, -0.2, 0.3)).normalized()
 	# Clear of both their legs while he loads.
 	var loading: float = smoothstep(6.0, 9.0, t) * (1.0 - smoothstep(14.0, 17.0, t))
 	back = (back + high * Vector3(0.0, 0.0, 0.33) * loading).normalized()
 	# Once the other is over, simply out to his own right and behind.
 	back = back.slerp((high * Vector3(-0.35, -0.3, 0.9)).normalized(), smoothstep(13.0, 16.0, t))
-	back = back.slerp((high * Vector3(-0.15, -0.55, 0.82)).normalized(), smoothstep(22.0, 27.0, t))
-	var by_way: Vector3 = (high * Vector3(0.1, -0.75, 0.65)).normalized()
-	var part: float = smoothstep(0.0, 4.0, t)
-	var way: Vector3 = guard.slerp(by_way, part * 2.0) if part < 0.5 \
-			else by_way.slerp(back, part * 2.0 - 1.0)
-	# From there it rises to guard in one arc.
-	way = way.slerp(guard, smoothstep(Keys.END, GUARDED, t))
-	rig.turn("RightHand", (rest.laid(way.normalized(), false) as Basis) * weapon.basis.inverse())
-	retarget.arms.close("Right", 1.0)
-	retarget.arms.close("Left", 1.0)
+	return back.slerp((high * Vector3(-0.15, -0.55, 0.82)).normalized(), smoothstep(22.0, 27.0, t))
+
+
+# A staff in both hands, its middle and the way it runs from the tables.
+static func _pole(keys: GDScript, retarget: RefCounted, frame: Transform3D, t: float,
+		weapon: Transform3D, guard: Vector3, rest: RefCounted) -> void:
+	var rig: Rig = retarget.rig
+	var part: float = smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
+	var middle: Vector3 = frame * (Keys.at(keys.THROWER, "pole", t) as Vector3)
+	var along: Vector3 = (frame.basis * (Keys.at(keys.THROWER, "axis", t) as Vector3)).normalized()
+	along = guard.slerp(along, part).normalized()
+	var high: Basis = rig.turned("UpperChest")
+	for hand: Array in [["Left", -1.0], ["Right", 1.0]]:
+		var side: String = hand[0]
+		var own: Vector3 = rig.at(side + "Hand")
+		var reach: Vector3 = middle + along * GRIPS * float(hand[1])
+		_arm(rig, side, own.lerp(reach, part), high * Vector3(-0.3, -0.8, float(hand[1])))
+	rig.turn("RightHand", (rest.laid(along, true) as Basis) * weapon.basis.inverse())
 
 
 static func _leg(rig: Rig, side: String, foot: Vector3, knee: Vector3, floor_at: float) -> void:

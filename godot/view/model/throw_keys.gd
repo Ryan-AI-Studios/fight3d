@@ -12,6 +12,9 @@ extends RefCounted
 ## By the thrower and which way he throws.
 const SETS: Dictionary = {
 	"itsuki_back": preload("res://view/model/throw_itsuki_back.gd"),
+	"itsuki_forward": preload("res://view/model/throw_itsuki_forward.gd"),
+	"shihou_back": preload("res://view/model/throw_shihou_back.gd"),
+	"shihou_forward": preload("res://view/model/throw_shihou_forward.gd"),
 }
 
 ## The count at the start of the toss, at its end, and when the back lands.

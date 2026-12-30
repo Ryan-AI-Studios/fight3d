@@ -5,6 +5,8 @@ extends RefCounted
 
 ## What the thrower's weapon does, see throw_body.gd.
 const WEAPON: String = "sword_back"
+## When the two heads pass: the thrower's chin goes down over these counts.
+const CLOSE := Vector4(7.0, 10.0, 16.0, 19.0)
 ## The thrower's hands: side, pole to the side, the place held on the thrown one
 ## from his hips in his upright body, and a push outward. His left hand pulls on
 ## the other's right upper arm, his right takes the front of the sash.

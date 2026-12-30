@@ -20,7 +20,7 @@ const OVER: float = 0.45
 const ASIDE: float = 0.45
 
 ## Ticks into the other's lying over which a free thrower comes up into guard.
-const GUARD: float = 7.0
+const GUARD: float = 9.0
 ## Ticks of the flight: those of a fall, so that the back meets the floor on the
 ## tick its effect plays.
 var flight: float = 20.0
