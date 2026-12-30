@@ -6,8 +6,8 @@
 # been falling and lying; "rolled", whether he has rolled; "into", how far the
 # picture is from that state in ticks. Either fighter of a throw that is drawn
 # from tables has "throw" too: see throw_view.gd. One just launched has "blow",
-# the height of what struck him. That is gone from the state as soon as the other
-# one moves on, so an instance keeps it for as long as the flight lasts.
+# the height of what struck him: the state loses it when the other moves on, so
+# match_view's instance keeps it until he is out of that flight.
 extends RefCounted
 
 const Reactions := preload("res://sim/reactions.gd")
