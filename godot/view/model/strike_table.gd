@@ -22,6 +22,8 @@ const FIRST: Dictionary = {
 	"Toe Crusher": [Vector3(-30.0, -6.0, -6.0), Vector3(-36.0, -18.0, -18.0)],
 	"Tail Feint": [Vector3(-124.0, 6.0, 30.0), Vector3(-140.0, 10.0, 56.0)],
 	"Air Swing": [Vector3(-28.0, 8.0, 20.0), Vector3(-52.0, 12.0, 40.0)],
+	"Monkey Leap": [Vector3(-30.0, 20.0, 38.0), Vector3(-58.0, -18.0, 60.0)],
+	"Tumbling Swing": [Vector3(-30.0, 20.0, 38.0), Vector3(-56.0, -18.0, 62.0)],
 }
 const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Other Way": [-10.0, -7.0],
 		"Tail Feint": [-14.0, -11.0]}
@@ -84,6 +86,18 @@ const BODY: Dictionary = {
 	"Air Swing": {"rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
 			"arch": [[-9.0, 0.0], [-4.0, 0.15], [0.0, -0.05], [4.0, -0.08], [8.0, 0.0]],
 			"head": [[-4.0, 0.0], [0.0, 0.1], [8.0, 0.0]]},
+	# In the air from here until it has landed: the back opens at the top of the
+	# leap and shuts on the swing.
+	"Monkey Leap": {"staff": [[5.0, Vector3.ZERO], [9.0, Vector3(0.0, -0.05, 0.0)], [15.0, Vector3(0.0, -0.05, 0.0)], [19.0, Vector3.ZERO]],
+			"aloft": true, "rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
+			"arch": [[-10.0, 0.0], [-5.0, 0.15], [0.0, -0.05], [4.0, -0.08], [8.0, 0.0]],
+			"head": [[-4.0, 0.0], [0.0, 0.1], [8.0, 0.0]]},
+	# Out of the somersault: down on to the legs and the hips go on into it.
+	"Tumbling Swing": {"staff": [[-5.0, Vector3.ZERO], [-3.0, Vector3(0.0, -0.06, 0.03)], [1.0, Vector3(0.0, -0.06, 0.03)],
+				[6.0, Vector3(0.0, -0.06, 0.0)], [16.0, Vector3(0.0, -0.06, 0.0)], [22.0, Vector3.ZERO]],
+			"after": [-6.0, -2.0], "on_ball": 0.031, "rise": [[-5.0, 0.0], [0.0, -0.05], [5.0, -0.03]],
+			"drive": [[-6.0, 0.0], [0.0, 0.06]], "arch": [[-6.0, 0.0], [-2.0, 0.12], [0.0, 0.15]],
+			"head": [[-4.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
 }
 ## A staff strike's elbows, left then right, ride one arc each from the wind-up
 ## to the hit: the way from the shoulder to the elbow at the wind-up, half way

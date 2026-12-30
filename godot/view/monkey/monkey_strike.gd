@@ -65,7 +65,7 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 	if row.has("wheel"):
 		swung = Travel.wheel(time, swung)
 	if row.has("tumble"):
-		swung = Travel.tumble(time, _ready_pose(), swung)
+		swung = Travel.tumble(time, _ready_pose(), swung, true)
 	return _out(swung, height)
 
 

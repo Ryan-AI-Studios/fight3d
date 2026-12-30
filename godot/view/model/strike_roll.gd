@@ -72,13 +72,19 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var hit: float = float(move.start) - 1.0
 	var wound: float = hit * 0.5
 	var home: float = 1.0 - smoothstep(hit + 6.0, total, attack_time)
+	# A strike that comes out of a somersault waits until he is nearly upright.
+	var after: Array = BODY.get(attack, {}).get("after", [])
+	var begun: float = 1.0 if after.is_empty() else smoothstep(after[0], after[1], attack_time - hit)
+	if begun <= 0.0:
+		return joints
+	home *= begun
 	# The chest is not turned for room by anything that comes after.
 	# At one far off the arms are at full stretch, and a strike with a body of its
 	# own has no room left to drop, drive or hold the chest to its order.
 	var planted: float = 1.0 - smoothstep(STRETCHED.x, STRETCHED.y, retarget.lunge.stretch) \
 			if BODY.has(attack) else 1.0
 	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
-			* (1.0 - smoothstep(total - 5.0, total, attack_time)) * planted
+			* (1.0 - smoothstep(total - 5.0, total, attack_time)) * planted * begun
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
@@ -99,7 +105,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 			smoothstep(0.0, wound, attack_time) * home)
 	var apart: float = rad_to_deg(angle_difference(_heading(out.hips), _heading(out.trunk)))
 	out.trunk = _headed(out.trunk, rad_to_deg(_heading(out.hips))
-			+ clampf(apart, -APART, APART), 1.0)
+			+ clampf(apart, -APART, APART), begun)
 	out.hips.origin += Vector3(DRIVE, -DROP, 0.0) * drive
 	out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, OPEN_BACK * open - FOLD * drive)
 	if BODY.has(attack):
@@ -135,7 +141,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var rear: float = 0.0 if (ankles[0] as Vector3).x < (ankles[1] as Vector3).x else 1.0
 	var lift: float = smoothstep(hit - 6.0, hit, attack_time) * home
 	# In the air there is no floor to raise a heel from.
-	if String(move.get("input", "")).begins_with("air"):
+	if String(move.get("input", "")).begins_with("air") or BODY.get(attack, {}).has("aloft"):
 		lift = 0.0
 	# The foot turns only as far as its heel is up, or it would snap flat.
 	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0) * lift
