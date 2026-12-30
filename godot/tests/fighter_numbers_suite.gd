@@ -25,13 +25,24 @@ func run(t: Check) -> void:
 # A replay holds only for the numbers it was recorded with.
 func _replay(t: Check) -> void:
 	var file: String = "user://fighter_numbers.replay"
-	var rules: Dictionary = _with({}).rules
+	var rules: Dictionary = _both({})
+	t.ok(rules.fighters[0].movement != null and rules.fighters[1].movement != null,
+			"both fighters carry their own movement")
 	t.equal(Replay.save(file, rules, Match.new_state(rules), []), "", "saves")
 	t.equal(Replay.load_file(file, rules).error, "", "and loads with the same numbers")
 	for field: String in FighterNumbers.schema():
-		t.ok("different game data" in Replay.load_file(file, _with({field: 101}).rules).error,
+		t.ok("different game data" in Replay.load_file(file, _both({field: 101})).error,
 				"a replay is refused after a change of " + field)
 	DirAccess.remove_absolute(file)
+
+
+# Itsuki against Shihou, with these numbers for player 2's fighter.
+func _both(numbers: Dictionary) -> Dictionary:
+	var names: Array[String] = ["itsuki", "shihou"]
+	var rules: Dictionary = Loader.load_rules(names).rules
+	(rules.fighters[1] as Dictionary).merge(numbers, true)
+	FighterNumbers.apply(rules)
+	return rules
 
 
 # The rules with these numbers for player 1's fighter.
