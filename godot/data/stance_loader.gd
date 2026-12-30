@@ -41,9 +41,9 @@ static func read(data: Dictionary, taken: Dictionary, result: Dictionary) -> Str
 				return "%s: a move already uses the input %s" % [name, block.input]
 			taken[block.input] = name
 		if block.has("reach_cm") and name == "false_step":
-			block.reach = int(block.reach_cm) * 100
+			block["reach"] = int(block.reach_cm) * 100
 		if block.has("hop_cm"):
-			block.hop = int(block.hop_cm) * 100
+			block["hop"] = int(block.hop_cm) * 100
 		result[name] = block
 	if result.has("perch") and int(result.perch.up_from) > int(result.perch.enter_ticks):
 		return "perch: up_from must fall within enter_ticks"
@@ -69,4 +69,4 @@ static func grow(moves: Dictionary, block: Dictionary) -> void:
 		long.total = int(move.total) + int(block.start_ticks) + int(block.rest_ticks)
 		long.reach = int(move.reach) + int(block.reach_cm) * 100
 		long.grown = 1
-		move.long = long
+		move["long"] = long
