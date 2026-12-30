@@ -20,11 +20,12 @@ const FIRST: Dictionary = {
 	"Long Thrust": [Vector3(-28.0, 10.0, 12.0), Vector3(-58.0, 16.0, 18.0)],
 	"Reed Cutter": [Vector3(-36.0, 28.0, 52.0), Vector3(-76.0, 26.0, 86.0)],
 }
-const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
+const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Long Thrust": [-5.0, -4.0]}
 ## What the body does besides turning, as [tick from the hit, value] in order:
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is
-## bent knees.
+## bent knees. "arm_waits" keeps the hand back until the blade's own way there.
+## "kneels" keeps a low knee on the floor and lets the foot give.
 const BODY: Dictionary = {
 	# Weight goes on to the front foot.
 	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
@@ -54,11 +55,12 @@ const BODY: Dictionary = {
 	"Crosswind": {"rise": [[-6.0, 0.0], [0.0, -0.06], [6.0, -0.04]], "drive": [[-6.0, 0.0], [0.0, 0.08]],
 			"arch": [[-6.0, 0.0], [0.0, -0.09]], "head": [[-5.0, 0.0], [0.0, 0.09], [10.0, 0.0]]},
 	# Coiled, then the whole of him behind the point.
-	"Long Thrust": {"rise": [[-4.0, 0.0], [0.0, -0.05]], "drive": [[-6.0, 0.0], [0.0, 0.11]],
+	"Long Thrust": {"arm_waits": true, "rise": [[-4.0, 0.0], [0.0, -0.05]], "drive": [[-6.0, 0.0], [0.0, 0.11]],
 			"arch": [[-10.0, 0.0], [-5.0, 0.08], [-3.0, 0.08], [0.0, -0.12]],
 			"head": [[-5.0, 0.0], [0.0, 0.12], [12.0, 0.0]]},
-	# Low already: the hips go on through it.
-	"Reed Cutter": {"rise": [[-4.0, 0.0], [0.0, -0.02]], "drive": [[-6.0, 0.0], [0.0, 0.05]],
+	# Low already: up a little while wound, then down through the cut.
+	"Reed Cutter": {"kneels": true, "rise": [[-17.0, 0.0], [-12.0, 0.15], [-4.0, 0.15], [-1.0, -0.07], [3.0, -0.08],
+			[8.0, -0.1], [15.0, -0.08], [20.0, 0.0]], "drive": [[-6.0, 0.0], [0.0, 0.0]],
 			"arch": [[-6.0, 0.0], [0.0, -0.07]], "head": [[-5.0, 0.0], [0.0, 0.07], [10.0, 0.0]]},
 }
 ## A staff strike's elbows, left then right, ride one arc each from the wind-up
