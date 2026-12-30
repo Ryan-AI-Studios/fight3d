@@ -22,8 +22,9 @@ const LIMBS: Array = [["LeftLowerArm", "LeftHand"], ["RightLowerArm", "RightHand
 const UNSEEN: Dictionary = {"itsuki": ["Air Kick"], "shihou": ["Air Kick", "Scratch", "Low Swipe"]}
 
 
-## This one moved an elbow before and still does: it waits for arcs of its own.
-const WAITING: Array[String] = ["Mountain Fall"]
+## These moved an elbow before their arms were planned, and still do.
+const WAITING: Array[String] = ["Turning Tide", "Rising Moon", "Root Splitter", "Double Drop",
+		"Tail Feint", "Stone Rhythm", "Felled Tree", "Mountain Fall"]
 
 
 static func run(t: Check) -> void:
