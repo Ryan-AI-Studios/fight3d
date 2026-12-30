@@ -30,7 +30,7 @@ const SPRING_PLANTS := Vector2(13.5, 16.0)
 const SPRING_TAKES := Vector2(17.0, 20.0)
 ## The ticks between which the back leaves the floor, and where the shoulders
 ## lie until then.
-const DOWN := Vector2(9.0, 12.5)
+const DOWN := Vector2(10.0, 12.5)
 const STAFF_DOWN := Vector2(5.0, 7.0)
 ## A spring leaves the floor over these ticks: it has no join to ease it.
 const SPRING_TAKE: float = 3.0
