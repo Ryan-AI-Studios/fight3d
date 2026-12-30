@@ -20,6 +20,11 @@ const CONTACT: Dictionary = {"Hips": 0.10, "Spine": 0.09, "Chest": 0.10, "UpperC
 ## The staff's seat reaches this much further round its hips.
 const FUR: float = 0.05
 const SHOULDERS: float = -0.62
+## The upper arm's radius and the staff's, and a swing of the elbow and how many
+## of them are tried each way.
+const ARM_CLEAR: float = 0.08
+const SWING: float = 0.14
+const SWINGS: int = 9
 
 
 ## Moves the key's hips so that the lowest of his back is on the floor, and, if
@@ -94,3 +99,62 @@ static func planted(carried: Transform3D, joints: Dictionary, floor_at: float,
 	var slide: float = clampf(short / maxf(along.y, 0.3), -half * GRIPS, half * GRIPS)
 	out.origin += along * slide * (clear if short > 0.0 else plant)
 	return out
+
+
+## Gets the staff arm out of the staff: fist and staff move sideways until the
+## staff passes outside the shoulder, then the elbow swings round the line from
+## shoulder to hand. ends are the staff's two, in the rig's space; returns how
+## far the staff was moved.
+static func off_staff(rig: Rig, ends: Array[Vector3]) -> Vector3:
+	var shoulder: Vector3 = rig.at("RightUpperArm")
+	var turned: Basis = rig.turned("RightHand")
+	var shift: Vector3 = _past(shoulder, ends)
+	ends = [ends[0] + shift, ends[1] + shift]
+	var hand: Vector3 = rig.at("RightHand")
+	if shift != Vector3.ZERO:
+		rig.reach("RightUpperArm", "RightLowerArm", "RightHand", hand + shift,
+				rig.at("RightLowerArm") - shoulder, Vector3.LEFT)
+		rig.turn("RightHand", turned)
+		hand = rig.at("RightHand")
+	var elbow: Vector3 = rig.at("RightLowerArm")
+	if _gap(shoulder, elbow, ends) >= ARM_CLEAR:
+		return shift
+	var line: Vector3 = (hand - shoulder).normalized()
+	var away: Vector3 = elbow - Geometry3D.get_closest_points_between_segments(shoulder, elbow,
+			ends[0], ends[1])[1]
+	# The way round that leads off the staff, tried first for every size of swing.
+	var first: float = 1.0 if line.cross(elbow - shoulder).dot(away) >= 0.0 else -1.0
+	var best: Vector3 = elbow
+	for step: int in range(1, SWINGS + 1):
+		for way: float in [first, -first]:
+			var there: Vector3 = shoulder + (elbow - shoulder).rotated(line, way * step * SWING)
+			if _gap(shoulder, there, ends) > _gap(shoulder, best, ends):
+				best = there
+		if _gap(shoulder, best, ends) >= ARM_CLEAR:
+			break
+	rig.reach("RightUpperArm", "RightLowerArm", "RightHand", hand, best - shoulder, Vector3.LEFT)
+	rig.turn("RightHand", turned)
+	return shift
+
+
+# How far sideways the staff has to go to pass outside the shoulder.
+static func _past(shoulder: Vector3, ends: Array[Vector3]) -> Vector3:
+	var off: Vector3 = Geometry3D.get_closest_point_to_segment(shoulder, ends[0], ends[1]) - shoulder
+	if off.length() >= ARM_CLEAR:
+		return Vector3.ZERO
+	# Away from the shoulder, and outward when it runs right through it.
+	var along: Vector3 = (ends[1] - ends[0]).normalized()
+	var away: Vector3 = off + Vector3.BACK * 0.02
+	away -= along * away.dot(along)
+	away.y = 0.0
+	away = away.normalized()
+	var side: float = off.dot(away)
+	var want: float = sqrt(maxf(ARM_CLEAR * ARM_CLEAR - (off - away * side).length_squared(), 0.0))
+	return away * maxf(want - side, 0.0)
+
+
+# How near the upper arm's bone comes to the staff's line.
+static func _gap(shoulder: Vector3, elbow: Vector3, ends: Array[Vector3]) -> float:
+	var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(shoulder, elbow,
+			ends[0], ends[1])
+	return near[0].distance_to(near[1])

@@ -16,7 +16,9 @@ const Join := preload("res://view/model/join.gd")
 ## The limbs it must pass outside of: two bones and how thick it is, in metres.
 const LIMBS: Array = [["hip", "Hips", "Hips", 0.1], ["thigh L", "LeftUpperLeg", "LeftLowerLeg", 0.065],
 		["thigh R", "RightUpperLeg", "RightLowerLeg", 0.065], ["shin L", "LeftLowerLeg", "LeftFoot", 0.045],
-		["shin R", "RightLowerLeg", "RightFoot", 0.045], ["forearm L", "LeftLowerArm", "LeftHand", 0.035],
+		["shin R", "RightLowerLeg", "RightFoot", 0.045], ["upper arm L", "LeftUpperArm", "LeftLowerArm", 0.045],
+		["upper arm R", "RightUpperArm", "RightLowerArm", 0.045],
+		["forearm L", "LeftLowerArm", "LeftHand", 0.035],
 		["forearm R", "RightLowerArm", "RightHand", 0.035], ["neck", "Neck", "Head", 0.045],
 		["head", "Head", "Head", 0.09]]
 ## The staff's radius and the blade's.
