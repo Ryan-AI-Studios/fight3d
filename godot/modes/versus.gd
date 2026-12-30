@@ -67,7 +67,7 @@ func _ready() -> void:
 		sounds.landings.crumples[i] = view.crumples(i)
 	hud = Hud.new()
 	add_child(hud)
-	hud.build(int(loaded.rules.movement.max_health),
+	hud.build([loaded.rules.fighters[0].health, loaded.rules.fighters[1].health],
 			[loaded.rules.fighters[0].name, loaded.rules.fighters[1].name],
 			[Bodies.shade(loaded.rules.fighters[0].name, 0),
 			Bodies.shade(loaded.rules.fighters[1].name, 1)])

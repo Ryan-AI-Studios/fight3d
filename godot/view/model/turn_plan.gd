@@ -12,7 +12,8 @@ const SwordElbow := preload("res://view/model/sword_elbow.gd")
 ## x, y, z, w in the chest's space, and the elbow's swing.
 const WIDE: int = 6
 
-## Per strike, from the two files of numbers: what it was worked out from, and its rows.
+## Per strike, from the two files of numbers: what it was worked out from, its
+## rows, and the [start, live, total] it was made at.
 static var TURNS: Dictionary = Turns.TURNS.merged(TurnsMore.TURNS)
 
 ## The attack being made, "" for none, and its time; set before each pose.
@@ -56,13 +57,49 @@ func at(attack_time: float, move: Dictionary, height: float) -> void:
 	if not TURNS.has(attack) or move.is_empty() \
 			or arms.distance_to(Vector2(Turns.ARMS[0], Turns.ARMS[1])) > 0.005:
 		return
-	_start = int(move.start)
-	_total = float(move.total)
+	var made: Array = made_at(TURNS[attack], move)
+	_start = int(made[0])
+	_total = float(made[2])
+	# A changed time only stretches the plan; a changed pose puts it aside.
+	_time = retimed(attack_time, move, made)
 	var named: Array = [attack, height, move.hash()]
 	if not _known.has(named):
-		_known[named] = key(move, height) == TURNS[attack][0]
+		var as_made: Dictionary = move.merged({"start": made[0], "live": made[1], "total": made[2]},
+				true)
+		_known[named] = key(as_made, height) == TURNS[attack][0]
 	_holds = _known[named]
 	_attack = attack
+
+
+## The timing an entry was made at. One that does not say was made at the move's.
+static func made_at(entry: Array, move: Dictionary) -> Array:
+	return entry[2] if entry.size() > 2 else [int(move.start), int(move.live), int(move.total)]
+
+
+## The attack's time as the timing the plan was made at has it: wind-up, live ticks
+## and rest each stretched on their own, the first live tick, the last and the end
+## onto theirs exactly. An unchanged timing gives the time back untouched.
+static func retimed(time: float, move: Dictionary, made: Array) -> float:
+	var now: Array = [int(move.start), int(move.live), int(move.total)]
+	if now[0] == int(made[0]) and now[1] == int(made[1]) and now[2] == int(made[2]):
+		return time
+	var from: PackedFloat64Array = _marks(now)
+	var to: PackedFloat64Array = _marks(made)
+	if time <= from[0]:
+		return time
+	for i: int in range(1, from.size()):
+		if time < from[i]:
+			return to[i - 1] + (time - from[i - 1]) / (from[i] - from[i - 1]) * (to[i] - to[i - 1])
+		if time == from[i]:
+			return to[i]
+	return to[-1] + time - from[-1]
+
+
+# The move's beginning, both ends of its first live tick as it is drawn, the end
+# of its last and its own end.
+static func _marks(timing: Array) -> PackedFloat64Array:
+	var start: float = timing[0]
+	return PackedFloat64Array([0.0, start - 1.0, start, start + float(timing[1]) - 1.0, timing[2]])
 
 
 ## The hand, in the chest's space, and the swing to turn about, or [] where there

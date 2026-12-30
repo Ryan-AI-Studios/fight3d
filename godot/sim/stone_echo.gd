@@ -89,7 +89,7 @@ static func contacts(state: Dictionary, rules: Dictionary) -> Array:
 ## The copy as the one striking: where it stands and faces. No answer to a
 ## follow-up is good against it, so it is never one.
 static func stand(fighter: Dictionary) -> Dictionary:
-	return {"x": fighter.echo_x, "y": 0, "z": fighter.echo_z, "facing": fighter.echo_facing,
+	return {"who": fighter.who, "x": fighter.echo_x, "y": 0, "z": fighter.echo_z, "facing": fighter.echo_facing,
 			"riposte": 0}
 
 

@@ -4,12 +4,13 @@ extends RefCounted
 const JsonInts := preload("res://data/json_ints.gd")
 const MoveLoader := preload("res://data/move_loader.gd")
 const CombatSchema := preload("res://data/combat_schema.gd")
+const FighterNumbers := preload("res://data/fighter_numbers.gd")
 
 const ARENA: Dictionary = {"radius": TYPE_INT, "start_distance": TYPE_INT}
 const FIGHTER: Dictionary = {"name": TYPE_STRING, "height": TYPE_INT}
 ## Every movement field is a whole number, except the step table.
 const MOVEMENT: Array[String] = [
-	"body_radius", "duck_height", "max_health", "round_ticks", "step_ticks",
+	"body_radius", "duck_height", "round_ticks", "step_ticks",
 	"step_toward_percent", "step_away_percent", "step_side_percent", "step_redirect_ticks",
 	"step_restart_tick", "dash_distance",
 	"dash_decide_ticks", "dash_cap", "dash_restart_tick",
@@ -20,9 +21,16 @@ const MOVEMENT: Array[String] = [
 ]
 
 
+## Where load_rules reads when no folder is named. The tests point it at their
+## frozen copy, so that a changed number breaks none of them.
+static var home: String = "res://data"
+
+
 ## Returns {"rules": ..., "error": ""}. names are files in the fighters folder.
 static func load_rules(names: Array[String] = ["itsuki", "itsuki"],
-		folder: String = "res://data") -> Dictionary:
+		folder: String = "") -> Dictionary:
+	if folder == "":
+		folder = home
 	var movement_schema: Dictionary = {"step_units": TYPE_ARRAY, "dash_open_units": TYPE_ARRAY,
 			"dash_weights": TYPE_ARRAY}
 	for field: String in MOVEMENT:
@@ -35,7 +43,8 @@ static func load_rules(names: Array[String] = ["itsuki", "itsuki"],
 			["movement", folder + "/movement.json", movement_schema],
 			["combat", folder + "/combat.json", CombatSchema.schema()]]
 	for name: String in names:
-		files.append(["fighters", folder + "/fighters/%s.json" % name, FIGHTER])
+		files.append(["fighters", folder + "/fighters/%s.json" % name,
+				FIGHTER.merged(FighterNumbers.schema())])
 	for entry: Array in files:
 		var path: String = entry[1]
 		if not FileAccess.file_exists(path):
@@ -58,6 +67,8 @@ static func load_rules(names: Array[String] = ["itsuki", "itsuki"],
 		moves.erase("error")
 		(rules.fighters[i] as Dictionary).merge(moves)
 	error = check_rules(rules)
+	if error == "":
+		error = FighterNumbers.apply(rules)
 	return {"rules": rules if error == "" else {}, "error": error}
 
 

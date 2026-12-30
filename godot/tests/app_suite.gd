@@ -39,7 +39,7 @@ func run(t: Check) -> void:
 
 func _hud(t: Check) -> void:
 	var hud := Hud.new()
-	hud.build(1000, ["A", "B"], [Color.BLUE, Color.RED])
+	hud.build([1000, 1000], ["A", "B"], [Color.BLUE, Color.RED])
 	var state: Dictionary = Strike.new().k.state
 	state.fighters[1].health = 500
 	state.fighters[1].combo_hits = 3

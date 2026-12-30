@@ -1,7 +1,6 @@
 {
   "body_radius": 3500,
   "duck_height": 10000,
-  "max_health": 1000,
   "round_ticks": 3600,
   "step_ticks": 16,
   "step_units": [1000, 1000, 1000, 900, 900, 800, 700, 700, 600, 500, 500, 400, 400, 300, 200, 100],
