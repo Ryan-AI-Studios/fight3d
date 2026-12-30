@@ -41,7 +41,57 @@ static func run(t: Check) -> void:
 			t.ok(of.is_empty(), "%s strikes, %s: nothing moves in %d frozen pictures: %s" % [first,
 					reaction, seen[reaction], "; ".join(of.keys().map(
 					func(who: String) -> String: return "%s %s" % [who, of[who]]))])
+		_drawn_otherwise(t, strike, view, first)
 		view.queue_free()
+
+
+# A heavy blow's freeze drawn as a faster screen, a pause or a rewind inside it
+# would draw it: each picture is the one drawn tick by tick.
+static func _drawn_otherwise(t: Check, strike: Strike, view: MatchView, first: String) -> void:
+	var name: String = "Heaven Splitter" if first == "itsuki" else "Felled Tree"
+	if strike.moves.has(name):
+		strike.begin(name, NEAR, 0)
+	else:
+		strike.k.reset()
+		strike.apart(NEAR)
+		Attacks.begin(strike.k.fighter(0), strike.k.fighter(1), name, true)
+	var states: Array = [strike.k.state.duplicate(true)]
+	for tick: int in 80:
+		strike.k.hold(0, 0)
+		states.append(strike.k.state.duplicate(true))
+	var at: int = 0
+	while at < states.size() - 1 and int(states[at].freeze) == 0:
+		at += 1
+	for model: int in 2:
+		view.model(model).reset()
+	var plain: Array = []
+	for i: int in at + 5:
+		view.draw_between(states[maxi(i - 1, 0)], states[i], 1.0)
+		plain.append(_joints(view))
+	var worst: float = 0.0
+	for model: int in 2:
+		view.model(model).reset()
+	view.draw_between(states[0], states[0], 1.0)
+	for i: int in range(1, at):
+		view.draw_between(states[i - 1], states[i], 1.0)
+	# The first frozen picture part of the way, then held as by a pause.
+	for blend: float in [0.3, 0.6, 1.0, 0.1]:
+		view.draw_between(states[at - 1], states[at], blend)
+		worst = maxf(worst, _off(_joints(view), plain[at]))
+	# On, back one tick inside the freeze, and on again.
+	for i: int in [at + 1, at + 2, at + 3, at + 2, at + 4]:
+		view.draw_between(states[i - 1], states[i], 0.5)
+		worst = maxf(worst, _off(_joints(view), plain[i]))
+	t.ok(at > 1 and worst <= WANDER, "%s strikes: a freeze looks the same however it is drawn (%.1f cm)"
+			% [first, worst * 100.0])
+
+
+static func _off(a: Array, b: Array) -> float:
+	var most: float = 0.0
+	for i: int in 2:
+		for bone: String in a[i]:
+			most = maxf(most, (a[i][bone] as Vector3).distance_to(b[i][bone]))
+	return most
 
 
 static func _joints(view: MatchView) -> Array:
