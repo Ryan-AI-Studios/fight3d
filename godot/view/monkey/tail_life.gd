@@ -8,9 +8,9 @@ const Answer := preload("res://view/monkey/tail_answer.gd")
 
 ## How much of the tail's own curve takes the pose's place, how wide its wave is,
 ## and how far it runs stretched out, lies with only the tip moving, shows a
-## flick, a full Energy bar, a fighter nearly beaten, a heavy blow being wound up
-## and what the body does.
-enum { OWN, WIDE, RUN, TIP, FLICKS, FULL, LOW, TENSE, ANSWER }
+## flick, a full Energy bar, a fighter nearly beaten, a heavy blow being wound up,
+## a run away from the opponent and what the body does.
+enum { OWN, WIDE, RUN, TIP, FLICKS, FULL, LOW, TENSE, BACK_AWAY, ANSWER }
 
 const STANDING: Array[String] = ["idle", "guard", "step", "duck", "perch"]
 ## On the move the body is to lead: a third of the layer.
@@ -21,6 +21,8 @@ const CASTS: Array[String] = ["deflect", "stone_echo"]
 const DOWN: Array[String] = ["lie", "roll", "rise", "spring", "dazed"]
 ## Ticks each share takes to come or go.
 const FADE: float = 8.0
+## The curl over his back swings the whole tail, so it takes longer.
+const CURLING: float = 18.0
 const RATE: float = 60.0
 ## A full bar: three segments of a hundred.
 const FULL_ENERGY: int = 300
@@ -30,6 +32,13 @@ const BEATEN: float = 0.25
 const STRETCHED := Vector3(-0.15, 0.05, 0.45)
 const SPENT := Vector3(-0.2, 0.0, 0.6)
 const TAUT := Vector3(0.05, 0.45, 0.7)
+## Running away: left behind, so pressed in toward him and curled over his back.
+const PRESSED := Vector3(0.45, 1.45, 2.55)
+## Backward speed in meters a tick that counts as running away.
+const AWAY: float = 0.02
+## Places along the tail where what is added to the curve is worked out, once a
+## picture.
+const KNOTS: int = 12
 const SIDE: float = 0.1
 ## The flick of the tip: how high in radians, its quick way out and slow way back
 ## in ticks, and how often it comes.
@@ -47,8 +56,7 @@ var _best: int = 0
 var _heavy: bool = false
 ## The rise at the root, the middle and the tip in the picture being drawn.
 var _curve := Vector3.ZERO
-var _wave: float = 0.0
-var _flick: float = 0.0
+var _added := PackedVector2Array()
 
 
 func reset() -> void:
@@ -58,21 +66,27 @@ func reset() -> void:
 	answer.reset()
 
 
+## The view's tick as last seen.
+func clock() -> float:
+	return _time
+
+
 ## Call once a picture. move is the attack being made or {}, body the fighter's
 ## place in the world and hips where they are on him.
 func see(fighter: Dictionary, clock: float, move: Dictionary, body: Transform3D,
 		hips: Vector3) -> void:
+	answer.see(fighter, clock, body, hips)
 	var wanted: PackedFloat32Array = _wanted(fighter, move)
 	var ticks: float = clampf(clock - _time, 0.0, 6.0)
 	if _now.is_empty() or clock < _time:
 		_now = wanted
 	else:
 		for k: int in _now.size():
-			_now[k] = move_toward(_now[k], wanted[k], ticks / FADE)
+			_now[k] = move_toward(_now[k], wanted[k],
+					ticks / (CURLING if k == BACK_AWAY or k == RUN else FADE))
 	_time = clock
 	var heavy: bool = String(move.get("on_hit", "")) == "heavy" \
 			and int(fighter.attack_tick) < int(move.start)
-	answer.see(fighter, clock, body, hips)
 	if _heavy and not heavy:
 		# Let go.
 		answer.kick(Vector2(-0.05, 0.02 if player == 0 else -0.02))
@@ -109,6 +123,7 @@ func _wanted(fighter: Dictionary, move: Dictionary) -> PackedFloat32Array:
 		out[OWN] = 1.0
 		out[WIDE] = 1.0 / 3.0
 		out[RUN] = 1.0
+		out[BACK_AWAY] = 1.0 if answer.forward() < -AWAY else 0.0
 	elif action in MOVING:
 		out[OWN] = 1.0 / 3.0
 	elif action in CASTS:
@@ -116,11 +131,15 @@ func _wanted(fighter: Dictionary, move: Dictionary) -> PackedFloat32Array:
 	return out
 
 
-# The curve, the side wave and the flick at this tick.
+# The curve at this tick, and what is added to it along the tail.
 func _shape(clock: float) -> void:
 	var t: float = clock / RATE + player * 17.3
-	# Slow and uneven: high and low, both within about six seconds.
-	var drift: float = 0.85 * sin(TAU * t / 5.6) + 0.15 * sin(TAU * t / 8.9 + 2.0)
+	# No rise is as long or as high as the one before it, and high and low both
+	# still come within about seven seconds.
+	var slow: float = t + 0.6 * sin(TAU * t / 13.7)
+	var height: float = 0.95 + 0.2 * sin(TAU * t / 9.1 + 1.0)
+	var drift: float = clampf(height * sin(TAU * slow / 5.6)
+			+ 0.15 * sin(TAU * t / 8.9 + 2.0), -1.0, 1.0)
 	var tip: float = 0.6 * sin(TAU * t / 3.3 + 1.0) + 0.4 * sin(TAU * t / 4.7)
 	var wide: float = _now[WIDE] * (1.0 + 0.2 * _now[FULL]) * (1.0 - 0.6 * _now[LOW])
 	drift *= wide
@@ -130,14 +149,28 @@ func _shape(clock: float) -> void:
 			minf(1.15 - 0.85 * drift + 1.1 * tip, 2.1))
 	_curve += Vector3(0.0, 0.1, 0.15) * _now[FULL]
 	_curve = _curve.lerp(STRETCHED + Vector3(0.0, 0.2 * drift, 0.3 * tip), _now[RUN])
+	# The tip nods with his steps.
+	_curve = _curve.lerp(PRESSED + Vector3(0.0, 0.1, 0.35) * answer.beat(), _now[BACK_AWAY])
 	_curve = _curve.lerp(SPENT + Vector3(0.0, 0.15 * drift, 0.2 * tip), _now[LOW])
 	_curve = _curve.lerp(TAUT, _now[TENSE])
-	_wave = TAU * t / 3.7 + 0.7
+	var wave: float = TAU * t / 3.7 + 0.7
 	# One flick in every slot of EVERY ticks, somewhere in it.
 	var slot: int = floori(clock / EVERY)
 	var start: float = float(slot * EVERY + posmod(hash(Vector2i(slot, player)), UNEVEN))
 	var into: float = clock - start
-	_flick = smoothstep(0.0, OUT, into) * (1.0 - smoothstep(OUT, OUT + BACK, into))
+	var flick: float = FLICK * _now[FLICKS] * (1.0 - _now[LOW]) \
+			* smoothstep(0.0, OUT, into) * (1.0 - smoothstep(OUT, OUT + BACK, into))
+	# Lying, only the tip lifts, never into the floor.
+	var lift: float = 0.25 * _now[TIP] * (1.0 + sin(wave * 1.3))
+	var sway: float = SIDE * _now[OWN] * _now[WIDE]
+	_added.resize(KNOTS + 1)
+	for k: int in KNOTS + 1:
+		var along: float = float(k) / KNOTS
+		# Root first and tip last, and more of the body's answer toward the tip.
+		var add: Vector2 = answer.at(along) * (0.25 + 0.75 * along) * _now[ANSWER]
+		add.x += (flick + lift) * smoothstep(0.55, 1.0, along)
+		add.y += sway * along * sin(wave - 2.5 * along)
+		_added[k] = add
 
 
 ## The rise and swing at this far along the tail, root 0 and tip 1, from those
@@ -148,11 +181,7 @@ func bend(along: float, posed: Vector2) -> Vector2:
 	var back: float = 1.0 - along
 	var own: float = _curve.x * back * back + 2.0 * _curve.y * back * along \
 			+ _curve.z * along * along
-	var out := Vector2(lerpf(posed.x, own, _now[OWN]), posed.y)
-	out.y += SIDE * along * sin(_wave - 2.5 * along) * _now[OWN] * _now[WIDE]
-	var end: float = smoothstep(0.55, 1.0, along)
-	out.x += FLICK * end * _flick * _now[FLICKS] * (1.0 - _now[LOW])
-	# Lying, only the tip lifts, never into the floor.
-	out.x += 0.25 * end * _now[TIP] * (1.0 + sin(_wave * 1.3))
-	# Root first and tip last, and more of it toward the tip.
-	return out + answer.at(along) * (0.25 + 0.75 * along) * _now[ANSWER]
+	var place: float = along * KNOTS
+	var k: int = mini(int(place), KNOTS - 1)
+	var add: Vector2 = _added[k].lerp(_added[k + 1], place - k)
+	return Vector2(lerpf(posed.x, own, _now[OWN]) + add.x, posed.y + add.y)

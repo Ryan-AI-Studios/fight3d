@@ -25,6 +25,10 @@ const ROOT_CLEAR: int = 3
 const STAFF: float = 0.0225
 ## A frame counts for no more than this.
 const LONGEST: float = 0.05
+## The last bones turn no faster than this, in radians a tick: the short end
+## would otherwise snap round when the tail above it moves fast.
+const SMOOTHED: int = 13
+const TURNING: float = 0.14
 
 var rig: Rig
 ## The points as last drawn, in the fighter's space, for tests.
@@ -37,6 +41,9 @@ var _length: float = 0.0
 var _bones: Array[float] = []
 ## Per trailing point, where it was in the world.
 var _past: Array[Vector3] = []
+## The view's tick and the shape asked for when it was last drawn.
+var _drawn_at: float = -INF
+var _asked: Array[Vector3] = []
 
 
 func _init(found: Rig, player: int = 0) -> void:
@@ -51,6 +58,7 @@ func _init(found: Rig, player: int = 0) -> void:
 
 func reset() -> void:
 	_past = []
+	_drawn_at = -INF
 	life.reset()
 
 
@@ -96,6 +104,13 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		along_it += bone
 		var part: float = minf(along_it / _length * FINE, FINE - 0.001)
 		wanted.append(shape[int(part)].lerp(shape[int(part) + 1], fposmod(part, 1.0)))
+	var ticks: float = clampf(life.clock() - _drawn_at, 0.0, 6.0) if _drawn_at > -INF else -1.0
+	_drawn_at = life.clock()
+	# Nothing has moved since, as while a blow holds the match: nor does the tail.
+	if ticks == 0.0 and _asked == wanted and not points.is_empty():
+		_turn(points)
+		return
+	_asked = wanted
 	var world: Transform3D = (rig.skeleton.get_parent().get_parent() as Node3D).global_transform \
 			if rig.skeleton.is_inside_tree() else Transform3D.IDENTITY
 	var into: Transform3D = world.affine_inverse()
@@ -105,6 +120,11 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 	var drawn: Array[Vector3] = [wanted[0]]
 	var staff: Transform3D = joints.staff
 	var along: Vector3 = staff.basis.x.normalized() * (float(joints.tip) + (joints.grips as Vector2).x)
+	# Both legs, hip, knee and foot, asked for once.
+	var legs: Array[Vector3] = []
+	for part: String in ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+			"RightUpperLeg", "RightLowerLeg", "RightFoot"]:
+		legs.append(rig.at(part))
 	for k: int in range(1, wanted.size()):
 		var at: Vector3 = wanted[k]
 		if k >= LAG_FROM and not fresh:
@@ -117,11 +137,11 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		if k > ROOT_CLEAR:
 			at = _around(from, at, _bones[k - 1], staff.origin - along, staff.origin + along,
 					STAFF + thick)
-			for side: String in ["Left", "Right"]:
-				at = _around(from, at, _bones[k - 1], rig.at(side + "UpperLeg"),
-						rig.at(side + "LowerLeg"), 0.065 + thick)
-				at = _around(from, at, _bones[k - 1], rig.at(side + "LowerLeg"),
-						rig.at(side + "Foot"), 0.045 + thick)
+			for hip: int in [0, 3]:
+				at = _around(from, at, _bones[k - 1], legs[hip], legs[hip + 1], 0.065 + thick)
+				at = _around(from, at, _bones[k - 1], legs[hip + 1], legs[hip + 2], 0.045 + thick)
+		if k >= SMOOTHED and ticks >= 0.0 and not fresh:
+			at = _turned(from, at, (into * _past[k] - into * _past[k - 1]), ticks * TURNING)
 		# The floor last, and it wins.
 		drawn.append(_above(from, at, _bones[k - 1], floor_at + thick, -hips.x))
 	_past = []
@@ -129,6 +149,16 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		_past.append(world * at)
 	points = drawn
 	_turn(drawn)
+
+
+# at, swung round from from no further than this from the way the bone went.
+static func _turned(from: Vector3, at: Vector3, was: Vector3, most: float) -> Vector3:
+	var now: Vector3 = at - from
+	var by: float = was.angle_to(now)
+	var round_it: Vector3 = was.cross(now)
+	if by <= most or round_it.length_squared() < 1e-12:
+		return at
+	return from + was.rotated(round_it.normalized(), most).normalized() * now.length()
 
 
 # The point one bone from from, toward at.

@@ -61,6 +61,16 @@ func reset() -> void:
 	_what = []
 
 
+## How fast he goes forward, in meters a tick: below nothing going backward.
+func forward() -> float:
+	return _moving.x
+
+
+## Where his step is, -1 to 1, and nothing when he takes none.
+func beat() -> float:
+	return sin(TAU * _steps) * _going
+
+
 ## A shove, in radians a tick.
 func kick(push: Vector2) -> void:
 	_speed += push
