@@ -15,7 +15,7 @@ const MOST_PASSES: int = 6
 
 
 ## rows as make_arm_turns writes them, today its rows of the move as played without
-## a plan, chests the chest's turn at each tick and held the blow's row.
+## a plan, chests the chest's turn at each tick and held the row the hit-stop shows.
 static func run(view: Node, draws: Array, name: String, move: Dictionary, rows: Array,
 		today: Array, chests: Array, held: int) -> Array:
 	var plan: RefCounted = view.model(0).retarget.arm_plan

@@ -178,8 +178,9 @@ func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow: int) 
 	# A strike that gives its elbows a way is left as it was solved.
 	if not StrikeRoll.ELBOWS.has(ticks[0][4]):
 		_smooth(rows, blow)
-	ArmSmooth.run(rows, chests, blow)
-	return ArmRepair.run(view, draws, ticks[0][4], _moves[ticks[0][4]], rows, today, chests, blow)
+	# The hit-stop is drawn from the row after the blow's, at the move's start.
+	ArmSmooth.run(rows, chests, blow + 1)
+	return ArmRepair.run(view, draws, ticks[0][4], _moves[ticks[0][4]], rows, today, chests, blow + 1)
 
 
 # A tick of the wind-up: the elbows come over from the guard's way to the blow's,

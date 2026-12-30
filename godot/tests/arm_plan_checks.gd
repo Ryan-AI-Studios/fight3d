@@ -20,9 +20,9 @@ const SAME: float = 0.001
 ## radians, and ends much nearer where it was.
 const SPIKE: float = PI / 9.0
 const BETWEEN: float = 0.6
-## Next to a blow's held tick, which keeps its pose: move, bone and attack tick.
-## Arms folded all but flat, or a hand still turning into the blow. The game
-## without the plan turns further at each.
+## Left as they are, just before a blow: move, bone and attack tick. The arm is
+## folded nearly flat on the staff, or the hand is still turning into the hit; the
+## game without the plan turns about as far or further there.
 const HELD_BY: Array[String] = ["Mountain Fall RightUpperArm 29", "Mountain Fall RightLowerArm 29",
 		"Tail Feint LeftLowerArm 25"]
 const ARM: Array[String] = ["LeftUpperArm", "LeftLowerArm", "LeftHand",

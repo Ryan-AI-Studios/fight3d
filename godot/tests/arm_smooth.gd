@@ -1,6 +1,6 @@
 # The last pass over a planned strike's rows: no hand, elbow or grip goes out and
 # straight back in a tick. Smoothed as drawn, the chest's turn and all, with the
-# blow's row held as it was solved. Not a suite.
+# hit-stop's row held as it was solved. Not a suite.
 extends RefCounted
 
 const ArmPlan := preload("res://view/monkey/arm_plan.gd")
@@ -14,7 +14,7 @@ const MOST_PASSES: int = 200
 
 
 ## rows are the flat rows of make_arm_turns, trunks the chest's turn at each and
-## held the blow's row.
+## held the row the hit-stop shows.
 static func run(rows: Array, trunks: Array, held: int) -> void:
 	for arm: int in 2:
 		var turns: Array = []
