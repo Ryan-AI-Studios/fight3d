@@ -8,7 +8,7 @@ uniform float age = 0.0;
 // Which way out is on screen: -1 to the left, 1 to the right.
 uniform float outward = 0.0;
 // Under one and a half times the floor's brightness.
-uniform vec4 color : source_color = vec4(0.6, 0.52, 0.43, 1.0);
+uniform vec4 color : source_color = vec4(0.565, 0.525, 0.48, 1.0);
 
 float hash(vec2 p) {
 	// No sine: a graphics card's is too coarse here and leaves square steps.

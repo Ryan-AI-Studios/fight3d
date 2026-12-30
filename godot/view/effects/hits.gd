@@ -9,7 +9,8 @@ const Layers := preload("res://view/effects/layers.gd")
 ## Meters the standing dust is set back, so that a body in it stays in front.
 const BEHIND: float = 0.5
 
-## Off while a slam lands, whose dust is the stage's own.
+## Off while a slam lands, whose dust is the stage's own: no chips either, which
+## are round and read as bubbles beside it.
 var floor_dust: bool = true
 var layers: Layers
 var spark_share: float = 1.0
@@ -256,9 +257,10 @@ func knockdown(s: Spec) -> void:
 		layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.36, 0.34, 0.32), "size": Vector2.ONE * 2.2,
 				"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
 				"turn": 0.0, "lift": 0.0}.merged(_once))
-	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
-			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
-			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028}.merged(_once))
+	if floor_dust:
+		layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
+				"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
+				"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028}.merged(_once))
 
 
 # The staff running out: a small glint and a puff of stone off its end. It stays
