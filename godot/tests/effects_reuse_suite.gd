@@ -274,6 +274,9 @@ func _calm_ribbon(t: RefCounted) -> void:
 		effects.advance(1.0 / 60.0)
 		effects.advance(1.0 / 60.0)
 		var trail: Object = (effects.get("_trails") as Array)[0]
-		var fade: float = (trail.get("node") as MeshInstance3D).material_override.get_shader_parameter("fade")
-		t.ok(fade < 0.31 if calm else fade > 0.99, "the ribbon's solidness, calm %s: %.2f" % [calm, fade])
+		var material: ShaderMaterial = (trail.get("node") as MeshInstance3D).material_override
+		var solid: float = material.get_shader_parameter("solid")
+		t.ok(solid < 0.31 if calm else solid > 0.99, "the ribbon's solidness, calm %s: %.2f" % [calm, solid])
+		var fade: float = material.get_shader_parameter("fade")
+		t.ok(fade > 0.99, "and its shape whole while the swing is live, calm %s: %.2f" % [calm, fade])
 		effects.free()

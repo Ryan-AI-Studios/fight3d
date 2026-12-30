@@ -137,6 +137,8 @@ func _shiver(t: Check) -> void:
 	t.ok(Shiver.motion(by, place, ankles, 1.15).is_equal_approx(Transform3D(Basis(), by)),
 			"in the air he shifts")
 	t.ok(Shiver.motion(Vector3.ZERO, place, ankles, 1.15) == Transform3D.IDENTITY, "and then stands")
+	state.freeze = int(rules.combat.freeze_heavy)
+	t.ok(Shiver.offset(state, 1, rules) != Vector3.ZERO, "the one struck shivers in this freeze")
 	t.ok(Shiver.offset(state, 0, rules) == Vector3.ZERO, "the striker does not move")
 	struck.parried = 1
 	t.ok(Shiver.offset(state, 1, rules) == Vector3.ZERO, "nor one whose blow was deflected")
@@ -205,7 +207,8 @@ func _eaten_in_every_freeze(t: Check) -> void:
 
 
 # Later bursts take their shape from how many seeds came before: the same count
-# whatever dust is drawn, at any quality and with either flash.
+# whatever dust is drawn and at any quality. Reduced flash leaves out the rings
+# of light, a launch's and a knockdown's, and their two seeds with them.
 func _seeds_hold(t: Check) -> void:
 	var seeds: Array = []
 	for case: Array in [[true, true, 2, false], [false, true, 2, false], [true, false, 2, false],
@@ -223,5 +226,6 @@ func _seeds_hold(t: Check) -> void:
 		seeds.append(effects.hits.get("_seed"))
 		effects.free()
 	StageParts.dust = true
-	# Reduced flash leaves a strong blow's rings out, and their seeds with them.
 	t.equal(seeds.slice(0, 4), [seeds[0], seeds[0], seeds[0], seeds[0]], "the same seeds drawn: %s" % [seeds])
+	t.ok(is_equal_approx(fposmod(seeds[0] - seeds[4], 7.0), 2.0 * 0.3819),
+			"two seeds fewer with reduced flash: %s" % [seeds])

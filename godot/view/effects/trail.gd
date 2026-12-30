@@ -250,5 +250,7 @@ func _draw(after: float, crossed: bool) -> void:
 	# A turned-down power is what reduced flash gives a ribbon.
 	var power: Variant = _material.get_shader_parameter("power")
 	var solid: float = 1.0 if power == null or float(power) >= 1.0 else CALM_SOLID
-	_material.set_shader_parameter("fade", (1.0 - after / FADE) * solid)
+	# Two values: the end thins by the one, and reduced flash is faint by the other.
+	_material.set_shader_parameter("fade", 1.0 - after / FADE)
+	_material.set_shader_parameter("solid", solid)
 	node.visible = true

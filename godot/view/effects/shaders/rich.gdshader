@@ -65,6 +65,8 @@ vec4 torn_ring(vec2 p, vec3 own) {
 	float first = abs(fract(turn_at - 0.29 - 0.1 * hash(seed) + 0.5) - 0.5);
 	float second = abs(fract(turn_at - 0.66 - 0.1 * hash(seed + 1.0) + 0.5) - 0.5);
 	kept *= smoothstep(0.022, 0.03, first + fine * 0.02) * smoothstep(0.035, 0.044, second + fine * 0.02);
+	// Out before its last tick, so that nothing of it pops away.
+	kept *= 1.0 - smoothstep(0.65, 0.93, age);
 	vec4 out_color = paint(vec4(0.0), own * 0.02, (1.0 - smoothstep(-soft, soft, d - 0.025)) * kept * (1.0 - age));
 	float heat = clamp(0.4 - (d + wide) * 1.2 - age * 0.15, 0.15, 1.0);
 	out_color = paint(out_color, heat_ramp(own, heat, power, white * 0.3), (1.0 - smoothstep(-soft, soft, d)) * kept);
@@ -132,6 +134,7 @@ void fragment() {
 		float kept = smoothstep(-0.05, 0.05, hair - smoothstep(0.4, 1.0, along) * 0.6
 				- smoothstep(0.3, 0.0, along) * 0.45);
 		float body = (1.0 - smoothstep(wide - soft, wide + soft, d)) * step(0.0, along) * step(along, 1.0) * kept;
+		body *= 1.0 - smoothstep(0.55, 0.95, age);
 		out_color = paint(out_color, heat_ramp(color.rgb, 0.34 - d * 2.0 - age * 0.12, power * 0.3, white), body);
 	} else if (kind == 5) {
 		out_color = torn_ring(p, color.rgb);

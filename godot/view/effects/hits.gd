@@ -272,8 +272,7 @@ func knockdown(s: Spec) -> void:
 # The staff running out: a small glint and chips of stone off its end. It stays
 # well under what a flash may cover.
 func grow(s: Spec) -> void:
-	_once = {}
-	_back = {}
+	_open_over(s, false)
 	_flash(s, 0.45, 0.12, Color(1.0, 0.97, 0.9))
 	# A few small angular chips, gone in a fifth of a second.
 	layers.spawn("chips", s.at, 12.0 / 60.0, 0.0, {"drive": s.direction, "share": 0.05 * spark_share,

@@ -12,6 +12,8 @@ uniform vec3 outer[32];
 uniform vec4 color : source_color = vec4(0.1, 0.3, 1.0, 1.0);
 uniform int style = 0;
 uniform float fade = 1.0;
+// How solid the whole ribbon is; its shape is the same at any.
+uniform float solid = 1.0;
 // 0 to 1 after a contact: the ribbon goes from its old end toward the blade.
 uniform float eaten = 0.0;
 uniform float seed = 1.0;
@@ -46,13 +48,14 @@ void fragment() {
 	float cut = mix(0.0, 0.93, pow(max(u, 0.0), 0.75));
 	float top = mix(1.0, 0.985, u);
 	vec4 out_color = vec4(0.0);
-	float alive = fade * (1.0 - smoothstep(0.8, 1.0, u));
+	float alive = fade * solid * (1.0 - smoothstep(0.8, 1.0, u));
 	if (style < 2) {
 		// Hot at the cutting edge, torn and thinning toward the tail, and at the
 		// end it thins away to the edge. Itsuki's is straight, with an ink line;
 		// Shihou's waves.
 		float wave = style == 1 ? sin(u * 11.0 + seed * 6.0) * 0.07 * u : 0.0;
-		float edge = top - (style == 0 ? 0.03 : 0.0) + wave;
+		// Below the strip's edge even at a wave's crest, or it is cut flat there.
+		float edge = top - (style == 0 ? 0.03 : 0.07 * u + 0.01) + wave;
 		float inner_edge = edge - max(edge - cut - wave, 0.0) * pow(fade, 4.0)
 				* mix(1.0, stub * stub, clamp((1.0 - fade) * 5.0, 0.0, 1.0));
 		float ragged = (n.r - 0.5) * (style == 1 ? 0.3 : 0.14) * (0.3 + u);
@@ -68,6 +71,7 @@ void fragment() {
 			float line = smoothstep(edge - 0.006, edge, v) * (1.0 - smoothstep(edge + 0.02, edge + 0.035, v));
 			out_color = paint(out_color, vec3(0.004, 0.006, 0.02), line * (1.0 - u) * fade);
 		}
+		out_color *= solid;
 	} else {
 		// A torn black stroke with a thin hard edge of light on the cutting side.
 		float tooth = abs(fract(u * 9.0 + seed + n2.r) - 0.5) * 2.0;

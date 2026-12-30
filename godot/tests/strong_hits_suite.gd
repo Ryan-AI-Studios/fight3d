@@ -7,6 +7,7 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Effects := preload("res://view/effects/effects.gd")
 const Hits := preload("res://view/effects/hits.gd")
+const Look := preload("res://view/effects/look.gd")
 const Stage := preload("res://view/stage/blow_stage.gd")
 const StageParts := preload("res://view/stage/parts.gd")
 
@@ -46,7 +47,7 @@ func _one_opening(t: Check, kind: String, style: String) -> void:
 	t.equal(calm.rings + calm.glints, 0, label + ": no ring or glint with reduced flash")
 	# A knockdown is dust alone, with a ring of light in full.
 	if kind == "knockdown":
-		t.ok(full.burst == 0.0 and full.rings > 0, label + ": no burst, a ring")
+		t.ok(full.burst == 0.0 and calm.burst == 0.0 and full.rings > 0, label + ": no burst, a ring")
 	else:
 		t.ok(full.glints == 1 and calm.burst > 0.0 and calm.burst <= full.burst * Hits.CALM + 0.001,
 				label + ": the burst at two thirds, %.2f of %.2f" % [calm.burst, full.burst])
@@ -61,6 +62,7 @@ func _played(t: Check, kind: String, style: String, reduced: bool) -> Dictionary
 	effects.play(_event(kind, 0.9, style))
 	var found: Dictionary = {"layers": 0, "rings": 0, "glints": 0, "burst": 0.0}
 	var late: Array[String] = []
+	var late_rings: Array[float] = []
 	for entry: Array in _active(effects):
 		var pool: String = entry[0]
 		var layer: RefCounted = entry[1]
@@ -70,12 +72,16 @@ func _played(t: Check, kind: String, style: String, reduced: bool) -> Dictionary
 		# Styles 3 and 4 of a ring are dust, which gives no light.
 		if burst == 3 or (pool == "ring" and int(values.style) < 3):
 			found.rings += 1
+			# A ring may follow its burst, but not so late as to be a second flash.
+			if float(layer.get("delay")) > 2.0 / 60.0 + 0.001:
+				late_rings.append(float(layer.get("delay")))
 		found.glints += 1 if burst == 2 else 0
 		if burst == 1:
 			found.burst = maxf(found.burst, (values.size as Vector2).x)
 		if burst in [0, 1, 2, 4] and float(layer.get("delay")) > 1.0 / 60.0 + 0.001:
 			late.append(pool)
 	t.equal(late, [] as Array[String], "%s %s: the bright shapes come with the contact" % [style, kind])
+	t.equal(late_rings, [] as Array[float], "%s %s: no ring comes late" % [style, kind])
 	t.equal(float(effects.screen.get("_flash_peak")), 0.0,
 			"%s %s: the whole picture does not blink" % [style, kind])
 	effects.free()
@@ -91,10 +97,11 @@ func _guard_and_deflect(t: Check) -> void:
 	guard.free()
 	var turned := Effects.new()
 	turned.play(_event("deflect", 0.7))
-	t.ok(_active(turned).all(func(entry: Array) -> bool:
-			var color: Variant = (entry[1].get("values") as Dictionary).get("color")
-			return color == null or color == preload("res://view/effects/look.gd").DEFLECT_GOLD),
-			"all of a Deflect is gold")
+	var colors: Array = _active(turned).map(func(entry: Array) -> Variant:
+			return (entry[1].get("values") as Dictionary).get("color")).filter(
+			func(color: Variant) -> bool: return color != null)
+	t.ok(colors.size() >= 6 and colors.all(func(color: Color) -> bool: return color == Look.DEFLECT_GOLD),
+			"all of a Deflect is gold: %d layers" % colors.size())
 	turned.free()
 
 
@@ -115,6 +122,7 @@ func _low(t: Check) -> void:
 				burst = values.size
 		shown.append([sparks, burst])
 		effects.free()
+	t.ok(shown[0][0] > 0.0 and shown[0][1] != Vector2.ZERO, "Low still has embers and a burst")
 	t.ok(shown[0][0] < shown[1][0] and shown[0][1] == shown[1][1],
 			"fewer embers on Low, the same burst: %s" % [shown])
 
@@ -122,6 +130,7 @@ func _low(t: Check) -> void:
 func _light_is_gone(t: Check) -> void:
 	var effects := Effects.new()
 	effects.play(_event("hit", 0.3))
+	t.ok(effects.layers.active_count() > 0, "a light hit shows")
 	for tick: int in 20:
 		effects.advance(1.0 / 60.0)
 	t.equal(effects.layers.active_count(), 0, "a light hit is gone within 20 ticks")
