@@ -26,7 +26,6 @@ const DRAW: float = 0.06
 ## joints turned for the strike named, attack_time ticks into it, or as they were.
 static func into(retarget: RefCounted, joints: Dictionary, attack: String, move: Dictionary,
 		attack_time: float) -> Dictionary:
-	retarget.arms.firm = 0.0
 	if move.is_empty() or not FIRST.has(attack):
 		return joints
 	var total: float = float(move.total)
