@@ -151,6 +151,9 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		out.ankles = feet
 	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
 			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
+	# The staff's line, moved off his head or throat.
+	if BODY.get(attack, {}).has("staff"):
+		draw += _beside(BODY[attack].staff, attack_time - hit) * home
 	for name: String in ["sword", "staff"]:
 		if out.has(name):
 			var held: Transform3D = out[name]
@@ -159,6 +162,14 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	if out.has("off_hand"):
 		out.off_hand += draw
 	return out
+
+
+# _along for a way in meters.
+static func _beside(keys: Array, time: float) -> Vector3:
+	var value: Vector3 = keys[0][1]
+	for i: int in range(1, keys.size()):
+		value = value.lerp(keys[i][1], smoothstep(keys[i - 1][0], keys[i][0], time))
+	return value
 
 
 # Eased from each [tick, value] to the next, and held at the ends.

@@ -29,7 +29,8 @@ const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Other Way": [-10.0,
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is
 ## bent knees. "on_ball" keeps the back toes down under the raised heel, at this
-## ankle height, and lets the leg reach for it.
+## ankle height, and lets the leg reach for it. "staff" moves the staff's line, in
+## meters forward, up and to his right, where it would pass into his neck or head.
 const BODY: Dictionary = {
 	# Weight goes on to the front foot.
 	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
@@ -44,7 +45,8 @@ const BODY: Dictionary = {
 			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
 			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
 	# The weight crosses to the front foot with the swing.
-	"Other Way": {"rise": [[-4.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
+	"Other Way": {"staff": [[-9.0, Vector3.ZERO], [-6.0, Vector3(0.0, -0.06, 0.02)], [2.0, Vector3(0.0, -0.06, 0.02)], [5.0, Vector3.ZERO]],
+			"rise": [[-4.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
 			"arch": [[-6.0, 0.0], [-2.0, 0.13], [0.0, 0.15]], "head": [[-5.0, 0.0], [0.0, 0.28], [8.0, 0.15], [14.0, 0.0]]},
 	# Tall with the staff up, then everything behind it down on to the front knee.
 	# He is bent far already, so he folds at the hips and his head stays up.
@@ -56,10 +58,12 @@ const BODY: Dictionary = {
 	"Grass Sweep": {"rise": [[-4.0, 0.0], [0.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
 			"arch": [[-5.0, 0.0], [0.0, -0.06]], "head": [[-5.0, 0.0], [0.0, 0.15], [10.0, 0.0]]},
 	# The wheel done, the step goes out with the swing.
-	"Millwheel": {"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.02]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
+	"Millwheel": {"staff": [[-5.0, Vector3.ZERO], [-1.0, Vector3(0.0, 0.0, 0.04)], [3.0, Vector3(0.0, 0.0, 0.04)], [7.0, Vector3.ZERO]],
+			"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.02]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
 			"arch": [[-7.0, 0.0], [-2.0, 0.25], [0.0, 0.26]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
 	# Coiled back, then the whole body behind the end of the staff.
-	"Stone Poke": {"rise": [[-4.0, 0.0], [0.0, -0.01]], "drive": [[-6.0, -0.0], [0.0, 0.1]],
+	"Stone Poke": {"staff": [[-5.0, Vector3.ZERO], [-2.0, Vector3(0.0, -0.06, 0.03)], [15.0, Vector3(0.0, -0.06, 0.03)], [19.0, Vector3.ZERO]],
+			"rise": [[-4.0, 0.0], [0.0, -0.01]], "drive": [[-6.0, -0.0], [0.0, 0.1]],
 			"arch": [[-6.0, 0.0], [0.0, 0.2]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
 	# Down with the hook drawn back, then up out of the legs: tall on the ball of
 	# the back foot.
@@ -72,7 +76,9 @@ const BODY: Dictionary = {
 	"Toe Crusher": {"rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-6.0, 0.0], [0.0, 0.04]],
 			"arch": [[-6.0, 0.0], [0.0, 0.12]], "head": [[-5.0, 0.0], [0.0, 0.25], [12.0, 0.0]]},
 	# The long way round, the hips unwinding it.
-	"Tail Feint": {"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
+	"Tail Feint": {"staff": [[-19.0, Vector3.ZERO], [-16.0, Vector3(0.0, -0.095, 0.025)], [-13.0, Vector3.ZERO],
+				[-3.0, Vector3.ZERO], [-1.0, Vector3(0.0, -0.05, 0.0)], [2.0, Vector3(0.0, -0.05, 0.0)], [4.0, Vector3.ZERO]],
+			"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
 			"arch": [[-10.0, 0.0], [-4.0, 0.1], [0.0, 0.05]], "head": [[-5.0, 0.0], [0.0, 0.15], [10.0, 0.0]]},
 	# No ground to push on: the back opens, then shuts on the swing.
 	"Air Swing": {"rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
