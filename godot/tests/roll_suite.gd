@@ -68,7 +68,11 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 		var older: Dictionary = game.session.state.duplicate(true)
 		await s._tick()
 		me = game.session.state.fighters[1]
-		if me.action == Reactions.ROLL:
+		if me.action == Reactions.LIE:
+			# The first tenth of the roll is taken from where he lay.
+			var lain: Skeleton3D = game.view.model(1).get("skeleton")
+			drawn = lain.global_transform * lain.get_bone_global_pose(lain.find_bone("RightHand")).origin
+		elif me.action == Reactions.ROLL:
 			for tenth: int in range(1, 11):
 				game.view.draw_between(older, game.session.state, tenth / 10.0)
 				var rig: Skeleton3D = game.view.model(1).get("skeleton")

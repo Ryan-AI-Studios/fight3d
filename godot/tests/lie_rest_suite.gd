@@ -18,8 +18,8 @@ const Units := preload("res://view/units.gd")
 const SUNK: float = -0.015
 ## The furthest a joint may go in a tick of its own easing; meters.
 const EASED: float = 0.18
-## In a roll: the staff arm's way in moves his hand 0.33 in one tick with the
-## staff's side as he lies, and runs smoothly through it at tenths of a tick.
+## The staff fighter's right hand in a roll: his arm's way in moves it 0.33 in one
+## tick with the staff's side as he lies, smoothly at tenths of a tick.
 const ROLLED: float = 0.34
 ## On the way, an arm or the weapon goes no deeper than this; an elbow rolled
 ## over is under for a few ticks.
@@ -51,7 +51,7 @@ func run(t: Check) -> void:
 			# Settling and leaving the floor add no jump to what the pose does.
 			for action: String in rested:
 				var most: float = maxf(float(plain.get(action, 0.0)) * 1.15,
-						ROLLED if action == "roll" else EASED)
+						ROLLED if action == "roll hand" else EASED)
 				t.ok(rested[action] <= most, "%s, roll at %d: no jump in %s: %.3f m a tick, as posed %.3f"
 						% [names[1], roll, action, rested[action], plain.get(action, 0.0)])
 		await _toppled(t, names)
@@ -141,7 +141,8 @@ func _knockdown(t: Check, names: Array, roll: int, rests: bool) -> Dictionary:
 		lain = lain or me.action == "lie"
 		if lain and last.size() == now.size():
 			for k: int in now.size():
-				most[me.action] = maxf(most.get(me.action, 0.0), now[k].distance_to(last[k]))
+				var of: String = me.action + (" hand" if names[1] == "shihou" and WATCHED[k] == "RightHand" else "")
+				most[of] = maxf(most.get(of, 0.0), now[k].distance_to(last[k]))
 		last = now
 		if rests and lain and (me.action != "lie" or int(me.action_tick) <= 10):
 			var low: Dictionary = _lowest(model)
