@@ -79,7 +79,7 @@ static func spring(names: Array, blow: String) -> Dictionary:
 			if carried > HOVER:
 				found.hovers.append("%.0f cm at %d" % [carried * 100.0, tick])
 		if names[1] == "itsuki" and tick >= SHOULDERED and tick < PUSHES:
-			var shoulder: float = minf(low.get("shoulder L", INF), low.get("shoulder R", INF))
+			var shoulder: float = maxf(low.get("shoulder L", INF), low.get("shoulder R", INF))
 			var head: float = low.get("head", INF)
 			if shoulder > HOVER or head < CLEAR:
 				found.necked.append("shoulder %.0f head %.0f cm at %d" % [shoulder * 100.0, head * 100.0, tick])

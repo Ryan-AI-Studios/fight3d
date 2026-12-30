@@ -49,12 +49,25 @@ func reset() -> void:
 	_past = []
 
 
+# Near either end of a roll the tail is still on its way from, or back to, the
+# curve it lies in, hung as stand_in.gd hangs it on its back. The root leaves
+# first and the end a tick behind it.
+func _leave(shape: Array[Vector3], from: Dictionary, floor_at: float) -> void:
+	var lying: Array[Vector3] = Tail.points(rig.at("Tail1"), Basis(Vector3.BACK, PI * 0.5),
+			from.shape, _length, FINE, floor_at, THICK)
+	for k: int in shape.size():
+		var late: float = float(k) / float(shape.size() - 1)
+		shape[k] = lying[k].lerp(shape[k], smoothstep(0.0, 4.0, float(from.near) - late))
+
+
 ## joints is the stand-in's, floor_at the floor's height in its space, and delta
 ## the seconds since the last call.
 func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 	var hips: Basis = (joints.hips as Transform3D).basis.orthonormalized()
 	var shape: Array[Vector3] = Tail.points(rig.at("Tail1"), hips, joints.tail, _length, FINE,
 			floor_at, THICK, joints.get("tail_tip"))
+	if joints.has("tail_from"):
+		_leave(shape, joints.tail_from, floor_at)
 	# A point of that shape for the end of every bone.
 	var wanted: Array[Vector3] = [shape[0]]
 	var along_it: float = 0.0

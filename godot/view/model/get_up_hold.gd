@@ -19,9 +19,9 @@ const CONTACT: Dictionary = {"Hips": 0.10, "Spine": 0.09, "Chest": 0.10, "UpperC
 		"LeftUpperArm": 0.07, "RightUpperArm": 0.07, "Neck": 0.05, "Head": 0.14}
 ## The staff's seat reaches this much further round its hips.
 const FUR: float = 0.05
-## A kick-up rests on the shoulders with the chin tucked: these instead, so that
-## they come down to the floor and the head does not hold them off it.
-const KICKED: Dictionary = {"LeftUpperArm": 0.07, "RightUpperArm": 0.07, "Head": 0.08}
+## A kick-up rests on the shoulders with the chin tucked: less for the head, so
+## that they come down to the floor and it does not hold them off.
+const KICKED_HEAD: float = 0.075
 const SHOULDERS: float = -0.62
 ## The upper arm's radius and the staff's, and a swing of the elbow and how many
 ## of them are tried each way.
@@ -40,7 +40,7 @@ static func pin(rig: Rig, key: Dictionary, high: float, floor_at: float, amount:
 		held: bool) -> void:
 	var low: float = INF
 	for bone: String in CONTACT:
-		var thick: float = float(KICKED.get(bone, CONTACT[bone]) if held else CONTACT[bone])
+		var thick: float = KICKED_HEAD if held and bone == "Head" else float(CONTACT[bone])
 		low = minf(low, rig.at(bone).y - floor_at - thick
 				- (0.0 if held or bone not in ["Hips", "Spine"] else FUR))
 	var along: float = 0.0

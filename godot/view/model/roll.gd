@@ -211,19 +211,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	HeldWeapon.carry(retarget, LieClear.weapon(retarget, carried, socket, joints, floor_at))
 	joints.held = HELD * smoothstep(0.0, IN, tick)
 	if joints.has("tail"):
-		_tail(rig, joints, minf(tick, TICKS - tick), part)
+		# model_tail.gd draws it on its way from that curve, root first.
+		joints.tail_from = {"shape": joints.tail, "near": minf(tick, TICKS - tick)}
+	Crumple._wag(rig, joints, part, 1.0)
 	return true
-
-
-# The tail starts in the curve it lay in and comes round to trail him, its root
-# first and its end a tick behind, and the same way back.
-static func _tail(rig: Rig, joints: Dictionary, near: float, part: float) -> void:
-	var base: float = smoothstep(0.0, 3.0, near)
-	var hips: Transform3D = joints.hips
-	# Lying, it runs out along the floor to his side. Hung level and turned that
-	# way it looks the same, and can swing round without flipping on the floor.
-	var curve: Vector3 = joints.tail
-	joints.hips = Transform3D(Basis(Vector3.UP, PI * 0.5 * (1.0 - base)),
-			hips.origin.lerp(rig.at("Hips"), part))
-	joints.tail = curve.lerp(Crumple.TRAIL, base)
-	joints.tail_tip = curve.lerp(Crumple.TRAIL, smoothstep(1.0, 4.0, near))

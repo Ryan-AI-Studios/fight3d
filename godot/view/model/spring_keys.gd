@@ -46,7 +46,7 @@ const SWORD: Array[Dictionary] = [
 			"handL": Vector3(-0.95, 0.06, -0.22), "handR": Vector3(-0.5, 0.07, 0.65),
 			"staff": Vector3(-0.2, 0.0, 1.0)},
 	{"t": 11.0, "hips": Vector3(-0.36, 0.81, 0.0), "seat": -142.0, "pitch": 8.0, "roll": 0.0, "yaw": 0.0,
-			"neck": 30.0, "toes": 25.0, "footL": Vector3(0.1, 1.32, -0.12), "kneeL": Vector3(-0.15, 1.1, -0.16),
+			"neck": 60.0, "toes": 25.0, "footL": Vector3(0.1, 1.32, -0.12), "kneeL": Vector3(-0.15, 1.1, -0.16),
 			"footR": Vector3(0.1, 1.32, 0.12), "kneeR": Vector3(-0.15, 1.1, 0.16),
 			"handL": Vector3(-0.86, 0.22, -0.24), "handR": Vector3(-0.46, 0.22, 0.62),
 			"staff": Vector3(-0.2, 0.0, 1.0)},
