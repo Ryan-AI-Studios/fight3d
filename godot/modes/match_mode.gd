@@ -34,6 +34,7 @@ func _ready() -> void:
 	prompt = FinalPrompt.new()
 	add_child(prompt)
 	view.final.human = [true, not solo]
+	rumble.humans = view.final.human
 
 
 # The first half second of an offer passes at half speed. Only the pace of the
@@ -195,6 +196,7 @@ func restart(fresh: Dictionary) -> void:
 	view.observe(session.state)
 	effects.clear()
 	sounds.clear()
+	rumble.clear()
 	hud.clear()
 	hud.update(session.state)
 

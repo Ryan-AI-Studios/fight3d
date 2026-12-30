@@ -12,6 +12,7 @@ const FinalSounds := preload("res://view/sound/final_sounds.gd")
 const Bodies := preload("res://view/bodies.gd")
 const EffectParts := preload("res://view/effect_parts.gd")
 const SpringKeys := preload("res://view/model/spring_keys.gd")
+const Weight := preload("res://view/sound/weight.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 
 ## Ticks a sound may be late and still be worth playing.
@@ -29,7 +30,7 @@ const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_hea
 	"grab": 2, "deflect_missed": 2, "knockdown": 3, "escape": 3,
 	"block": 4, "staff_block": 4, "hit_light": 5, "hit_kick": 5, "claw_hit": 5,
 	"staff_hit_light": 5, "hit_heavy": 6, "staff_hit_heavy": 6, "counter": 6,
-	"throw_land": 6, "deflect": 7, "round_opens": 8, "round_won": 8, "match_won": 8,
+	"throw_land": 6, "thud_heavy": 6, "thud_launch": 6, "thud_slam": 6, "deflect": 7, "round_opens": 8, "round_won": 8, "match_won": 8,
 	"staff_climb": 1, "staff_hop": 1, "false_step": 1, "staff_grow": 2, "staff_knocked": 3,
 	"no_energy": 1, "drawn_breath": 2, "wind_release": 2, "wind_flight": 2, "wind_gone": 1,
 	"energy_charge": 4, "energy_lock": 5, "beam_fire": 6, "beam_clash": 7, "wind_deflect": 7,
@@ -69,6 +70,7 @@ var _sprung: Array = [0, 0]
 var _heard: Dictionary = {}
 var _tick: int = 0
 var landings := preload("res://view/crumple_landings.gd").new()
+var weight := Weight.new()
 var _energy := EnergySounds.new()
 var _final := FinalSounds.new()
 
@@ -102,6 +104,11 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 	for id: int in _heard.keys():
 		if int(_heard[id]) < _tick - REMEMBERED:
 			_heard.erase(id)
+	var fresh: Array = events.filter(func(event: Dictionary) -> bool: return not _heard.has(event.id))
+	weight.read(fresh, state, rules)
+	# A match stepped by hand, out of the tree, has no player yet.
+	if player != null:
+		player.hush(weight.hush)
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		# A thrown body is drawn in flight to the end of the fall.
@@ -109,6 +116,8 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		if _falling[i] != "" and (fighter.action != Reactions.FALL
 				or int(fighter.action_tick) >= int(rules.combat.fall_ticks) - early):
 			_waiting.append([_falling[i], _tick, Units.point(fighter.x, 0, fighter.z)])
+			if _falling[i] == "throw_land":
+				weight.slam(i, Units.point(fighter.x, 0, fighter.z))
 			_falling[i] = ""
 		# Springing up: cloth at the kick, both feet at the landing.
 		var up: int = EffectParts.spring_tick(_sprung, i, fighter)
@@ -141,6 +150,9 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			continue # the round is decided: what is still swung makes no sound
 		elif name != "":
 			_waiting.append([name, int(event.tick), Units.point(event.x, event.y, event.z)])
+	for blow: Dictionary in weight.blows:
+		if Weight.THUD.has(blow.tier) and blow.id is int:
+			_waiting.append([Weight.THUD[blow.tier], int(blow.get("tick", _tick)), blow.at])
 
 
 ## The sound an event asks for, or "".
@@ -223,6 +235,15 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 			if hit != "":
 				due.erase([hit, -1])
 			hit = name
+	var thud: String = ""
+	for name: String in Weight.THUDS:
+		if due.has([name, -1]):
+			if thud != "":
+				due.erase([name, -1])
+			else:
+				thud = name
+	if thud != "":
+		player.duck(Weight.DUCK[thud])
 	played.clear()
 	var keys: Array = due.keys()
 	keys.sort_custom(func(a: Array, b: Array) -> bool: return PRIORITY[a[0]] > PRIORITY[b[0]])
@@ -233,7 +254,9 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 		if camera != null:
 			at = camera.get_viewport().get_visible_rect().size * 0.5 if ROUNDS.has(name) \
 					else camera.unproject_position(due[key])
-		player.play(name, PRIORITY[name], at, key[1])
+		# The swing that lands with a thud is the blow's own, and stays full.
+		var own: bool = thud != "" and (name.contains("swing") or name == "drawn_breath")
+		player.play(name, PRIORITY[name], at, key[1], own)
 
 
 ## A restart or rematch: nothing of the last fight is heard.
@@ -243,6 +266,7 @@ func clear() -> void:
 	_sprung = [0, 0]
 	_energy.clear()
 	_final.clear()
+	weight.clear()
 	_heard.clear()
 	_tick = 0
 	played.clear()
