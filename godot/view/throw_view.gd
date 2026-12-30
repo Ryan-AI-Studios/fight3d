@@ -7,6 +7,8 @@ extends RefCounted
 const Units := preload("res://view/units.gd")
 const Throws := preload("res://sim/throws.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Bodies := preload("res://view/bodies.gd")
+const Keys := preload("res://view/model/throw_keys.gd")
 
 ## Meters between the two while one holds the other.
 const GRIP: float = 0.62
@@ -20,8 +22,8 @@ const ASIDE: float = 0.45
 ## Ticks of the flight: those of a fall, so that the back meets the floor on the
 ## tick its effect plays.
 var flight: float = 20.0
-## Per holder, as of the last tick of the hold: where each was drawn.
-var _from: Array = [{}, {}]
+## Per holder, how far the held one was drawn from his place, for a break.
+var _gap: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 
 ## Call with every state, in order.
@@ -30,15 +32,12 @@ func observe(state: Dictionary) -> void:
 		var holder: Dictionary = state.fighters[i]
 		if holder.action != Throws.HOLD:
 			# A later break, without a hold seen, must not use this one.
-			if not holder.action in [Throws.TOSS, Throws.BROKE]:
-				_from[i] = {}
+			if holder.action != Throws.BROKE:
+				_gap[i] = Vector3.ZERO
 			continue
 		var held: Dictionary = state.fighters[1 - i]
-		var at: Vector3 = _point(holder)
 		var other: Vector3 = _point(held)
-		var drawn: Vector3 = drawn_up(at, other, float(held.action_tick) / CLOSE)
-		_from[i] = {"holder": at, "held": drawn, "gap": drawn - other,
-				"yaw": -Units.radians(holder.facing)}
+		_gap[i] = drawn_up(_point(holder), other, float(held.action_tick) / CLOSE) - other
 
 
 ## The held one's place, closed up to the grip as far as part says.
@@ -49,42 +48,85 @@ static func drawn_up(holder: Vector3, held: Vector3, part: float) -> Vector3:
 
 
 ## Changes what is drawn of one fighter for this frame. drawn holds "at", "yaw"
-## and, for a body in flight, "middle" (where it is in the world) and "turn".
-## time is the fighter's action tick with its fraction, other_time the other's.
+## and, for a body in flight, "middle" (where it is in the world) and "turn";
+## for a throw drawn from tables, "throw" as well (see throw_body.gd), its frame
+## still in the world. time is the fighter's action tick with its fraction,
+## other_time the other's. All of it comes from the states, so that time gone
+## back draws the same.
 func place(drawn: Dictionary, fighter: Dictionary, other: Dictionary, index: int,
-		time: float, other_time: float, height: float) -> void:
+		time: float, other_time: float, fighters: Array) -> void:
 	var at: Vector3 = drawn.at
+	var mine: String = fighters[fighter.who].name
+	var theirs: String = fighters[other.who].name
 	if fighter.action == Throws.HELD:
 		drawn.at = drawn_up(_point(other), at, time / CLOSE)
-	elif fighter.action == Throws.BROKE and not _from[1 - index].is_empty():
-		drawn.at = at + (_from[1 - index].gap as Vector3) * clampf(1.0 - time / LET_GO, 0.0, 1.0)
-	elif fighter.action == Reactions.FALL and other.action == Throws.TOSS \
-			and not _from[1 - index].is_empty():
-		_fly(drawn, _from[1 - index], other_time, height)
-	elif fighter.action == Throws.TOSS and not _from[index].is_empty():
-		var part: float = smoothstep(0.0, 1.0, time / flight)
-		var from: float = _from[index].yaw
-		# The facing of the state, not the blend toward it, which crosses halfway.
-		var turned: float = wrapf(-Units.radians(fighter.facing) - from, -PI, PI)
+		_tell(drawn, other, theirs, mine, "thrown", other, time)
+	elif fighter.action == Throws.HOLD:
+		_tell(drawn, fighter, mine, theirs, "throws", fighter, time)
+	elif fighter.action == Throws.BROKE:
+		drawn.at = at + _gap[1 - index] * clampf(1.0 - time / LET_GO, 0.0, 1.0)
+	elif fighter.action == Reactions.FALL and fighter.down_by == Reactions.THROW \
+			and other.action == Throws.TOSS:
+		var keyed: bool = _tell(drawn, other, theirs, mine, "thrown", other, Keys.TOSS + time)
+		_fly(drawn, other, other_time, float(fighters[fighter.who].height) / Units.METER)
+		if keyed:
+			drawn.middle = (drawn.throw.frame as Transform3D) \
+					* (Keys.at(Keys.THROWN, "hips", minf(drawn.throw.t, Keys.LANDS)) as Vector3) \
+					+ Vector3.UP * 0.1
+	elif fighter.action == Reactions.LIE and fighter.down_by == Reactions.THROW \
+			and _keyed(other, theirs, mine):
+		drawn.throw = {"role": "thrown", "t": Keys.END + time}
+	elif fighter.action == Throws.TOSS:
+		var yaw: float = -Units.radians(fighter.facing)
+		var keyed: bool = _tell(drawn, fighter, mine, theirs, "throws", fighter, Keys.TOSS + time)
+		var part: float = smoothstep(0.0, 1.0, time / (6.0 if keyed else flight))
 		# Right round for a throw to the far side, and a twist of the hips for one
 		# that keeps the sides.
-		if absf(turned) > PI * 0.5:
-			drawn.yaw = from - PI * part
+		if int(fighter.throw_away) != 0:
+			drawn.yaw = yaw + PI - PI * part
 		else:
 			drawn.yaw = float(drawn.yaw) - sin(PI * part) * 0.7
 
 
+## Turns a throw's frame from the world to the drawn fighter's own space.
+static func seen_by(drawn: Dictionary, body: Transform3D) -> void:
+	if drawn.has("throw") and drawn.throw.has("frame"):
+		drawn.throw.frame = body.affine_inverse() * (drawn.throw.frame as Transform3D)
+
+
+# Only Itsuki's back throw on Shihou has tables yet.
+static func _keyed(holder: Dictionary, holders: String, others: String) -> bool:
+	return int(holder.throw_away) != 0 and not Bodies.staffed(holders) and Bodies.staffed(others)
+
+
+# Puts what throw_body.gd needs into drawn, if this throw has tables, and says so.
+static func _tell(drawn: Dictionary, holder: Dictionary, holders: String, others: String,
+		role: String, state: Dictionary, count: float) -> bool:
+	if not _keyed(holder, holders, others):
+		return false
+	drawn.throw = {"role": role, "t": count,
+			"frame": Transform3D(Basis(Vector3.UP, _way(state)), _point(holder))}
+	return true
+
+
+# The yaw from the holder to where the held one stood: a throw to the far side
+# has turned him round since.
+static func _way(holder: Dictionary) -> float:
+	var turned: bool = holder.action == Throws.TOSS and int(holder.throw_away) != 0
+	return -Units.radians(holder.facing) + (PI if turned else 0.0)
+
+
 # The body's middle goes from where it was held, up and past the thrower's side,
 # to where it lies, turning head over heels to come down on its back.
-func _fly(drawn: Dictionary, from: Dictionary, time: float, height: float) -> void:
+func _fly(drawn: Dictionary, holder: Dictionary, time: float, height: float) -> void:
 	var part: float = clampf(time / flight, 0.0, 1.0)
 	var eased: float = smoothstep(0.0, 1.0, part)
-	var basis := Basis(Vector3.UP, float(drawn.yaw))
-	var lying: Vector3 = (drawn.at as Vector3) + basis * Vector3(-height * 0.1, 0.15, 0.0)
-	var start: Vector3 = (from.held as Vector3) + Vector3.UP * height * 0.5
-	var side: Vector3 = Basis(Vector3.UP, float(from.yaw)) * Vector3.BACK
+	var lying: Vector3 = (drawn.at as Vector3) \
+			+ Basis(Vector3.UP, float(drawn.yaw)) * Vector3(-height * 0.1, 0.15, 0.0)
+	var from := Basis(Vector3.UP, _way(holder))
+	var start: Vector3 = _point(holder) + from * Vector3(GRIP, height * 0.5, 0.0)
 	var arc: float = sin(PI * eased)
-	drawn.middle = start.lerp(lying, eased) + Vector3.UP * OVER * arc + side * ASIDE * arc
+	drawn.middle = start.lerp(lying, eased) + Vector3.UP * OVER * arc + from * Vector3.BACK * ASIDE * arc
 	drawn.turn = -PI * 1.5 * eased
 
 
