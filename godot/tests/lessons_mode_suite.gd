@@ -131,10 +131,26 @@ func _waiting_on_the_ground(t: Check, game: LessonMatch) -> void:
 		game.go_to(at)
 		_steps(game, 400)
 		t.equal(game.session.state.fighters[0].action, "lie", step.id + " waits for the player")
-		_steps(game, 2, InputWord.UP if step.id == "roll" else InputWord.GUARD)
-		_steps(game, 30, 0 if step.id == "roll" else InputWord.GUARD)
+		var press: int = {"roll": InputWord.UP, "rise": InputWord.GUARD,
+				"spring": InputWord.JUMP}[step.id]
+		_steps(game, 2, press)
+		_steps(game, 30, press if step.id == "rise" else 0)
 		t.equal(game.tracker.done, 1, step.id + " can then be done")
-	t.equal(tried, 2, "both knocked-down steps were tried")
+	t.equal(tried, 3, "all three knocked-down steps were tried")
+	_pressed_early(t, game)
+
+
+# Jump pressed on the "Your turn!" signal and kept down counts as play begins.
+func _pressed_early(t: Check, game: LessonMatch) -> void:
+	for at: int in game.lesson.steps.size():
+		if game.lesson.steps[at].id != "spring":
+			continue
+		game.go_to(at)
+		game.watch()
+		_steps(game, game._show.size() + LessonMatch.READY_TICKS - 5)
+		t.equal(game.phase, LessonMatch.READY, "the signal is still up")
+		_steps(game, 40, InputWord.JUMP)
+		t.equal(game.tracker.done, 1, "a Jump pressed a little early is counted")
 
 
 func _leaving_says_where(t: Check, game: LessonMatch) -> void:

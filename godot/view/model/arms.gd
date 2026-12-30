@@ -39,7 +39,7 @@ var rig: Rig
 ## Holds the elbows in range and out of the trunk, or null where they go as sent.
 var elbows: SwordElbow
 ## The actions of a struck fighter.
-const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "rise"]
+const STRUCK: Array[String] = ["stagger", "launched", "fall", "lie", "roll", "rise", "spring"]
 ## Where his arms are not raised by his own will, a shoulder does not rise with
 ## them: the rise would take a struck or guarding elbow past its range.
 const UNWILLED: Array[String] = STRUCK + ["blockstun", "guard"]

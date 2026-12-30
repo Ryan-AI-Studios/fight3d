@@ -33,6 +33,11 @@ var _calls := Calls.new()
 var _last_round: bool = false
 
 
+## What a full bar holds for each, when the numbers are loaded again.
+func set_health(max_health: Array) -> void:
+	_max_health = max_health
+
+
 func build(max_health: Array, names: Array, colors: Array) -> void:
 	_max_health = max_health
 	for i: int in 2:

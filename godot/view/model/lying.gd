@@ -16,7 +16,7 @@ static func amount(action: String, time: float) -> float:
 			return 1.0
 		"fall":
 			return clampf((time - 12.0) / 12.0, 0.0, 1.0)
-		"rise":
+		"rise", "spring":
 			return clampf(1.0 - time / 8.0, 0.0, 1.0)
 	return 0.0
 

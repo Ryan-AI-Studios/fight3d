@@ -15,6 +15,8 @@ const FALL: String = "fall"
 const LIE: String = "lie"
 const ROLL: String = "roll"
 const RISE: String = "rise"
+## Up off the back in one spring, on a Jump pressed as he lies.
+const SPRING: String = "spring"
 ## Beaten and still standing, while the winner is offered the Final Stroke.
 const DAZED: String = "dazed"
 
@@ -64,12 +66,12 @@ static func _up(fighter: Dictionary) -> void:
 
 
 static func is_reaction(action: String) -> bool:
-	return action in [STAGGER, BLOCKSTUN, LAUNCHED, FALL, LIE, ROLL, RISE, DAZED]
+	return action in [STAGGER, BLOCKSTUN, LAUNCHED, FALL, LIE, ROLL, RISE, SPRING, DAZED]
 
 
 ## Nothing hits a fallen fighter until they are up.
 static func is_down(action: String) -> bool:
-	return action in [FALL, LIE, ROLL, RISE, DAZED]
+	return action in [FALL, LIE, ROLL, RISE, SPRING, DAZED]
 
 
 ## Moves a reaction on by one tick. Returns the next action's name, or "" to
@@ -80,7 +82,7 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 	# Unlike action_tick, this goes on while a knocked out fighter lies.
 	# After a launch it counts from the floor until he is up, for his slide.
 	if int(fighter.down_by) in CRUMPLES and String(fighter.action) in [FALL, LIE] \
-			or int(fighter.down_by) == LAUNCH and String(fighter.action) in [LIE, ROLL, RISE]:
+			or int(fighter.down_by) == LAUNCH and String(fighter.action) in [LIE, ROLL, RISE, SPRING]:
 		fighter.down_ticks = mini(int(fighter.down_ticks) + 1, COUNTED)
 	match String(fighter.action):
 		STAGGER, BLOCKSTUN:
@@ -111,6 +113,10 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 				return ""
 			if int(fighter.health) <= 0 and int(combat.endless) == 0:
 				return ""
+			# Jump comes before all. Taken here, it makes no jump afterwards.
+			if int(fighter.jump_buffer) > 0:
+				fighter.jump_buffer = 0
+				return SPRING
 			var held: int = int(fighter.held) & (Intent.UP | Intent.DOWN)
 			# Down is the start of the Final Stroke's input, not a roll.
 			if int(fighter.offered) != 0:
@@ -127,8 +133,9 @@ static func advance(fighter: Dictionary, rules: Dictionary) -> String:
 			return ""
 		ROLL:
 			return _until(fighter, int(combat.roll_ticks), RISE)
-		RISE:
-			var up: String = _until(fighter, int(combat.rise_ticks), "free")
+		RISE, SPRING:
+			var length: int = combat.spring_ticks if fighter.action == SPRING else combat.rise_ticks
+			var up: String = _until(fighter, length, "free")
 			if up == "free":
 				fighter.throw_safe = int(combat.throw_safe_ticks) + 1
 				_up(fighter)
