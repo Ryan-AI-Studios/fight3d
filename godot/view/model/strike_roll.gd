@@ -11,7 +11,36 @@ const FIRST: Dictionary = {
 	"First Wind": [Vector3(-28.0, 20.0, 45.0), Vector3(-40.0, 13.0, 65.0)],
 	"Lazy Swing": [Vector3(-40.0, 18.0, 42.0), Vector3(-69.0, -12.0, 49.0)],
 	"Pole Drop": [Vector3(10.0, -8.0, -18.0), Vector3(4.0, -8.0, -38.0)],
+	"Turning Tide": [Vector3(-28.0, 30.0, 38.0), Vector3(-40.0, 25.0, 55.0)],
+	"Rising Moon": [Vector3(-20.0, 18.0, 24.0), Vector3(-24.0, 18.0, 24.0)],
+	"Root Splitter": [Vector3(-10.0, 8.0, 12.0), Vector3(-10.0, 5.0, 11.0)],
 }
+## When the hips and then the chest set out, peak and end, in ticks from the hit,
+## where a strike differs from the others.
+const HIPS_AT: Array[float] = [-9.0, 0.0, 4.0]
+const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
+const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
+## What the body does besides turning, as [tick from the hit, value] in order:
+## the hips' height and way forward in meters, and how far the trunk arches back
+## in radians, folding forward below zero. Legs stay planted, so a lower hip is
+## bent knees.
+const BODY: Dictionary = {
+	# Weight goes on to the front foot.
+	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
+			"arch": [[-6.0, 0.0], [0.0, -0.14]]},
+	# Down, then up out of the legs with the blade.
+	"Rising Moon": {"rise": [[-19.0, 0.0], [-9.0, -0.15], [-4.0, -0.15], [0.0, -0.075], [4.0, -0.03]],
+			"drive": [[-5.0, 0.0], [0.0, 0.14], [4.0, 0.01]],
+			"arch": [[-19.0, 0.0], [-9.0, -0.12], [-4.0, -0.12], [0.0, 0.05], [4.0, 0.08]],
+			"head": [[-6.0, 0.0], [0.0, 0.2], [8.0, 0.1], [14.0, 0.0]]},
+	# The spine as a bow, then folded from the hips with the knees giving.
+	"Root Splitter": {"rise": [[-3.0, 0.0], [1.0, -0.035]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
+			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
+			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
+}
+## From this far ahead, in meters, a body begins to give way to the reach, and
+## by the second it has given it all.
+const STRETCHED := Vector2(1.3, 1.6)
 ## The most a chest is turned ahead of or behind its hips.
 const APART: float = 45.0
 ## The hips are already slowing at the hit: the share of their pace they keep.
@@ -69,8 +98,12 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var wound: float = hit * 0.5
 	var home: float = 1.0 - smoothstep(hit + 6.0, total, attack_time)
 	# The chest is not turned for room by anything that comes after.
+	# At one far off the arms are at full stretch, and a strike with a body of its
+	# own has no room left to drop, drive or hold the chest to its order.
+	var planted: float = 1.0 - smoothstep(STRETCHED.x, STRETCHED.y, retarget.lunge.stretch) \
+			if BODY.has(attack) else 1.0
 	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
-			* (1.0 - smoothstep(total - 5.0, total, attack_time))
+			* (1.0 - smoothstep(total - 5.0, total, attack_time)) * planted
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
@@ -78,13 +111,15 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var low: Transform3D = joints.hips
 	var high: Transform3D = joints.trunk
 	# The hips are the last to turn away and the first to come back.
-	out.hips = _headed(low, _turn(keys[0], [hit - 9.0, hit, hit + 4.0], attack_time, HIPS_SLOW),
-			smoothstep(1.0, hit - 8.0, attack_time) * home)
+	var early: Array = EARLIER.get(attack, [HIPS_AT[0], CHEST_AT[0]])
+	out.hips = _headed(low, _turn(keys[0], [hit + early[0], hit + HIPS_AT[1], hit + HIPS_AT[2]],
+			attack_time, HIPS_SLOW), smoothstep(1.0, hit + early[0] + 1.0, attack_time) * home)
 	var open: float = smoothstep(hit - 10.0, hit - 4.0, attack_time) \
 			* (1.0 - smoothstep(hit - 4.0, hit, attack_time)) if DRIVEN.has(attack) else 0.0
 	var let_go: float = LET * smoothstep(hit + 5.0, hit + 11.0, attack_time) \
 			if keys[1].z > 0.0 else 0.0
-	out.trunk = _headed(high, _turn(keys[1], [hit - 5.0, hit, hit + 7.0], attack_time, 1.0)
+	out.trunk = _headed(high, _turn(keys[1], [hit + early[1], hit + CHEST_AT[1], hit + CHEST_AT[2]],
+			attack_time, HIPS_SLOW if BODY.has(attack) else 1.0)
 			+ OPEN_ROUND * open - let_go,
 			smoothstep(0.0, wound, attack_time) * home)
 	var apart: float = rad_to_deg(angle_difference(_heading(out.hips), _heading(out.trunk)))
@@ -92,6 +127,17 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 			+ clampf(apart, -APART, APART), 1.0)
 	out.hips.origin += Vector3(DRIVE, -DROP, 0.0) * drive
 	out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, OPEN_BACK * open - FOLD * drive)
+	if BODY.has(attack):
+		var body: Dictionary = BODY[attack]
+		var since: float = attack_time - hit
+		out.hips.origin += Vector3(_along(body.drive, since), _along(body.rise, since), 0.0) * home * planted
+		var arch: float = _along(body.arch, since) * home
+		out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, arch)
+		# The share of a fold that the hips take, so the spine does not do it all.
+		if body.has("bow"):
+			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, arch * _along(body.bow, since) * planted)
+		if body.has("head"):
+			out.head.basis = out.head.basis * Basis(Vector3.BACK, _along(body.head, since) * home * planted)
 	if ELBOWS.has(attack):
 		var part: float = smoothstep(hit - ARC, hit, attack_time)
 		var ways: Array[Vector3] = []
@@ -122,6 +168,14 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	if out.has("off_hand"):
 		out.off_hand += draw
 	return out
+
+
+# Eased from each [tick, value] to the next, and held at the ends.
+static func _along(keys: Array, time: float) -> float:
+	var value: float = keys[0][1]
+	for i: int in range(1, keys.size()):
+		value = lerpf(value, keys[i][1], smoothstep(keys[i - 1][0], keys[i][0], time))
+	return value
 
 
 # joint turned about the upright toward the heading, by this much of the way.

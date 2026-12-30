@@ -41,6 +41,9 @@ var hips: float = 0.0
 var feet: Array[float] = [0.0, 0.0]
 var lifts: Array[float] = [0.0, 0.0]
 var one_handed: bool = false
+## How far ahead the blow lands, in meters: read in the wind-up and kept, so
+## that one knocked away changes nothing.
+var stretch: float = 0.0
 var chase := ChaseStep.new()
 var reel := Reel.new()
 var _turn: float = 0.0
@@ -60,6 +63,7 @@ func reset() -> void:
 	lifts = [0.0, 0.0]
 	_turn = 0.0
 	_asked = 0.0
+	stretch = 0.0
 	_contact = Vector3.INF
 	one_handed = false
 	_clock = -1.0
@@ -83,6 +87,7 @@ func at(move: Dictionary, time: float, contact: Vector3, clock: float) -> void:
 		# Until the first live tick the step follows the opponent, who may be run
 		# up to; after it, one knocked away drags nobody after.
 		if time <= start:
+			stretch = ahead
 			_asked = clampf(ahead - FROM, 0.0, MOST)
 			if LUNGES.has(String(move.name)):
 				_asked = maxf(_asked, clampf(ahead - ROOM, 0.0, DEEP))

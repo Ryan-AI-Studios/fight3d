@@ -22,10 +22,6 @@ const LIMBS: Array = [["LeftLowerArm", "LeftHand"], ["RightLowerArm", "RightHand
 const UNSEEN: Dictionary = {"itsuki": ["Air Kick"], "shihou": ["Air Kick", "Scratch", "Low Swipe"]}
 
 
-## These moved an elbow before their arms were planned, and still do.
-const WAITING: Array[String] = ["Turning Tide", "Rising Moon", "Root Splitter"]
-
-
 static func run(t: Check) -> void:
 	for first: String in ["itsuki", "shihou"]:
 		var names: Array[String] = [first, "shihou" if first == "itsuki" else "itsuki"]
@@ -42,8 +38,6 @@ static func run(t: Check) -> void:
 					unseen.append(name)
 		t.ok(unseen.is_empty(), "%s: a blow froze him in each move looked at, not in: %s" % [first,
 				", ".join(unseen)])
-		for name: String in WAITING:
-			wander.erase(name)
 		t.ok(wander.is_empty(), "%s: no elbow or knee moves while a blow holds him: %s" % [first,
 				", ".join(wander.keys().map(func(name: String) -> String: return "%s %s" % [name, wander[name]]))])
 		view.queue_free()
