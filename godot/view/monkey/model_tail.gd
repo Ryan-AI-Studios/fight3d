@@ -4,6 +4,7 @@ extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 const Tail := preload("res://view/monkey/tail.gd")
+const Life := preload("res://view/monkey/tail_life.gd")
 const Turns := preload("res://view/model/cloth_turns.gd")
 
 const BONES: int = 16
@@ -28,6 +29,8 @@ const LONGEST: float = 0.05
 var rig: Rig
 ## The points as last drawn, in the fighter's space, for tests.
 var points: Array[Vector3] = []
+## What it does on its own.
+var life := Life.new()
 
 var _length: float = 0.0
 ## Each bone's length: they are not all alike.
@@ -36,8 +39,9 @@ var _bones: Array[float] = []
 var _past: Array[Vector3] = []
 
 
-func _init(found: Rig) -> void:
+func _init(found: Rig, player: int = 0) -> void:
 	rig = found
+	life.player = player
 	for i: int in range(1, BONES):
 		_bones.append(rig.rest("Tail%d" % i).distance_to(rig.rest("Tail%d" % (i + 1))))
 	_bones.append(TIP)
@@ -47,6 +51,14 @@ func _init(found: Rig) -> void:
 
 func reset() -> void:
 	_past = []
+	life.reset()
+
+
+## Takes note of the fighter and the view's tick as he is posed, and gives the
+## joints back.
+func seen(joints: Dictionary, fighter: Dictionary, clock: float) -> Dictionary:
+	life.see(fighter, clock)
+	return joints
 
 
 # Near either end of a roll the tail is still on its way from, or back to, the
@@ -73,7 +85,7 @@ func _leave(shape: Array[Vector3], from: Dictionary, floor_at: float) -> void:
 func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 	var hips: Basis = (joints.hips as Transform3D).basis.orthonormalized()
 	var shape: Array[Vector3] = Tail.points(rig.at("Tail1"), hips, joints.tail, _length, FINE,
-			floor_at, THICK, joints.get("tail_tip"))
+			floor_at, THICK, joints.get("tail_tip"), life)
 	if joints.has("tail_from"):
 		_leave(shape, joints.tail_from, floor_at)
 	# A point of that shape for the end of every bone.

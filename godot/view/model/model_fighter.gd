@@ -127,7 +127,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		at.add_child(sheath)
 		_sheath = sheath
 	if skeleton.find_bone("Tail1") >= 0:
-		tail = Tail.new(rig)
+		tail = Tail.new(rig, number)
 	retarget.arms.rise = deg_to_rad(float(art.get("shoulder_rise", 0.0)))
 	if art.has("lie"):
 		_lie = LieRest.new(art.lie)
@@ -142,7 +142,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
 	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
-	_joints = joints
+	_joints = joints if tail == null else tail.seen(joints, fighter, time)
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
 		# A full bar shows the paint as it is; an empty one all but dark.

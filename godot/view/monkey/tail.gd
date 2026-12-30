@@ -8,9 +8,11 @@ extends RefCounted
 
 ## The points from the root to the end. hips places the root, floor_at is the
 ## floor's height and thick how far the tail's middle stays above it. tip, if
-## given, is the shape its far end still has from a moment ago.
+## given, is the shape its far end still has from a moment ago; life, if given,
+## is the tail_life.gd that moves it on its own.
 static func points(root: Vector3, hips: Basis, shape: Vector3, length: float, parts: int,
-		floor_at: float, thick: float, tip: Variant = null) -> Array[Vector3]:
+		floor_at: float, thick: float, tip: Variant = null,
+		life: RefCounted = null) -> Array[Vector3]:
 	# A body rolling over brings the root down to the floor too.
 	var at := Vector3(root.x, maxf(root.y, floor_at + thick), root.z)
 	var result: Array[Vector3] = [at]
@@ -21,6 +23,10 @@ static func points(root: Vector3, hips: Basis, shape: Vector3, length: float, pa
 				else shape.lerp(tip, smoothstep(0.35, 1.0, along))
 		var rise: float = here.x + here.z * along
 		var round_to: float = here.y * along
+		if life != null:
+			var own: Vector2 = life.at(along)
+			rise += own.x
+			round_to += own.y
 		var way: Vector3 = hips * Vector3(-cos(rise) * cos(round_to), sin(rise),
 				cos(rise) * sin(round_to))
 		way = way.normalized()
