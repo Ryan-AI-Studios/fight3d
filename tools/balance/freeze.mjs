@@ -53,8 +53,11 @@ export function freeze(root, say = console.log) {
       [name, join(root, 'godot', 'view', 'model', name), (file) => [`${file}: planned arms changed`]])
   ];
   let changed = 0;
-  // A project with no planned arms has no file of them to copy; all else must be there.
-  for (const [name, from, said] of files.filter(([name, from]) => !name.startsWith(ARMS) || existsSync(from))) {
+  // A project with no planned arms has no file of them to copy; all else must be
+  // there, the index too once a strike has a file.
+  const planned = armFiles(join(root, 'godot', 'view', 'model')).length > 1;
+  const optional = (name, from) => name === `${ARMS}.gd` && !planned && !existsSync(from);
+  for (const [name, from, said] of files.filter(([name, from]) => !optional(name, from))) {
     const to = join(frozen, name);
     const after = readFileSync(from, 'utf8');
     const before = existsSync(to) ? readFileSync(to, 'utf8') : null;

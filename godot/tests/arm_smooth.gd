@@ -67,6 +67,7 @@ static func _level(values: Array, times: Array, held: int, least: float, apart: 
 			moved = true
 		if not moved:
 			return
+	print("still off its neighbours after %d passes" % MOST_PASSES)
 
 
 # Part of the way round from one way to another, though they point opposite.
