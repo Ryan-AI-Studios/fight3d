@@ -126,7 +126,7 @@ func _turn_to_reach(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
 	var angle: float = Vector2(now.x, -now.z).angle_to(Vector2(toward.x, -toward.z))
 	# Fading out toward straight behind, where the way round would change sides.
 	var by: float = clampf(angle, -REACH_TURN, REACH_TURN) * clampf(short / REACH_FULL, 0.0, 1.0) \
-			* clampf((PI - absf(angle)) / REACH_TURN, 0.0, 1.0)
+			* clampf((PI - absf(angle)) / REACH_TURN, 0.0, 1.0) * (1.0 - arms.firm)
 	return _chest(joints, Basis(Vector3.UP, by) * trunk)
 
 
@@ -155,7 +155,7 @@ func _lean_to(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
 	if short <= 0.0:
 		return trunk
 	var more: Quaternion = Reach.lean(rig, wrist).get_rotation_quaternion()
-	var much: float = clampf(short / LEAN_FULL, 0.0, 1.0)
+	var much: float = clampf(short / LEAN_FULL, 0.0, 1.0) * (1.0 - arms.firm)
 	return _chest(joints, Basis(Quaternion.IDENTITY.slerp(more, much)) * trunk)
 
 

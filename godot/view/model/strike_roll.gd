@@ -1,67 +1,99 @@
 # A strike starts in the hips and rolls up: the hips turn first, the chest after
 # them, on the stand-in's joints before the model is posed to them. Nothing after
-# this turns the chest to make room.
+# this turns the chest to make room. All of it is read off the attack time, so a
+# stopped tick is a stopped body.
 extends RefCounted
 
-const AttackPose := preload("res://view/attack_pose.gd")
-
-## Only these strikes yet.
-const FIRST: Array[String] = ["Straight Cut", "First Wind", "Lazy Swing", "Pole Drop"]
-## How many ticks ahead of the hands the hips and the chest are.
-const HIPS_LEAD: float = 3.0
-const CHEST_LEAD: float = 1.0
-## The share of a level cut's chest turn the hips take, and the most they turn.
-const SHARE: float = 0.7
-const MOST: float = 0.79
-## Turns, in radians, where the stand-in's own chest does not show the way.
-const LEVEL: float = 0.52
-const DOWN: float = 0.28
-const DOWN_CHEST: float = 0.14
+## Only these strikes yet. Headings in degrees, left of the opponent is positive,
+## wound up, at the hit and followed through: hips, then chest.
+const FIRST: Dictionary = {
+	"Straight Cut": [Vector3(-8.0, 8.0, 10.0), Vector3(-8.0, 5.0, 9.0)],
+	"First Wind": [Vector3(-28.0, 20.0, 45.0), Vector3(-40.0, 13.0, 65.0)],
+	"Lazy Swing": [Vector3(-40.0, 18.0, 42.0), Vector3(-69.0, -12.0, 49.0)],
+	"Pole Drop": [Vector3(10.0, -8.0, -18.0), Vector3(4.0, -8.0, -38.0)],
+}
+## The most a chest is turned ahead of or behind its hips.
+const APART: float = 45.0
+## A cut straight down drives forward and drops from the back foot, the trunk
+## folding over the hips: meters, meters and radians.
+const DRIVE: float = 0.07
+const DROP: float = 0.06
+const FOLD: float = 0.14
+## The held hands draw this much further back while the hips already come on.
+const DRAW: float = 0.06
 
 
 ## joints turned for the strike named, attack_time ticks into it, or as they were.
 static func into(retarget: RefCounted, joints: Dictionary, attack: String, move: Dictionary,
 		attack_time: float) -> Dictionary:
+	retarget.arms.firm = 0.0
 	if move.is_empty() or not FIRST.has(attack):
 		return joints
 	var total: float = float(move.total)
+	# The tick the blow is stopped on.
+	var hit: float = float(move.start) - 1.0
+	var wound: float = hit * 0.5
+	var home: float = 1.0 - smoothstep(hit + 6.0, total, attack_time)
 	# The chest is not turned for room by anything that comes after.
 	retarget.arms.firm = smoothstep(0.0, 3.0, attack_time) \
 			* (1.0 - smoothstep(total - 5.0, total, attack_time))
-	var begun: float = smoothstep(0.0, 3.0, attack_time)
-	var level: bool = move.kind == "horizontal"
-	var hips: float = DOWN * _through(move, attack_time + HIPS_LEAD)
-	var chest: float = DOWN_CHEST * _through(move, attack_time + CHEST_LEAD)
-	if level and retarget.get("staff") == null:
-		# His stand-in turns its chest in a level cut: the hips go ahead of that.
-		var now: float = _stood(move, attack_time)
-		var ahead: float = _stood(move, attack_time + CHEST_LEAD)
-		hips = clampf(SHARE * _stood(move, attack_time + HIPS_LEAD), -MOST, MOST)
-		chest = ahead - now
-	elif level:
-		hips = LEVEL * _through(move, attack_time + HIPS_LEAD)
-		chest = 0.0
+	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
+	var down: bool = move.kind != "horizontal"
+	var drive: float = smoothstep(hit - 5.0, hit, attack_time) * home if down else 0.0
 	var low: Transform3D = joints.hips
 	var high: Transform3D = joints.trunk
-	out.hips = Transform3D(Basis(Vector3.UP, hips * begun) * low.basis, low.origin)
-	out.trunk = Transform3D(Basis(Vector3.UP, chest * begun) * high.basis, high.origin)
+	# The hips are the last to turn away and the first to come back.
+	out.hips = _headed(low, _turn(keys[0], [hit - 9.0, hit, hit + 4.0], attack_time),
+			smoothstep(1.0, hit - 8.0, attack_time) * home)
+	out.trunk = _headed(high, _turn(keys[1], [hit - 6.0, hit, hit + 5.0], attack_time),
+			smoothstep(0.0, wound, attack_time) * home)
+	var apart: float = rad_to_deg(angle_difference(_heading(out.hips), _heading(out.trunk)))
+	out.trunk = _headed(out.trunk, rad_to_deg(_heading(out.hips))
+			+ clampf(apart, -APART, APART), 1.0)
+	out.hips.origin += Vector3(DRIVE, -DROP, 0.0) * drive
+	out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, -FOLD * drive)
+	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
+			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
+	for name: String in ["sword", "staff"]:
+		if out.has(name):
+			var held: Transform3D = out[name]
+			held.origin += draw
+			out[name] = held
+	if out.has("off_hand"):
+		out.off_hand += draw
 	return out
 
 
-static func _stood(move: Dictionary, time: float) -> float:
-	return float(AttackPose.at(move, minf(time, float(move.total)), 1.7).get("yaw", 0.0))
+# joint turned about the upright toward the heading, by this much of the way.
+static func _headed(joint: Transform3D, heading: float, much: float) -> Transform3D:
+	var by: float = angle_difference(_heading(joint), deg_to_rad(heading)) * much
+	return Transform3D(Basis(Vector3.UP, by) * joint.basis, joint.origin)
 
 
-# From turned away, -1, through to the far side, 1, and back to nothing.
-static func _through(move: Dictionary, time: float) -> float:
-	var contact: float = float(move.start) - 1.0
-	var swing: float = maxf(contact - 4.0, 1.0)
-	var end: float = contact + float(move.live)
-	var keys: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(swing * 0.55, -1.0),
-			Vector2(swing, -1.0), Vector2(contact, 0.4), Vector2(end + 4.0, 1.0),
-			Vector2(float(move.total), 0.0)]
-	for i: int in range(1, keys.size()):
-		if time <= keys[i].x:
-			return lerpf(keys[i - 1].y, keys[i].y, smoothstep(keys[i - 1].x, keys[i].x, time))
-	return 0.0
+static func _heading(joint: Transform3D) -> float:
+	var ahead: Vector3 = joint.basis * Vector3.RIGHT
+	return atan2(-ahead.z, ahead.x)
+
+
+# A curve through the three headings at these times that never overshoots one and
+# never stops between two that go the same way.
+static func _turn(keys: Vector3, at: Array, time: float) -> float:
+	if time <= at[0]:
+		return keys.x
+	if time >= at[2]:
+		return keys.z
+	var first: float = (keys.y - keys.x) / (at[1] - at[0])
+	var then: float = (keys.z - keys.y) / (at[2] - at[1])
+	var middle: float = 2.0 * first * then / (first + then) if first * then > 0.0 else 0.0
+	var i: int = 0 if time < at[1] else 1
+	var span: float = at[i + 1] - at[i]
+	var part: float = (time - at[i]) / span
+	var square: float = part * part
+	var cube: float = square * part
+	var from: float = keys[i]
+	var to: float = keys[i + 1]
+	var out_of: float = 0.0 if i == 0 else middle
+	var into_it: float = middle if i == 0 else 0.0
+	return (2.0 * cube - 3.0 * square + 1.0) * from + (cube - 2.0 * square + part) * span * out_of \
+			+ (-2.0 * cube + 3.0 * square) * to + (cube - square) * span * into_it
