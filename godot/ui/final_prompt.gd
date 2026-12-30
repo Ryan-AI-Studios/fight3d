@@ -64,7 +64,8 @@ func _label(parent: Control, size: int) -> Label:
 func show_for(state: Dictionary, rules: Dictionary, hub: Hub, human: Array[bool]) -> void:
 	var by: int = state.final_by
 	visible = state.phase == Rounds.FINISH and by >= 0 and int(state.scene_left) == 0 \
-			and int(state.final_left) > 0 and human[by]
+			and int(state.final_left) > 0 and human[by] \
+			and int(state.fighters[by].asked) == 0
 	if not visible:
 		return
 	var mine: Dictionary = state.fighters[by]

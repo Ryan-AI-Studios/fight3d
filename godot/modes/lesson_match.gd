@@ -76,7 +76,10 @@ func go_to(index: int) -> void:
 ## The two back where the step begins, and the dummy at the start of its loop.
 func set_up() -> void:
 	restart(Stage.start(step_data(), session.rules))
+	view.final.after.clear() # No round opens here to forget a stroke.
 	hud.set_energy_shown(0, step_data().get("energy", false))
+	if step_data().get("offered", false): # So that the closing says the match is won.
+		hud.update(session.state, [{"kind": "final_offer", "who": 0}])
 	recorder.frames = Stage.frames(step_data().get("dummy", Books.Itsuki.STAND), session.rules)
 	recorder.play(true)
 	tracker.restart()

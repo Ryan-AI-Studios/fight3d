@@ -31,6 +31,12 @@ func run(t: Check) -> void:
 		game.input_source = func(player: int) -> int: return _word if player == 0 else 0
 		for at: int in game.lesson.steps.size():
 			_step(t, game, at, folder)
+		t.equal(game.hud.banner_text(), "You win the match", id + " closes as a match does")
+		# The offer set up anew shows nothing of the last stroke.
+		game.go_to(game.lesson.steps.size() - 1)
+		game.view.final.after.became = "struck"
+		game.set_up()
+		t.equal(game.view.final.after.became, "", id + " forgets the stroke before")
 		front.back()
 	await tree.process_frame
 	tree.root.remove_child(front)
