@@ -35,6 +35,9 @@ var _stood: Array[Vector3] = [Vector3.INF, Vector3.INF]
 func observe(state: Dictionary) -> void:
 	for i: int in 2:
 		var holder: Dictionary = state.fighters[i]
+		# Only this hold and its toss may use where it stood.
+		if not holder.action in [Throws.HOLD, Throws.TOSS]:
+			_stood[i] = Vector3.INF
 		if holder.action != Throws.HOLD:
 			# A later break, without a hold seen, must not use this one.
 			if holder.action != Throws.BROKE:

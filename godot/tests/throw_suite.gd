@@ -10,6 +10,7 @@ const Lie := preload("res://tests/lie_rest_suite.gd")
 const Throws := preload("res://sim/throws.gd")
 const Intent := preload("res://sim/intent.gd")
 const Keys := preload("res://view/model/throw_keys.gd")
+const ThrowBody := preload("res://view/model/throw_body.gd")
 const Measure := preload("res://tests/throw_measure.gd")
 
 const TRUNK: Array[String] = Measure.TRUNK
@@ -64,6 +65,10 @@ func _throw(t: RefCounted, pair: Array) -> void:
 	var last: Array[Vector3] = []
 	var jump: float = 0.0
 	var kept: Array = []
+	# A staff's way by count, and how far it is from the stand-in's before the
+	# throw takes it and after it has let go.
+	var ways: Dictionary = {}
+	var off_guard: Dictionary = {}
 	for i: int in 90:
 		var older: Dictionary = game.session.state.duplicate(true)
 		await s._tick()
@@ -75,6 +80,16 @@ func _throw(t: RefCounted, pair: Array) -> void:
 		if b.action == "lie" and int(b.action_tick) > 12:
 			break
 		var bones: Array[Vector3] = Measure.bones(game)
+		if pair[0] == "shihou" and int(state.freeze) == 0:
+			var at: int = int(a.action_tick) if a.action == Throws.HOLD else (int(Keys.TOSS)
+					+ int(a.action_tick) if a.action == Throws.TOSS else int(Keys.END) + int(b.action_tick))
+			ways[at] = ThrowBody.way_of(game.view.model(0).get("retarget"))
+			if at == 1:
+				game.view.draw_between(older, state, 0.0)
+				off_guard[0] = _off_guard(game)
+				game.view.draw_between(older, state, 1.0)
+			elif at == int(Keys.END) + 7:
+				off_guard[at] = _off_guard(game)
 		var frozen: bool = int(state.freeze) > 0
 		if frozen and int(older.freeze) > 0:
 			still = maxf(still, Measure.far(bones, last))
@@ -113,8 +128,30 @@ func _throw(t: RefCounted, pair: Array) -> void:
 			game.view.draw_between(one[0], one[1], 1.0)
 		again = maxf(again, Measure.far(Measure.bones(game), one[2]))
 	await s._close()
-	_judge(t, seen, standing, still, jump, again)
+	# Without both ticks to draw again, nothing was shown to come back the same.
+	_judge(t, seen, standing, still, jump, again if kept.size() == 2 else INF)
 	_weight(t, seen)
+	if pair[0] == "shihou":
+		_staff(t, ways, off_guard)
+
+
+# Degrees between the drawn staff and the one his stand-in holds.
+static func _off_guard(game: Node) -> float:
+	var held: Transform3D = game.view.get("_bodies")[0].call("joints").staff
+	return rad_to_deg(ThrowBody.way_of(game.view.model(0).get("retarget")).angle_to(held.basis.x))
+
+
+func _staff(t: RefCounted, ways: Dictionary, off_guard: Dictionary) -> void:
+	var guarded: int = int(Keys.END) + 7
+	_ok(t, off_guard.size() == 2 and off_guard[0] <= 8.0 and off_guard[guarded] <= 8.0,
+			"the staff starts from his guard and ends in it: %s" % off_guard)
+	var most: float = 0.0
+	var turned: int = 0
+	for count: int in range(2, guarded + 1):
+		if ways.has(count) and ways.has(count - 1):
+			turned += 1
+			most = maxf(most, rad_to_deg((ways[count] as Vector3).angle_to(ways[count - 1])))
+	_ok(t, turned >= 30 and most <= 60.0, "the staff turns at most %.0f degrees a tick" % most)
 
 
 # Thrower by either player, from the middle or from the arena's edge: he is drawn
@@ -202,7 +239,7 @@ func _judge(t: RefCounted, seen: Dictionary, standing: float, still: float, jump
 	_ok(t, knees >= 15.0 and apart / counted >= 5.0,
 			"knees soft and unlike: least %.0f, apart %.0f" % [knees, apart / counted])
 	_ok(t, standing - low >= 0.12, "the thrower goes low: %.2f m" % (standing - low))
-	_ok(t, not _back_throw or hips_at < chest_at, "hips turn before the chest: %d, %d" % [hips_at, chest_at])
+	_ok(t, not _back_throw or hips_at < chest_at and chest_at < 99, "hips turn before the chest: %d, %d" % [hips_at, chest_at])
 	_ok(t, gap <= 0.03, "they touch while he is carried: %.2f m apart at most" % gap)
 	_ok(t, into >= -0.07, "neither goes through the other: %.2f m" % into)
 	_ok(t, sword >= -0.01, "the thrower's weapon stays out of him: %.2f m" % sword)
@@ -250,10 +287,10 @@ func _weight(t: RefCounted, seen: Dictionary) -> void:
 			% [loaded.low, loaded.lifted])
 	_ok(t, rise <= 0.18 and drop <= 0.24, "lifted and let down over ticks: %.2f up, %.2f down"
 			% [rise, drop])
-	_ok(t, heads >= 0.14, "the two heads pass each other: %.2f m" % heads)
-	_ok(t, shins >= 0.0, "the sword stays out of their shins: %.2f m" % shins)
+	_ok(t, heads >= 0.14 and heads < INF, "the two heads pass each other: %.2f m" % heads)
+	_ok(t, shins >= 0.0 and (shins < INF or not _name.begins_with("itsuki")), "the sword stays out of their shins: %.2f m" % shins)
 	_ok(t, sword >= -0.01, "the thrower's weapon stays out to the end: %.2f m" % sword)
-	_ok(t, _name == "shihou_forward" or pull <= 0.22, "the free hand is at the arm it pulls: %.2f m" % pull)
+	_ok(t, _name == "shihou_forward" or pull <= 0.22 and pull > -INF, "the free hand is at the arm it pulls: %.2f m" % pull)
 
 
 func _ok(t: RefCounted, passed: bool, what: String) -> void:

@@ -40,7 +40,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, record: Dictionary, 
 	var keys: GDScript = Keys.SETS[told.kind]
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
-	var guard: Vector3 = HeldWeapon.of(retarget).basis.z
+	var guard: Vector3 = way_of(retarget)
 	var posed: Array[Quaternion] = rest.read(rig)
 	var hips: Vector3 = rig.at("Hips")
 	var frame: Transform3D = told.get("frame", Transform3D.IDENTITY)
@@ -60,10 +60,17 @@ static func apply(retarget: RefCounted, joints: Dictionary, record: Dictionary, 
 	var carried := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	carried *= weapon
 	if not thrown and keys.WEAPON == "pole":
-		var held_by: float = smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
+		var held_by: float = taken * smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
 		carried.origin += carried.basis.y * GRIPS * held_by
 	HeldWeapon.carry(retarget, carried)
 	return t <= Keys.END
+
+
+# The way the weapon runs: a sword along z from its hand, a staff along -y. See
+# lie_rest.laid.
+static func way_of(retarget: RefCounted) -> Vector3:
+	var held: Transform3D = HeldWeapon.of(retarget)
+	return -held.basis.y if retarget.has_method("grow") else held.basis.z
 
 
 # The thrown one's body: upright basis turned over forward, its hips on their way.
