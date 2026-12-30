@@ -98,7 +98,8 @@ func _words(t: Check) -> void:
 			["False Step", "Down, Toward + B", "Down, Toward + Circle"],
 			["Circling Kick", "On the staff: X", "On the staff: Square"],
 			["Long Staff", "Hold X or Y", "Hold Square or Triangle"], ["Get up", "Lying: RT", "Lying: R2"],
-			["Roll, one way", "Lying: Up", "Lying: Up"],
+			["Roll, one way", "Lying: Up", "Lying: Up"], ["Kick-up", "Lying: A", "Lying: Cross"],
+			["Rising handspring", "Lying: A", "Lying: Cross"],
 			["Final Stroke", "When offered, up close: Down, Toward + RB",
 				"When offered, up close: Down, Toward + R1"]]:
 		t.equal(Words.input(rows[case[0]], pad, "xbox"), case[1], case[0])
@@ -121,6 +122,13 @@ func _screen(t: Check) -> void:
 		var was: String = screen.title.text
 		screen._unhandled_input(event)
 		t.ok(screen.title.text != was, "left, right and the shoulders change the fighter")
+	# The way out is named as the rows are.
+	var pad: Dictionary = given[0]
+	for case: Array in [[pad, "xbox", "B"], [pad, "playstation", "Circle"], [pad, "nintendo", "B"],
+			[Presets.build("standard", 0).kb_solo, "xbox", "Escape"], [pad, "xbox", "B"]]:
+		given.assign([case[0], case[1]])
+		screen._process(0.0)
+		t.ok(screen.help.text.ends_with(" %s goes back." % case[2]), screen.help.text)
 	# Every row of both, with the longest names of buttons there are.
 	var shared: Array = [Presets.build("standard", 1).kb_shared, "xbox"]
 	var both: Dictionary = Presets.build("standard", 1).pad.duplicate(true)
@@ -190,6 +198,10 @@ func _menus(t: Check) -> void:
 			game.open_controls()
 		t.ok(game.menu._reader != null and game._menu_items().any(
 				func(item: Array) -> bool: return item[0] == "moves"), "%s: the row" % mode)
+		if mode == "practice":
+			var ids: Array = game._menu_items().map(func(item: Array) -> String: return item[0])
+			t.equal(ids.slice(ids.find("moves"), ids.find("moves") + 3), ["moves", "controls", "sound"],
+					"Moves stands with Controls and Sound")
 		game._on_chosen("moves", 0)
 		t.ok(game.menu is MoveList, "%s: it opens" % mode)
 		t.equal((game.menu as MoveList).title.text,
@@ -198,6 +210,14 @@ func _menus(t: Check) -> void:
 		game.menu._unhandled_input(Events.key(KEY_ESCAPE, true))
 		t.ok(game.menu != null and not game.menu is MoveList and game.menu.list.current() == "moves"
 				and game._is_waiting(), "%s: Back is the pause menu, still waiting" % mode)
+		if mode == "practice":
+			# The longest menu, with the longest note under it, stays on a 1080p screen.
+			game.close_menu()
+			game.open_controls()
+			game.menu.show_items(game._menu_items(), "One\nTwo\nThree")
+			await tree.process_frame
+			var tall: float = (game.menu.list._column as Control).get_combined_minimum_size().y
+			t.ok(tall <= 1080.0, "Free Practice's menu fits (%d)" % int(tall))
 		front.back()
 		await tree.process_frame
 	_root().remove_child(front)

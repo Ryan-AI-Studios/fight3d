@@ -3,6 +3,8 @@
 extends RefCounted
 
 const Labels := preload("res://input/labels.gd")
+const ControlsText := preload("res://ui/controls_text.gd")
+const MenuInput := preload("res://ui/menu_input.gd")
 
 const BEFORE: Dictionary = {"run": "Running + ", "perch": "On the staff: ", "lying": "Lying: ",
 	"grabbed": "As you are grabbed: ", "offered": "When offered, up close: "}
@@ -34,6 +36,16 @@ static func input(row: Dictionary, layout: Dictionary, style: String) -> String:
 	if row.state == "air":
 		return "%s, then %s" % [button("jump", layout, style), text]
 	return BEFORE.get(row.state, "") + text
+
+
+## What leaves the list, named as the rows are: a key where they show keys.
+static func back(layout: Dictionary, style: String) -> String:
+	for bindings: Array in layout.values():
+		if not bindings.is_empty():
+			if String(bindings[0][0]).begins_with("key:"):
+				return "Escape"
+			break
+	return ControlsText.pad_name(MenuInput.back_button(style), style)
 
 
 static func button(action: String, layout: Dictionary, style: String) -> String:

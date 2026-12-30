@@ -119,7 +119,8 @@ func open_controls() -> void:
 
 func _add_menu() -> void:
 	add_child(menu)
-	menu.build()
+	# A long menu, Free Practice's, has smaller rows so that all of them fit.
+	menu.build(28 if _menu_items().size() > 12 else 34)
 	menu.chosen.connect(_on_chosen)
 	menu.dismissed.connect(_on_dismissed)
 

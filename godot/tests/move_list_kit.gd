@@ -11,6 +11,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Throws := preload("res://sim/throws.gd")
+const Reactions := preload("res://sim/reactions.gd")
 
 ## The two are this far apart for a fight at arm's length, in units.
 const NEAR: int = 20000
@@ -199,7 +200,10 @@ func came_out(row: Dictionary) -> bool:
 		"Final Stroke":
 			return k.events.any(func(e: Dictionary) -> bool: return e.kind == "final_stroke")
 		"Get up":
-			return actions.has("rise") and not actions.has("roll")
+			return actions.has(Reactions.RISE) and not actions.has(Reactions.SPRING) \
+					and not actions.has(Reactions.ROLL)
+		"Kick-up", "Rising handspring":
+			return actions.has(Reactions.SPRING)
 		"Roll, one way", "Roll, the other way":
 			return actions.has("roll")
 	return false

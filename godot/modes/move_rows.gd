@@ -15,6 +15,9 @@ const BY_DIRECTION: Dictionary = {"": "standing", "toward": "sides", "away": "si
 ## The names of the blocks of a move file that are not moves.
 const SPECIAL: Dictionary = {"perch": "Perch", "false_step": "False Step",
 	"long_staff": "Long Staff", "stone_echo": "Stone Echo"}
+## Jump while lying: each fighter springs up in a way of their own.
+const SPRINGS: Dictionary = {"Itsuki": "Kick-up", "Shihou": "Rising handspring"}
+const SPRING: String = "Spring up"
 ## The one word for what a hit does. An ordinary one has none.
 const HITS: Dictionary = {"launch": "launches", "knockdown": "knocks down", "heavy": "staggers",
 	"push_back": "pushes away"}
@@ -28,6 +31,7 @@ const OTHERS: Array = [
 	["throws", "Break a throw", "grabbed", [], ["throw"], "", ""],
 	["final", "Final Stroke", "offered", ["down", "toward"], ["energy"], "", ""],
 	["ground", "Get up", "lying", [], ["guard"], "", ""],
+	["ground", SPRING, "lying", [], ["jump"], "", ""],
 	["ground", "Roll, one way", "lying", ["up"], [], "", ""],
 	["ground", "Roll, the other way", "lying", ["down"], [], "", ""],
 ]
@@ -48,8 +52,9 @@ static func groups(fighter: Dictionary) -> Array:
 			_add(rows, moves, move, 0)
 	_specials(rows, fighter)
 	for other: Array in OTHERS:
-		(rows[other[0]] as Array).append(_row(other[1], other[2], other[3], other[4], other[5],
-				other[6]))
+		var name: String = SPRINGS.get(fighter.get("name", ""), SPRING) if other[1] == SPRING \
+				else other[1]
+		(rows[other[0]] as Array).append(_row(name, other[2], other[3], other[4], other[5], other[6]))
 	var result: Array = []
 	for group: Array in GROUPS:
 		if not (rows[group[0]] as Array).is_empty():

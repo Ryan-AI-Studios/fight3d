@@ -21,7 +21,7 @@ const INDENT: int = 36
 const STEP: int = 90
 const WAIT: float = 0.35
 const REPEAT: float = 0.07
-const HELP: String = "Left and right: other fighter.   Up and down: scroll.   B, Start or Escape goes back."
+const HELP: String = "Left and right: other fighter.   Up and down: scroll.   %s goes back."
 const SHOULDERS: Dictionary = {JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1}
 
 ## Asked for [layout, style] with the device last pressed, or -1 before any.
@@ -31,6 +31,7 @@ var at: int = 0
 var scroller: ScrollContainer
 var table: VBoxContainer
 var title: Label
+var help: Label
 var _device: int = -1
 var _shown: String = ""
 ## "up" or "down" while held, and the time until it scrolls again.
@@ -65,7 +66,7 @@ func open(fighter: String, from: Callable, device: int = -1) -> void:
 	column.add_child(scroller)
 	table = VBoxContainer.new()
 	scroller.add_child(table)
-	var help: Label = _label(HELP, SIZE)
+	help = _label("", SIZE)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(help)
 	_fill()
@@ -89,6 +90,7 @@ func _fill() -> void:
 	var both: Array[String] = [fighter, fighter]
 	var rules: Dictionary = Loader.load_rules(both).rules
 	title.text = "<   Moves: %s   >" % rules.fighters[0].name
+	help.text = HELP % Words.back(given[0], given[1])
 	for group: Dictionary in Rows.groups(rules.fighters[0]):
 		var header: Label = _label(group.title, SIZE + 6)
 		header.add_theme_color_override("font_color", Styles.CURSOR)
