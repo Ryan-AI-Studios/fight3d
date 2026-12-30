@@ -113,13 +113,15 @@ func _replace(lines: Array[String]) -> void:
 	var texts: Array = paths.map(FileAccess.get_file_as_string)
 	var placed: int = 0
 	for line: String in lines:
-		var named := RegEx.create_from_string("(?ms)^" + line.substr(0, line.find(":") + 1)
-				+ " \\[.*?\\]\\],$")
+		# The entry's own first words, taken as they are: a name is not a pattern.
+		var opening: String = "\n" + line.substr(0, line.find("\": [") + 4)
 		for i: int in 2:
-			var found: RegExMatch = named.search(texts[i])
-			if found != null:
-				texts[i] = texts[i].substr(0, found.get_start()) + line + texts[i].substr(found.get_end())
+			var from: int = texts[i].find(opening)
+			var to: int = texts[i].find("]],", from) if from >= 0 else -1
+			if to >= 0:
+				texts[i] = texts[i].substr(0, from + 1) + line + texts[i].substr(to + 3)
 				placed += 1
+				break
 	if _missed or placed != _only.size():
 		printerr("the turns were not written: a cut was never met, or had no entry")
 		quit(1)
