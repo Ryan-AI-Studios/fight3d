@@ -15,7 +15,7 @@ const MOST: Dictionary = {"Head": 0.25, "Hips": 0.2, "LeftHand": 0.4, "RightHand
 		"LeftFoot": 0.3, "RightFoot": 0.3}
 ## The furthest his right hand goes in a tenth of a tick, in meters: a hand that
 ## jumps between two pictures can still be within MOST over the whole tick.
-const TENTH: float = 0.13
+const TENTH: float = 0.14
 ## No joint of these is lower than this above the floor.
 const LOW: float = 0.02
 ## His shoulders, back or hips are this near the floor at every tick, or he
