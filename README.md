@@ -20,7 +20,7 @@ Controls opens with Escape or the controller's Menu button. Its Controller check
 
 ## Change a number
 
-Each fighter's own numbers are in `godot/data/fighters/<name>.json`: `health`, and percentages of the shared values for damage, walking, dashing, running, jump height and jump length. A percentage is a whole number from 50 to 200; 100 changes nothing.
+Each fighter's own numbers are in `godot/data/fighters/<name>.json`: `health`, and percentages of the shared values for damage, walking, dashing, running, jump height and jump length. A percentage is a whole number from 50 to 200; 100 changes nothing. Far from 100 the steps look hurried or lazy; 90 to 110 looks natural.
 
 `damage_percent` changes only how much health a hit takes. Whether a move counts as heavy, with its longer freeze and bigger push, still follows the damage written for the move in `godot/data/moves/<name>.json`.
 

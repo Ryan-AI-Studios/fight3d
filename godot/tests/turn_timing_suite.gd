@@ -17,6 +17,7 @@ const SwordElbowChecks := preload("res://tests/sword_elbow_checks.gd")
 
 func run(t: Check) -> void:
 	_marks(t)
+	_said(t)
 	var tree := Engine.get_main_loop() as SceneTree
 	await tree.process_frame
 	for change: int in [-2, 2]:
@@ -50,6 +51,16 @@ func _marks(t: Check) -> void:
 			last = read
 	var slow: Dictionary = _move(20, 1, 30)
 	t.ok(TurnPlan.retimed(20.0, slow, made) == 20.0, "a single live tick is read as the first")
+
+
+# Every entry says the timing it was made at, and that is its move's.
+func _said(t: Check) -> void:
+	var moves: Dictionary = Strike.new().moves
+	for name: String in TurnPlan.TURNS:
+		var entry: Array = TurnPlan.TURNS[name]
+		var move: Dictionary = moves[name]
+		t.equal(entry[2] if entry.size() > 2 else [], [int(move.start), int(move.live), int(move.total)],
+				name + " says when it was made")
 
 
 func _arms(t: Check, change: int, made: Skeleton3D) -> void:
