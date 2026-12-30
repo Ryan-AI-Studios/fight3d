@@ -10,6 +10,7 @@ const Crumple := preload("res://view/model/crumple.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Tumble := preload("res://sim/tumble.gd")
 const Shapes := preload("res://view/model/flight_shapes.gd")
+const Fold := preload("res://view/model/flight_fold.gd")
 const HeldWeapon := preload("res://view/model/held_weapon.gd")
 
 ## His middle, and what he turns about, in hip heights.
@@ -55,7 +56,7 @@ const ABOVE: Dictionary = {"Head": 0.14, "LeftHand": 0.05, "RightHand": 0.05,
 ## after a flight it leaves the landing shape for the rest to be eased from, and
 ## says false. floor_at is the floor's height in the model's space.
 static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, ticks: float,
-		floor_at: float, rest: RefCounted) -> bool:
+		floor_at: float, rest: RefCounted, record: Dictionary = {}) -> bool:
 	if fighter.is_empty():
 		return false
 	var flying: bool = fighter.action == Reactions.LAUNCHED
@@ -75,11 +76,23 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var posed: Array[Quaternion] = rest.read(rig)
 	var hips: Vector3 = rig.at("Hips")
-	var key: Dictionary = _key(fighter, flying, since, staff)
+	var blow: String = record.get("blow", "")
+	var folded: bool = flying and Fold.FOLDS.has(blow) and int(fighter.air_hits) == 0
+	if folded:
+		Crumple._pose(rig, Fold.key(blow, staff), rig.rest("Hips").y, 0.0, weapon,
+				staff, rest, 0.0, 0.0, floor_at)
+		posed = rest.read(rig)
+		hips = rig.at("Hips")
+	var key: Dictionary = _key(fighter, flying, since, staff,
+			Fold.tuck(since) if folded else Vector2.ZERO)
 	var carried: Transform3D = Crumple._pose(rig, key, rig.rest("Hips").y, 0.0, weapon,
 			staff, rest, 0.0, 0.0, floor_at)
 	var taken: float = 1.0 if landed or int(fighter.air_hits) > 0 \
 			else clampf(since / TAKE, 0.0, 1.0)
+	if folded:
+		taken = 1.0
+		Fold.unfold(rig, rest, posed, rest.read(rig), since)
+		rig.place("Hips", hips.lerp(rig.at("Hips"), Fold.gone(since)))
 	if landed and early:
 		taken = 1.0 - (float(fighter.action_tick) + 1.0) / (LEFT + 1.0)
 	if taken < 1.0:
@@ -158,7 +171,8 @@ static func _twist(fighter: Dictionary, since: float) -> float:
 
 
 # The shape at this tick, turned over about his middle, as crumple.gd poses one.
-static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -> Dictionary:
+static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool,
+		trail: Vector2) -> Dictionary:
 	var turns: Array = [_turn(fighter, flying, since), _turn(fighter, flying, since - ARMS_LATE),
 			_turn(fighter, flying, since - LEFT_LATE), _turn(fighter, flying, since - RIGHT_LATE)]
 	var turn: float = turns[0]
@@ -197,8 +211,8 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool) -
 		var short: String = "L" if side == 0 else "R"
 		var out: float = -1.0 if side == 0 else 1.0
 		var leg: Vector2 = shape["leg" + str(side)]
-		var hip: float = lerpf(leg.x, 68.0 if side == 0 else 44.0, low)
-		var knee: float = lerpf(leg.y, 62.0 if side == 0 else 40.0, low)
+		var hip: float = lerpf(leg.x, 68.0 if side == 0 else 44.0, low) + trail.x
+		var knee: float = lerpf(leg.y, 62.0 if side == 0 else 40.0, low) + trail.y
 		var joint := Vector3(0.0, 0.96, lerpf(shape.wide, 0.13, low) * out)
 		var aside := Vector3(0.0, 0.0, float(shape.aside) * (1.0 - low))
 		var bent: Vector3 = joint + _down(hip)

@@ -5,14 +5,22 @@
 # a crumple: "left", whether he tips over his left hip; "ticks", how long he has
 # been falling and lying; "rolled", whether he has rolled; "into", how far the
 # picture is from that state in ticks. Either fighter of a throw that is drawn
-# from tables has "throw" too: see throw_view.gd.
+# from tables has "throw" too: see throw_view.gd. One just launched has "blow",
+# the height of what struck him.
 extends RefCounted
 
 const Reactions := preload("res://sim/reactions.gd")
+const Attacks := preload("res://sim/attacks.gd")
 
 
-static func of(fighter: Dictionary, into: float = 0.0, throw: Dictionary = {}) -> Dictionary:
+static func of(fighter: Dictionary, into: float = 0.0, throw: Dictionary = {},
+		other: Dictionary = {}, rules: Dictionary = {}) -> Dictionary:
 	var record: Dictionary = _down(fighter, into)
+	# Launched off the ground: how high the blow came, while the other still
+	# shows which it was.
+	if fighter.action == Reactions.LAUNCHED and int(fighter.air_hits) == 0 \
+			and other.get("attack", "") != "":
+		record.blow = Attacks.move_of(other, rules).height
 	if not throw.is_empty():
 		record.throw = throw
 	return record

@@ -82,7 +82,7 @@ func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 		_time = -1.0
 		return
 	var tick: float = float(fighter.get("action_tick", 0)) + into
-	if ThrowBody.apply(retarget, joints, record, floor_at, self) or Flight.apply(retarget, joints, fighter, tick, floor_at, self):
+	if ThrowBody.apply(retarget, joints, record, floor_at, self) or Flight.apply(retarget, joints, fighter, tick, floor_at, self, record):
 		weight = 0.0
 		_time = time
 		return

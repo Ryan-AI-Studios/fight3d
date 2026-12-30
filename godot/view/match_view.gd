@@ -210,7 +210,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
 					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
 			_models[i].toppled = shape.get("over", {}).get("down", false)
-			_models[i].fell = FallRecord.of(to, into, drawn[i].get("throw", {}))
+			_models[i].fell = FallRecord.of(to, into, drawn[i].get("throw", {}), newer.fighters[1 - i], _rules)
 			var steps: RefCounted = _models[i].retarget.lunge.chase
 			_models[i].retarget.lunge.reel.see(to, float(to.action_tick) + into)
 			steps.see(_models[i].transform, move, float(to.attack_tick) + into, clock,

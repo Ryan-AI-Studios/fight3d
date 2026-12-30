@@ -205,6 +205,8 @@ func _struck_by_a_scene(t: Check) -> void:
 	var fighter: Dictionary = Match.new_state(rules).fighters[1]
 	var body: Node3D = Bodies.make("Shihou", 1.55, 1)
 	fighter.action = "stagger"
+	# The pose a heavy blow holds: a light one goes on to recover, see recoil.gd.
+	fighter.reeled_by = "Mountain Fall"
 	body.call("pose", fighter, rules, 8.0, 0.0)
 	var own: Array = _hands(body)
 	fighter.action = "idle"
