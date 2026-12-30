@@ -8,6 +8,7 @@ const Match := preload("res://sim/match.gd")
 const MatchView := preload("res://view/match_view.gd")
 const MatchEffects := preload("res://view/match_effects.gd")
 const MatchSounds := preload("res://view/sound/match_sounds.gd")
+const Rumble := preload("res://view/rumble.gd")
 const Advantage := preload("res://view/advantage.gd")
 const Bodies := preload("res://view/bodies.gd")
 const Hud := preload("res://ui/fight_hud.gd")
@@ -33,6 +34,7 @@ var hub_node: HubNode
 var view: MatchView
 var effects: MatchEffects
 var sounds: MatchSounds
+var rumble: Rumble
 var hud: Hud
 var pause: PauseOverlay
 var advantage := Advantage.new()
@@ -80,6 +82,9 @@ func _ready() -> void:
 	hub_node.hub = Hub.new()
 	add_child(hub_node)
 	hub_node.hub.router.joined.connect(_on_joined)
+	rumble = Rumble.new()
+	rumble.devices = func() -> Array: return hub_node.hub.router.devices
+	add_child(rumble)
 	pause = PauseOverlay.new()
 	add_child(pause)
 	pause.watch(hub_node.hub)
@@ -138,6 +143,7 @@ func step(words: Array) -> void:
 	advantage.observe(events, session.state, session.rules)
 	effects.observe(events, session.state, session.rules)
 	sounds.observe(events, session.state, session.rules)
+	rumble.feel(sounds.weight.blows)
 	hud.update(session.state, events)
 	_observed(events, words)
 
@@ -168,6 +174,7 @@ func _process(delta: float) -> void:
 	view.draw_between(_older, session.state, 1.0 if _is_waiting() else _blend())
 	effects.frame(delta, _is_waiting(), session.state, session.rules)
 	sounds.frame(_is_waiting(), get_viewport().get_camera_3d())
+	rumble.frame(delta, _is_waiting())
 	var hub_router: Object = hub_node.hub.router
 	var notice: String = ""
 	pause.refresh(controls != null)
