@@ -14,7 +14,7 @@ const Throws := preload("res://sim/throws.gd")
 const Units := preload("res://view/units.gd")
 const Cast := preload("res://view/cast_pose.gd")
 const Recover := preload("res://view/recover_pose.gd")
-
+var _bounce := preload("res://view/bounce.gd").new()
 var _open: float = 0.0
 ## What was last drawn of a throw, for easing out of it when a blow lands.
 var _thrown: Dictionary = {}
@@ -125,7 +125,9 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	_ease(shape, fighter, rules, action_time, move if attack_time < float(move.get("total", 0)) else {})
 	if walking.has("over"):
 		_over(shape, walking.over, rules)
+	_bounce.lay(shape, fighter, rules.fighters[int(fighter.who)], walking.get("clock", -INF))
 	_apply(shape, -1.0 if sideways < 0.0 else 1.0)
+	_bounce.legs(self)
 
 
 # The six a fighter of another build and weapon makes its own, with _hold.
@@ -151,7 +153,6 @@ func _rise(shape: Dictionary, move: Dictionary, rules: Dictionary, time: float) 
 		shape.feet = [(shape.feet[0] as Vector3) + Vector3.UP * rise,
 				(shape.feet[1] as Vector3) + Vector3.UP * rise]
 	return rise
-
 
 
 # The legs as walking has them are drawn for this build's stance.
@@ -291,7 +292,7 @@ func joints() -> Dictionary:
 			"trunk": hips * _spine.transform, "head": hips * _spine.transform * _head.transform,
 			"sword": _body.transform * _sword.transform, "tip": 0.1 + _blade.scale.x,
 			"off_hand": _body.transform * (_arms[0].transform * Vector3(0.0, 0.5, 0.0)),
-			"open": _open, "thrown": _throwing or not _thrown.is_empty(),
+			"open": _open, "heels": _bounce.turned, "thrown": _throwing or not _thrown.is_empty(),
 			"legs": [], "knees": [knee(0), knee(1)], "ankles": [ankle(0), ankle(1)], "feet": []}
 	for i: int in 2:
 		out.legs.append(hips * _thighs[i].position)
