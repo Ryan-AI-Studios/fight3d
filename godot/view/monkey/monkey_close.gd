@@ -1,0 +1,80 @@
+# The close strikes of the staff fighter: an elbow with the free arm, the near
+# end of the staff up under the chin and a knee. The staff stays along his body
+# with the hands far apart. Poses as monkey_strike.gd has them, the right palm
+# as hand.
+extends RefCounted
+
+const SNAP: float = 5.0
+const MOST: float = 0.5
+const REACHED: Dictionary = {"elbow": 0.4, "butt": 0.62, "knee": 0.4}
+
+
+## target is where the blow is to land, in the figures' own meters, and ready the
+## guard with the hand on the staff.
+static func at(move: Dictionary, time: float, ready: Dictionary, target: Vector3) -> Dictionary:
+	var step: float = clampf(target.x - float(REACHED[move.close]), -0.05, MOST)
+	var keys: Array = _keys(String(move.close), ready, step, target)
+	var hit: float = float(move.start) - 1.0
+	var last: float = hit + float(move.live) - 1.0
+	var total: float = float(move.total)
+	return _along([[0.0, ready], [maxf(hit - SNAP, 1.0), keys[0]], [hit, keys[1]], [last, keys[2]],
+			[last + (total - last) * 0.35, keys[2]], [total - 1.0, ready]], time)
+
+
+static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3) -> Array:
+	var on: float = maxf(step, 0.0)
+	var stepped: Array = [Vector3(0.3 + on, 0.031, -0.24), Vector3(-0.3 + on * 0.6, 0.031, 0.24)]
+	var wound: Dictionary
+	var struck: Dictionary
+	match kind:
+		"elbow":
+			wound = _made(ready, {"hand": Vector3(0.05, 0.68, 0.3), "dir": Vector3(-0.1, 0.98, 0.1),
+					"grip": -0.2, "free": 1.0, "claw": Vector3(0.14, 1.0, -0.24), "hip": 0.58, "yaw": 0.0})
+			struck = _made(wound, {"hand": Vector3(-0.1 + step, 0.66, 0.32),
+					"dir": Vector3(-0.4, 0.9, 0.12), "claw": Vector3(0.1 + step, 1.08, 0.04),
+					"drive": step, "lean": 0.32, "yaw": -0.35, "hip": 0.55, "feet": stepped})
+		"butt":
+			wound = _made(ready, {"hand": Vector3(0.14, 0.7, 0.26), "dir": Vector3(0.8, 0.5, -0.2),
+					"grip": 0.45, "grip2": -0.15, "hip": 0.5, "lean": 0.35})
+			struck = _made(wound, {"hand": Vector3(target.x - 0.24, target.y - 0.06, 0.16),
+					"dir": Vector3(0.6, 0.8, -0.08), "grip": 0.55, "grip2": -0.05, "drive": step,
+					"lean": 0.2, "hip": 0.64, "feet": stepped})
+		_:
+			wound = _made(ready, {"hand": Vector3(0.22, 0.86, 0.3), "dir": Vector3(0.05, 0.2, -0.98),
+					"grip": -0.3, "grip2": 0.3, "hip": 0.64, "lean": 0.15, "drive": step * 0.4,
+					"feet": [stepped[0] * Vector3(0.6, 1.0, 1.0), Vector3(-0.2, 0.14, 0.24)]})
+			struck = _made(wound, {"hand": Vector3(0.14 + step, 0.98, 0.3), "drive": step + 0.08,
+					"lean": -0.08, "hip": 0.7,
+					"feet": [stepped[0], Vector3(step + 0.02, 0.36, 0.14)]})
+	return [wound, struck, struck]
+
+
+static func _made(from: Dictionary, changes: Dictionary) -> Dictionary:
+	var pose: Dictionary = from.duplicate()
+	pose.merge(changes, true)
+	return pose
+
+
+static func _along(track: Array, time: float) -> Dictionary:
+	var i: int = 1
+	while i < track.size() - 1 and time > float(track[i][0]):
+		i += 1
+	var from: float = track[i - 1][0]
+	var part: float = clampf((time - from) / maxf(float(track[i][0]) - from, 0.001), 0.0, 1.0)
+	part = pow(part, 1.4) if i == 2 else smoothstep(0.0, 1.0, part)
+	var a: Dictionary = track[i - 1][1]
+	var b: Dictionary = track[i][1]
+	var out: Dictionary = b.duplicate()
+	for key: String in b:
+		if key == "dir":
+			out[key] = (a[key] as Vector3).normalized().slerp((b[key] as Vector3).normalized(), part)
+		elif b[key] is float:
+			out[key] = lerpf(a.get(key, 0.0), b[key], part)
+		elif b[key] is Vector3:
+			out[key] = (a.get(key, b[key]) as Vector3).lerp(b[key], part)
+		elif b[key] is Array:
+			var pair: Array = []
+			for k: int in 2:
+				pair.append(a.get(key, b[key])[k].lerp(b[key][k], part))
+			out[key] = pair
+	return out

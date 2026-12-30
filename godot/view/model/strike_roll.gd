@@ -14,12 +14,25 @@ const FIRST: Dictionary = {
 	"Turning Tide": [Vector3(-28.0, 30.0, 38.0), Vector3(-40.0, 25.0, 55.0)],
 	"Rising Moon": [Vector3(-20.0, 18.0, 24.0), Vector3(-24.0, 18.0, 24.0)],
 	"Root Splitter": [Vector3(-10.0, 8.0, 12.0), Vector3(-10.0, 5.0, 11.0)],
+	# The close strikes: an elbow with the left arm turns right, a knee from the
+	# right leg turns left.
+	"Lee Side": [Vector3(10.0, -28.0, -32.0), Vector3(14.0, -38.0, -44.0)],
+	"Short Answer": [Vector3(-12.0, 14.0, 16.0), Vector3(-16.0, 18.0, 22.0)],
+	"Threshold": [Vector3(-8.0, 16.0, 18.0), Vector3(-6.0, 8.0, 10.0)],
+	"Elbow Room": [Vector3(10.0, -28.0, -32.0), Vector3(14.0, -38.0, -44.0)],
+	"Stub": [Vector3(-14.0, 14.0, 18.0), Vector3(-20.0, 20.0, 26.0)],
+	"Knock Knock": [Vector3(-8.0, 16.0, 18.0), Vector3(-6.0, 8.0, 10.0)],
 }
 ## When the hips and then the chest set out, peak and end, in ticks from the hit,
 ## where a strike differs from the others.
 const HIPS_AT: Array[float] = [-9.0, 0.0, 4.0]
 const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
-const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
+const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Lee Side": [-6.0, -3.0],
+		"Short Answer": [-6.0, -3.0], "Threshold": [-6.0, -3.0], "Elbow Room": [-6.0, -3.0],
+		"Stub": [-6.0, -3.0], "Knock Knock": [-6.0, -3.0]}
+## Where the left elbow leads in an elbow strike, forward, up and to his right,
+## and the right one hangs.
+const LEADS: Array[Vector3] = [Vector3(1.0, 0.1, 0.3), Vector3(-0.3, -0.7, 0.65)]
 ## What the body does besides turning, as [tick from the hit, value] in order:
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is
@@ -150,6 +163,10 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		out.elbow_much = smoothstep(hit - 10.0, hit - 7.0, attack_time) \
 				* (1.0 - smoothstep(hit + ELBOWS_LEAVE[attack], hit + ELBOWS_LEAVE[attack] + 5.0,
 				attack_time))
+	if move.get("close", "") == "elbow":
+		out.elbow_ways = [LEADS[0].normalized(), LEADS[1].normalized()]
+		out.elbow_much = smoothstep(hit - 6.0, hit - 1.0, attack_time) \
+				* (1.0 - smoothstep(hit + 4.0, hit + 10.0, attack_time))
 	if down and out.has("tail"):
 		out.tail += Vector3.LEFT * TAIL_SINK * smoothstep(hit + 7.0, hit + 18.0, attack_time) * home
 	var ankles: Array = joints.ankles
