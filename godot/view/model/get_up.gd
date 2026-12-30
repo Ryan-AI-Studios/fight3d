@@ -168,6 +168,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	# What it would be standing now: where getting up with the staff has to end.
 	var stood: Array[Quaternion] = rest.read(rig)
 	var stance: Vector3 = rig.at("Hips")
+	var claw: Vector3 = rig.at("LeftHand")
 	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
 	# The spring has less time left: its hand comes away over all of it.
 	var away: Vector2 = SPRING_FREED if spring else FREED
@@ -232,6 +233,14 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var keyed: Vector3 = -(key.staff as Vector3).normalized()
 		rig.turn("RightHand", Basis(Quaternion(have, keyed)) * rig.turned("RightHand"))
 	if staff and spring:
+		if tick > SPRING_FREED.x:
+			# From beside his foot to the guard in the four ticks there are, evenly.
+			var beside: Vector3 = (STAFF[4].handL as Vector3) + Vector3.UP * floor_at
+			var turned: Basis = rig.turned("LeftHand")
+			rig.reach("LeftUpperArm", "LeftLowerArm", "LeftHand", beside.lerp(claw,
+					clampf((tick - SPRING_FREED.x) / (SPRING_FREED.y - SPRING_FREED.x), 0.0, 1.0)),
+					rig.at("LeftLowerArm") - rig.at("LeftUpperArm"), Vector3.LEFT)
+			rig.turn("LeftHand", turned)
 		Hold.elbows(rig)
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
