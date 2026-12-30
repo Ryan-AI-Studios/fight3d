@@ -51,7 +51,6 @@ const HAND_UP: float = 0.07
 ## The ticks in which the staff's end comes to the floor and leaves it, the hand
 ## sliding along it: held by the middle it would not reach, or go under.
 const PLANTS := Vector2(3.0, 6.0)
-const PICKS: float = 6.0  # Ticks of the hand's first slide to the staff's end.
 const LIFTS := Vector2(10.0, 13.5)
 ## His free hand stays where it carried until the first of these and is back at
 ## the second.
@@ -251,7 +250,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var plants: Vector2 = SPRING_PLANTS if spring else PLANTS
 		var plant: float = smoothstep(plants.x, plants.y, tick) \
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
-		var clear: float = smoothstep(0.0, TAKE if spring else PICKS, tick) \
+		var clear: float = smoothstep(0.0, TAKE, tick) \
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
 		carried = Hold.planted(carried, joints, floor_at, plant, clear)
 		carried = Hold.to_guard(carried, rig, tick, spring)

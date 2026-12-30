@@ -20,7 +20,9 @@ const HELD: float = 0.08
 ## The most of the staff that passes through his fist in a tick, and the furthest
 ## a joint moves in a tick of getting up; meters.
 const SLID: float = 0.2
-const RISING: float = 0.34
+const RISING: float = 0.32
+## In the first ticks of rising he is still taking the staff up to its end.
+const TAKES_UP: int = 3
 
 
 func run(t: Check) -> void:
@@ -75,7 +77,8 @@ func _launch(t: Check, who: Array, leaves: String, word: int) -> void:
 			var on: float = from.dot(along)
 			var half: float = MonkeyStaff.half(0.0)
 			gap = (from - along * clampf(on, -half, half)).length()
-			if gripped != INF and absf(on - gripped) > slid:
+			var taking: bool = his.action == Reactions.RISE and int(his.action_tick) <= TAKES_UP
+			if gripped != INF and not taking and absf(on - gripped) > slid:
 				slid = absf(on - gripped)
 				slid_when = now
 			gripped = on

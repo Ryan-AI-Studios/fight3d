@@ -38,7 +38,7 @@ const SPRING_SWINGS := Vector2(16.0, 20.0)
 const SPRING_GRIPS := Vector2(-0.4, 0.33)
 ## The get-up's own way from the end of the staff, planted, to the guard's hold:
 ## evenly, or the staff would shoot through the fist as its end left the floor.
-const RISE_SWINGS := Vector2(8.0, 13.0)
+const RISE_SWINGS := Vector2(9.5, 14.0)
 const RISE_GRIPS := Vector2(-0.45, -MonkeyPose.GRIP)
 
 
