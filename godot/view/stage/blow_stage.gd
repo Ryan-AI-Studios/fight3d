@@ -30,7 +30,8 @@ func _init() -> void:
 ## Takes a tick's state, before anything of that tick raises dust: what a match
 ## gone back has not yet seen goes, and a new round starts clean.
 func turn(state: Dictionary) -> void:
-	if state.phase == "opening" and _phase != "opening":
+	# The first tick too: loading draws one of every effect, dust among them.
+	if _phase == "" or (state.phase == "opening" and _phase != "opening"):
 		clear()
 	_phase = state.phase
 	_now = int(state.tick)

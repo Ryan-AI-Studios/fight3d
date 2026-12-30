@@ -136,6 +136,9 @@ func _settings(t: Check) -> void:
 
 func _marks(t: Check) -> void:
 	var stage := Stage.new()
+	stage.puff(Vector3.ZERO, 0.3, 0.9)
+	stage.turn(_state(1))
+	t.equal(stage.marks.rolling.size(), 0, "dust raised while loading is gone at the first tick")
 	stage.feel([_blow(1, "heavy")], _state(100))
 	t.equal(stage.marks.cracked.size(), 0, "no cracks under a heavy blow")
 	for i: int in 6:
