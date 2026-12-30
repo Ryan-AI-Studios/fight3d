@@ -25,6 +25,11 @@ var _now: int = 0
 
 func _init() -> void:
 	add_child(marks)
+	# Built once and taken back, so that the first slam does not stop to prepare
+	# their shaders in the middle of the fight.
+	marks.crack(Vector3.ZERO, 0.0, 0)
+	marks.dust(Vector3.ZERO, 0.0, 0, 1.0)
+	marks.clear()
 
 
 ## Takes a tick's state, before anything of that tick raises dust: what a match
