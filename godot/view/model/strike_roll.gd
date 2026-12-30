@@ -72,7 +72,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var hit: float = float(move.start) - 1.0
 	var wound: float = hit * 0.5
 	var home: float = 1.0 - smoothstep(hit + 6.0, total, attack_time)
-	# A strike that comes out of a somersault waits until he is nearly upright.
+	# Out of a somersault or a crouch a strike waits for the body to be clear of it.
 	var after: Array = BODY.get(attack, {}).get("after", [])
 	var begun: float = 1.0 if after.is_empty() else smoothstep(after[0], after[1], attack_time - hit)
 	if begun <= 0.0:

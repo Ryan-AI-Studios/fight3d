@@ -89,7 +89,7 @@ const BODY: Dictionary = {
 	# In the air from here until it has landed: the back opens at the top of the
 	# leap and shuts on the swing.
 	"Monkey Leap": {"staff": [[5.0, Vector3.ZERO], [9.0, Vector3(0.0, -0.05, 0.0)], [15.0, Vector3(0.0, -0.05, 0.0)], [19.0, Vector3.ZERO]],
-			"aloft": true, "rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
+			"aloft": true, "after": [-18.0, -13.0], "rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
 			"arch": [[-10.0, 0.0], [-5.0, 0.15], [0.0, -0.05], [4.0, -0.08], [8.0, 0.0]],
 			"head": [[-4.0, 0.0], [0.0, 0.1], [8.0, 0.0]]},
 	# Out of the somersault: down on to the legs and the hips go on into it.
