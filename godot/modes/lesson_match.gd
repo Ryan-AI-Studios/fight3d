@@ -126,6 +126,7 @@ func _words() -> Array:
 
 
 func _observed(events: Array, words: Array) -> void:
+	Stage.hold_bar(step_data(), session.state)
 	match phase:
 		PLAY:
 			_judge(events, words[0])
@@ -179,9 +180,8 @@ func _put_back() -> void:
 	if Stage.drifted(step_data(), session.state, session.rules, ADRIFT):
 		var filled: int = session.state.fighters[0].energy
 		set_up()
-		# A bar that only hits fill keeps what they have filled.
-		if step_data().has("bar"):
-			session.state.fighters[0].energy = filled
+		session.state.fighters[0].energy = filled
+	Stage.refill(step_data(), session.state, session.rules) # One that hits fill is kept.
 	_rest = 0
 
 

@@ -62,17 +62,29 @@ static func taken(step: Dictionary, word_of_tick: int) -> int:
 	return word_of_tick if step.get("energy", false) else quiet(word_of_tick)
 
 
-## What a step keeps as it is while it waits, after each tick: a bar that only
-## hits fill, and the offer of the Final Stroke while nothing is pressed. True
-## once a match ended in the step has closed, and it is to begin again.
+## Call after every tick, in every phase. Left alone for a moment, the arena
+## would hold the bar full, and no move would be seen to spend it.
+static func hold_bar(step: Dictionary, state: Dictionary) -> void:
+	if step.get("energy", false):
+		state.fighters[0].calm = 0
+
+
+## The bar as a step offers it, filled again once all is still. One that only hits
+## fill is left as they filled it.
+static func refill(step: Dictionary, state: Dictionary, rules: Dictionary) -> void:
+	if step.has("energy") and not step.has("bar"):
+		state.fighters[0].energy = int(rules.combat.energy_segment) * int(rules.combat.energy_segments)
+
+
+## What a step keeps as it is while it waits, after each tick: the offer of the
+## Final Stroke while nothing is pressed. True once a match ended in the step has
+## closed, and it is to begin again.
 static func tend(step: Dictionary, state: Dictionary, rules: Dictionary, idle: bool) -> bool:
 	var me: Dictionary = state.fighters[0]
 	# Lying lasts under a second, too short to read what to do: the player stays
 	# down until they press something.
 	if step.get("lying", false) and me.action == Reactions.LIE and idle:
 		me.action_tick = 1
-	if int(step.get("bar", -1)) == 0:
-		me.calm = 0
 	if not step.get("offered", false) or int(state.scene_left) > 0:
 		return false
 	if state.phase != Rounds.FINISH:
