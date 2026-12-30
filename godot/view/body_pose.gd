@@ -32,8 +32,9 @@ static func of(action: String, time: float, rules: Dictionary, height: float) ->
 			pose.legs = [Vector2(1.3 * rise, -1.9 * rise), Vector2(0.6 * rise, -1.4 * rise)]
 		"stagger":
 			pose.lean = -0.35
-			pose.hand = Vector3(0.05, height * 0.62, 0.45)
-			pose.blade = Vector3(0.1, -0.7, 0.7)
+			# The sword stays out in front, where it is seen.
+			pose.hand = Vector3(0.3, height * 0.62, 0.36)
+			pose.blade = Vector3(0.75, -0.45, 0.45)
 			pose.legs = [Vector2(0.5, -0.5), Vector2(-0.45, -0.3)]
 		"launched":
 			_limp(pose, height)

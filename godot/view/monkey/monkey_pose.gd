@@ -113,8 +113,9 @@ static func _held(pose: Dictionary, action: String, time: float,
 			pose.grip2 = -0.3
 			pose.tail = Vector3(0.3, 0.0, 1.0)
 		"stagger":
-			pose.mid = Vector3(-0.1, 0.8, 0.45)
-			pose.dir = Vector3(0.2, -0.3, 0.9)
+			# The staff stays out in front, where it is seen.
+			pose.mid = Vector3(0.55, 0.72, 0.45)
+			pose.dir = Vector3(0.75, -0.42, 0.5)
 			pose.grip = -0.2
 			pose.free = 1.0
 			pose.claw = Vector3(0.0, 1.2, -0.55)

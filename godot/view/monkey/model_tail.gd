@@ -4,6 +4,7 @@ extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 const Tail := preload("res://view/monkey/tail.gd")
+const Life := preload("res://view/monkey/tail_life.gd")
 const Turns := preload("res://view/model/cloth_turns.gd")
 
 const BONES: int = 16
@@ -24,20 +25,32 @@ const ROOT_CLEAR: int = 3
 const STAFF: float = 0.0225
 ## A frame counts for no more than this.
 const LONGEST: float = 0.05
+## The last bones turn no faster than this, in radians a tick: the short end
+## would otherwise snap round when the tail above it moves fast. Not on the
+## floor, where every way of coming to lie there must be drawn the same.
+const SMOOTHED: int = 13
+const TURNING: float = 0.14
 
 var rig: Rig
 ## The points as last drawn, in the fighter's space, for tests.
 var points: Array[Vector3] = []
+## What it does on its own.
+var life := Life.new()
 
 var _length: float = 0.0
 ## Each bone's length: they are not all alike.
 var _bones: Array[float] = []
 ## Per trailing point, where it was in the world.
 var _past: Array[Vector3] = []
+## The view's tick, the shape asked for and his place when it was last drawn.
+var _drawn_at: float = -INF
+var _stood := Transform3D()
+var _asked: Array[Vector3] = []
 
 
-func _init(found: Rig) -> void:
+func _init(found: Rig, player: int = 0) -> void:
 	rig = found
+	life.player = player
 	for i: int in range(1, BONES):
 		_bones.append(rig.rest("Tail%d" % i).distance_to(rig.rest("Tail%d" % (i + 1))))
 	_bones.append(TIP)
@@ -47,6 +60,16 @@ func _init(found: Rig) -> void:
 
 func reset() -> void:
 	_past = []
+	_drawn_at = -INF
+	life.reset()
+
+
+## Takes note of the fighter, the view's tick, the attack he makes and where he
+## is drawn as he is posed, and gives the joints back.
+func seen(joints: Dictionary, fighter: Dictionary, clock: float, move: Dictionary,
+		body: Transform3D) -> Dictionary:
+	life.see(fighter, clock, move, body, joints.hips)
+	return joints
 
 
 # Near either end of a roll the tail is still on its way from, or back to, the
@@ -73,7 +96,7 @@ func _leave(shape: Array[Vector3], from: Dictionary, floor_at: float) -> void:
 func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 	var hips: Basis = (joints.hips as Transform3D).basis.orthonormalized()
 	var shape: Array[Vector3] = Tail.points(rig.at("Tail1"), hips, joints.tail, _length, FINE,
-			floor_at, THICK, joints.get("tail_tip"))
+			floor_at, THICK, joints.get("tail_tip"), life)
 	if joints.has("tail_from"):
 		_leave(shape, joints.tail_from, floor_at)
 	# A point of that shape for the end of every bone.
@@ -85,6 +108,14 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		wanted.append(shape[int(part)].lerp(shape[int(part) + 1], fposmod(part, 1.0)))
 	var world: Transform3D = (rig.skeleton.get_parent().get_parent() as Node3D).global_transform \
 			if rig.skeleton.is_inside_tree() else Transform3D.IDENTITY
+	var ticks: float = clampf(life.clock() - _drawn_at, 0.0, 6.0) if _drawn_at > -INF else -1.0
+	_drawn_at = life.clock()
+	# Nothing has moved since, as while a blow holds the match: nor does the tail.
+	if ticks == 0.0 and _asked == wanted and _stood == world and not points.is_empty():
+		_turn(points)
+		return
+	_asked = wanted
+	_stood = world
 	var into: Transform3D = world.affine_inverse()
 	var fresh: bool = _past.size() != wanted.size() \
 			or _past[0].distance_to(world * wanted[0]) > 0.5
@@ -92,6 +123,11 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 	var drawn: Array[Vector3] = [wanted[0]]
 	var staff: Transform3D = joints.staff
 	var along: Vector3 = staff.basis.x.normalized() * (float(joints.tip) + (joints.grips as Vector2).x)
+	# Both legs, hip, knee and foot, asked for once.
+	var legs: Array[Vector3] = []
+	for part: String in ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+			"RightUpperLeg", "RightLowerLeg", "RightFoot"]:
+		legs.append(rig.at(part))
 	for k: int in range(1, wanted.size()):
 		var at: Vector3 = wanted[k]
 		if k >= LAG_FROM and not fresh:
@@ -104,11 +140,12 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		if k > ROOT_CLEAR:
 			at = _around(from, at, _bones[k - 1], staff.origin - along, staff.origin + along,
 					STAFF + thick)
-			for side: String in ["Left", "Right"]:
-				at = _around(from, at, _bones[k - 1], rig.at(side + "UpperLeg"),
-						rig.at(side + "LowerLeg"), 0.065 + thick)
-				at = _around(from, at, _bones[k - 1], rig.at(side + "LowerLeg"),
-						rig.at(side + "Foot"), 0.045 + thick)
+			for hip: int in [0, 3]:
+				at = _around(from, at, _bones[k - 1], legs[hip], legs[hip + 1], 0.065 + thick)
+				at = _around(from, at, _bones[k - 1], legs[hip + 1], legs[hip + 2], 0.045 + thick)
+		if k >= SMOOTHED and ticks >= 0.0 and not fresh and not life.floored:
+			at = _turned(from, at, (into * _past[k] - into * _past[k - 1]), ticks * TURNING)
+			# Not cleared again: in every move these bones stay well off staff and legs.
 		# The floor last, and it wins.
 		drawn.append(_above(from, at, _bones[k - 1], floor_at + thick, -hips.x))
 	_past = []
@@ -116,6 +153,16 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		_past.append(world * at)
 	points = drawn
 	_turn(drawn)
+
+
+# at, swung round from from no further than this from the way the bone went.
+static func _turned(from: Vector3, at: Vector3, was: Vector3, most: float) -> Vector3:
+	var now: Vector3 = at - from
+	var by: float = was.angle_to(now)
+	var round_it: Vector3 = was.cross(now)
+	if by <= most or round_it.length_squared() < 1e-12:
+		return at
+	return from + was.rotated(round_it.normalized(), most).normalized() * now.length()
 
 
 # The point one bone from from, toward at.
