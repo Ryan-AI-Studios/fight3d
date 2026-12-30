@@ -82,8 +82,9 @@ func _forward(t: Check, way: Array, lying: Dictionary) -> void:
 		seen.append(await _replay(s, next, "roll"))
 		labels.append("%s cut %d" % [blow, knockdown[1]])
 		await s._close()
+	t.ok(seen[0].size() >= 8, "%s: seen for %d ticks" % [way[1], seen[0].size()])
 	for i: int in range(1, seen.size()):
-		var differs: Array[String] = _differ(seen[0], seen[i], 6)
+		var differs: Array[String] = _differ(seen[0], seen[i], 7)
 		t.ok(differs.is_empty(), "%s: after %s the roll is drawn as after %s, but %s"
 				% [way[1], labels[i], labels[0], differs])
 
@@ -96,14 +97,14 @@ static func _knockdowns(way: Array) -> Array:
 	return all
 
 
-# Where two ways up are drawn apart after this many ticks.
-static func _differ(first: Dictionary, again: Dictionary, after: int) -> Array[String]:
+# Where two ways up are drawn apart from this tick on.
+static func _differ(first: Dictionary, again: Dictionary, from: int) -> Array[String]:
 	var differs: Array[String] = []
 	for tick: int in first:
 		for part: String in first[tick]:
 			var far: float = (first[tick][part] as Vector3).distance_to(
 					again.get(tick, {}).get(part, Vector3.INF))
-			if tick > after and far > SAME and differs.size() < 6:
+			if tick >= from and far > SAME and differs.size() < 6:
 				differs.append("%s %.0f cm at %d" % [part, far * 100.0, tick])
 	return differs
 
