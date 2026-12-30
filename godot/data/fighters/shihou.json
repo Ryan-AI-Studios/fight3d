@@ -1,4 +1,11 @@
 {
   "name": "Shihou",
-  "height": 15500
+  "height": 15500,
+  "health": 1000,
+  "damage_percent": 100,
+  "walk_percent": 100,
+  "dash_percent": 100,
+  "run_percent": 100,
+  "jump_height_percent": 100,
+  "jump_length_percent": 100
 }

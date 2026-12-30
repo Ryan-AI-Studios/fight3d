@@ -13,7 +13,7 @@ const EchoCast := preload("res://sim/echo_cast.gd")
 
 ## Sets vx, vy and vz from the action. Positions are not changed here.
 static func set_velocity(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> void:
-	var movement: Dictionary = rules.movement
+	var movement: Dictionary = rules.fighters[int(fighter.who)].movement
 	var tick: int = fighter.action_tick
 	var height: int = 0
 	var distance: int = 0

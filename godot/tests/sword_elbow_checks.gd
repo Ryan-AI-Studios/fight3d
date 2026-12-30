@@ -118,12 +118,16 @@ static func turns(t: Check, strike: Strike) -> void:
 		if not strike.moves.has(name):
 			stale.append(name + " (no such move)")
 			continue
-		if TurnPlan.key(strike.moves[name], height) != TurnPlan.TURNS[name][0]:
+		# Against the move as the entry was made: a changed time only stretches it.
+		var made: Array = TurnPlan.made_at(TurnPlan.TURNS[name], strike.moves[name])
+		var as_made: Dictionary = (strike.moves[name] as Dictionary).merged(
+				{"start": made[0], "live": made[1], "total": made[2]}, true)
+		if TurnPlan.key(as_made, height) != TurnPlan.TURNS[name][0]:
 			stale.append(name)
 		# Six numbers a tick, for every tick up to the last live one and on into the recovery.
 		var rows: Array = TurnPlan.TURNS[name][1]
 		if rows.size() % TurnPlan.WIDE != 0 or rows.size() / TurnPlan.WIDE \
-				< int(strike.moves[name].start) + int(strike.moves[name].live) - 1:
+				< int(made[0]) + int(made[1]) - 1:
 			stale.append(name + " (rows)")
 	t.ok(not TurnPlan.TURNS.is_empty() and stale.is_empty(), "the sword's turns fit the moves; after a change to"
 			+ " a cut run godot --headless --path godot --script res://tests/make_turns.gd (stale: %s)"

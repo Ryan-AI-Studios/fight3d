@@ -7,6 +7,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Units := preload("res://view/units.gd")
+const FighterNumbers := preload("res://data/fighter_numbers.gd")
 
 ## The most a planted foot may move, in meters.
 const SLIDE: float = 0.05
@@ -29,6 +30,7 @@ func run(t: Check) -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(_view)
 	_view.build(k.rules)
 	_cadence(t)
+	_slower_and_faster(t)
 	_sidestep(t)
 	_two_sidesteps(t)
 	_run_into_sidestep(t)
@@ -126,6 +128,27 @@ func _cadence(t: Check) -> void:
 		t.ok(walked.slide <= SLIDE, "%s: a planted foot slides %.3f m" % [row[0], walked.slide])
 	t.ok(found["away"].steps < found["toward"].steps
 			and found["to one side"].steps < found["toward"].steps, "slower travel steps less often")
+
+
+# A fighter's own walk, dash and run changed: how often he steps may follow, but
+# a planted foot still holds. The cadence ranges above are for 100 percent.
+func _slower_and_faster(t: Check) -> void:
+	var plain: Dictionary = {}
+	for percent: int in [100, 80, 120, 100]:
+		var fighter: Dictionary = k.rules.fighters[0]
+		fighter.merge({"walk_percent": percent, "dash_percent": percent, "run_percent": percent}, true)
+		t.equal(FighterNumbers.apply(k.rules), "", "%d percent is taken" % percent)
+		for row: Array in [["toward", Kit.R, 160000, 100], ["away", Kit.L, 20000, 100],
+				["to one side", Kit.U, 100000, 120], ["diagonally", Kit.U | Kit.R, 120000, 90],
+				["circling close", Kit.U, 20000, 240]]:
+			_start(row[2])
+			var walked: Dictionary = _walk(row[1], row[3], 30)
+			if not plain.has(row[0]):
+				plain[row[0]] = walked.speed
+			t.ok(absf(walked.speed / plain[row[0]] - percent / 100.0) < 0.03,
+					"%s at %d percent: the fighter goes %.2f m/s" % [row[0], percent, walked.speed])
+			t.ok(walked.slide <= SLIDE, "%s at %d percent: a planted foot slides %.3f m"
+					% [row[0], percent, walked.slide])
 
 
 # A single sidestep: two footfalls, the leading one wide, and no sliding.

@@ -79,7 +79,7 @@ static func choose(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 		read: Dictionary) -> String:
 	var action: String = fighter.action
 	var tick: int = fighter.action_tick
-	var movement: Dictionary = rules.movement
+	var movement: Dictionary = rules.fighters[int(fighter.who)].movement
 	if int(fighter.perch) > 0:
 		fighter.perch = int(fighter.perch) + 1
 	if Perch.is_settled(fighter, rules) and Attacks.try_perched(fighter, opponent, rules):
@@ -146,7 +146,7 @@ static func _sequence(fighter: Dictionary, tick: int, length: int, next: String)
 
 # A jump goes on, with at most one attack in it, until it lands.
 static func _air(fighter: Dictionary, opponent: Dictionary, rules: Dictionary) -> String:
-	var movement: Dictionary = rules.movement
+	var movement: Dictionary = rules.fighters[int(fighter.who)].movement
 	if int(fighter.action_tick) >= int(movement.air_ticks):
 		# Landing in the middle of the attack costs longer. A button pressed on
 		# this tick stays remembered for the ground.
@@ -170,7 +170,7 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	fighter.combo_hits = 0
 	fighter.combo_damage = 0
 	fighter.combo_energy = 0
-	var movement: Dictionary = rules.movement
+	var movement: Dictionary = rules.fighters[int(fighter.who)].movement
 	var action: String = fighter.action
 	var tick: int = fighter.action_tick
 	var held: int = fighter.held

@@ -76,7 +76,8 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 			if not echo:
 				Energy.gain(target, combat, combat.energy_hurt)
 			if contact.move.energy != 0:
-				Energy.chip(target, combat, contact.move.damage)
+				Energy.chip(target, combat, contact.move.damage,
+						rules.fighters[int(attacker.who)].damage_percent)
 			Events.emit(events, tick, "block", index, at, contact.move.damage, contact.move.name)
 		elif contact.move.ultimate != 0:
 			Ultimate.begin(state, contact, tick, events)
@@ -139,7 +140,8 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 	if int(move.cost) > 0:
 		target.combo_energy = 1
 	var lived: bool = int(target.health) > 0
-	var damage: int = Combo.deal(target, combat, move.damage, contact.counter)
+	var damage: int = Combo.deal(target, combat, move.damage, contact.counter,
+			rules.fighters[int(attacker.who)].damage_percent)
 	# A clean grounded strike that takes the last of a standing fighter: what the
 	# Final Stroke is offered on.
 	if lived and int(target.health) == 0 and int(combat.endless) == 0 and before[1 - index][1] == 0 \

@@ -148,14 +148,14 @@ func _scaling(t: Check) -> void:
 	var target: Dictionary = {"health": 1000, "combo_hits": 0, "combo_damage": 0, "combo_energy": 0}
 	var dealt: Array = []
 	for i: int in 5:
-		dealt.append(Combo.deal(target, k.rules.combat, 60, false))
+		dealt.append(Combo.deal(target, k.rules.combat, 60, false, 100))
 	t.equal(dealt, [60, 54, 42, 30, 21], "the five hits of a combo")
 	target = {"health": 1000, "combo_hits": 0, "combo_damage": 0, "combo_energy": 0}
 	for i: int in 5:
-		Combo.deal(target, k.rules.combat, 200, true)
+		Combo.deal(target, k.rules.combat, 200, true, 100)
 	t.equal([target.combo_damage, target.health], [333, 667], "stops dealing damage at 333")
 	target = {"health": 20, "combo_hits": 0, "combo_damage": 0, "combo_energy": 0}
-	Combo.deal(target, k.rules.combat, 100, false)
+	Combo.deal(target, k.rules.combat, 100, false, 100)
 	t.equal(target.health, 0, "health stops at zero")
 	# A fifth hit ends it: nothing touches the target until they can act.
 	s.begin("First Wind", 15000)

@@ -65,8 +65,8 @@ func _run() -> void:
 		for from: int in range(0, keys.size(), 3):
 			rows.append(", ".join(keys.slice(from, from + 3)))
 		var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
-		lines.append("\t\"%s\": [\"%s\", [\n\t\t%s]]," % [name, TurnPlan.key(move, height),
-				",\n\t\t".join(rows)])
+		lines.append("\t\"%s\": [\"%s\", [\n\t\t%s], [%d, %d, %d]]," % [name,
+				TurnPlan.key(move, height), ",\n\t\t".join(rows), move.start, move.live, move.total])
 		print(name)
 	var arms: Vector2 = view.model(0).retarget.wrist.plan.arms
 	var first: int = 0
