@@ -9,20 +9,21 @@ const SNAP: float = 5.0
 ## The most the hips go forward to reach, in meters.
 const MOST: float = 0.5
 ## How far ahead of him each strikes with his hips at home, in meters.
-const REACHED: Dictionary = {"elbow": 0.42, "pommel": 0.66, "knee": 0.42}
+const REACHED: Dictionary = {"elbow": 0.34, "pommel": 0.66, "knee": 0.42}
 
 
 ## time is the attack tick minus one, plus the fraction toward the next tick.
-## guard is the stance it leaves from and returns to, and ahead is how far off
-## the blow is to land.
+## guard is the stance it leaves from and returns to, and land is where the blow
+## is to land, as attack_pose.gd's contact() has it.
 static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
-		ahead: float) -> Dictionary:
+		land: Vector3) -> Dictionary:
 	var scale: float = height / 1.75
 	var ready: Dictionary = guard.duplicate()
 	ready.merge({"feet": [Vector3(0.14, 0.031, -0.12), Vector3(-0.22, 0.031, 0.14)], "drive": 0.0,
 			"balance": 0.0, "off_hand": guard.hand, "kneeup": 0.0, "toe": 0.0}, true)
-	var step: float = clampf(ahead - float(REACHED[move.close]) * scale, -0.05, MOST)
-	var keys: Array = _keys(String(move.close), ready, height, step)
+	var step: float = clampf(land.x - float(REACHED[move.close]) * scale, -0.12, MOST)
+	# A shorter or taller one's jaw is lower or higher.
+	var keys: Array = _keys(String(move.close), ready, height, step, (land.y - height * 0.84) * 2.0)
 	var hit: float = float(move.start) - 1.0
 	var last: float = hit + float(move.live) - 1.0
 	var total: float = float(move.total)
@@ -30,7 +31,8 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 			[last + (total - last) * 0.15, keys[2]], [total - 1.0, ready]], time)
 
 
-static func _keys(kind: String, ready: Dictionary, height: float, step: float) -> Array:
+static func _keys(kind: String, ready: Dictionary, height: float, step: float,
+		over: float) -> Array:
 	var h: float = height
 	var stepped: Array = [Vector3(0.14 + maxf(step, 0.0), 0.031, -0.12),
 			Vector3(-0.22 + maxf(step, 0.0) * 0.6, 0.031, 0.14)]
@@ -42,7 +44,7 @@ static func _keys(kind: String, ready: Dictionary, height: float, step: float) -
 					"off_hand": Vector3(0.14, h * 0.7, -0.2), "balance": 1.0, "hip": h * 0.45,
 					"lean": 0.08})
 			struck = _made(wound, {"hand": Vector3(-0.02 + step, h * 0.55, 0.3),
-					"blade": Vector3(-0.78, -0.5, 0.36), "off_hand": Vector3(0.1 + step, h * 0.75, 0.04),
+					"blade": Vector3(-0.78, -0.5, 0.36), "off_hand": Vector3(0.1 + step, h * 0.75 + over, 0.04),
 					"drive": step, "lean": 0.2, "yaw": -0.25, "hip": h * 0.44, "feet": stepped})
 		"pommel":
 			wound = _made(ready, {"hand": Vector3(0.2, h * 0.6, 0.16), "blade": Vector3(0.2, -0.8, 0.55),
@@ -62,7 +64,7 @@ static func _keys(kind: String, ready: Dictionary, height: float, step: float) -
 	var through: Dictionary = struck
 	if kind == "elbow":
 		through = _made(struck, {"drive": step + 0.12, "yaw": -0.45,
-				"off_hand": Vector3(0.16 + step, h * 0.74, 0.14)})
+				"off_hand": Vector3(0.16 + step, h * 0.74 + over, 0.14)})
 	return [wound, struck, through]
 
 

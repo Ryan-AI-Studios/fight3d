@@ -4,9 +4,11 @@
 # as hand.
 extends RefCounted
 
+const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
+
 const SNAP: float = 5.0
 const MOST: float = 0.5
-const REACHED: Dictionary = {"elbow": 0.4, "butt": 0.62, "knee": 0.28}
+const REACHED: Dictionary = {"elbow": 0.48, "butt": 0.62, "knee": 0.28}
 
 
 ## target is where the blow is to land, in the figures' own meters, and ready the
@@ -23,6 +25,7 @@ static func at(move: Dictionary, time: float, ready: Dictionary, target: Vector3
 
 static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3) -> Array:
 	var on: float = maxf(step, 0.0)
+	var over: float = target.y - MonkeyPose.TALL * 0.84
 	var stepped: Array = [Vector3(0.3 + on, 0.031, -0.24), Vector3(-0.3 + on * 0.6, 0.031, 0.24)]
 	var wound: Dictionary
 	var struck: Dictionary
@@ -31,12 +34,12 @@ static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3)
 			wound = _made(ready, {"hand": Vector3(0.05, 0.68, 0.3), "dir": Vector3(-0.1, 0.98, 0.1),
 					"grip": -0.2, "free": 1.0, "claw": Vector3(0.14, 1.0, -0.24), "hip": 0.58, "yaw": 0.0})
 			struck = _made(wound, {"hand": Vector3(-0.1 + step, 0.66, 0.32),
-					"dir": Vector3(-0.4, 0.9, 0.12), "claw": Vector3(0.06 + step, 1.14, 0.06),
+					"dir": Vector3(-0.4, 0.9, 0.12), "claw": Vector3(0.06 + step, 1.14 + over, 0.06),
 					"drive": step, "lean": 0.12, "yaw": -0.35, "hip": 0.6, "feet": stepped})
 		"butt":
 			wound = _made(ready, {"hand": Vector3(0.14, 0.7, 0.26), "dir": Vector3(0.8, 0.5, -0.2),
 					"grip": 0.45, "grip2": -0.15, "hip": 0.5, "lean": 0.35})
-			struck = _made(wound, {"hand": Vector3(target.x - 0.2, target.y + 0.12, 0.16),
+			struck = _made(wound, {"hand": Vector3(target.x - 0.16, target.y + 0.12, 0.16),
 					"dir": Vector3(0.5, 0.86, -0.08), "grip": 0.55, "grip2": -0.05, "drive": step,
 					"lean": 0.2, "hip": 0.64, "feet": stepped})
 		_:
@@ -49,7 +52,7 @@ static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3)
 	var through: Dictionary = struck
 	if kind == "elbow":
 		through = _made(struck, {"drive": step + 0.1, "yaw": -0.55,
-				"claw": Vector3(0.14 + step, 1.06, 0.16)})
+				"claw": Vector3(0.14 + step, 1.06 + over, 0.16)})
 	return [wound, struck, through]
 
 
