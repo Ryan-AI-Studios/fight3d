@@ -53,7 +53,8 @@ export function freeze(root, say = console.log) {
       [name, join(root, 'godot', 'view', 'model', name), (file) => [`${file}: planned arms changed`]])
   ];
   let changed = 0;
-  for (const [name, from, said] of files) {
+  // A project with no planned arms has no file of them to copy.
+  for (const [name, from, said] of files.filter(([, from]) => existsSync(from))) {
     const to = join(frozen, name);
     const after = readFileSync(from, 'utf8');
     const before = existsSync(to) ? readFileSync(to, 'utf8') : null;
