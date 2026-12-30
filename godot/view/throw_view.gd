@@ -8,7 +8,6 @@ const Units := preload("res://view/units.gd")
 const Throws := preload("res://sim/throws.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Actions := preload("res://sim/actions.gd")
-const Bodies := preload("res://view/bodies.gd")
 const Keys := preload("res://view/model/throw_keys.gd")
 
 ## Meters between the two while one holds the other.
@@ -21,7 +20,7 @@ const OVER: float = 0.45
 const ASIDE: float = 0.45
 
 ## Ticks into the other's lying over which a free thrower comes up into guard.
-const GUARD: float = 6.0
+const GUARD: float = 7.0
 ## Ticks of the flight: those of a fall, so that the back meets the floor on the
 ## tick its effect plays.
 var flight: float = 20.0
@@ -78,11 +77,12 @@ func place(drawn: Dictionary, fighter: Dictionary, other: Dictionary, index: int
 		_fly(drawn, other, other_time, float(fighters[fighter.who].height) / Units.METER)
 		if keyed:
 			drawn.middle = (drawn.throw.frame as Transform3D) \
-					* (Keys.at(Keys.THROWN, "hips", minf(drawn.throw.t, Keys.END)) as Vector3) \
+					* (Keys.at(Keys.SETS[drawn.throw.kind].THROWN, "hips",
+							minf(drawn.throw.t, Keys.END)) as Vector3) \
 					+ Vector3.UP * 0.1
 	elif fighter.action == Reactions.LIE and fighter.down_by == Reactions.THROW \
-			and _keyed(other, theirs, mine):
-		drawn.throw = {"role": "thrown", "t": Keys.END + time}
+			and _kind(other, theirs, mine) != "":
+		drawn.throw = {"role": "thrown", "t": Keys.END + time, "kind": _kind(other, theirs, mine)}
 	elif fighter.action == Actions.IDLE and other.action == Reactions.LIE \
 			and other.down_by == Reactions.THROW and other_time < GUARD:
 		# Free, he comes up into guard; anything he does takes over at once.
@@ -105,21 +105,24 @@ static func seen_by(drawn: Dictionary, body: Transform3D) -> void:
 		drawn.throw.frame = body.affine_inverse() * (drawn.throw.frame as Transform3D)
 
 
-# Only Itsuki's back throw on Shihou has tables yet.
-static func _keyed(holder: Dictionary, holders: String, others: String) -> bool:
-	return int(holder.throw_away) != 0 and not Bodies.staffed(holders) and Bodies.staffed(others)
+# The name of this throw's tables, or "" for one that has none yet. They are made
+# for two bodies of unlike size and weapon.
+static func _kind(holder: Dictionary, holders: String, others: String) -> String:
+	var name: String = holders.to_lower() + ("_back" if int(holder.throw_away) != 0 else "_forward")
+	return name if holders != others and Keys.SETS.has(name) else ""
 
 
 # Puts what throw_body.gd needs into drawn, if this throw has tables, and says so.
 func _tell(drawn: Dictionary, holder: Dictionary, holders: String, others: String,
 		role: String, state: Dictionary, count: float, by: int) -> bool:
-	if not _keyed(holder, holders, others):
+	var kind: String = _kind(holder, holders, others)
+	if kind == "":
 		return false
 	var from: Vector3 = _point(holder)
 	# Both are carried in with it, not jumped.
 	if count >= Keys.TOSS and _stood[by] != Vector3.INF:
 		from = _stood[by].lerp(from, smoothstep(Keys.TOSS, Keys.TOSS + 10.0, count))
-	drawn.throw = {"role": role, "t": count,
+	drawn.throw = {"role": role, "t": count, "kind": kind,
 			"frame": Transform3D(Basis(Vector3.UP, _way(state)), from)}
 	return true
 

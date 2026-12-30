@@ -23,7 +23,7 @@ func run(t: RefCounted) -> void:
 	var before: float = 0.0
 	var turning: bool = true
 	for count: int in 45:
-		var turn: float = Keys.at(Keys.THROWN, "turn", count)
+		var turn: float = Keys.at(Keys.SETS.itsuki_back.THROWN, "turn", count)
 		turning = turning and turn >= before - 0.001
 		before = turn
 	t.ok(turning and is_equal_approx(before, 270.0), "the thrown one turns one way, onto his back")

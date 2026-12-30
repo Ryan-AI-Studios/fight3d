@@ -14,7 +14,7 @@ const HeldWeapon := preload("res://view/model/held_weapon.gd")
 ## thrower gives his back to his guard: the last past the toss, when he is free.
 const TAKE: float = 3.0
 const RECOVER: float = 30.0
-const GUARDED: float = 38.0
+const GUARDED: float = 39.0
 ## Ticks of lying that the landing shape is left to be eased from.
 const TOUCHED: int = 12
 ## Where a thrown body's hips lie, from the fighter's own place, facing +x.
@@ -23,13 +23,6 @@ const LIE := Vector3(-0.16, 0.17, 0.0)
 ## the chest's turn from the hips.
 const BEND: Array[float] = [0.4, 0.75, 1.0]
 const TURN: Array[float] = [0.3, 0.65, 1.0]
-## On the thrown one, from his hips in his upright body: his right upper arm,
-## which the thrower's left hand pulls, and the front of his sash,
-## where the right hand holds.
-const UPPER_ARM := Vector3(0.08, 0.47, 0.27)
-const BELT := Vector3(0.12, 0.05, -0.08)
-
-
 ## Poses a thrower or a thrown fighter whose record carries a throw: "role",
 ## "t" for the count, and "frame", the throw's own frame as the model sees it.
 ## Says whether the pose is all there is; lying, it leaves its shape for the
@@ -42,6 +35,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, record: Dictionary, 
 	var rig: Rig = retarget.rig
 	var t: float = told.t
 	var thrown: bool = told.role == "thrown"
+	var keys: GDScript = Keys.SETS[told.kind]
 	var held := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	var weapon: Transform3D = held.affine_inverse() * HeldWeapon.of(retarget)
 	var guard: Vector3 = HeldWeapon.of(retarget).basis.z
@@ -49,9 +43,9 @@ static func apply(retarget: RefCounted, joints: Dictionary, record: Dictionary, 
 	var hips: Vector3 = rig.at("Hips")
 	var frame: Transform3D = told.get("frame", Transform3D.IDENTITY)
 	if thrown:
-		_thrown(retarget, joints, frame, t, floor_at, weapon, rest)
+		_thrown(keys, retarget, joints, frame, t, floor_at, weapon, rest)
 	else:
-		_thrower(retarget, frame, t, floor_at, weapon, guard, rest)
+		_thrower(keys, retarget, frame, t, floor_at, weapon, guard, rest)
 	var taken: float = smoothstep(0.0, TAKE, t)
 	if not thrown:
 		taken *= 1.0 - smoothstep(RECOVER, GUARDED, t)
@@ -68,62 +62,61 @@ static func apply(retarget: RefCounted, joints: Dictionary, record: Dictionary, 
 
 
 # The thrown one's body: upright basis turned over forward, its hips on their way.
-static func _body(t: float) -> Basis:
-	return Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -deg_to_rad(Keys.at(Keys.THROWN, "turn", t)))
+static func _body(keys: GDScript, t: float) -> Basis:
+	return Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -deg_to_rad(Keys.at(keys.THROWN, "turn", t)))
 
 
 # A point of the thrown one's upper body in the throw's frame, bent with his back.
-static func _on_thrown(t: float, point: Vector3) -> Vector3:
-	var bend := Basis(Vector3.BACK, -deg_to_rad(float(Keys.at(Keys.THROWN, "bend", t)) * 0.7))
-	return (Keys.at(Keys.THROWN, "hips", t) as Vector3) + _body(t) * (bend * point)
+static func _on_thrown(keys: GDScript, t: float, point: Vector3) -> Vector3:
+	var bend := Basis(Vector3.BACK, -deg_to_rad(float(Keys.at(keys.THROWN, "bend", t)) * 0.7))
+	return (Keys.at(keys.THROWN, "hips", t) as Vector3) + _body(keys, t) * (bend * point)
 
 
-static func _thrown(retarget: RefCounted, joints: Dictionary, frame: Transform3D, t: float,
+static func _thrown(keys: GDScript, retarget: RefCounted, joints: Dictionary, frame: Transform3D, t: float,
 		floor_at: float, weapon: Transform3D, rest: RefCounted) -> void:
 	var rig: Rig = retarget.rig
 	var landing: float = smoothstep(Keys.TOSS + 14.0, Keys.END, t)
 	var lie := Vector3(LIE.x, floor_at + LIE.y, LIE.z)
-	var over := Basis(Vector3.BACK, -deg_to_rad(Keys.at(Keys.THROWN, "turn", t)))
-	var basis: Basis = frame.basis * _body(t)
+	var over := Basis(Vector3.BACK, -deg_to_rad(Keys.at(keys.THROWN, "turn", t)))
+	var basis: Basis = frame.basis * _body(keys, t)
 	# By the end he lies as the rules have him, however far that is.
 	basis = basis.orthonormalized().slerp(over, landing)
-	var on_way: Vector3 = frame * (Keys.at(Keys.THROWN, "hips", minf(t, Keys.END)) as Vector3)
+	var on_way: Vector3 = frame * (Keys.at(keys.THROWN, "hips", minf(t, Keys.END)) as Vector3)
 	var hips: Vector3 = on_way.lerp(lie, landing) if t < Keys.END else lie
 	rig.place("Hips", hips)
 	rig.turn("Hips", basis)
-	var bend: float = deg_to_rad(Keys.at(Keys.THROWN, "bend", t))
-	var side: float = deg_to_rad(Keys.at(Keys.THROWN, "side", t))
+	var bend: float = deg_to_rad(Keys.at(keys.THROWN, "bend", t))
+	var side: float = deg_to_rad(Keys.at(keys.THROWN, "side", t))
 	var trunk: Array[String] = ["Spine", "Chest", "UpperChest"]
 	for i: int in 3:
 		rig.turn(trunk[i], basis * Basis(Vector3.RIGHT, -side * BEND[i])
 				* Basis(Vector3.BACK, -bend * BEND[i]))
-	var neck: float = deg_to_rad(Keys.at(Keys.THROWN, "neck", t))
+	var neck: float = deg_to_rad(Keys.at(keys.THROWN, "neck", t))
 	rig.turn("Neck", rig.turned("UpperChest") * Basis(Vector3.BACK, -neck * 0.5))
 	rig.turn("Head", rig.turned("UpperChest")
-			* Basis(Vector3.UP, deg_to_rad(Keys.at(Keys.THROWN, "look", t)))
+			* Basis(Vector3.UP, deg_to_rad(Keys.at(keys.THROWN, "look", t)))
 			* Basis(Vector3.BACK, -neck))
-	var plant: float = Keys.at(Keys.THROWN, "plant", t)
-	for leg: Array in [["Left", "footL", Vector3(0.56, 0.08, 0.10)],
-			["Right", "footR", Vector3(0.76, 0.08, -0.10)]]:
-		var foot: Vector3 = hips + basis * (Keys.at(Keys.THROWN, leg[1], t) as Vector3)
+	var plant: float = Keys.at(keys.THROWN, "plant", t)
+	for leg: Array in [["Left", "footL", keys.STOOD[0]], ["Right", "footR", keys.STOOD[1]]]:
+		var foot: Vector3 = hips + basis * (Keys.at(keys.THROWN, leg[1], t) as Vector3)
 		# Drawn up and in, he comes on to the balls of his feet, his knees still soft.
-		var up: Vector3 = Keys.at(Keys.THROWN, "hips", t)
+		var up: Vector3 = Keys.at(keys.THROWN, "hips", t)
 		var heel: float = smoothstep(3.0, 9.0, t)
-		var stood: Vector3 = (leg[2] as Vector3) + Vector3(minf(up.x - 0.62, 0.0), 0.06 * heel, 0.0)
+		var stood: Vector3 = (leg[2] as Vector3) + Vector3(minf(up.x - 0.62, 0.0), keys.HEEL * heel, 0.0)
 		foot = foot.lerp(frame * stood, plant)
 		var out: float = -0.3 if leg[0] == "Left" else 0.3
 		_leg(rig, leg[0], foot, basis * Vector3(1.0, 0.0, out), floor_at)
 		# On the floor he is on the balls of his feet, toes down.
-		var flat: Basis = frame.basis * Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -0.55 * heel)
+		var flat: Basis = frame.basis * Basis(Vector3.UP, PI) * Basis(Vector3.BACK, -9.0 * keys.HEEL * heel)
 		rig.turn(leg[0] + "Foot", basis.slerp(flat, plant).orthonormalized())
-	var grip: Vector3 = (frame.basis * (Keys.at(Keys.THROWN, "staff", t) as Vector3)).normalized()
+	var grip: Vector3 = (frame.basis * (Keys.at(keys.THROWN, "weapon", t) as Vector3)).normalized()
 	for hand: Array in [["Left", "handL", -1.0], ["Right", "handR", 1.0]]:
-		var target: Vector3 = hips + basis * (Keys.at(Keys.THROWN, hand[1], t) as Vector3)
+		var target: Vector3 = hips + basis * (Keys.at(keys.THROWN, hand[1], t) as Vector3)
 		target.y = maxf(target.y, floor_at + Crumple.HAND_UP)
 		var pole: Vector3 = rig.turned("UpperChest") * Vector3(-0.5, -0.5, hand[2])
 		_arm(rig, hand[0], target, pole)
-	# The staff stays in his right hand, out to that side.
-	rig.turn("RightHand", (rest.laid(grip, true) as Basis) * weapon.basis.inverse())
+	# The weapon stays in his right hand, out to that side.
+	rig.turn("RightHand", (rest.laid(grip, retarget.has_method("grow")) as Basis) * weapon.basis.inverse())
 	retarget.arms.close("Right", 1.0)
 	retarget.arms.close("Left", 0.3)
 	if t > Keys.TOSS + 6.0:
@@ -135,15 +128,15 @@ static func _thrown(retarget: RefCounted, joints: Dictionary, frame: Transform3D
 	Crumple._wag(rig, joints, smoothstep(0.0, TAKE, t), 1.0)
 
 
-static func _thrower(retarget: RefCounted, frame: Transform3D, t: float, floor_at: float,
+static func _thrower(keys: GDScript, retarget: RefCounted, frame: Transform3D, t: float, floor_at: float,
 		weapon: Transform3D, guard: Vector3, rest: RefCounted) -> void:
 	var rig: Rig = retarget.rig
 	var yaw := func(name: String) -> Basis:
-		return frame.basis * Basis(Vector3.UP, deg_to_rad(Keys.at(Keys.THROWER, name, t)))
+		return frame.basis * Basis(Vector3.UP, deg_to_rad(Keys.at(keys.THROWER, name, t)))
 	var low: Basis = yaw.call("face")
 	var high: Basis = yaw.call("chest")
-	var bend: float = deg_to_rad(Keys.at(Keys.THROWER, "bend", t))
-	var hips: Vector3 = frame * (Keys.at(Keys.THROWER, "hips", t) as Vector3)
+	var bend: float = deg_to_rad(Keys.at(keys.THROWER, "bend", t))
+	var hips: Vector3 = frame * (Keys.at(keys.THROWER, "hips", t) as Vector3)
 	rig.place("Hips", hips)
 	rig.turn("Hips", low * Basis(Vector3.BACK, -bend * 0.25))
 	var trunk: Array[String] = ["Spine", "Chest", "UpperChest"]
@@ -152,7 +145,7 @@ static func _thrower(retarget: RefCounted, frame: Transform3D, t: float, floor_a
 		var turn := Basis(from.slerp(high.get_rotation_quaternion(), TURN[i]))
 		rig.turn(trunk[i], turn * Basis(Vector3.BACK, -bend * (0.25 + 0.75 * BEND[i])))
 	# His eyes follow the one he throws, as far as his neck goes.
-	var seen: Vector3 = frame * _on_thrown(t, Vector3(0.05, 0.45, 0.0)) - rig.at("Neck")
+	var seen: Vector3 = frame * _on_thrown(keys, t, Vector3(0.05, 0.45, 0.0)) - rig.at("Neck")
 	var local: Vector3 = high.inverse() * seen
 	var turned: float = clampf(atan2(-local.z, maxf(local.x, 0.05)), -1.1, 1.1)
 	var down: float = clampf(atan2(-local.y, Vector2(local.x, local.z).length()), -0.4, 0.9)
@@ -161,7 +154,7 @@ static func _thrower(retarget: RefCounted, frame: Transform3D, t: float, floor_a
 	var eyes: Basis = high * Basis(Vector3.UP, turned) * Basis(Vector3.BACK, -down - 0.18 * close)
 	var neck := Basis(rig.turned("UpperChest").get_rotation_quaternion().slerp(
 			eyes.get_rotation_quaternion(), 0.5))
-	var off: Vector3 = rig.at("Head") - frame * _on_thrown(t, Vector3(0.05, 0.55, 0.0))
+	var off: Vector3 = rig.at("Head") - frame * _on_thrown(keys, t, Vector3(0.05, 0.55, 0.0))
 	var aside: Vector3 = Vector3.UP.cross(off * Vector3(1.0, 0.0, 1.0))
 	if aside.length() > 0.001:
 		neck = Basis(aside.normalized(), 0.65 * close) * neck
@@ -170,19 +163,19 @@ static func _thrower(retarget: RefCounted, frame: Transform3D, t: float, floor_a
 	for side: String in ["Left", "Right"]:
 		var short: String = side.left(1)
 		var out: float = -1.0 if side == "Left" else 1.0
-		var foot: Vector3 = frame * (Keys.at(Keys.THROWER, "foot" + short, t) as Vector3)
+		var foot: Vector3 = frame * (Keys.at(keys.THROWER, "foot" + short, t) as Vector3)
 		_leg(rig, side, foot, low * Vector3(1.0, 0.0, 0.25 * out), floor_at)
 		rig.turn(side + "Foot", low * Basis(Vector3.UP, -0.2 * out))
-	for hand: Array in [["Left", "L", -1.3, UPPER_ARM, Vector3.ZERO],
-			["Right", "R", 1.0, BELT, Vector3(0.0, 0.0, 0.05)]]:
-		var own: Vector3 = hips + high * (Keys.at(Keys.THROWER, "hand" + hand[1], t) as Vector3)
-		var on: Vector3 = frame * _on_thrown(t, hand[3]) + high * (hand[4] as Vector3)
-		var target: Vector3 = own.lerp(on, Keys.at(Keys.THROWER, "grip" + hand[1], t))
-		_arm(rig, hand[0], target, high * Vector3(-0.3, -0.8, float(hand[2])))
+	for hand: Array in keys.HOLDS:
+		var short: String = (hand[0] as String).left(1)
+		var own: Vector3 = hips + high * (Keys.at(keys.THROWER, "hand" + short, t) as Vector3)
+		var on: Vector3 = frame * _on_thrown(keys, t, hand[2]) + high * (hand[3] as Vector3)
+		var target: Vector3 = own.lerp(on, Keys.at(keys.THROWER, "grip" + short, t))
+		_arm(rig, hand[0], target, high * Vector3(-0.3, -0.8, float(hand[1])))
 	# The sword turns back past his forearm, pointing away from the other's trunk,
 	# by way of down and out; it ends low and across, and comes up into guard.
 	var fore: Vector3 = (rig.at("RightLowerArm") - rig.at("RightHand")).normalized()
-	var away: Vector3 = (rig.at("RightHand") - frame * _on_thrown(t, Vector3(0.0, 0.25, 0.0))).normalized()
+	var away: Vector3 = (rig.at("RightHand") - frame * _on_thrown(keys, t, Vector3(0.0, 0.25, 0.0))).normalized()
 	var back: Vector3 = (away + fore * 0.4 + high * Vector3(0.0, -0.2, 0.3)).normalized()
 	# Clear of both their legs while he loads.
 	var loading: float = smoothstep(6.0, 9.0, t) * (1.0 - smoothstep(14.0, 17.0, t))
@@ -191,9 +184,11 @@ static func _thrower(retarget: RefCounted, frame: Transform3D, t: float, floor_a
 	back = back.slerp((high * Vector3(-0.35, -0.3, 0.9)).normalized(), smoothstep(13.0, 16.0, t))
 	back = back.slerp((high * Vector3(-0.15, -0.55, 0.82)).normalized(), smoothstep(22.0, 27.0, t))
 	var by_way: Vector3 = (high * Vector3(0.1, -0.75, 0.65)).normalized()
-	var part: float = smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(RECOVER, GUARDED, t))
+	var part: float = smoothstep(0.0, 4.0, t)
 	var way: Vector3 = guard.slerp(by_way, part * 2.0) if part < 0.5 \
 			else by_way.slerp(back, part * 2.0 - 1.0)
+	# From there it rises to guard in one arc.
+	way = way.slerp(guard, smoothstep(Keys.END, GUARDED, t))
 	rig.turn("RightHand", (rest.laid(way.normalized(), false) as Basis) * weapon.basis.inverse())
 	retarget.arms.close("Right", 1.0)
 	retarget.arms.close("Left", 1.0)
