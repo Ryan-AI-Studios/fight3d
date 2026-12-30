@@ -11,7 +11,7 @@ const Intent := preload("res://sim/intent.gd")
 
 ## The staff's arms are long: folded on his chest they would sweep round too fast,
 ## so his hands go on his thighs.
-const LONG_L := Vector3(0.05, 0.26, -0.12)
+const LONG_L := Vector3(-0.05, 0.26, -0.12)
 const LONG_R := Vector3(-0.495, 0.364, 0.43)
 const LONG_ALONG := Vector3(1.088, -0.209, 0.246)
 const LONG_LEGS: Dictionary = {"footL": Vector3(0.727, 0.103, -0.063),
@@ -29,7 +29,7 @@ const STAFF_OUT: float = 11.0
 ## How far each of these reaches round its joint, in metres: he is lifted so that
 ## none goes in the floor as he turns.
 const THICK: Dictionary = {"Hips": 0.14, "UpperChest": 0.13, "Head": 0.11,
-		"LeftUpperArm": 0.1, "RightUpperArm": 0.1, "LeftLowerArm": 0.06, "RightLowerArm": 0.06,
+		"LeftUpperArm": 0.05, "RightUpperArm": 0.05, "LeftLowerArm": 0.06, "RightLowerArm": 0.06,
 		"LeftHand": 0.05, "RightHand": 0.05, "LeftLowerLeg": 0.045, "RightLowerLeg": 0.045,
 		"LeftFoot": 0.08, "RightFoot": 0.08}
 ## Of those, what he may rest on: these set his height.
@@ -58,7 +58,7 @@ const HELD: float = 0.92
 const CURL: Dictionary = {"seat": -90.0, "pitch": 12.0, "roll": 0.0, "yaw": 0.0, "neck": 8.0,
 		"toes": 10.0, "footL": Vector3(0.859, 0.136, -0.031), "kneeL": Vector3(0.42, 0.26, -0.11),
 		"footR": Vector3(0.67, 0.21, 0.049), "kneeR": Vector3(0.326, 0.111, 0.074),
-		"handL": Vector3(-0.12, 0.3, -0.04), "handR": Vector3(-0.037, 0.314, 0.2),
+		"handL": Vector3(-0.2, 0.3, -0.04), "handR": Vector3(-0.037, 0.314, 0.2),
 		"staff": Vector3(0.834, 0.194, 0.657)}
 
 
@@ -190,6 +190,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var thick: float = BIG_HEAD if staff and bone == "Head" else THICK[bone]
 		if staff and bone == "Hips":
 			thick = 0.175
+		if staff and bone.ends_with("UpperArm"):
+			thick = 0.06
 		thick = lerpf(minf(thick, low[bone]), thick, part)
 		needs[bone] = maxf(0.0, floor_at + thick - rig.at(bone).y)
 	# Shoulders and hips are not equally wide: he tips along his length so that

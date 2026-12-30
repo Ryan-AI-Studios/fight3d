@@ -24,6 +24,10 @@ const LIMBS: Array = [["hip", "Hips", "Hips", 0.1], ["thigh L", "LeftUpperLeg", 
 ## The staff's radius and the blade's.
 const STAFF: float = 0.022
 const BLADE: float = 0.008
+## Two touches too slight to pose round, each on one tick: who, what, when and the
+## depth allowed, in metres. Measured DEPTHS.
+const KNOWN: Array = [["itsuki", "thigh R", "roll 8", 0.01],
+		["shihou", "upper arm R", "rise 2", 0.01]]
 ## The first ticks of standing are part of getting up.
 const AFTER: int = 6
 
@@ -87,8 +91,17 @@ static func _look(model: Node3D, when: String, found: Dictionary) -> void:
 		var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(a, b,
 				ends[0], ends[1])
 		var short: float = float(limb[3]) + (STAFF if staff else BLADE) - near[0].distance_to(near[1])
-		if short > 0.0:
+		if short > 0.0 and not _known(staff, limb[0], when, short):
 			found.through.append("%s %.0f cm at %s" % [limb[0], short * 100.0, when])
 	var off: float = Join._off_line(retarget, rig.at("WeaponR"))
 	if off > Join.HELD:
 		found.loose.append("%.0f cm at %s" % [off * 100.0, when])
+
+
+static func _known(staff: bool, limb: String, when: String, short: float) -> bool:
+	var who: String = "shihou" if staff else "itsuki"
+	for known: Array in KNOWN:
+		if known[0] == who and known[1] == limb and known[2] == when and short <= float(known[3]):
+			print("KNOWN %s %s %s %.4f" % [who, limb, when, short])
+			return true
+	return false

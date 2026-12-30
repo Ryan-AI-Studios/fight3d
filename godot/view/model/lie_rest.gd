@@ -61,6 +61,7 @@ func reset() -> void:
 ## retarget has posed the model from joints; its weapon goes with the hand.
 func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 		floor_at: float, fighter: Dictionary = {}, record: Dictionary = {}, into: float = 0.0) -> void:
+	var curve: Variant = joints.get("tail")  # A get-up starts in it, as a roll does.
 	_lay(retarget, joints, wanted, time, floor_at, fighter, record, into)
 	Flight.land(retarget, fighter)
 	_join.apply(retarget, String(fighter.get("action", "")),
@@ -69,6 +70,8 @@ func apply(retarget: RefCounted, joints: Dictionary, wanted: String, time: float
 		var staff: Transform3D = HeldWeapon.of(retarget)
 		staff.origin += GetUpHold.off_staff(retarget.rig, LieClear._ends(retarget, staff, joints))
 		HeldWeapon.carry(retarget, staff)
+	if curve != null and fighter.get("action", "") == "rise":
+		joints.tail_from = {"shape": curve, "near": float(fighter.action_tick) + into}
 
 
 func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,

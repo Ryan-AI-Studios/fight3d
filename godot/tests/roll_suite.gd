@@ -22,6 +22,10 @@ const CARRIES: Array[String] = ["back", "hips", "thigh L", "thigh R"]
 ## Or a shoulder joint this low: the upper arm reaching down to the floor from a
 ## trunk in the air carries nobody either.
 const SHOULDER: float = 0.13
+## Both ends of the trunk stay this near it: one of them in the air for this many
+## ticks together reads as a roll off the floor, though the other or a limb is down.
+const TRUNK: float = 0.06
+const HANGS: int = 3
 ## Nor is any of him but what hangs loose sunk deeper than this.
 const SUNK: float = -0.06
 ## Cloth, hair and what he carries may hang or lie anywhere.
@@ -50,6 +54,8 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 	var jumps: Array[String] = []
 	var under: Array[String] = []
 	var off: Array[String] = []
+	var hung: Array[String] = []
+	var up: Dictionary = {"hips": 0, "chest": 0}
 	for i: int in 320:
 		var me: Dictionary = game.session.state.fighters[1]
 		s._words[1] = InputWord.UP if me.action == Reactions.LIE and int(me.action_tick) >= 20 else 0
@@ -73,6 +79,10 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 						* skeleton.get_bone_global_pose(joint).origin).y - SHOULDER + NEAR)
 			if least > NEAR:
 				off.append("%.3f at %d" % [least, me.action_tick])
+			for part: String in up:
+				up[part] = int(up[part]) + 1 if low.get(part, INF) > TRUNK else 0
+				if up[part] >= HANGS:
+					hung.append("%s %.3f at %d" % [part, low.get(part, INF), me.action_tick])
 			for part: String in low:
 				if part not in LOOSE and low[part] < SUNK:
 					under.append("%s at %d, %.3f" % [part, me.action_tick, low[part]])
@@ -89,4 +99,5 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 	t.ok(jumps.is_empty(), "%s: nothing jumps, but %s" % [names[1], jumps])
 	t.ok(under.is_empty(), "%s: no joint in the floor, but %s" % [names[1], under])
 	t.ok(off.is_empty(), "%s: he rolls on the floor, but %s" % [names[1], off])
+	t.ok(hung.is_empty(), "%s: hips and chest stay down, but %s" % [names[1], hung])
 	await s._close()
