@@ -9,6 +9,8 @@ const Rounds := preload("res://sim/rounds.gd")
 const Units := preload("res://view/units.gd")
 const EnergySounds := preload("res://view/sound/energy_sounds.gd")
 const FinalSounds := preload("res://view/sound/final_sounds.gd")
+const Bodies := preload("res://view/bodies.gd")
+const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 
 ## Ticks a sound may be late and still be worth playing.
 const STALE: int = 3
@@ -21,8 +23,10 @@ const FLOOR_EARLY: int = 5
 const ROUNDS: Array[String] = ["round_opens", "round_won", "match_won"]
 ## Higher wins a voice. Hits are over swings.
 const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_heavy": 1,
-	"swing_kick": 1, "grab": 2, "deflect_missed": 2, "knockdown": 3, "escape": 3,
-	"block": 4, "hit_light": 5, "hit_kick": 5, "hit_heavy": 6, "counter": 6,
+	"swing_kick": 1, "staff_swing_light": 1, "staff_swing_heavy": 1,
+	"grab": 2, "deflect_missed": 2, "knockdown": 3, "escape": 3,
+	"block": 4, "staff_block": 4, "hit_light": 5, "hit_kick": 5, "claw_hit": 5,
+	"staff_hit_light": 5, "hit_heavy": 6, "staff_hit_heavy": 6, "counter": 6,
 	"throw_land": 6, "deflect": 7, "round_opens": 8, "round_won": 8, "match_won": 8,
 	"staff_climb": 1, "staff_hop": 1, "false_step": 1, "staff_grow": 2, "staff_knocked": 3,
 	"no_energy": 1, "drawn_breath": 2, "wind_release": 2, "wind_flight": 2, "wind_gone": 1,
@@ -35,7 +39,7 @@ const PRIORITY: Dictionary = {"dash": 0, "land": 0, "swing_light": 1, "swing_hea
 	"up_you_go_yawn": 8, "up_you_go_knock": 8, "up_you_go_shrink": 8}
 ## The sound of each event that needs nothing but its kind. Deflect, the throws
 ## and the rounds are named differently by the rules than by the files.
-const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash",
+const PLAIN: Dictionary = {"counter": "counter", "dash": "dash",
 	"deflected": "deflect", "deflect_failed": "deflect_missed", "grab": "grab",
 	"escape": "escape", "round_start": "round_opens", "no_energy": "no_energy",
 	"beam": "beam_fire", "beam_clash": "beam_clash", "projectile": "wind_release",
@@ -46,7 +50,8 @@ const PLAIN: Dictionary = {"block": "block", "counter": "counter", "dash": "dash
 ## A throw's slam is a hit and a knockdown by this name, which is no move's.
 const THROW: String = "Throw"
 ## Only the weightiest of these is played for one frame: two hits are not louder.
-const HITS: Array[String] = ["hit_light", "hit_kick", "hit_heavy"]
+const HITS: Array[String] = ["hit_light", "staff_hit_light", "claw_hit", "hit_kick", "hit_heavy",
+		"staff_hit_heavy"]
 
 var player: SoundPlayer
 ## The names played by the last drawn frame, for tests.
@@ -121,7 +126,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 		var name: String = name_of(event, state, rules)
 		if name == "throw_land":
 			_falling[1 - int(event.who)] = name
-		elif (name.begins_with("swing") or name == "drawn_breath") and state.phase in [Rounds.CLOSING, Rounds.OVER]:
+		elif (name.contains("swing") or name == "drawn_breath") and state.phase in [Rounds.CLOSING, Rounds.OVER]:
 			continue # the round is decided: what is still swung makes no sound
 		elif name != "":
 			_waiting.append([name, int(event.tick), Units.point(event.x, event.y, event.z)])
@@ -140,18 +145,53 @@ static func name_of(event: Dictionary, state: Dictionary, rules: Dictionary) -> 
 		var over: bool = maxi(wins[0], wins[1]) >= int(rules.combat.rounds_to_win) \
 				and wins[0] != wins[1]
 		return "match_won" if over else "round_won"
+	if kind == "block":
+		return _blocked(event, state, rules)
 	if kind != "swing" and kind != "hit":
 		return ""
 	if event.move == THROW:
 		return "throw_land"
-	var move: Dictionary = rules.fighters[state.fighters[event.who].who].moves[event.move]
+	var fighter: Dictionary = rules.fighters[state.fighters[event.who].who]
+	var move: Dictionary = fighter.moves[event.move]
 	var heavy: bool = int(move.damage) >= int(rules.combat.heavy_damage)
 	# Drawn Breath has its own; the wind and the beam are heard as they leave.
 	if kind == "swing" and int(move.get("energy", 0)) != 0 and not move.kind in ["projectile", "beam"]:
 		return "drawn_breath"
-	if move.kind == "kick":
+	var weight: String = "_heavy" if heavy else "_light"
+	var by: String = _struck_by(fighter.name, move)
+	if by == "staff":
+		return "staff_" + kind + weight
+	if by == "claw" and kind == "hit":
+		return "claw_hit"
+	if by == "claw" or by == "kick":
 		return "swing_kick" if kind == "swing" else "hit_kick"
-	return kind + ("_heavy" if heavy else "_light")
+	return kind + weight
+
+
+# The part that strikes: "blade", "staff", "claw" or "kick" (a foot, both feet or
+# the whole body). Of one with a staff the drawing says, not the move's kind.
+static func _struck_by(name: String, move: Dictionary) -> String:
+	if not Bodies.staffed(name):
+		return "kick" if move.kind == "kick" else "blade"
+	# What the staff sends out lands as wood and stone too.
+	if move.kind in ["projectile", "beam"]:
+		return "staff"
+	var by: String = MonkeyStrike.by(move)
+	return by if by in ["staff", "claw"] else "kick"
+
+
+# A block is wood where a staff takes the blow or gives it, whoever holds it.
+# The event's who is the one who struck.
+static func _blocked(event: Dictionary, state: Dictionary, rules: Dictionary) -> String:
+	if Bodies.staffed(rules.fighters[state.fighters[1 - int(event.who)].who].name):
+		return "staff_block"
+	var attacker: Dictionary = rules.fighters[state.fighters[event.who].who]
+	var move: Dictionary = attacker.moves.get(event.move, {})
+	# Only the staff itself: not a claw, a foot or what it sends out.
+	if Bodies.staffed(attacker.name) and not move.is_empty() \
+			and not move.kind in ["projectile", "beam"] and _struck_by(attacker.name, move) == "staff":
+		return "staff_block"
+	return "block"
 
 
 ## Once for each drawn frame. waiting is true while the match stands still for a
