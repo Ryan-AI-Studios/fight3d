@@ -1,6 +1,6 @@
-# make_arm_turns.gd still gives back the rows in the file: one strike worked out
+# make_arm_turns.gd still gives back the rows in the file: two strikes worked out
 # again, so that a change to how the view draws cannot go unseen until somebody
-# next runs the tool.
+# next runs the tool. Mountain Fall's also hold the front thumb to the guard's way.
 extends RefCounted
 
 const Tool := preload("res://tests/make_arm_turns.gd")
@@ -11,7 +11,7 @@ const ArmPlan := preload("res://view/monkey/arm_plan.gd")
 const ArmTurns := preload("res://view/model/arm_turns.gd")
 const Art := preload("res://view/model/art.gd")
 
-const NAME: String = "Felled Tree"
+const NAMES: Array = ["Felled Tree", "Mountain Fall"]
 
 
 func run(t: RefCounted) -> void:
@@ -27,13 +27,14 @@ func run(t: RefCounted) -> void:
 	view._clock = TickClock.new()
 	view.model(0).retarget.arm_plan.finding = true
 	Tool._moves = strike.k.rules.fighters[0].moves
-	var made: Array = Tool._rows(strike, view, NAME)
-	var kept: Array = ArmTurns.TURNS[NAME][1]
-	var differ: Array = range(maxi(made.size(), kept.size())).filter(
-			func(i: int) -> bool: return _off(made, kept, i))
-	t.ok(differ.is_empty(), "make_arm_turns gives back %s's rows, not on %d of %d numbers%s" % [NAME,
-			differ.size(), kept.size(),
-			"" if differ.is_empty() else ", first on row %d" % (int(differ[0]) / ArmPlan.WIDE)])
+	for name: String in NAMES:
+		var made: Array = Tool._rows(strike, view, name)
+		var kept: Array = ArmTurns.TURNS[name][1]
+		var differ: Array = range(maxi(made.size(), kept.size())).filter(
+				func(i: int) -> bool: return _off(made, kept, i))
+		t.ok(differ.is_empty(), "make_arm_turns gives back %s's rows, not on %d of %d numbers%s" % [name,
+				differ.size(), kept.size(),
+				"" if differ.is_empty() else ", first on row %d" % (int(differ[0]) / ArmPlan.WIDE)])
 	view.queue_free()
 	MatchView.models = models
 
