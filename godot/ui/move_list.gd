@@ -28,6 +28,8 @@ const SHOULDERS: Dictionary = {JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SH
 var source: Callable
 var names: Array = FighterPick.NAMES.map(func(item: Array) -> String: return item[0])
 var at: int = 0
+## The fighters as a match has loaded them. Any other is read from its files.
+var known: Array = []
 var scroller: ScrollContainer
 var table: VBoxContainer
 var title: Label
@@ -37,6 +39,8 @@ var _shown: String = ""
 ## "up" or "down" while held, and the time until it scrolls again.
 var _held: String = ""
 var _again: float = 0.0
+## What holds it: the device, and "key", "button" or "axis".
+var _holder: Array = []
 
 
 ## fighter is whose list comes first.
@@ -87,16 +91,31 @@ func _fill() -> void:
 		table.remove_child(child)
 		child.queue_free()
 	var fighter: String = names[at]
-	var both: Array[String] = [fighter, fighter]
-	var rules: Dictionary = Loader.load_rules(both).rules
-	title.text = "<   Moves: %s   >" % rules.fighters[0].name
+	title.text = "<   Moves: %s   >" % FighterPick.NAMES[at][1]
 	help.text = HELP % Words.back(given[0], given[1])
-	for group: Dictionary in Rows.groups(rules.fighters[0]):
+	var loaded: Dictionary = _fighter(fighter)
+	if loaded.has("error"):
+		# A number being edited: say which, as the loader does.
+		var said: Label = _label(loaded.error, SIZE, WIDTH - INDENT)
+		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		table.add_child(said)
+		return
+	for group: Dictionary in Rows.groups(loaded):
 		var header: Label = _label(group.title, SIZE + 6)
 		header.add_theme_color_override("font_color", Styles.CURSOR)
 		table.add_child(header)
 		for row: Dictionary in group.rows:
 			table.add_child(_line(row, given[0], given[1]))
+
+
+# What the match runs on, so that a file broken since then does not matter.
+func _fighter(fighter: String) -> Dictionary:
+	for known_one: Dictionary in known:
+		if String(known_one.name).to_lower() == fighter:
+			return known_one
+	var both: Array[String] = [fighter, fighter]
+	var read: Dictionary = Loader.load_rules(both)
+	return {"error": read.error} if read.error != "" else read.rules.fighters[0]
 
 
 func _line(row: Dictionary, layout: Dictionary, style: String) -> HBoxContainer:
@@ -142,7 +161,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if device >= Sampler.KEYBOARD:
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
-		if event is InputEventKey or event is InputEventJoypadButton:
+		# A release, or a stick at rest, is not someone taking over.
+		if event.is_pressed() if not event is InputEventJoypadMotion else command != "":
 			_device = device
 	_let_go(event)
 	var button := event as InputEventJoypadButton
@@ -152,6 +172,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	match command:
 		"up", "down":
 			_held = command
+			_holder = [device, _kind(event)]
 			_again = WAIT
 			_scroll(command)
 		"left":
@@ -162,9 +183,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			dismissed.emit()
 
 
+static func _kind(event: InputEvent) -> String:
+	if event is InputEventKey:
+		return "key"
+	return "axis" if event is InputEventJoypadMotion else "button"
+
+
 # The held direction ends with the release of whatever held it.
 func _let_go(event: InputEvent) -> void:
-	if _held == "":
+	if _held == "" or [Sampler.device_of(event), _kind(event)] != _holder:
 		return
 	var key := event as InputEventKey
 	var button := event as InputEventJoypadButton

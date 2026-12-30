@@ -22,13 +22,18 @@ func run(t: Check) -> void:
 		var groups: Array = Rows.groups(Loader.load_rules(both).rules.fighters[0])
 		for device: int in DEVICES:
 			for preset: String in PRESETS:
+				var rolls: Array[int] = []
 				for group: Dictionary in groups:
 					for row: Dictionary in group.rows:
-						_row(t, fighter, preset, device, folder, row, groups)
+						var rolled: int = _row(t, fighter, preset, device, folder, row, groups)
+						if String(row.name).begins_with("Roll"):
+							rolls.append(signi(rolled))
+				t.ok(rolls.size() == 2 and rolls[0] * rolls[1] == -1,
+						"%s %s: the two rolls go opposite ways %s" % [fighter, preset, rolls])
 
 
 func _row(t: Check, fighter: String, preset: String, device: int, folder: String,
-		row: Dictionary, groups: Array) -> void:
+		row: Dictionary, groups: Array) -> int:
 	var at: String = "%s %s %s: %s" % [fighter, preset,
 			"keys" if device == Sampler.KEYBOARD else "pad", row.name]
 	var either: Array = row.either
@@ -37,7 +42,8 @@ func _row(t: Check, fighter: String, preset: String, device: int, folder: String
 			var held := Performer.new(fighter, preset, device, folder)
 			held.perform_held(action)
 			t.equal(held.k.fighter(0).long, 1, "%s with %s held" % [at, action])
-		return
+		return 0
 	var did := Performer.new(fighter, preset, device, folder)
 	did.perform(row, groups)
 	t.ok(did.came_out(row), "%s by \"%s\"" % [at, Words.input(row, did.layout, "xbox")])
+	return did.rolled

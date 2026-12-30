@@ -8,6 +8,7 @@ const PauseMenu := preload("res://ui/practice_menu.gd")
 const SoundScreen := preload("res://ui/sound_screen.gd")
 const MoveList := preload("res://ui/move_list.gd")
 const Sampler := preload("res://input/sampler.gd")
+const Codes := preload("res://input/codes.gd")
 const Labels := preload("res://input/labels.gd")
 const FinalPrompt := preload("res://ui/final_prompt.gd")
 const Rounds := preload("res://sim/rounds.gd")
@@ -175,10 +176,24 @@ func open_sound() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if view != null and menu == null and controls == null \
 			and (event is InputEventKey or event is InputEventJoypadButton):
-		var slot: int = hub_node.hub.router.devices.find(Sampler.device_of(event))
-		if slot >= 0:
-			_pauser = slot
+		_note_who(event)
 	super(event)
+
+
+# Who pressed last. On a shared keyboard by the keys; one of neither says nothing.
+func _note_who(event: InputEvent) -> void:
+	var router: Router = hub_node.hub.router
+	var device: int = Sampler.device_of(event)
+	var shared: bool = device == Sampler.KEYBOARD and router.devices.count(device) == 2
+	for slot: int in 2:
+		if router.devices[slot] != device:
+			continue
+		if shared and not (event.is_pressed() and Router._uses(
+				hub_node.hub.profiles[slot].layouts[router.layout_for(slot)],
+				Codes.key(Codes.physical(event as InputEventKey)))):
+			continue
+		_pauser = slot
+		return
 
 
 ## The moves of the fighter of whoever paused.
@@ -186,6 +201,7 @@ func open_moves() -> void:
 	var screen := MoveList.new()
 	menu = screen
 	add_child(screen)
+	screen.known = session.rules.fighters
 	screen.open(session.rules.fighters[session.state.fighters[_pauser].who].name.to_lower(),
 			_buttons_shown)
 	screen.dismissed.connect(_close_moves)

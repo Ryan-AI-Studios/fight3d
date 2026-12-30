@@ -7,7 +7,7 @@ extends RefCounted
 const GROUPS: Array = [["standing", "Standing"], ["sides", "Toward and away"], ["down", "Down"],
 	["up", "Up"], ["running", "Running"], ["air", "In the air"],
 	["stances", "Stances and techniques"], ["energy", "Energy and Ultimate"], ["throws", "Throws"],
-	["final", "Final Stroke"], ["ground", "On the ground"]]
+	["final", "Final Stroke"], ["defense", "Defense"], ["ground", "On the ground"]]
 ## Which group a move's direction puts it in. A move of another direction is in
 ## none, and the suite fails for it.
 const BY_DIRECTION: Dictionary = {"": "standing", "toward": "sides", "away": "sides", "down": "down",
@@ -30,6 +30,12 @@ const OTHERS: Array = [
 	["throws", "Throw behind you", "", ["away"], ["throw"], "", "knocks down"],
 	["throws", "Break a throw", "grabbed", [], ["throw"], "", ""],
 	["final", "Final Stroke", "offered", ["down", "toward"], ["energy"], "", ""],
+	# Named and worked as the Movement and Defense lessons say them.
+	["defense", "Guard", "held", [], ["guard"], "", ""],
+	["defense", "Low guard", "held", ["down"], ["guard"], "", ""],
+	["defense", "Deflect", "incoming", ["toward"], ["guard"], "", ""],
+	["defense", "Sidestep", "tap", ["up", "down"], [], "", ""],
+	["defense", "Walk around", "walk", ["up", "down"], [], "", ""],
 	["ground", "Get up", "lying", [], ["guard"], "", ""],
 	["ground", SPRING, "lying", [], ["jump"], "", ""],
 	["ground", "Roll, one way", "lying", ["up"], [], "", ""],
@@ -39,8 +45,9 @@ const OTHERS: Array = [
 
 ## The groups a fighter has, in order: {"id", "title", "rows"}. A row is {"name",
 ## "state", "dirs", "presses", "either", "timed", "height", "hit", "indent"}:
-## state is "", "run", "air", "perch", "lying", "grabbed" or "offered", dirs are
-## held or tapped in order, presses are buttons one after another, and either are
+## state is "", "run", "air", "perch", "lying", "grabbed", "offered", "held",
+## "incoming", "tap" or "walk", dirs are held or tapped in order (for "tap" and
+## "walk" either one of them), presses are buttons one after another, and either are
 ## buttons of which one is held.
 static func groups(fighter: Dictionary) -> Array:
 	var rows: Dictionary = {}
@@ -49,7 +56,7 @@ static func groups(fighter: Dictionary) -> Array:
 	var moves: Dictionary = fighter.moves
 	for move: Dictionary in moves.values():
 		if int(move.string) == 1:
-			_add(rows, moves, move, 0)
+			_add(rows, moves, move, 0, "")
 	_specials(rows, fighter)
 	for other: Array in OTHERS:
 		var name: String = SPRINGS.get(fighter.get("name", ""), SPRING) if other[1] == SPRING \
@@ -62,8 +69,10 @@ static func groups(fighter: Dictionary) -> Array:
 	return result
 
 
-# A move, then what follows it, each a step further in.
-static func _add(rows: Dictionary, moves: Dictionary, move: Dictionary, indent: int) -> void:
+# A move, then what follows it, each a step further in. under is the group of the
+# move before it: one shown in another group does not look like its follow-up.
+static func _add(rows: Dictionary, moves: Dictionary, move: Dictionary, indent: int,
+		under: String) -> void:
 	var group: String = "energy" if int(move.energy) != 0 or int(move.ultimate) != 0 \
 			else BY_DIRECTION.get(move.direction, "")
 	if group != "":
@@ -77,14 +86,15 @@ static func _add(rows: Dictionary, moves: Dictionary, move: Dictionary, indent: 
 		var presses: Array = Array(words).map(func(word: String) -> String: return BUTTONS[word])
 		var row: Dictionary = _row(move.name, state, dirs, presses, move.height,
 				HITS.get(move.on_hit, ""))
-		row.indent = indent
-		row.timed = indent > 0 and _timed(moves, move.name)
+		row.indent = indent if under == "" or under == group else 0
+		row.timed = under != "" and _timed(moves, move.name)
+		indent = row.indent
 		(rows[group] as Array).append(row)
 	var after: Array = (move.follow as Array).duplicate()
 	if move.rhythm != "" and not after.has(move.rhythm):
 		after.append(move.rhythm)
 	for name: String in after:
-		_add(rows, moves, moves[name], indent + 1)
+		_add(rows, moves, moves[name], indent + 1, group)
 
 
 # Whether a move comes out only when pressed as the one before it lands.
@@ -101,7 +111,7 @@ static func _specials(rows: Dictionary, fighter: Dictionary) -> void:
 		var above: Array = stances.filter(func(row: Dictionary) -> bool: return row.state == "perch")
 		for row: Dictionary in above:
 			stances.erase(row)
-			row.indent = 1
+			row.indent += 1
 		var perch: Dictionary = _block("perch", fighter.perch.input)
 		for row: Dictionary in [perch] + above:
 			stances.insert(at, row)

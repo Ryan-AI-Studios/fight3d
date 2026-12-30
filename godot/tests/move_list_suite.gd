@@ -82,6 +82,22 @@ func _shape(t: Check) -> void:
 	var poke: int = sides.map(func(row: Dictionary) -> String: return row.name).find("Stone Poke")
 	t.equal([sides[poke + 1].name, sides[poke + 1].indent, sides[poke + 1].timed],
 			["Stone Rhythm", 1, true], "the timed second under its first")
+	# Strikes to come: a follow-up elsewhere, and one from the staff's stance.
+	var odd: Dictionary = _fighter("shihou").duplicate(true)
+	var far: Dictionary = (odd.moves["Lazy Swing"] as Dictionary).duplicate()
+	far.merge({"name": "Far Thing", "string": 2, "direction": "down", "follow": [], "rhythm": ""}, true)
+	var high: Dictionary = (odd.moves["Circling Kick"] as Dictionary).duplicate()
+	high.merge({"name": "High Thing", "string": 2, "follow": [], "rhythm": ""}, true)
+	odd.moves[far.name] = far
+	odd.moves[high.name] = high
+	(odd.moves["Lazy Swing"].follow as Array).append(far.name)
+	(odd.moves["Circling Kick"].follow as Array).append(high.name)
+	var indents: Dictionary = {}
+	for group: Dictionary in Rows.groups(odd):
+		for row: Dictionary in group.rows:
+			indents[row.name] = row.indent
+	t.equal([indents["Far Thing"], indents["Circling Kick"], indents["High Thing"]], [0, 1, 2],
+			"no indent under another group, and a step more under Perch")
 
 
 func _words(t: Check) -> void:
@@ -104,6 +120,13 @@ func _words(t: Check) -> void:
 				"When offered, up close: Down, Toward + R1"]]:
 		t.equal(Words.input(rows[case[0]], pad, "xbox"), case[1], case[0])
 		t.equal(Words.input(rows[case[0]], pad, "playstation"), case[2], case[0] + " on a PlayStation pad")
+	for case: Array in [["Guard", "Hold RT"], ["Low guard", "Hold Down + RT"],
+			["Deflect", "Toward + RT, just before a blow lands"], ["Sidestep", "Tap Up or Down"],
+			["Walk around", "Hold Up or Down"]]:
+		t.equal(Words.input(rows[case[0]], pad, "xbox"), case[1], case[0])
+		for labels: Array in [[pad, "playstation"], [pad, "nintendo"], [keys, "xbox"]]:
+			var said: String = Words.input(rows[case[0]], labels[0], labels[1])
+			t.ok(said.length() <= 45, "short enough: %s" % said)
 	t.equal(Words.input(rows["Falling Leaf"], keys, "xbox"), "U, U, I", "and keys")
 	t.equal([rows["Rising Moon"].height, rows["Rising Moon"].hit], ["mid", "launches"], "what it does")
 	t.equal([rows["First Wind"].hit, rows["Gate Kick"].hit, rows["Passing Cut"].hit],
@@ -149,6 +172,7 @@ func _screen(t: Check) -> void:
 						small = mini(small, (label as Label).get_theme_font_size("font_size"))
 			t.ok(wide <= MoveList.WIDTH, "nothing runs off the side: %d" % wide)
 			t.ok(small >= 26, "nothing is smaller than 26: %d" % small)
+			t.ok(screen.table.get_child_count() > 20, "%s has its rows" % screen.title.text)
 	screen.scroller.scroll_vertical = 0
 	screen._unhandled_input(Events.key(KEY_DOWN, true))
 	t.equal(screen.scroller.scroll_vertical, MoveList.STEP, "down scrolls")

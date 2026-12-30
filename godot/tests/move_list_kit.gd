@@ -28,6 +28,10 @@ var other: int = 0
 var moves: Dictionary = {}
 var actions: Dictionary = {}
 var away_throw: bool = false
+## How far to the side the last roll went.
+var rolled: int = 0
+## For a row of either direction, the side each one led to, or 0 where it failed.
+var ways: Array[int] = []
 
 
 func _init(fighter: String, preset: String, device_of_player: int, folder: String) -> void:
@@ -99,7 +103,22 @@ func perform(row: Dictionary, groups: Array) -> void:
 			me.action = "lie"
 			me.action_tick = 1
 			hold([])
+			var from: int = me.z
 			hold(row.dirs + row.presses, 2)
+			hold([], 40)
+			rolled = int(k.fighter(0).z) - from
+		"held":
+			_strike("Reed Cutter" if (row.dirs as Array).has("down") else "First Wind")
+			hold(row.dirs + row.presses, 60)
+		"incoming":
+			var blow: Dictionary = _strike("Straight Cut")
+			while int(k.fighter(1).attack_tick) < int(blow.start) - 4:
+				hold([])
+			hold(row.dirs + row.presses, 3)
+			hold([], 40)
+		"tap", "walk":
+			for way: String in row.dirs:
+				_side(way, row.state == "tap")
 		"grabbed":
 			k.place(0, -4000, 0)
 			k.place(1, 4000, 0)
@@ -112,14 +131,38 @@ func perform(row: Dictionary, groups: Array) -> void:
 			hold([], 3)
 		"offered":
 			_to_the_offer()
-			hold(["down"], 2)
-			hold([])
-			hold(["toward", "energy"], 3)
+			var dirs: Array = row.dirs
+			for i: int in dirs.size() - 1:
+				hold([dirs[i]], 2)
+				hold([])
+			hold(dirs.slice(-1) + row.presses, 3)
 			hold([], 3)
 		_:
 			if not (row.either as Array).is_empty():
 				return
 			_press(row, [])
+
+
+# The other begins a move from within its reach.
+func _strike(name: String) -> Dictionary:
+	k.place(0, -7000, 0)
+	k.place(1, 7000, 0)
+	Attacks.begin(k.fighter(1), k.fighter(0), name, true)
+	return k.rules.fighters[1].moves[name]
+
+
+# One side of a sidestep or of circling, from the start each time.
+func _side(way: String, tapped: bool) -> void:
+	k.reset()
+	k.state.phase = Rounds.FIGHT
+	hold([])
+	actions.clear()
+	var from: int = k.fighter(0).z
+	hold([way], 3 if tapped else 60)
+	hold([], 40 if tapped else 0)
+	var meant: bool = actions.has("dash") and not actions.has("run") if tapped \
+			else actions.has("run") and not actions.has("dash")
+	ways.append(signi(int(k.fighter(0).z) - from) if meant else 0)
 
 
 # Both have taken two rounds and the other one blow from losing: it is struck.
@@ -180,11 +223,23 @@ static func _named(groups: Array, name: String) -> Dictionary:
 	return {}
 
 
+func _blocked() -> bool:
+	return k.events.any(func(e: Dictionary) -> bool: return e.kind == "block")
+
+
 ## Whether what was done made what the row names happen.
 func came_out(row: Dictionary) -> bool:
 	if moves.has(row.name):
 		return true
 	match String(row.name):
+		"Guard":
+			return _blocked() and actions.has("guard") and not actions.has("duck")
+		"Low guard":
+			return _blocked() and actions.has("duck")
+		"Deflect":
+			return k.events.any(func(e: Dictionary) -> bool: return e.kind == "deflected" and e.who == 0)
+		"Sidestep", "Walk around":
+			return ways.size() == 2 and ways[0] * ways[1] == -1
 		"Perch":
 			return actions.has("perch")
 		"False Step":

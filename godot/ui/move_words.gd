@@ -9,6 +9,7 @@ const MenuInput := preload("res://ui/menu_input.gd")
 const BEFORE: Dictionary = {"run": "Running + ", "perch": "On the staff: ", "lying": "Lying: ",
 	"grabbed": "As you are grabbed: ", "offered": "When offered, up close: "}
 const HELD: String = "Hold "
+const INCOMING: String = ", just before a blow lands"
 
 
 ## layout is one of a profile's, and style the maker's names on a controller.
@@ -18,6 +19,9 @@ static func input(row: Dictionary, layout: Dictionary, style: String) -> String:
 		either.append(button(action, layout, style))
 	if not either.is_empty():
 		return HELD + " or ".join(either)
+	if row.state == "tap" or row.state == "walk":
+		var ways: Array = row.dirs.map(func(way: String) -> String: return way.capitalize())
+		return ("Tap " if row.state == "tap" else HELD) + " or ".join(PackedStringArray(ways))
 	var presses: PackedStringArray = []
 	for action: String in row.presses:
 		presses.append(button(action, layout, style))
@@ -35,6 +39,10 @@ static func input(row: Dictionary, layout: Dictionary, style: String) -> String:
 			text += ", ".join(presses)
 	if row.state == "air":
 		return "%s, then %s" % [button("jump", layout, style), text]
+	if row.state == "held":
+		return HELD + text
+	if row.state == "incoming":
+		return text + INCOMING
 	return BEFORE.get(row.state, "") + text
 
 
