@@ -22,6 +22,14 @@ float hash(float n) {
 	return fract(sin(n * 91.3458) * 47453.5453);
 }
 
+// 0 at the floor, 1 from about 26 cm above it, so that an upright layer never
+// ends on the floor's own straight line. The noise makes the edge uneven.
+float above_floor(vec3 view_pos, mat4 inv_view) {
+	vec3 world = (inv_view * vec4(view_pos, 1.0)).xyz;
+	float uneven = (texture(noise, world.xz * 1.1 + world.y).r - 0.5) * 0.22;
+	return smoothstep(0.03, 0.26, world.y + uneven);
+}
+
 // Premultiplied layering: paint `over` on top of `under`.
 vec4 paint(vec4 under, vec3 color, float alpha) {
 	return vec4(color * alpha + under.rgb * (1.0 - alpha), alpha + under.a * (1.0 - alpha));

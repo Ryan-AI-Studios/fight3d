@@ -1,12 +1,14 @@
-# A strong blow is one opening, so that it counts as one flash: nothing of it
-# starts late, a hit does not darken the whole picture, and with reduced flash
-# it is two thirds of the size with no ring. flash_blows.gd does the counting,
-# which needs a window.
+# A strong blow is one opening, so that it counts as one flash: its bright
+# shapes come with the contact, a hit does not darken the whole picture, and with
+# reduced flash it is smaller with no ring or glint. A light hit is over before
+# the next of a string. flash_blows.gd does the counting, which needs a window.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Effects := preload("res://view/effects/effects.gd")
 const Hits := preload("res://view/effects/hits.gd")
+const Stage := preload("res://view/stage/blow_stage.gd")
+const StageParts := preload("res://view/stage/parts.gd")
 
 const KINDS: Array[String] = ["hit", "counter", "launch", "knockdown"]
 
@@ -15,78 +17,136 @@ func run(t: Check) -> void:
 	for kind: String in KINDS:
 		for style: String in ["anime", "donghua", "manhwa"]:
 			_one_opening(t, kind, style)
-	_others_as_before(t)
+	_guard_and_deflect(t)
+	_low(t)
+	_light_is_gone(t)
+	_launch_kick(t)
 
 
-# The quick contacts keep their own movement: only a strong blow holds still.
-func _others_as_before(t: Check) -> void:
-	for kind: String in ["hit", "block", "deflect", "land", "clash", "muzzle", "pierced"]:
-		# Played after a strong blow, so that its own choice not to hold is tried.
-		var effects := Effects.new()
-		effects.play({"kind": "launch", "position": Vector3(0.0, 1.0, 0.0), "strength": 0.8})
-		var held: int = _once_layers(effects)
-		effects.play({"kind": kind, "position": Vector3(0.0, 1.0, 0.0), "strength": 0.3})
-		t.equal(_once_layers(effects), held, "light " + kind + ": moves as it did")
-		effects.free()
-	# The staff running out just after a strong blow takes nothing from it.
-	var after := Effects.new()
-	after.play({"kind": "launch", "position": Vector3(0.0, 1.0, 0.0), "strength": 0.8})
-	var strong: int = _once_layers(after)
-	after.play({"kind": "grow", "position": Vector3(0.0, 1.0, 0.0), "strength": 0.3})
-	t.equal(_once_layers(after), strong, "grow after a launch: moves as it did")
-	after.free()
+func _event(kind: String, strength: float = 0.9, style: String = "anime") -> Dictionary:
+	return {"kind": kind, "position": Vector3(0.0, 1.0, 0.0), "direction": Vector3.RIGHT,
+			"strength": strength, "style": style, "color": Color(0.1, 0.4, 0.9),
+			"target": Vector3(0.3, 0.0, 0.0)}
 
 
-func _once_layers(effects: Effects) -> int:
-	var count: int = 0
+func _active(effects: Effects) -> Array:
+	var found: Array = []
 	var pools: Dictionary = effects.layers.get("_pools")
 	for pool: String in pools:
 		for layer: RefCounted in pools[pool]:
-			if layer.get("active") and (layer.get("values") as Dictionary).has("once"):
-				count += 1
-	return count
+			if layer.get("active"):
+				found.append([pool, layer])
+	return found
 
 
 func _one_opening(t: Check, kind: String, style: String) -> void:
 	var full: Dictionary = _played(t, kind, style, false)
 	var calm: Dictionary = _played(t, kind, style, true)
 	var label: String = "%s %s" % [style, kind]
-	t.ok(full.rings > 0, label + ": a ring of light in full")
-	t.equal(calm.rings, 0, label + ": none with reduced flash")
-	# A knockdown is dust and sparks alone.
-	var burst: bool = full.heart > 0.0 and calm.heart > 0.0 and calm.heart <= full.heart * Hits.CALM + 0.001
-	t.ok(full.heart == 0.0 and calm.heart == 0.0 if kind == "knockdown" else burst,
-			label + ": the burst at two thirds, %.2f of %.2f" % [calm.heart, full.heart])
+	t.equal(calm.rings + calm.glints, 0, label + ": no ring or glint with reduced flash")
+	# A knockdown is dust alone, with a ring of light in full.
+	if kind == "knockdown":
+		t.ok(full.burst == 0.0 and full.rings > 0, label + ": no burst, a ring")
+	else:
+		t.ok(full.glints == 1 and calm.burst > 0.0 and calm.burst <= full.burst * Hits.CALM + 0.001,
+				label + ": the burst at two thirds, %.2f of %.2f" % [calm.burst, full.burst])
 	t.ok(calm.layers < full.layers, label + ": fewer layers, %d of %d" % [calm.layers, full.layers])
 
 
-# What playing one strong blow starts: how many layers, how many of them rings of
-# light, and the size of the largest burst.
+# What playing one strong blow starts: how many layers, rings of light and
+# glints among them, and the width of the largest burst.
 func _played(t: Check, kind: String, style: String, reduced: bool) -> Dictionary:
 	var effects := Effects.new()
 	effects.set_reduced_flash(reduced)
-	effects.play({"kind": kind, "position": Vector3(0.0, 1.0, 0.0), "direction": Vector3.RIGHT,
-			"strength": 0.9, "style": style, "color": Color(0.1, 0.4, 0.9)})
-	var found: Dictionary = {"layers": 0, "rings": 0, "heart": 0.0}
+	effects.play(_event(kind, 0.9, style))
+	var found: Dictionary = {"layers": 0, "rings": 0, "glints": 0, "burst": 0.0}
 	var late: Array[String] = []
-	var pools: Dictionary = effects.layers.get("_pools")
-	for pool: String in pools:
-		for layer: RefCounted in pools[pool]:
-			if not layer.get("active"):
-				continue
-			var values: Dictionary = layer.get("values")
-			if not values.get("once", false):
-				late.append(pool + " moving")
-			found.layers += 1
-			if float(layer.get("delay")) > 0.0:
-				late.append(pool)
-			# Styles 3 and 4 are dust, which gives no light.
-			if pool == "ring" and int(values.style) < 3:
-				found.rings += 1
-			if pool == "flash":
-				found.heart = maxf(found.heart, (values.size as Vector2).x)
-	t.equal(late, [] as Array[String], "%s %s: all of it starts at once" % [style, kind])
+	for entry: Array in _active(effects):
+		var pool: String = entry[0]
+		var layer: RefCounted = entry[1]
+		var values: Dictionary = layer.get("values")
+		found.layers += 1
+		var burst: int = int(values.kind) if pool.ends_with("rich") else -1
+		# Styles 3 and 4 of a ring are dust, which gives no light.
+		if burst == 3 or (pool == "ring" and int(values.style) < 3):
+			found.rings += 1
+		found.glints += 1 if burst == 2 else 0
+		if burst == 1:
+			found.burst = maxf(found.burst, (values.size as Vector2).x)
+		if burst in [0, 1, 2, 4] and float(layer.get("delay")) > 1.0 / 60.0 + 0.001:
+			late.append(pool)
+	t.equal(late, [] as Array[String], "%s %s: the bright shapes come with the contact" % [style, kind])
 	t.equal(float(effects.screen.get("_flash_peak")), 0.0,
 			"%s %s: the whole picture does not blink" % [style, kind])
 	effects.free()
 	return found
+
+
+func _guard_and_deflect(t: Check) -> void:
+	var guard := Effects.new()
+	guard.play(_event("block", 0.4))
+	var pools: Array = _active(guard).map(func(entry: Array) -> String: return entry[0])
+	t.ok(pools.has("strands") and not pools.has("puff") and not pools.has("dust")
+			and not pools.has("back_rich"), "a Guard has sparks and no puff: %s" % [pools])
+	guard.free()
+	var turned := Effects.new()
+	turned.play(_event("deflect", 0.7))
+	t.ok(_active(turned).all(func(entry: Array) -> bool:
+			var color: Variant = (entry[1].get("values") as Dictionary).get("color")
+			return color == null or color == preload("res://view/effects/look.gd").DEFLECT_GOLD),
+			"all of a Deflect is gold")
+	turned.free()
+
+
+# Low quality keeps the same burst with fewer embers.
+func _low(t: Check) -> void:
+	var shown: Array = []
+	for quality: int in [0, 2]:
+		var effects := Effects.new()
+		effects.set_quality(quality)
+		effects.play(_event("hit"))
+		var sparks: float = 0.0
+		var burst: Vector2 = Vector2.ZERO
+		for entry: Array in _active(effects):
+			var values: Dictionary = entry[1].get("values")
+			if values.has("embers"):
+				sparks = values.share
+			if entry[0] == "back_rich" and int(values.kind) == 1:
+				burst = values.size
+		shown.append([sparks, burst])
+		effects.free()
+	t.ok(shown[0][0] < shown[1][0] and shown[0][1] == shown[1][1],
+			"fewer embers on Low, the same burst: %s" % [shown])
+
+
+func _light_is_gone(t: Check) -> void:
+	var effects := Effects.new()
+	effects.play(_event("hit", 0.3))
+	for tick: int in 20:
+		effects.advance(1.0 / 60.0)
+	t.equal(effects.layers.active_count(), 0, "a light hit is gone within 20 ticks")
+	effects.free()
+
+
+# The stage gives a launch's kick its own, shorter fall. "last" jolts as hard as
+# a launch and dies at the usual rate.
+func _launch_kick(t: Check) -> void:
+	var moved: Array[float] = []
+	StageParts.step = false
+	StageParts.turning = false
+	for tier: String in ["launch", "last"]:
+		var stage := Stage.new()
+		stage.feel([{"id": 4, "tier": tier, "by": 0, "on": 1}], _state(100))
+		var camera := Camera3D.new()
+		stage.frame(camera, _state(106), Vector2.ZERO, Vector3.ZERO, false)
+		moved.append(camera.position.length())
+		camera.free()
+		stage.free()
+	StageParts.step = true
+	StageParts.turning = true
+	t.ok(moved[0] > 0.0 and moved[0] < moved[1] * 0.7, "a launch's kick has died sooner: %s" % [moved])
+
+
+func _state(tick: int) -> Dictionary:
+	return {"tick": tick, "freeze": 9, "scene_left": 0, "phase": "fight",
+			"fighters": [{"x": -6000, "z": 0}, {"x": 6000, "z": 0}]}

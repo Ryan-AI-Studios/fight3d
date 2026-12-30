@@ -3,6 +3,8 @@ extends RefCounted
 
 const SPARK_COUNT: int = 64
 const TRAIL_POINTS: int = 32
+const STRAND_COUNT: int = 96
+const STRAND_SEGMENTS: int = 8
 ## Effects are moved by their shaders, so the engine must never cull them away.
 const EVERYWHERE := AABB(Vector3(-50.0, -10.0, -50.0), Vector3(100.0, 40.0, 100.0))
 
@@ -44,6 +46,29 @@ static func sparks() -> Mesh:
 			tool.add_vertex(Vector3(at.x, at.y, 0.0))
 	_cache.sparks = tool.commit()
 	return _cache.sparks
+
+
+## One narrow strip per curved spark. Vertex x runs from tail 0 to head 1, y
+## across; its random numbers ride along in CUSTOM0.
+static func strands() -> Mesh:
+	if _cache.has("strands"):
+		return _cache.strands
+	var random := RandomNumberGenerator.new()
+	random.seed = 19
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	for i: int in STRAND_COUNT:
+		var data := Color(fposmod(i * 0.618034, 1.0), random.randf(), random.randf(), random.randf())
+		for part: int in STRAND_SEGMENTS:
+			var from: float = float(part) / STRAND_SEGMENTS
+			var to: float = float(part + 1) / STRAND_SEGMENTS
+			for at: Vector2 in [Vector2(from, -0.5), Vector2(to, -0.5), Vector2(to, 0.5),
+					Vector2(from, -0.5), Vector2(to, 0.5), Vector2(from, 0.5)]:
+				tool.set_custom(0, data)
+				tool.add_vertex(Vector3(at.x, at.y, 0.0))
+	_cache.strands = tool.commit()
+	return _cache.strands
 
 
 ## A strip whose vertex x is the point number and y the side of the blade.

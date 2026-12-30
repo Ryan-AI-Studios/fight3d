@@ -19,6 +19,7 @@ const EnergyGlow := preload("res://view/energy/energy_glow.gd")
 const SceneView := preload("res://view/energy/scene_view.gd")
 const EchoShow := preload("res://view/energy/echo_show.gd")
 const FinalShow := preload("res://view/final/final_show.gd")
+const Shiver := preload("res://view/shiver.gd")
 
 ## Off for the tests, which measure stand-ins: posing models as well takes far longer.
 static var models: bool = true
@@ -178,8 +179,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var body := Transform3D(Basis(Vector3.UP, yaw), at)
 		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body)
 		# What an attack in the air is aimed at: the opponent's chest.
-		var chest: Vector3 = (drawn[1 - i].at as Vector3) \
-				+ Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER
+		var chest: Vector3 = (drawn[1 - i].at as Vector3) + Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER
 		shape.chest = body.affine_inverse() * drawn[1 - i].get("middle", chest)
 		if drawn[i].has("middle"):
 			shape.over = {"middle": body.affine_inverse() * (drawn[i].middle as Vector3),
@@ -201,13 +201,11 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		(_bodies[i] as Node3D).visible = there
 		if _models[i] != null:
 			_models[i].visible = there
-		_bodies[i].position = at
-		_bodies[i].rotation.y = yaw
+		(_bodies[i] as Node3D).transform = body
 		_bodies[i].call("pose", to, _rules, float(to.action_tick) + into, float(to.attack_tick) + into,
 				shape)
 		if _models[i] != null:
-			_models[i].position = at
-			_models[i].rotation.y = yaw
+			_models[i].transform = body
 			_models[i].face_wanted = "" if scene.is_empty() else scene.face[i]
 			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
 					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
@@ -222,6 +220,8 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
 						shape.get("chest", Vector3.INF))
+			Shiver.shake(_models[i], newer, i, _rules, _bodies[i].call("joints"),
+					CHEST * float(_rules.fighters[i].height) / Units.METER)
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.get("sheathed", -1000.0), scene.get("click", 54.0))

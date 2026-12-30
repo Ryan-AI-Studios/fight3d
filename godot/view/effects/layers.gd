@@ -10,9 +10,16 @@ const SHADERS: Dictionary = {
 	"sparks": [preload("res://view/effects/shaders/sparks.gdshader"), 14, 5],
 	"ring": [preload("res://view/effects/shaders/ring.gdshader"), 16, 2],
 	"slash": [preload("res://view/effects/shaders/slash.gdshader"), 24, 6],
+	"dust": [preload("res://view/effects/shaders/dust.gdshader"), 6, 3],
 	# Depth-tested copies, so a fighter stands in front of them.
-	"back_flash": [preload("res://view/effects/shaders/flash.gdshader"), 2, -4],
-	"back_slash": [preload("res://view/effects/shaders/slash.gdshader"), 2, -3],
+	"back_flash": [preload("res://view/effects/shaders/flash.gdshader"), 6, -4],
+	"back_slash": [preload("res://view/effects/shaders/slash.gdshader"), 12, -3],
+	"rich": [preload("res://view/effects/shaders/rich.gdshader"), 8, 8],
+	"back_rich": [preload("res://view/effects/shaders/rich.gdshader"), 8, -5],
+	"puff": [preload("res://view/effects/shaders/puff.gdshader"), 6, 3],
+	"strands": [preload("res://view/effects/shaders/strands.gdshader"), 4, 5],
+	"back_strands": [preload("res://view/effects/shaders/strands.gdshader"), 6, 4],
+	"chips": [preload("res://view/effects/shaders/chips.gdshader"), 3, 0],
 }
 const LIGHT_COUNT: int = 3
 ## Seconds after a contact at which its middle starts to open, and is open.
@@ -44,7 +51,9 @@ func _init() -> void:
 		var pool: Array[Layer] = []
 		for i: int in int(SHADERS[kind][1]):
 			var layer := Layer.new()
-			var mesh: Mesh = Meshes.sparks() if kind == "sparks" else Meshes.quad()
+			var mesh: Mesh = Meshes.sparks() if kind in ["sparks", "chips"] else Meshes.quad()
+			if kind.ends_with("strands"):
+				mesh = Meshes.strands()
 			var shader: Shader = SHADERS[kind][0]
 			if kind.begins_with("back_"):
 				shader = _behind(shader)
@@ -98,7 +107,7 @@ func spawn(kind: String, at: Vector3, life: float, delay: float, params: Diction
 		layer.material.set_shader_parameter(key, params[key])
 	layer.material.set_shader_parameter("age", 0.0)
 	layer.material.set_shader_parameter("hole", 0.0)
-	if kind == "sparks":
+	if kind in ["sparks", "chips"] or kind.ends_with("strands"):
 		layer.material.set_shader_parameter("life", layer.life)
 
 

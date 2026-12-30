@@ -4,6 +4,8 @@ extends RefCounted
 
 const Meshes := preload("res://view/effects/meshes.gd")
 const Textures := preload("res://view/effects/textures.gd")
+const Spec := preload("res://view/effects/spec.gd")
+const Behind := preload("res://view/effects/behind.gd")
 
 const SHADER := preload("res://view/effects/shaders/trail.gdshader")
 const KEPT: int = 48
@@ -13,6 +15,11 @@ const FADE: float = 0.14
 ## How solid the ribbon is with reduced flash: at full, a long sweep straight
 ## after a hit counted as one flash more.
 const CALM_SOLID: float = 0.3
+## Once a blow is struck the ribbon is eaten from its old end, starting this long
+## after contact and gone by the next, longer behind a heavy blow.
+const EAT_FROM: float = 1.0 / 60.0
+const EATEN_BY: float = 7.0 / 60.0
+const HEAVY_EATEN_BY: float = 9.0 / 60.0
 
 var node: MeshInstance3D
 var active: bool = false
@@ -24,6 +31,9 @@ var _outer_from: Node3D
 var _on_blade: bool = false
 ## True once the swing was cut short: the ribbon takes no further place.
 var _done: bool = false
+## Seconds since the freeze of a contact took hold, below 0 before one.
+var _struck: float = -1.0
+var _heavy: bool = false
 var _times := PackedFloat32Array()
 var _inner := PackedVector3Array()
 var _outer := PackedVector3Array()
@@ -49,6 +59,16 @@ func _init() -> void:
 	_shown_outer.resize(Meshes.TRAIL_POINTS)
 
 
+## From a blow on, the attacker's ribbon is drawn behind the one struck.
+static func set_behind(trails: Array, attacker: int, s: Spec, heavy: bool = true) -> void:
+	for trail: RefCounted in trails:
+		if trail.active and trail.who == attacker:
+			trail._heavy = heavy
+			var body: Vector3 = Behind.body(s)
+			(trail.node.material_override as ShaderMaterial).set_shader_parameter("behind",
+					Vector4(body.x, body.y, body.z, 1.0))
+
+
 ## blade holds the inner and outer marker, or is empty.
 func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, live: float,
 		style: int, color: Color, power: float, seed_value: float) -> void:
@@ -62,8 +82,12 @@ func start(owner_index: int, blade: Array, centre: Vector3, forward: Vector3, li
 	_age = 0.0
 	_count = 0
 	_done = false
+	_struck = -1.0
+	_heavy = false
+	_material.set_shader_parameter("eaten", 0.0)
 	active = true
 	node.visible = false
+	_material.set_shader_parameter("behind", Vector4.ZERO)
 	_material.set_shader_parameter("style", style)
 	_material.set_shader_parameter("color", color)
 	_material.set_shader_parameter("power", power)
@@ -95,16 +119,28 @@ func finish() -> void:
 	_done = true
 
 
-## In a hit's freeze the ribbon stands still. One just begun takes the pose the
-## hit froze, so that there is something to show.
-func hold() -> void:
-	if not active or _age > 0.0 or _blade_gone():
+## In a hit's freeze the ribbon keeps its place and is eaten away. One just begun
+## takes the pose the hit froze, so that there is something to show.
+func hold(delta: float = 1.0 / 60.0) -> void:
+	if not active or _blade_gone():
 		return
-	_age = 0.001
-	# A swing stopped as it began still shows, in the freeze, what it remembers.
-	if not _done:
-		_sample()
-	_draw(0.0, false)
+	if _age <= 0.0:
+		_age = 0.001
+		# A swing stopped as it began still shows, in the freeze, what it remembers.
+		if not _done:
+			_sample()
+		_draw(0.0, false)
+	_eat(0.0 if _struck < 0.0 else delta)
+
+
+func _eat(delta: float) -> void:
+	_struck = maxf(_struck, 0.0) + delta
+	var by: float = HEAVY_EATEN_BY if _heavy else EATEN_BY
+	var eaten: float = clampf((_struck - EAT_FROM) / (by - EAT_FROM), 0.0, 1.0)
+	# Above 0 from the contact on: the blade's end is broken up at once.
+	_material.set_shader_parameter("eaten", maxf(eaten, 0.001))
+	if eaten >= 1.0:
+		stop()
 
 
 ## A weapon that was freed or taken out of the scene has nothing left to follow.
@@ -166,6 +202,10 @@ func advance(delta: float) -> void:
 	if _blade_gone():
 		stop()
 		return
+	if _struck >= 0.0:
+		_eat(delta)
+		if not active:
+			return
 	var before_end: bool = _age < _live
 	_age += delta
 	# A slow frame may jump past the end: take the last sample there, and show
