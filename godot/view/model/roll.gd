@@ -114,6 +114,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var under := Vector3(rig.at("Hips").x, floor_at, 0.0)
 	rest.rest_on(rig, "back", under, Vector3.LEFT, weapon, staff)
 	var lain: Array[Quaternion] = rest.read(rig)
+	var lying: Basis = rig.turned("Hips").orthonormalized()
 	# Some of him rests nearer the floor than he is thick: there it stays so.
 	var low: Dictionary = {}
 	for bone: String in THICK:
@@ -210,5 +211,17 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	HeldWeapon.carry(retarget, LieClear.weapon(retarget, carried, socket, joints, floor_at))
 	joints.held = HELD * smoothstep(0.0, IN, tick)
-	Crumple._wag(rig, joints, part, 1.0)
+	if joints.has("tail"):
+		_tail(rig, joints, lying, minf(tick, TICKS - tick), part)
 	return true
+
+
+# The tail starts in the curve it lay in and comes round to trail him, its root
+# first and its end a tick behind, and the same way back.
+static func _tail(rig: Rig, joints: Dictionary, lying: Basis, near: float, part: float) -> void:
+	var base: float = smoothstep(0.0, 3.0, near)
+	var hips: Transform3D = joints.hips
+	joints.hips = Transform3D(lying.slerp(Basis.IDENTITY, base),
+			hips.origin.lerp(rig.at("Hips"), part))
+	joints.tail = Crumple.TAIL.lerp(Crumple.TRAIL, base)
+	joints.tail_tip = Crumple.TAIL.lerp(Crumple.TRAIL, smoothstep(1.0, 4.0, near))
