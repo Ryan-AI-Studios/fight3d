@@ -36,6 +36,9 @@ const BODY: Dictionary = {
 	"Root Splitter": {"rise": [[-3.0, 0.0], [1.0, -0.035]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
 			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-4.0, 0.2], [0.0, -0.4], [6.0, -0.45]]},
 }
+## From this far ahead, in meters, a body begins to give way to the reach, and
+## by the second it has given it all.
+const STRETCHED := Vector2(1.3, 1.6)
 ## The most a chest is turned ahead of or behind its hips.
 const APART: float = 45.0
 ## The hips are already slowing at the hit: the share of their pace they keep.
@@ -93,8 +96,12 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var wound: float = hit * 0.5
 	var home: float = 1.0 - smoothstep(hit + 6.0, total, attack_time)
 	# The chest is not turned for room by anything that comes after.
+	# At one far off the arms are at full stretch, and a strike with a body of its
+	# own has no room left to drop, drive or hold the chest to its order.
+	var planted: float = 1.0 - smoothstep(STRETCHED.x, STRETCHED.y, retarget.lunge.stretch) \
+			if BODY.has(attack) else 1.0
 	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
-			* (1.0 - smoothstep(total - 5.0, total, attack_time))
+			* (1.0 - smoothstep(total - 5.0, total, attack_time)) * planted
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
@@ -121,7 +128,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	if BODY.has(attack):
 		var body: Dictionary = BODY[attack]
 		var since: float = attack_time - hit
-		out.hips.origin += Vector3(_along(body.drive, since), _along(body.rise, since), 0.0) * home
+		out.hips.origin += Vector3(_along(body.drive, since), _along(body.rise, since), 0.0) * home * planted
 		var arch := Basis(Vector3.BACK, _along(body.arch, since) * home)
 		out.trunk.basis = out.trunk.basis * arch
 	if ELBOWS.has(attack):
