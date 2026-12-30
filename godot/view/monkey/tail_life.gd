@@ -17,6 +17,8 @@ const STANDING: Array[String] = ["idle", "guard", "step", "duck", "perch"]
 const MOVING: Array[String] = ["dash", "takeoff", "air", "land", "false_step"]
 ## Energy moves that are no attack.
 const CASTS: Array[String] = ["deflect", "stone_echo"]
+## Thrown through the air, the pose is to lead and the body's answer only helps.
+const THROWN: Array[String] = ["launched", "fall"]
 ## On the floor the answer to the body is left out: there is nowhere to swing.
 const DOWN: Array[String] = ["lie", "roll", "rise", "spring", "dazed"]
 ## Ticks each share takes to come or go.
@@ -39,6 +41,11 @@ const AWAY: float = 0.02
 ## Places along the tail where what is added to the curve is worked out, once a
 ## picture.
 const KNOTS: int = 12
+## With his hips this low, as he rolls or lands, the body's answer goes out, and
+## so does the curve in a blow: either would fold the tail into him. All of both
+## from HIGH_HIPS up.
+const LOW_HIPS: float = 0.35
+const HIGH_HIPS: float = 0.6
 const SIDE: float = 0.1
 ## The flick of the tip: how high in radians, its quick way out and slow way back
 ## in ticks, and how often it comes.
@@ -52,6 +59,8 @@ var player: int = 0
 var answer := Answer.new()
 ## On the floor or getting up from it.
 var floored: bool = false
+var _clear: float = 1.0
+var _striking: bool = false
 var _now := PackedFloat32Array()
 var _time: float = -INF
 var _best: int = 0
@@ -79,6 +88,8 @@ func clock() -> float:
 func see(fighter: Dictionary, clock: float, move: Dictionary, body: Transform3D,
 		hips: Vector3) -> void:
 	floored = fighter.action in DOWN
+	_clear = smoothstep(LOW_HIPS, HIGH_HIPS, hips.y)
+	_striking = fighter.attack != ""
 	answer.see(fighter, clock, body, hips)
 	var wanted: PackedFloat32Array = _wanted(fighter, move)
 	var ticks: float = clampf(clock - _time, 0.0, 6.0)
@@ -107,7 +118,7 @@ func _wanted(fighter: Dictionary, move: Dictionary) -> PackedFloat32Array:
 		return out
 	var action: String = fighter.action
 	var attack: bool = fighter.attack != ""
-	out[ANSWER] = 0.0 if action in DOWN else (0.3 if attack else 1.0)
+	out[ANSWER] = 0.0 if action in DOWN else (0.3 if attack or action in THROWN else 1.0)
 	out[TIP] = 1.0 if action == "lie" else 0.0
 	out[FULL] = 1.0 if int(fighter.get("energy", 0)) >= FULL_ENERGY else 0.0
 	out[LOW] = 1.0 if int(fighter.get("health", _best)) <= _best * BEATEN else 0.0
@@ -171,7 +182,7 @@ func _shape(clock: float) -> void:
 	for k: int in KNOTS + 1:
 		var along: float = float(k) / KNOTS
 		# Root first and tip last, and more of the body's answer toward the tip.
-		var add: Vector2 = answer.at(along) * (0.25 + 0.75 * along) * _now[ANSWER]
+		var add: Vector2 = answer.at(along) * (0.25 + 0.75 * along) * _now[ANSWER] * _clear
 		add.x += (flick + lift) * smoothstep(0.55, 1.0, along)
 		add.y += sway * along * sin(wave - 2.5 * along)
 		_added[k] = add
@@ -188,4 +199,5 @@ func bend(along: float, posed: Vector2) -> Vector2:
 	var place: float = along * KNOTS
 	var k: int = mini(int(place), KNOTS - 1)
 	var add: Vector2 = _added[k].lerp(_added[k + 1], place - k)
-	return Vector2(lerpf(posed.x, own, _now[OWN]) + add.x, posed.y + add.y)
+	var share: float = _now[OWN] * (_clear if _striking else 1.0)
+	return Vector2(lerpf(posed.x, own, share) + add.x, posed.y + add.y)
