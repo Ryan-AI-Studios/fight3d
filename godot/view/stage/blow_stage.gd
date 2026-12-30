@@ -25,10 +25,21 @@ var _now: int = 0
 
 func _init() -> void:
 	add_child(marks)
-	# Built once and taken back, so that the first slam does not stop to prepare
-	# their shaders in the middle of the fight.
-	marks.crack(Vector3.ZERO, 0.0, 0)
-	marks.dust(Vector3.ZERO, 0.0, 0, 1.0)
+
+
+## Draws a slam's crack and dust once, so that the graphics card has them ready
+## before the first slam: without it that picture stands for a fifth of a second.
+## The caller hides the screen meanwhile. Without a screen there is nothing to do.
+func warm_up() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# The camera is placed by the first drawn frame.
+	await get_tree().process_frame
+	marks.crack(Vector3.ZERO, 0.0, _now)
+	marks.dust(Vector3.ZERO, 0.0, _now, 1.0)
+	marks.draw(_now)
+	for i: int in 2:
+		await get_tree().process_frame
 	marks.clear()
 
 
