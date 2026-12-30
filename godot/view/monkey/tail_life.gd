@@ -41,11 +41,10 @@ const AWAY: float = 0.02
 ## Places along the tail where what is added to the curve is worked out, once a
 ## picture.
 const KNOTS: int = 12
-## With his hips this low, as he rolls or lands, the body's answer goes out, and
-## so does the curve in a blow: either would fold the tail into him. All of both
-## from HIGH_HIPS up.
-const LOW_HIPS: float = 0.35
-const HIGH_HIPS: float = 0.6
+## With his hips turned over, as in a rolling blow, the body's answer goes out,
+## and so does the curve in an attack: either would fold the tail into him. This
+## is how much they still point up when all of both is back.
+const UPRIGHT: float = 0.5
 const SIDE: float = 0.1
 ## The flick of the tip: how high in radians, its quick way out and slow way back
 ## in ticks, and how often it comes.
@@ -84,13 +83,13 @@ func clock() -> float:
 
 
 ## Call once a picture. move is the attack being made or {}, body the fighter's
-## place in the world and hips where they are on him.
+## place in the world and hips where they are and how they are turned on him.
 func see(fighter: Dictionary, clock: float, move: Dictionary, body: Transform3D,
-		hips: Vector3) -> void:
+		hips: Transform3D) -> void:
 	floored = fighter.action in DOWN
-	_clear = smoothstep(LOW_HIPS, HIGH_HIPS, hips.y)
+	_clear = smoothstep(-0.2, UPRIGHT, hips.basis.y.normalized().y)
 	_striking = fighter.attack != ""
-	answer.see(fighter, clock, body, hips)
+	answer.see(fighter, clock, body, hips.origin)
 	var wanted: PackedFloat32Array = _wanted(fighter, move)
 	var ticks: float = clampf(clock - _time, 0.0, 6.0)
 	if _now.is_empty() or clock < _time:
@@ -98,7 +97,7 @@ func see(fighter: Dictionary, clock: float, move: Dictionary, body: Transform3D,
 	else:
 		for k: int in _now.size():
 			_now[k] = move_toward(_now[k], wanted[k],
-					ticks / (CURLING if k == BACK_AWAY or k == RUN else FADE))
+					ticks / (CURLING if k == BACK_AWAY else FADE))
 	_time = clock
 	var heavy: bool = String(move.get("on_hit", "")) == "heavy" \
 			and int(fighter.attack_tick) < int(move.start)

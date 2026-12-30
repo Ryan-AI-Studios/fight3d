@@ -9,6 +9,7 @@ const Bodies := preload("res://view/bodies.gd")
 const ShihouModel := preload("res://tests/shihou_model_suite.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Life := preload("res://view/monkey/tail_life.gd")
+const SceneView := preload("res://view/energy/scene_view.gd")
 const Tail := preload("res://view/monkey/tail.gd")
 const ModelTail := preload("res://view/monkey/model_tail.gd")
 
@@ -36,6 +37,10 @@ static func _fighter(action: String, more: Dictionary = {}) -> Dictionary:
 	return fighter
 
 
+static func _hips(height: float) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, height, 0.0))
+
+
 static func _points(life: Life, pose: Array) -> Array[Vector3]:
 	return Tail.points(Vector3(0.0, pose[1], 0.0), Basis.IDENTITY, pose[0], LENGTH, 48,
 			0.0, THICK, null, life)
@@ -51,7 +56,7 @@ static func _watch(action: String, ticks: int, player: int = 0,
 	var past: Array[Vector3] = []
 	for tick: int in ticks:
 		life.see(_fighter(action, more), float(tick), {}, Transform3D.IDENTITY,
-				Vector3(0.0, 0.8, 0.0))
+				_hips(0.8))
 		var points: Array[Vector3] = _points(life, POSES[action])
 		var middle: Vector3 = points[24] - points[0]
 		var step: float = 0.0
@@ -108,7 +113,7 @@ func _floor(t: Check) -> void:
 		var low: float = INF
 		for tick: int in 1200:
 			life.see(_fighter("duck", {"health": 1000 if tick < 600 else 100}), float(tick), {},
-					Transform3D.IDENTITY, Vector3(0.0, 0.4, 0.0))
+					Transform3D.IDENTITY, _hips(0.4))
 			for at: Vector3 in _points(life, [Vector3(0.0, 0.8, 0.8), 0.35]):
 				low = minf(low, at.y)
 		t.ok(low >= THICK - 0.001, "crouched low it stays off the floor: %.3f" % low)
@@ -123,16 +128,16 @@ func _left_alone(t: Check) -> void:
 	var low: float = 0.0
 	var high: float = 0.0
 	for tick: int in 300:
-		scene.see(_fighter("idle", {"scene": true}), float(tick), {}, Transform3D.IDENTITY,
-				Vector3.UP)
-		lying.see(_fighter("lie"), float(tick), {}, Transform3D.IDENTITY, Vector3.UP)
+		scene.see(SceneView.idle(_fighter("run")), float(tick), {}, Transform3D.IDENTITY,
+				_hips(1.0))
+		lying.see(_fighter("lie"), float(tick), {}, Transform3D.IDENTITY, _hips(1.0))
 		for along: float in [0.1, 0.5, 1.0]:
 			t.ok(scene.bend(along, posed).distance_to(posed) < 0.0001, "nothing in a scene")
 		low = maxf(low, lying.bend(0.5, posed).distance_to(posed))
 		high = maxf(high, lying.bend(1.0, posed).x - posed.x)
 	t.ok(low < 0.0001, "lying, all but the tip is as posed")
 	t.ok(high > 0.2, "lying, the tip still stirs")
-	stone.see(_fighter("idle"), 1.0, {}, Transform3D.IDENTITY, Vector3.UP)
+	stone.see(_fighter("idle"), 1.0, {}, Transform3D.IDENTITY, _hips(1.0))
 	stone.reset()
 	t.ok(stone.bend(0.7, posed) == posed, "forgotten, it is as posed again")
 
@@ -145,7 +150,7 @@ func _state(t: Check) -> void:
 	var heights := Vector2.ZERO
 	for tick: int in 1800:
 		life.see(_fighter("idle", {"health": 1000 if tick < 600 else 200}), float(tick), {},
-				Transform3D.IDENTITY, Vector3.UP)
+				Transform3D.IDENTITY, _hips(1.0))
 		var tip: float = _points(life, POSES.idle)[48].y
 		if tick < 600:
 			heights.x += tip / 600.0
@@ -169,7 +174,7 @@ static func _run_at(speed: float) -> Array[Vector3]:
 	var body := Transform3D.IDENTITY
 	for tick: int in 90:
 		body.origin.x += speed
-		life.see(_fighter("run"), float(tick), {}, body, Vector3(0.0, 0.8, 0.0))
+		life.see(_fighter("run"), float(tick), {}, body, _hips(0.8))
 	var points: Array[Vector3] = _points(life, POSES.idle)
 	return [points[24] - points[0], points[48] - points[0]]
 

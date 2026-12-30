@@ -42,8 +42,9 @@ var _length: float = 0.0
 var _bones: Array[float] = []
 ## Per trailing point, where it was in the world.
 var _past: Array[Vector3] = []
-## The view's tick and the shape asked for when it was last drawn.
+## The view's tick, the shape asked for and his place when it was last drawn.
 var _drawn_at: float = -INF
+var _stood := Transform3D()
 var _asked: Array[Vector3] = []
 
 
@@ -67,7 +68,7 @@ func reset() -> void:
 ## is drawn as he is posed, and gives the joints back.
 func seen(joints: Dictionary, fighter: Dictionary, clock: float, move: Dictionary,
 		body: Transform3D) -> Dictionary:
-	life.see(fighter, clock, move, body, (joints.hips as Transform3D).origin)
+	life.see(fighter, clock, move, body, joints.hips)
 	return joints
 
 
@@ -105,15 +106,16 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 		along_it += bone
 		var part: float = minf(along_it / _length * FINE, FINE - 0.001)
 		wanted.append(shape[int(part)].lerp(shape[int(part) + 1], fposmod(part, 1.0)))
+	var world: Transform3D = (rig.skeleton.get_parent().get_parent() as Node3D).global_transform \
+			if rig.skeleton.is_inside_tree() else Transform3D.IDENTITY
 	var ticks: float = clampf(life.clock() - _drawn_at, 0.0, 6.0) if _drawn_at > -INF else -1.0
 	_drawn_at = life.clock()
 	# Nothing has moved since, as while a blow holds the match: nor does the tail.
-	if ticks == 0.0 and _asked == wanted and not points.is_empty():
+	if ticks == 0.0 and _asked == wanted and _stood == world and not points.is_empty():
 		_turn(points)
 		return
 	_asked = wanted
-	var world: Transform3D = (rig.skeleton.get_parent().get_parent() as Node3D).global_transform \
-			if rig.skeleton.is_inside_tree() else Transform3D.IDENTITY
+	_stood = world
 	var into: Transform3D = world.affine_inverse()
 	var fresh: bool = _past.size() != wanted.size() \
 			or _past[0].distance_to(world * wanted[0]) > 0.5
