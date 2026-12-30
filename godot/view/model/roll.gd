@@ -220,10 +220,10 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 static func _tail(rig: Rig, joints: Dictionary, near: float, part: float) -> void:
 	var base: float = smoothstep(0.0, 3.0, near)
 	var hips: Transform3D = joints.hips
-	# Lying, it is hung from the stand-in, on its back.
-	var lying := Basis(Vector3.BACK, PI * 0.5)
+	# Lying, it runs out along the floor to his side. Hung level and turned that
+	# way it looks the same, and can swing round without flipping on the floor.
 	var curve: Vector3 = joints.tail
-	joints.hips = Transform3D(lying.slerp(Basis.IDENTITY, base),
+	joints.hips = Transform3D(Basis(Vector3.UP, PI * 0.5 * (1.0 - base)),
 			hips.origin.lerp(rig.at("Hips"), part))
 	joints.tail = curve.lerp(Crumple.TRAIL, base)
 	joints.tail_tip = curve.lerp(Crumple.TRAIL, smoothstep(1.0, 4.0, near))
