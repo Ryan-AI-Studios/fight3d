@@ -1,7 +1,7 @@
 // Copies the game's numbers and the sword's turns to the frozen copy the
 // exact-number tests play with, and says what differed. Run by hand only, after a
 // change that is meant: a test that fails must not be able to heal itself.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const DATA = ['arena', 'movement', 'combat', 'fighters/itsuki', 'fighters/shihou', 'moves/itsuki',
@@ -53,8 +53,8 @@ export function freeze(root, say = console.log) {
       [name, join(root, 'godot', 'view', 'model', name), (file) => [`${file}: planned arms changed`]])
   ];
   let changed = 0;
-  // A project with no planned arms has no file of them to copy.
-  for (const [name, from, said] of files.filter(([, from]) => existsSync(from))) {
+  // A project with no planned arms has no file of them to copy; all else must be there.
+  for (const [name, from, said] of files.filter(([name, from]) => !name.startsWith(ARMS) || existsSync(from))) {
     const to = join(frozen, name);
     const after = readFileSync(from, 'utf8');
     const before = existsSync(to) ? readFileSync(to, 'utf8') : null;
@@ -63,6 +63,15 @@ export function freeze(root, say = console.log) {
     for (const line of before === null ? [`${name}: new`] : said(name, before, after)) say(line);
     mkdirSync(dirname(to), {recursive: true});
     writeFileSync(to, after);
+  }
+  // A strike whose planned arms are gone leaves the frozen copy too.
+  const kept = new Set(files.filter(([, from]) => existsSync(from)).map(([name]) => name));
+  for (const name of armFiles(frozen)) {
+    if (kept.has(name) || !existsSync(join(frozen, name))) continue;
+    changed++;
+    say(`${name}: gone`);
+    rmSync(join(frozen, name));
+    rmSync(join(frozen, `${name}.uid`), {force: true});
   }
   say(changed ? `The frozen copy now matches the game (${changed} files).` : 'The frozen copy already matches the game.');
 }

@@ -9,6 +9,8 @@ extends SceneTree
 const Strike := preload("res://tests/strike_kit.gd")
 const Units := preload("res://view/units.gd")
 const MatchView := preload("res://view/match_view.gd")
+const ArmRepair := preload("res://tests/arm_repair.gd")
+const ArmSmooth := preload("res://tests/arm_smooth.gd")
 const ArmPlan := preload("res://view/monkey/arm_plan.gd")
 const ArmTurns := preload("res://view/model/arm_turns.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
@@ -31,6 +33,8 @@ const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
 
 
+var _moves: Dictionary
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -52,6 +56,7 @@ func _run() -> void:
 			names = word.trim_prefix("--moves=").split(",", false)
 	var listed: PackedStringArray = PackedStringArray(ArmTurns.TURNS.keys())
 	model.retarget.arm_plan.finding = true
+	_moves = strike.k.rules.fighters[0].moves
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	for name: String in names:
 		var move: Dictionary = strike.k.rules.fighters[0].moves[name]
@@ -104,7 +109,7 @@ func _ticks(strike: RefCounted, name: String) -> Array:
 		var fresh: bool = int(fighter.attack_tick) > last and int(strike.k.state.freeze) == 0
 		if fresh:
 			last = int(fighter.attack_tick)
-		found.append([older, strike.k.state.duplicate(true), int(fighter.attack_tick), fresh])
+		found.append([older, strike.k.state.duplicate(true), int(fighter.attack_tick), fresh, name])
 	return found
 
 
@@ -138,11 +143,7 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	# A strike that gives its elbows a way has been looked at as it is played.
 	if StrikeRoll.ELBOWS.has(name):
 		var as_played: Array = _play(view, draws, ticks.size())
-		var whole: Array = []
-		for i: int in ticks.size():
-			whole.append(float(ticks[i][2]))
-			whole.append_array(as_played[i])
-		return whole
+		return _smoothed(view, draws, as_played, as_played, blow)
 	# As it is played from the guard, up to the blow.
 	var played: Array = _play(view, draws, blow + 1)
 	var arrived: Array = played[blow]
@@ -156,17 +157,29 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 		back[i] = _draw(view, ticks[i], true)
 	# And on from it, as the game goes on.
 	var on: Array = _play(view, draws, ticks.size())
+	var today: Array = on.duplicate()
+	for i: int in blow + 1:
+		on[i] = _wound(played[i], back[i], smoothstep(0.0, float(blow), float(i)))
+	return _smoothed(view, draws, on, today, blow)
+
+
+# The ticks' rows as one flat list, eased out from the blow, smoothed, and drawn
+# to see that they bring no arm where today's does not go.
+func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow: int) -> Array:
+	var ticks: Array = draws.filter(func(draw: Array) -> bool: return draw[3])
 	var rows: Array = []
+	var chests: Array = []
 	for i: int in ticks.size():
-		var row: Array
-		if i <= blow:
-			row = _wound(played[i], back[i], smoothstep(0.0, float(blow), float(i)))
-		else:
-			row = on[i]
+		var row: Array = drawn[i]
 		rows.append(float(ticks[i][2]))
-		rows.append_array(row)
-	_smooth(rows, blow)
-	return rows
+		rows.append_array(row.slice(0, ArmPlan.WIDE - 1))
+		var chest: Array = row.slice(ArmPlan.WIDE - 1)
+		chests.append(Quaternion(chest[0], chest[1], chest[2], chest[3]))
+	# A strike that gives its elbows a way is left as it was solved.
+	if not StrikeRoll.ELBOWS.has(ticks[0][4]):
+		_smooth(rows, blow)
+	ArmSmooth.run(rows, chests, blow)
+	return ArmRepair.run(view, draws, ticks[0][4], _moves[ticks[0][4]], rows, today, chests, blow)
 
 
 # A tick of the wind-up: the elbows come over from the guard's way to the blow's,
@@ -176,6 +189,7 @@ func _wound(played: Array, back: Array, share: float) -> Array:
 	for arm: int in 2:
 		for k: int in [0, 1, 2, 3, 7]:
 			row[arm * 8 + k] = played[arm * 8 + k]
+	row.append_array(played.slice(ArmPlan.WIDE - 1))
 	return row
 
 
@@ -235,7 +249,7 @@ func _near(rows: Array, row: int, to: int) -> void:
 		var was := Vector3(rows[there + 4], rows[there + 5], rows[there + 6]).normalized()
 		var round_by: float = was.angle_to(way)
 		if round_by > WAY_TICK * ticks:
-			way = was.slerp(way, WAY_TICK * ticks / round_by)
+			way = ArmSmooth._round(was, way, WAY_TICK * ticks / round_by)
 		for k: int in 3:
 			rows[here + 4 + k] = way[k]
 
@@ -253,6 +267,9 @@ func _draw(view: Node, tick: Array, near: bool) -> Array:
 		var way: Vector3 = (hand[1] as Vector3).normalized()
 		row.append_array([turn.x, turn.y, turn.z, turn.w, way.x, way.y, way.z, hand[2]])
 	row.append(retarget.get("_dropped"))
+	# Not written: the smoothing needs it.
+	var chest: Quaternion = retarget.arm_plan.chest
+	row.append_array([chest.x, chest.y, chest.z, chest.w])
 	return row
 
 

@@ -73,7 +73,8 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	var shift := Vector3.ZERO
 	_body(joints, shift)
 	var drop: float = _drop(joints, floor_at)
-	if arm_plan.holds():
+	# As _planned in the hands: a free hand or a body laid down follows no plan.
+	if arm_plan.holds() and float(joints.get("free", 0.0)) <= 0.0 and not resting:
 		_dropped = arm_plan.drop()
 	else:
 		_dropped = drop if not _gripped else move_toward(_dropped, drop, DROP_TICK * _passed)

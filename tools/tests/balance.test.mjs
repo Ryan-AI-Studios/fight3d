@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -257,6 +257,22 @@ test('freeze says what differs and copies data and turns together', t => {
     assert.equal(readFileSync(join(root, 'godot', 'tests', 'frozen', name), 'utf8'),
       readFileSync(join(root, 'godot', 'view', 'model', name), 'utf8'));
   }
+});
+
+test('only planned arms may be missing, and a removed file leaves the frozen folder', t => {
+  const root = armed(t);
+  const model = join(root, 'godot', 'view', 'model'), frozen = join(root, 'godot', 'tests', 'frozen', 'arm_turns');
+  mkdirSync(join(model, 'arm_turns'), {recursive: true});
+  writeFileSync(join(model, 'arm_turns.gd'), 'index');
+  writeFileSync(join(model, 'arm_turns', 'poke.gd'), 'rows');
+  freeze(root, () => {});
+  rmSync(join(model, 'arm_turns', 'poke.gd'));
+  const said = [];
+  freeze(root, line => said.push(line));
+  assert.ok(said.includes('arm_turns/poke.gd: gone'), said.join('\n'));
+  assert.ok(!existsSync(join(frozen, 'poke.gd')));
+  rmSync(join(model, 'turns.gd'));
+  assert.throws(() => freeze(root, () => {}), /ENOENT/);
 });
 
 test('a number with a thousands comma is read, and one that could mean two things is refused', async t => {

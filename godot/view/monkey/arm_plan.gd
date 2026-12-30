@@ -19,6 +19,8 @@ static var TURNS: Dictionary = ArmTurns.TURNS
 var finding: bool = false
 ## What the last posing did, per hand: [turn, way, place].
 var shown: Array = [[], []]
+## The chest's turn they were recorded against.
+var chest := Quaternion.IDENTITY
 
 var _row: Array = []
 var _known: Dictionary = {}

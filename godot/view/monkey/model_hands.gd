@@ -132,6 +132,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			got = _spare(i, palm, hand, trunk, got)
 		if i == 1:
 			grip = got
+		arm_plan.chest = trunk.get_rotation_quaternion()
 		arm_plan.shown[i] = [trunk.get_rotation_quaternion().inverse() * hand.get_rotation_quaternion(),
 				_goes[i], (got - placed.origin).dot(along)]
 	for side: String in ["Left", "Right"]:
