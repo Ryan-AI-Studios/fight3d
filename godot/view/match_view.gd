@@ -168,8 +168,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				Units.radians(to.facing), blend)
 		drawn.append({"at": points[i], "yaw": yaw})
 		_throws.place(drawn[i], to, other, i, float(to.action_tick) + into,
-				float(other.action_tick) + into,
-				float(_rules.fighters[i].height) / Units.METER)
+				float(other.action_tick) + into, _rules.fighters)
 		if not scene.is_empty():
 			drawn[i] = {"at": scene.at[i], "yaw": scene.yaw[i]}
 	for i: int in 2:
@@ -181,6 +180,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		# What an attack in the air is aimed at: the opponent's chest.
 		var chest: Vector3 = (drawn[1 - i].at as Vector3) + Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER
 		shape.chest = body.affine_inverse() * drawn[1 - i].get("middle", chest)
+		ThrowView.seen_by(drawn[i], body)
 		if drawn[i].has("middle"):
 			shape.over = {"middle": body.affine_inverse() * (drawn[i].middle as Vector3),
 					"turn": drawn[i].turn}
@@ -210,7 +210,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
 					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
 			_models[i].toppled = shape.get("over", {}).get("down", false)
-			_models[i].fell = FallRecord.of(to, into)
+			_models[i].fell = FallRecord.of(to, into, drawn[i].get("throw", {}))
 			var steps: RefCounted = _models[i].retarget.lunge.chase
 			_models[i].retarget.lunge.reel.see(to, float(to.action_tick) + into)
 			steps.see(_models[i].transform, move, float(to.attack_tick) + into, clock,

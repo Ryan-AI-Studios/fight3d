@@ -50,7 +50,8 @@ static func _reach(pose: Dictionary, height: float, part: float) -> void:
 	var from: Vector3 = pose.hand
 	pose.hand = from.lerp(Vector3(-0.1, height * 0.45, 0.35), part)
 	pose.blade = (pose.blade as Vector3).lerp(Vector3(-0.8, -0.3, 0.5), part)
-	pose.off_hand = from.lerp(Vector3(0.78, height * 0.74, -0.12), part)
+	# At the collar, never the face, of a shorter one as well.
+	pose.off_hand = from.lerp(Vector3(0.78, height * 0.64, -0.12), part)
 	pose.balance = part
 
 
@@ -78,7 +79,7 @@ static func grip(pose: Dictionary, chest: Vector3, height: float) -> void:
 	if chest == Vector3.INF:
 		return
 	var shoulder := Vector3(0.05, height * 0.75, -0.1)
-	var collar: Vector3 = chest + Vector3(-0.1, height * 0.06, 0.0)
+	var collar: Vector3 = chest + Vector3(-0.1, 0.0, 0.0)
 	pose.off_hand = shoulder + (collar - shoulder).limit_length(height * 0.42)
 	pose.balance = 1.0
 
