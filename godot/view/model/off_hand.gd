@@ -75,7 +75,7 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 		to.y += 0.06
 	# An elbow that strikes goes where the pose leads it.
 	var much: float = joints.get("elbow_much", 0.0)
-	if much > 0.0:
+	if much > 0.0 and joints.get("elbow_free", false):
 		var from: Vector3 = arms.rig.at("LeftLowerArm") \
 				- (arms.rig.at("LeftUpperArm") + arms.rig.at("LeftHand")) * 0.5
 		var led: Vector3 = chest * (joints.elbow_ways[0] as Vector3)

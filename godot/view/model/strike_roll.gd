@@ -30,9 +30,11 @@ const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
 const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Lee Side": [-6.0, -3.0],
 		"Short Answer": [-6.0, -3.0], "Threshold": [-6.0, -3.0], "Elbow Room": [-6.0, -3.0],
 		"Stub": [-6.0, -3.0], "Knock Knock": [-6.0, -3.0]}
-## Where the left elbow leads in an elbow strike, forward, up and to his right,
-## and the right one hangs.
-const LEADS: Array[Vector3] = [Vector3(1.0, 0.5, 0.3), Vector3(-0.3, -0.7, 0.65)]
+## Where the left elbow leads in an elbow strike, forward, up and to his right:
+## as it arrives from its own side and as it leaves across; the middle one is how
+## the right one hangs.
+const LEADS: Array[Vector3] = [Vector3(1.0, 0.3, -0.25), Vector3(-0.3, -0.7, 0.65),
+		Vector3(0.8, 0.5, 0.7)]
 ## What the body does besides turning, as [tick from the hit, value] in order:
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is
@@ -164,9 +166,13 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 				* (1.0 - smoothstep(hit + ELBOWS_LEAVE[attack], hit + ELBOWS_LEAVE[attack] + 5.0,
 				attack_time))
 	if move.get("close", "") == "elbow":
-		# The staff fighter's head sits low: his elbow comes in under his mouth.
-		var lead: Vector3 = LEADS[0] * Vector3(1.0, 0.3 if attack == "Elbow Room" else 1.0, 1.0)
+		# The elbow comes from its own side and travels across, so that a jaw can
+		# be turned by it. The staff fighter's head sits low: his comes in under
+		# his mouth.
+		var across: Vector3 = LEADS[0].lerp(LEADS[2], smoothstep(hit - 1.0, hit + 2.0, attack_time))
+		var lead: Vector3 = across * Vector3(1.0, 0.5 if attack == "Elbow Room" else 1.0, 1.0)
 		out.elbow_ways = [lead.normalized(), LEADS[1].normalized()]
+		out.elbow_free = true
 		out.elbow_much = smoothstep(hit - 6.0, hit - 1.0, attack_time) \
 				* (1.0 - smoothstep(hit + 4.0, hit + 10.0, attack_time))
 	if down and out.has("tail"):
