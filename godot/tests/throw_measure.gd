@@ -79,7 +79,7 @@ static func weapon(game: Node, i: int) -> float:
 	var model: Node3D = game.view.model(i)
 	var retarget: RefCounted = model.get("retarget")
 	var held: Transform3D = HeldWeapon.of(retarget)
-	var ends: Array = [held.origin - held.basis.y * 0.8, held.origin + held.basis.y * 0.8] \
+	var ends: Array = [held.origin - held.basis.y * 0.9, held.origin + held.basis.y * 0.9] \
 			if retarget.has_method("grow") else [retarget.grip, retarget.point]
 	var near: float = INF
 	for part: Array in BODY.slice(0, 3):
