@@ -105,7 +105,8 @@ static func combined(t: RefCounted, events: Array, state: Dictionary, goal: Dict
 				t.counted = true
 				result = "success"
 		elif event.kind == "block" and event.who == 0 and not t.counted:
-			t.counted = true
+			# A run under way is judged once; a lone blow is told each time.
+			t.counted = not t.combo.is_empty()
 			var next: int = t.combo.size()
 			result = other(t, event.move, goal.moves[next]) \
 					if next < goal.moves.size() and event.move != goal.moves[next] else "guarded"

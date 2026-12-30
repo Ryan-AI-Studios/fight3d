@@ -7,7 +7,6 @@ const Stage := preload("res://modes/lessons/stage.gd")
 const Tracker := preload("res://modes/lessons/tracker.gd")
 const Words := preload("res://modes/lessons/words.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
-const Reactions := preload("res://sim/reactions.gd")
 const LessonPanel := preload("res://ui/lesson_panel.gd")
 
 enum {PLAY, DONE, WATCH, READY, FINISHED}
@@ -129,7 +128,6 @@ func _observed(events: Array, words: Array) -> void:
 				if Stage.tend(step_data(), session.state, session.rules, _last_real == 0):
 					set_up()
 				_put_back()
-				_stay_down()
 		WATCH:
 			_shown += 1
 			if _shown >= _show.size():
@@ -142,7 +140,8 @@ func _observed(events: Array, words: Array) -> void:
 				set_up()
 				tracker.clean()
 		DONE:
-			_left_ticks -= 1
+			# A scene that earned the step plays out first.
+			_left_ticks -= int(int(session.state.scene_left) == 0)
 			if _left_ticks <= 0:
 				_next()
 
@@ -168,23 +167,16 @@ func _judge(events: Array, word: int) -> void:
 # After a while with nothing going on, two who have drifted, or one who was to
 # lie there and is up, are put back.
 func _put_back() -> void:
-	var me: Dictionary = session.state.fighters[0]
-	var other: Dictionary = session.state.fighters[1]
-	_rest = 0 if _last_real != 0 or Stage.busy(me) or Stage.busy(other) else _rest + 1
+	_rest = 0 if _last_real != 0 or Stage.going(session.state) else _rest + 1
 	if _rest < REST:
 		return
-	var apart: float = Vector2(int(other.x) - int(me.x), int(other.z) - int(me.z)).length()
-	if step_data().get("lying", false) or absf(apart - Stage.gap(step_data(), session.rules)) > ADRIFT:
+	if Stage.drifted(step_data(), session.state, session.rules, ADRIFT):
+		var filled: int = session.state.fighters[0].energy
 		set_up()
+		# A bar that only hits fill keeps what they have filled.
+		if step_data().has("bar"):
+			session.state.fighters[0].energy = filled
 	_rest = 0
-
-
-# Lying lasts under a second, too short to read what to do: the player stays
-# down until they press something.
-func _stay_down() -> void:
-	var me: Dictionary = session.state.fighters[0]
-	if step_data().get("lying", false) and me.action == Reactions.LIE and _last_real == 0:
-		me.action_tick = 1
 
 
 func _next() -> void:

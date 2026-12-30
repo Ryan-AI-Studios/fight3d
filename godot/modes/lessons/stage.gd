@@ -25,6 +25,20 @@ static func busy(fighter: Dictionary) -> bool:
 	return fighter.attack != "" or Reactions.is_reaction(fighter.action)
 
 
+## Anything still going on, so that the two are not to be moved yet.
+static func going(state: Dictionary) -> bool:
+	return busy(state.fighters[0]) or busy(state.fighters[1]) or int(state.scene_left) > 0 \
+			or not (state.projectiles as Array).is_empty() or int(state.fighters[0].echo) != 0
+
+
+## Whether they are no longer where the step needs them.
+static func drifted(step: Dictionary, state: Dictionary, rules: Dictionary, by: int) -> bool:
+	var me: Dictionary = state.fighters[0]
+	var other: Dictionary = state.fighters[1]
+	var apart: float = Vector2(int(other.x) - int(me.x), int(other.z) - int(me.z)).length()
+	return step.get("lying", false) or absf(apart - gap(step, rules)) > by
+
+
 ## How far apart the two begin: a gap, or a move's reach and so much more.
 static func gap(step: Dictionary, rules: Dictionary) -> int:
 	if not step.has("reach"):
@@ -52,8 +66,13 @@ static func taken(step: Dictionary, word_of_tick: int) -> int:
 ## hits fill, and the offer of the Final Stroke while nothing is pressed. True
 ## once a match ended in the step has closed, and it is to begin again.
 static func tend(step: Dictionary, state: Dictionary, rules: Dictionary, idle: bool) -> bool:
+	var me: Dictionary = state.fighters[0]
+	# Lying lasts under a second, too short to read what to do: the player stays
+	# down until they press something.
+	if step.get("lying", false) and me.action == Reactions.LIE and idle:
+		me.action_tick = 1
 	if int(step.get("bar", -1)) == 0:
-		state.fighters[0].calm = 0
+		me.calm = 0
 	if not step.get("offered", false) or int(state.scene_left) > 0:
 		return false
 	if state.phase != Rounds.FINISH:

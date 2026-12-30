@@ -190,7 +190,11 @@ func _judged(t: Check, rules: Dictionary) -> void:
 	state = Stage.start(two, rules)
 	var blocked: Array = [{"kind": "block", "who": 0, "move": "Scratch"}]
 	t.equal(Strikes.combined(tracker, blocked, state, two.goal), "wrong", "a blocked wrong blow")
-	t.equal(Strikes.combined(tracker, blocked, state, two.goal), "", "said once")
+	t.equal(Strikes.combined(tracker, blocked, state, two.goal), "wrong", "and the next one too")
+	tracker.combo.assign(["Lazy Swing"])
+	state.fighters[1].combo_hits = 1
+	t.equal(Strikes.combined(tracker, blocked, state, two.goal), "wrong", "one in a run")
+	t.equal(Strikes.combined(tracker, blocked, state, two.goal), "", "which is judged once")
 
 
 # The bar as each step fills it, and the offer that waits for the player.
