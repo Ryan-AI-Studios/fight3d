@@ -85,6 +85,17 @@ const HEEL_TURN: float = 0.6
 const DRAW: float = 0.06
 
 
+## All here that moves the hands or the shoulders of the strike named, for the
+## keys of the arm plans: rows worked out on another body are put aside. "" for a
+## strike nothing here touches.
+static func said(name: String) -> String:
+	if not FIRST.has(name):
+		return ""
+	return str([FIRST[name], BODY.get(name), EARLIER.get(name), ELBOWS.get(name), ELBOWS_LEAVE.get(name),
+			HIPS_AT, CHEST_AT, HIPS_SLOW, APART, STRETCHED, DRIVEN.has(name), DRIVE, DROP, FOLD,
+			OPEN_ROUND, OPEN_BACK, LET, ARC, ELBOW_ROUND, DRAW])
+
+
 ## joints turned for the strike named, attack_time ticks into it, or as they were.
 static func into(retarget: RefCounted, joints: Dictionary, attack: String, move: Dictionary,
 		attack_time: float) -> Dictionary:
