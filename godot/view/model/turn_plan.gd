@@ -25,6 +25,10 @@ static func read(folder: String) -> void:
 		var script := ResourceLoader.load(folder + name, "", ResourceLoader.CACHE_MODE_IGNORE) as GDScript
 		found.merge(script.get_script_constant_map().TURNS)
 	TURNS = found
+	# The staff fighter's arms have a plan of the same kind.
+	var arms := ResourceLoader.load(folder + "/arm_turns.gd", "",
+			ResourceLoader.CACHE_MODE_IGNORE) as GDScript
+	load("res://view/monkey/arm_plan.gd").TURNS = arms.get_script_constant_map().TURNS
 
 
 ## Whether a cut has an entry that was worked out from other poses than it has
