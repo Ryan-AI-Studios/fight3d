@@ -5,6 +5,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Actions := preload("res://sim/actions.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Stage := preload("res://modes/lessons/stage.gd")
+const Perch := preload("res://sim/perch.gd")
 
 
 static func act(t: RefCounted, state: Dictionary, goal: Dictionary) -> String:
@@ -51,7 +52,12 @@ static func avoid(t: RefCounted, events: Array, state: Dictionary) -> String:
 			t.moved_aside = false
 	if t.threat == "":
 		return ""
-	if me.action in [Actions.DASH, Actions.STEP, Actions.RUN] and int(me.move) & (4 | 8) != 0:
+	# Out of its way: aside, or up where it passes underneath while it can reach.
+	if String(t.step.goal.get("on", "")) == "perch":
+		if them.attack != "" and int(them.attack_tick) >= int(Attacks.move_of(them, t.rules).start) \
+				and Perch.is_up(me, t.rules):
+			t.moved_aside = true
+	elif me.action in [Actions.DASH, Actions.STEP, Actions.RUN] and int(me.move) & (4 | 8) != 0:
 		t.moved_aside = true
 	if them.attack == "":
 		t.threat = ""

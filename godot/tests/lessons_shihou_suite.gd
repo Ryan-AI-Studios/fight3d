@@ -20,6 +20,7 @@ const Suite := preload("res://tests/lessons_suite.gd")
 const Front := preload("res://modes/front.gd")
 const LessonMatch := preload("res://modes/lesson_match.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
+const LessonPanel := preload("res://ui/lesson_panel.gd")
 
 const MOVING: Array[String] = ["run", "dash"]
 
@@ -28,6 +29,7 @@ func run(t: Check) -> void:
 	var rules: Dictionary = _rules("shihou")
 	_shape(t, rules)
 	_texts(t)
+	await _two_lines(t)
 	for step: Dictionary in _steps("shihou"):
 		var tracker := Tracker.new(step, rules)
 		for i: int in int(step.times):
@@ -132,6 +134,11 @@ func _distances(t: Check, rules: Dictionary) -> void:
 			short.show = [["", 20], ["horizontal", 2], ["", 60]]
 			t.equal(Suite._play(short, rules, Tracker.new(step, rules), Vector2i.ZERO), ["far"],
 					"let go at once, the staff does not reach")
+		if step.id == "perch":
+			var stood: Dictionary = step.duplicate()
+			stood.show = [["", 110]]
+			t.equal(Suite._play(stood, rules, Tracker.new(step, rules), Vector2i.ZERO), ["late"],
+					"left standing, the wide cut hits")
 		if step.id == "poke":
 			for input: String in ["horizontal", "vertical", "kick", "toward horizontal", "toward vertical",
 					"toward kick", "away horizontal", "away vertical", "down horizontal", "down vertical"]:
@@ -196,7 +203,7 @@ func _screens(t: Check) -> void:
 	tree.root.add_child(front)
 	front.choose("lessons")
 	t.equal([front.menu.text_of("itsuki"), front.menu.text_of("shihou")],
-			["Itsuki   1 of 26 done", "Shihou   0 of 20 done"], "the choice of the fighter")
+			["Itsuki   1 of 26 done", "Shihou   0 of 21 done"], "the choice of the fighter")
 	front.choose("shihou")
 	t.equal(front.menu.text_of("shihou_movement"), "Movement   0 of 3 done", "his list")
 	front.choose("shihou_tricks")
@@ -217,6 +224,32 @@ func _screens(t: Check) -> void:
 	tree.root.remove_child(front)
 	front.queue_free()
 	await tree.process_frame
+
+
+# No task runs over two lines under the fighters, whatever the buttons are called.
+func _two_lines(t: Check) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var panel := LessonPanel.new()
+	tree.root.add_child(panel)
+	panel.build()
+	var hub := Hub.new("user://lessons_shihou")
+	var longest: Dictionary = {}
+	for pupil: String in Books.PUPILS:
+		for preset: String in Presets.NAMES:
+			hub.profiles[0].use_preset(preset)
+			for layout: String in Presets.LAYOUTS:
+				for style: String in ["xbox", "playstation", "nintendo"]:
+					for step: Dictionary in _steps(pupil):
+						var filled: String = Words.fill(step.text, hub, layout, style)
+						var name: String = "%s %s" % [pupil, step.id]
+						if filled.length() > String(longest.get(name, "")).length():
+							longest[name] = filled
+	for name: String in longest:
+		panel.task.text = longest[name]
+		await tree.process_frame
+		t.ok(panel.task.get_line_count() <= 2, "%s takes %d lines" % [name, panel.task.get_line_count()])
+	tree.root.remove_child(panel)
+	panel.queue_free()
 
 
 # On the numbers as they are now: the owner changes them, so this only reports.
