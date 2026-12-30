@@ -145,6 +145,7 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 				at = _around(from, at, _bones[k - 1], legs[hip + 1], legs[hip + 2], 0.045 + thick)
 		if k >= SMOOTHED and ticks >= 0.0 and not fresh and not life.floored:
 			at = _turned(from, at, (into * _past[k] - into * _past[k - 1]), ticks * TURNING)
+			# Not cleared again: in every move these bones stay well off staff and legs.
 		# The floor last, and it wins.
 		drawn.append(_above(from, at, _bones[k - 1], floor_at + thick, -hips.x))
 	_past = []
