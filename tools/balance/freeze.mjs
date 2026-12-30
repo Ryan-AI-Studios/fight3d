@@ -1,12 +1,19 @@
 // Copies the game's numbers and the sword's turns to the frozen copy the
 // exact-number tests play with, and says what differed. Run by hand only, after a
 // change that is meant: a test that fails must not be able to heal itself.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const DATA = ['arena', 'movement', 'combat', 'fighters/itsuki', 'fighters/shihou', 'moves/itsuki',
   'moves/shihou'];
 const TURNS = ['turns.gd', 'turns_more.gd'];
+// The staff fighter's arms: an index, and a folder with a file for each strike.
+const ARMS = 'arm_turns';
+
+function armFiles(folder) {
+  const kept = existsSync(join(folder, ARMS)) ? readdirSync(join(folder, ARMS)) : [];
+  return [`${ARMS}.gd`, ...kept.filter(name => name.endsWith('.gd')).sort().map(name => `${ARMS}/${name}`)];
+}
 
 // Every value of the file by its path, with a move named rather than numbered.
 function flat(value, path = '', found = new Map()) {
@@ -41,7 +48,9 @@ export function freeze(root, say = console.log) {
   const frozen = join(root, 'godot', 'tests', 'frozen');
   const files = [
     ...DATA.map(name => [name + '.json', join(root, 'godot', 'data', name + '.json'), dataChanges]),
-    ...TURNS.map(name => [name, join(root, 'godot', 'view', 'model', name), turnChanges])
+    ...TURNS.map(name => [name, join(root, 'godot', 'view', 'model', name), turnChanges]),
+    ...armFiles(join(root, 'godot', 'view', 'model')).map(name =>
+      [name, join(root, 'godot', 'view', 'model', name), (file) => [`${file}: planned arms changed`]])
   ];
   let changed = 0;
   for (const [name, from, said] of files) {

@@ -23,8 +23,7 @@ const UNSEEN: Dictionary = {"itsuki": ["Air Kick"], "shihou": ["Air Kick", "Scra
 
 
 ## These moved an elbow before their arms were planned, and still do.
-const WAITING: Array[String] = ["Turning Tide", "Rising Moon", "Root Splitter", "Double Drop",
-		"Tail Feint", "Stone Rhythm", "Felled Tree", "Mountain Fall"]
+const WAITING: Array[String] = ["Turning Tide", "Rising Moon", "Root Splitter"]
 
 
 static func run(t: Check) -> void:

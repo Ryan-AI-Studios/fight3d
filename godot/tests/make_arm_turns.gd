@@ -11,12 +11,19 @@ const Units := preload("res://view/units.gd")
 const MatchView := preload("res://view/match_view.gd")
 const ArmPlan := preload("res://view/monkey/arm_plan.gd")
 const ArmTurns := preload("res://view/model/arm_turns.gd")
+const StrikeRoll := preload("res://view/model/strike_roll.gd")
+const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
+const Attacks := preload("res://sim/attacks.gd")
 
+## The index, and beside it a folder with a file for each strike.
 const INTO: String = "res://view/model/arm_turns.gd"
-## The strikes whose arms are planned.
-const PLANNED: Array[String] = ["Stone Poke"]
+const FOLDER: String = "res://view/model/arm_turns/"
 ## Poses it takes the arms to arrive from anywhere.
 const ARRIVING: int = 5
+## The most an elbow's way about its arm and a hand turn from one tick's row to
+## the next, in radians. The solver's choices can flip; the arm may not.
+const WAY_TICK: float = PI / 6.0
+const HAND_TICK: float = PI / 4.0
 
 
 func _initialize() -> void:
@@ -25,10 +32,6 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	var names: PackedStringArray = PackedStringArray(PLANNED)
-	for word: String in OS.get_cmdline_user_args():
-		if word.begins_with("--moves="):
-			names = word.trim_prefix("--moves=").split(",", false)
 	var strike := Strike.new(["shihou", "itsuki"])
 	var view := MatchView.new()
 	root.add_child(view)
@@ -38,28 +41,55 @@ func _run() -> void:
 		print("SKIPPED: the private art is not here, so no arms were planned")
 		quit()
 		return
-	var table: Dictionary = ArmTurns.TURNS.duplicate()
+	var names: PackedStringArray = _strikes(strike.k.rules.fighters[0].moves)
+	for word: String in OS.get_cmdline_user_args():
+		if word.begins_with("--moves="):
+			names = word.trim_prefix("--moves=").split(",", false)
+	var listed: PackedStringArray = PackedStringArray(ArmTurns.TURNS.keys())
 	model.retarget.arm_plan.finding = true
+	DirAccess.make_dir_recursive_absolute(FOLDER)
 	for name: String in names:
-		var move: Dictionary = strike.moves[name]
+		var move: Dictionary = strike.k.rules.fighters[0].moves[name]
 		var rows: Array = _rows(strike, view, name)
 		if rows.is_empty():
 			printerr("the arms were not written: %s never reaches its blow" % name)
 			quit(1)
 			return
-		var height: float = model.retarget._height
-		table[name] = [ArmPlan.key(name, move, height), rows, [move.start, move.live, move.total]]
+		_write(name, ArmPlan.key(name, move, model.retarget._height), rows, move)
+		if not listed.has(name):
+			listed.append(name)
 		print(name)
-	_write(table)
+	_index(listed)
 	quit()
+
+
+# Every strike made with the staff: the legs and the throws of energy are not his arms'.
+func _strikes(moves: Dictionary) -> PackedStringArray:
+	var found: PackedStringArray = []
+	for name: String in moves:
+		var move: Dictionary = moves[name]
+		if move.kind in ["horizontal", "vertical"] and not move.has("cast") \
+				and int(move.get("scene", 0)) == 0 and MonkeyStrike.by(move) == "staff":
+			found.append(name)
+	return found
+
+
+func _begin(strike: RefCounted, name: String) -> void:
+	if strike.moves.has(name):
+		strike.begin(name, 16000)
+		return
+	strike.k.reset()
+	strike.apart(16000)
+	strike.k.state.fighters[0].energy = 300
+	Attacks.begin(strike.k.fighter(0), strike.k.fighter(1), name, true)
 
 
 # The state on either side of each attack tick the move shows, in order.
 func _ticks(strike: RefCounted, name: String) -> Array:
 	var found: Array = []
 	var last: int = 0
-	strike.begin(name, 16000)
-	for i: int in int(strike.moves[name].total) + 120:
+	_begin(strike, name)
+	for i: int in int(strike.k.rules.fighters[0].moves[name].total) + 120:
 		var older: Dictionary = strike.k.state.duplicate(true)
 		strike.k.hold(0, 0)
 		var fighter: Dictionary = strike.k.fighter(0)
@@ -76,7 +106,7 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	# The blow arrives on the tick before the first live one.
 	var blow: int = -1
 	for i: int in ticks.size():
-		if ticks[i][2] < int(strike.moves[name].start):
+		if ticks[i][2] < int(strike.k.rules.fighters[0].moves[name].start):
 			blow = i
 	if blow < 1:
 		return []
@@ -87,6 +117,13 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	view.draw_between(ticks[0][0], ticks[0][0], 1.0)
 	for i: int in blow + 1:
 		played.append(_draw(view, ticks[i], false))
+	# A strike that gives its elbows a way has been looked at as it is played.
+	if StrikeRoll.ELBOWS.has(name):
+		var whole: Array = []
+		for i: int in ticks.size():
+			whole.append(float(ticks[i][2]))
+			whole.append_array(played[i] if i <= blow else _draw(view, ticks[i], false))
+		return whole
 	var arrived: Array = played[blow]
 	for again: int in ARRIVING:
 		arrived = _draw(view, ticks[blow], true)
@@ -113,7 +150,38 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 			row = _draw(view, ticks[i], false)
 		rows.append(float(ticks[i][2]))
 		rows.append_array(row)
+	_smooth(rows, blow)
 	return rows
+
+
+# Out from the blow both ways, which stays as it was solved: each row no further
+# from the one nearer the blow than an arm goes in a tick.
+func _smooth(rows: Array, blow: int) -> void:
+	var count: int = rows.size() / ArmPlan.WIDE
+	for i: int in range(blow - 1, -1, -1):
+		_near(rows, i, i + 1)
+	for i: int in range(blow + 1, count):
+		_near(rows, i, i - 1)
+
+
+func _near(rows: Array, row: int, to: int) -> void:
+	var ticks: float = absf(float(rows[row * ArmPlan.WIDE]) - float(rows[to * ArmPlan.WIDE]))
+	for arm: int in 2:
+		var here: int = row * ArmPlan.WIDE + 1 + arm * 8
+		var there: int = to * ArmPlan.WIDE + 1 + arm * 8
+		var hand := Quaternion(rows[here], rows[here + 1], rows[here + 2], rows[here + 3]).normalized()
+		var from := Quaternion(rows[there], rows[there + 1], rows[there + 2], rows[there + 3]).normalized()
+		var turn: float = from.angle_to(hand)
+		if turn > HAND_TICK * ticks:
+			hand = from.slerp(hand, HAND_TICK * ticks / turn)
+		var way := Vector3(rows[here + 4], rows[here + 5], rows[here + 6]).normalized()
+		var was := Vector3(rows[there + 4], rows[there + 5], rows[there + 6]).normalized()
+		var round_by: float = was.angle_to(way)
+		if round_by > WAY_TICK * ticks:
+			way = was.slerp(way, WAY_TICK * ticks / round_by)
+		var made: Array = [hand.x, hand.y, hand.z, hand.w, way.x, way.y, way.z]
+		for k: int in made.size():
+			rows[here + k] = made[k]
 
 
 # Draws a tick and returns what the arms did, as a row without its time. near
@@ -132,20 +200,28 @@ func _draw(view: Node, tick: Array, near: bool) -> Array:
 	return row
 
 
-func _write(table: Dictionary) -> void:
+static func _file(name: String) -> String:
+	return name.to_snake_case().replace(" ", "_") + ".gd"
+
+
+func _write(name: String, key: String, rows: Array, move: Dictionary) -> void:
+	var lines: Array[String] = []
+	for from: int in range(0, rows.size(), ArmPlan.WIDE):
+		var said: PackedStringArray = ["%d" % int(rows[from])]
+		for value: float in rows.slice(from + 1, from + ArmPlan.WIDE):
+			said.append("%.3f" % value)
+		lines.append(",".join(said))
+	var file: FileAccess = FileAccess.open(FOLDER + _file(name), FileAccess.WRITE)
+	file.store_string("# %s. Written by tests/make_arm_turns.gd.\nconst ENTRY: Array = [\"%s\", [\n\t\t%s], [%d, %d, %d]]\n"
+			% [name, key, ",\n\t\t".join(lines), move.start, move.live, move.total])
+	file.close()
+
+
+func _index(names: PackedStringArray) -> void:
 	var text: String = "# Written by tests/make_arm_turns.gd: see view/monkey/arm_plan.gd.\nconst TURNS: Dictionary = {\n"
-	for name: String in table:
-		var rows: Array = table[name][1]
-		var lines: Array[String] = []
-		for from: int in range(0, rows.size(), ArmPlan.WIDE):
-			var said: PackedStringArray = ["%d" % int(rows[from])]
-			for value: float in rows.slice(from + 1, from + ArmPlan.WIDE):
-				said.append("%.3f" % value)
-			lines.append(",".join(said))
-		var timing: Array = table[name][2]
-		text += "\t\"%s\": [\"%s\", [\n\t\t%s], [%d, %d, %d]],\n" % [name, table[name][0],
-				",\n\t\t".join(lines), timing[0], timing[1], timing[2]]
+	for name: String in names:
+		text += "\t\"%s\": preload(\"arm_turns/%s\").ENTRY,\n" % [name, _file(name)]
 	var file: FileAccess = FileAccess.open(INTO, FileAccess.WRITE)
 	file.store_string(text + "}\n")
 	file.close()
-	print("wrote %d strikes" % table.size())
+	print("listed %d strikes" % names.size())

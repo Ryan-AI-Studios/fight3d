@@ -89,6 +89,10 @@ func _place(i: int, palm: Vector3, hand: Basis, trunk: Basis, toward: Vector3) -
 	var side: String = "Left" if i == 0 else "Right"
 	if resting:
 		return arms.place(i, palm, hand, trunk, 0.0, toward)
+	# A plan's way is where the elbow came to after every rule: taken as it is.
+	if _planned:
+		_goes[i] = trunk.inverse() * toward
+		return arms.place(i, palm, hand, trunk, 0.0, toward)
 	arms.place(i, palm, hand, trunk, 0.0, toward)
 	var kept: Vector3 = ElbowRange.pole(rig.at(side + "UpperArm"), rig.at(side + "Hand"), trunk,
 			-1.0 if i == 0 else 1.0, toward, _upper(side), _lower(side))
