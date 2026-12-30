@@ -12,13 +12,14 @@ const Loader := preload("res://data/loader.gd")
 const MatchView := preload("res://view/match_view.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const ModelSuite := preload("res://tests/model_suite.gd")
+const TickClock := preload("res://tests/tick_clock.gd")
 
 const INTO: String = "res://view/model/turns.gd"
 ## The strikes that no longer fit under one prompt of a review go here.
 const MORE: String = "res://view/model/turns_more.gd"
 const MOST: int = 14000
 
-var _missed: bool = false
+static var _missed: bool = false
 # What the command line asks for, and the folder the two files are in.
 var _said_args: Dictionary = {}
 var _only := PackedStringArray()
@@ -40,6 +41,7 @@ func _run() -> void:
 	var view := MatchView.new()
 	root.add_child(view)
 	view.build(strike.k.rules)
+	view._clock = TickClock.new()
 	var model: Node = view.model(0)
 	if model == null:
 		print("SKIPPED: the private art is not here, so no turns were found")
@@ -63,13 +65,7 @@ func _run() -> void:
 			printerr("%s never shows its first live tick" % name)
 			_missed = true
 			continue
-		var found: Dictionary = {start: _solve(strike, view, name, start, [])}
-		var after: int = met.find(start)
-		for i: int in range(after - 1, -1, -1):
-			found[met[i]] = _solve(strike, view, name, met[i], found[met[i + 1]])
-		for i: int in range(after + 1, met.size()):
-			found[met[i]] = _solve(strike, view, name, met[i], found[met[i - 1]])
-		_still(found, met, start)
+		var found: Dictionary = _found(strike, view, name, met, start)
 		var keys: Array[String] = []
 		for tick: int in met:
 			keys.append("%d,%s" % [tick - start, _said(found[tick])])
@@ -107,6 +103,19 @@ func _run() -> void:
 	quit()
 
 
+# The hand on each of these ticks, by tick. tests/turns_repro_suite.gd asks it too.
+static func _found(strike: RefCounted, view: Node, name: String, met: Array,
+		start: int) -> Dictionary:
+	var found: Dictionary = {start: _solve(strike, view, name, start, [])}
+	var after: int = met.find(start)
+	for i: int in range(after - 1, -1, -1):
+		found[met[i]] = _solve(strike, view, name, met[i], found[met[i + 1]])
+	for i: int in range(after + 1, met.size()):
+		found[met[i]] = _solve(strike, view, name, met[i], found[met[i - 1]])
+	_still(found, met, start)
+	return found
+
+
 # Puts the new entries in the old ones' places and leaves the rest as it is.
 func _replace(lines: Array[String]) -> void:
 	var paths: Array = [_folder + "/turns.gd", _folder + "/turns_more.gd"]
@@ -136,7 +145,7 @@ func _replace(lines: Array[String]) -> void:
 
 # Outside the swing, a tick that turns the hand and straight back is put halfway
 # between its neighbours: the rule tests/model_suite.gd holds the tables to.
-func _still(found: Dictionary, met: Array, start: int) -> void:
+static func _still(found: Dictionary, met: Array, start: int) -> void:
 	# Putting one tick right can leave its neighbour going there and back.
 	for again: int in met.size():
 		var moved: bool = false
@@ -165,7 +174,7 @@ func _filled(path: String, start: String, before: String, lines: Array[String]) 
 
 
 # The attack ticks a play of the move shows, in order.
-func _met(strike: RefCounted, name: String) -> Array:
+static func _met(strike: RefCounted, name: String) -> Array:
 	var found: Array = []
 	strike.begin(name, 16000)
 	for tick: int in int(strike.moves[name].total):
@@ -178,7 +187,7 @@ func _met(strike: RefCounted, name: String) -> Array:
 
 
 # The move played up to an attack tick, and the hand as found at it.
-func _solve(strike: RefCounted, view: Node, name: String, at: int, near: Array) -> Array:
+static func _solve(strike: RefCounted, view: Node, name: String, at: int, near: Array) -> Array:
 	var model: Node = view.model(0)
 	var wrist: RefCounted = model.retarget.wrist
 	strike.begin(name, 16000)
@@ -200,6 +209,6 @@ func _solve(strike: RefCounted, view: Node, name: String, at: int, near: Array) 
 	return near
 
 
-func _said(held: Array) -> String:
+static func _said(held: Array) -> String:
 	var hand: Quaternion = held[0]
 	return "%.3f,%.3f,%.3f,%.3f,%.1f" % [hand.x, hand.y, hand.z, hand.w, held[1]]
