@@ -14,6 +14,8 @@ const FIRST: Dictionary = {
 }
 ## The most a chest is turned ahead of or behind its hips.
 const APART: float = 45.0
+## The hips are already slowing at the hit: the share of their pace they keep.
+const HIPS_SLOW: float = 0.4
 ## A cut straight down drives forward and drops from the back foot, the trunk
 ## folding over the hips: meters, meters and radians.
 const DRIVE: float = 0.07
@@ -47,9 +49,9 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var low: Transform3D = joints.hips
 	var high: Transform3D = joints.trunk
 	# The hips are the last to turn away and the first to come back.
-	out.hips = _headed(low, _turn(keys[0], [hit - 9.0, hit, hit + 4.0], attack_time),
+	out.hips = _headed(low, _turn(keys[0], [hit - 9.0, hit, hit + 4.0], attack_time, HIPS_SLOW),
 			smoothstep(1.0, hit - 8.0, attack_time) * home)
-	out.trunk = _headed(high, _turn(keys[1], [hit - 5.0, hit, hit + 7.0], attack_time),
+	out.trunk = _headed(high, _turn(keys[1], [hit - 5.0, hit, hit + 7.0], attack_time, 1.0),
 			smoothstep(0.0, wound, attack_time) * home)
 	var apart: float = rad_to_deg(angle_difference(_heading(out.hips), _heading(out.trunk)))
 	out.trunk = _headed(out.trunk, rad_to_deg(_heading(out.hips))
@@ -85,7 +87,7 @@ static func _heading(joint: Transform3D) -> float:
 
 # A curve through the three headings at these times that never overshoots one and
 # never stops between two that go the same way.
-static func _turn(keys: Vector3, at: Array, time: float) -> float:
+static func _turn(keys: Vector3, at: Array, time: float, pace: float) -> float:
 	if time <= at[0]:
 		return keys.x
 	if time >= at[2]:
@@ -93,6 +95,7 @@ static func _turn(keys: Vector3, at: Array, time: float) -> float:
 	var first: float = (keys.y - keys.x) / (at[1] - at[0])
 	var then: float = (keys.z - keys.y) / (at[2] - at[1])
 	var middle: float = 2.0 * first * then / (first + then) if first * then > 0.0 else 0.0
+	middle *= pace
 	var i: int = 0 if time < at[1] else 1
 	var span: float = at[i + 1] - at[i]
 	var part: float = (time - at[i]) / span
