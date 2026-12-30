@@ -5,6 +5,7 @@ extends RefCounted
 const Look := preload("res://view/effects/look.gd")
 const Spec := preload("res://view/effects/spec.gd")
 const Layers := preload("res://view/effects/layers.gd")
+const StageParts := preload("res://view/stage/parts.gd")
 
 ## Meters the standing dust is set back, so that a body in it stays in front.
 const BEHIND: float = 0.5
@@ -12,6 +13,9 @@ const BEHIND: float = 0.5
 ## Off while a slam lands, whose dust is the stage's own: no chips either, which
 ## are round and read as bubbles beside it.
 var floor_dust: bool = true
+## The stage's own landing dust, called with a spot and a seed. Unset, and with
+## that part off, the blows raise theirs.
+var puffs: Callable
 var layers: Layers
 var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
@@ -231,8 +235,11 @@ func launch(s: Spec) -> void:
 
 ## A strong blow's dust is dim and small, so that it rolls out after the burst
 ## without counting as another one.
-func _dust(at: Vector3, size: float, life: float) -> void:
+func _dust(at: Vector3, size: float, life: float, landing: bool = true) -> void:
 	if not floor_dust:
+		return
+	if landing and puffs.is_valid() and StageParts.dust:
+		puffs.call(at, _next_seed())
 		return
 	var dim: bool = not _once.is_empty()
 	if dim and not glare:
@@ -273,4 +280,4 @@ func grow(s: Spec) -> void:
 
 func land(s: Spec) -> void:
 	_open_over(s, false)
-	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45)
+	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45, not s.dash)

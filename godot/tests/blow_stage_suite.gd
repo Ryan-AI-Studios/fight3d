@@ -21,6 +21,7 @@ func run(t: Check) -> void:
 	_marks(t)
 	_dimming(t)
 	_one_dust(t)
+	_landings(t)
 
 
 func _curves(t: Check) -> void:
@@ -176,3 +177,31 @@ func _one_dust(t: Check) -> void:
 		effects.free()
 	Parts.dust = true
 	t.ok(raised[0] < raised[1], "a slam's own blows raise no dust under the stage's: %s" % [raised])
+
+
+# Every landing and a launcher's feet have the stage's dust, smaller than a slam's;
+# switched off, the blows raise their own again.
+func _landings(t: Check) -> void:
+	var stage := Stage.new()
+	var effects := Effects.new()
+	effects.hits.puffs = stage.puff
+	stage.feel([], _state(100))
+	var at: Dictionary = {"who": 1, "x": 0, "y": 0, "z": 0}
+	for kind: String in ["knockdown", "land"]:
+		var before: int = effects.layers.active_count()
+		var rolling: int = stage.marks.rolling.size()
+		effects.play(at.merged({"kind": kind}))
+		t.equal(stage.marks.rolling.size(), rolling + 1, "the stage's dust for a " + kind)
+		t.ok(float(stage.marks.rolling[-1][2]) < 0.7, "smaller than a slam's, " + kind)
+		t.ok(effects.layers.active_count() - before <= 2, "and none of the blows' own, " + kind)
+	t.equal(stage.marks.cracked.size(), 0, "with no cracks")
+	var before_dash: int = stage.marks.rolling.size()
+	effects.play(at.merged({"kind": "land", "dash": true}))
+	t.equal(stage.marks.rolling.size(), before_dash, "a dash is no landing")
+	Parts.dust = false
+	var rolled: int = stage.marks.rolling.size()
+	effects.play(at.merged({"kind": "land"}))
+	t.equal(stage.marks.rolling.size(), rolled, "switched off, the blows' own dust")
+	Parts.dust = true
+	effects.free()
+	stage.free()

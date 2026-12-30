@@ -10,7 +10,8 @@ const Units := preload("res://view/units.gd")
 
 ## A slam lands without a freeze of its own: the camera holds this long.
 const SLAM_HOLD: int = 6
-const DUST_FOR: Array[String] = ["slam", "launch"]
+## A landing that is no slam has the same dust at this much of its width and height.
+const LANDING: float = 0.6
 const WIND_FOR: Array[String] = ["slam", "last"]
 ## How fast the wind sends cloth and hair away, in meters a second.
 const GUST: float = 3.5
@@ -19,6 +20,7 @@ var marks := Marks.new()
 ## {"id", "tick", "hold", "tier", "way", "seed"} for each blow still moving.
 var _live: Array = []
 var _phase: String = ""
+var _now: int = 0
 
 
 func _init() -> void:
@@ -31,6 +33,7 @@ func feel(blows: Array, state: Dictionary, models: Array = [null, null]) -> void
 	if state.phase == "opening" and _phase != "opening":
 		clear()
 	_phase = state.phase
+	_now = int(state.tick)
 	_forget(int(state.tick))
 	marks.forget(int(state.tick))
 	# A scene aims the camera and sets its own stage.
@@ -56,12 +59,18 @@ func feel(blows: Array, state: Dictionary, models: Array = [null, null]) -> void
 				"seed": seed})
 		if tier == "slam" and Parts.cracks:
 			marks.crack(floor_at, seed, int(state.tick))
-		if tier in DUST_FOR and Parts.dust:
-			marks.dust(floor_at, seed, int(state.tick), 1.0 if tier == "slam" else 0.6)
+		if tier == "slam" and Parts.dust:
+			marks.dust(floor_at, seed, int(state.tick), 1.0)
 		if tier in WIND_FOR and Parts.wind:
 			for model: Node3D in models:
 				if model != null:
 					blow_cloth(model.get("cloth"), floor_at)
+
+
+## The dust of any other landing, and of a launcher's feet, in place of the
+## blows' own.
+func puff(at: Vector3, seed: float) -> void:
+	marks.dust(at, seed, _now, LANDING)
 
 
 ## Sends a fighter's cloth and hair away from a spot on the floor, once: the

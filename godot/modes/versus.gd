@@ -67,6 +67,7 @@ func _ready() -> void:
 	# In the view's own space, where the fighters are.
 	stage = BlowStage.new()
 	view.add_child(stage)
+	view.final.effects.hits.puffs = stage.puff
 	effects.warm_up()
 	sounds = MatchSounds.new()
 	add_child(sounds)
