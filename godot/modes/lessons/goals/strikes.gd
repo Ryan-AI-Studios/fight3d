@@ -8,6 +8,8 @@ const SETTLE: int = 3
 
 
 static func hit(t: RefCounted, events: Array, state: Dictionary, goal: Dictionary) -> String:
+	if goal.get("echo", false):
+		return _copy(t, events)
 	for event: Dictionary in events:
 		if event.kind == "hit" and event.who == 0:
 			return "success" if event.move == goal.move else other(t, event.move, goal.move)
@@ -16,6 +18,39 @@ static func hit(t: RefCounted, events: Array, state: Dictionary, goal: Dictionar
 		if event.kind == "swing" and event.who == 0 and event.move != goal.move:
 			return other(t, event.move, goal.move)
 	return whiff(t, state)
+
+
+# Only what the copy does counts: whatever it strikes with is what was struck.
+static func _copy(t: RefCounted, events: Array) -> String:
+	for event: Dictionary in events:
+		if event.who != 0:
+			continue
+		if event.get("echo", false) and event.kind in ["hit", "block"]:
+			t.counted = true
+			return "success" if event.kind == "hit" else "guarded"
+		# It goes after a strike that landed too, which has been told.
+		if event.kind == "echo_gone":
+			var told_already: bool = t.counted
+			t.counted = false
+			return "" if told_already else "late"
+	return ""
+
+
+## A goal the rules tell of by an event of their own: an Ultimate that landed,
+## the Final Stroke begun.
+static func told(t: RefCounted, events: Array, state: Dictionary, goal: Dictionary) -> String:
+	for event: Dictionary in events:
+		if event.who != 0:
+			continue
+		if event.kind == goal.kind:
+			return "success"
+		if event.kind == "final_fall":
+			return "late"
+		if goal.has("move") and event.kind == "block":
+			return "guarded"
+		if goal.has("move") and event.kind == "swing" and event.move != goal.move:
+			return other(t, event.move, goal.move)
+	return whiff(t, state) if goal.has("move") else ""
 
 
 # Another attack than the one asked for came out: a running one says why.
@@ -35,7 +70,8 @@ static func whiff(t: RefCounted, state: Dictionary) -> String:
 	if me.attack == "" or int(me.hit) != 0:
 		return ""
 	var move: Dictionary = Attacks.move_of(me, t.rules)
-	if int(me.attack_tick) != int(move.start) + int(move.live) - 1 + SETTLE:
+	# A shot lands long after its throw is over: being out of reach says nothing.
+	if move.kind == "projectile" or int(me.attack_tick) != int(move.start) + int(move.live) - 1 + SETTLE:
 		return ""
 	var them: Dictionary = state.fighters[1]
 	var apart := Vector2(int(them.x) - int(me.x), int(them.z) - int(me.z))
@@ -68,9 +104,11 @@ static func combined(t: RefCounted, events: Array, state: Dictionary, goal: Dict
 			elif t.combo.size() == wanted:
 				t.counted = true
 				result = "success"
-		elif event.kind == "block" and event.who == 0:
+		elif event.kind == "block" and event.who == 0 and not t.counted:
 			t.counted = true
-			result = "guarded"
+			var next: int = t.combo.size()
+			result = other(t, event.move, goal.moves[next]) \
+					if next < goal.moves.size() and event.move != goal.moves[next] else "guarded"
 	if result != "":
 		return result
 	# The combo is over, short of what was asked: the next press came too late.

@@ -54,7 +54,7 @@ static func _step(t: Check, id: String) -> Dictionary:
 
 func _shape(t: Check) -> void:
 	t.equal(Steps.LESSONS.map(func(each: Dictionary) -> String: return each.title),
-			["Movement", "Offense", "Defense", "Juggling"], "the four Lessons")
+			["Movement", "Offense", "Defense", "Juggling", "Energy"], "the five Lessons")
 	var ids: Dictionary = {}
 	for lesson: Dictionary in Steps.LESSONS:
 		t.ok(lesson.steps.size() >= 5 and lesson.steps.size() <= 8, lesson.id + " has 5 to 8 steps")
@@ -135,7 +135,7 @@ func _mashed(t: Check, rules: Dictionary) -> void:
 					word = _anything(random)
 				var other: int = Relative.to_screen(theirs[(i % 150) % theirs.size()], state.fighters[1],
 						state.fighters[0], state.view)
-				var mine: int = Stage.quiet(word)
+				var mine: int = Stage.taken(step, word)
 				tracker.observe(Match.advance(state, rules, [mine, other]), state, mine)
 			t.ok(not tracker.finished(), "%s is not passed by chance, pressing every %d" % [step.id, every])
 

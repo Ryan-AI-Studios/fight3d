@@ -48,9 +48,7 @@ func _ready() -> void:
 	super()
 	if session == null:
 		return
-	for each: Dictionary in book:
-		if each.id == lesson_id:
-			lesson = each
+	lesson = book.filter(func(each: Dictionary) -> bool: return each.id == lesson_id)[0]
 	panel = LessonPanel.new()
 	add_child(panel)
 	panel.build()
@@ -76,6 +74,7 @@ func go_to(index: int) -> void:
 ## The two back where the step begins, and the dummy at the start of its loop.
 func set_up() -> void:
 	restart(Stage.start(step_data(), session.rules))
+	hud.set_energy_shown(0, step_data().get("energy", false))
 	recorder.frames = Stage.frames(step_data().get("dummy", Books.Itsuki.STAND), session.rules)
 	recorder.play(true)
 	tracker.restart()
@@ -118,7 +117,7 @@ func _words() -> Array:
 		words[0] = 0
 		if phase != DONE:
 			words[1] = 0
-	return words.map(Stage.quiet)
+	return words.map(func(word: int) -> int: return Stage.taken(step_data(), word))
 
 
 func _observed(events: Array, words: Array) -> void:
@@ -127,6 +126,8 @@ func _observed(events: Array, words: Array) -> void:
 			_judge(events, words[0])
 			# Not on the tick the step ends: nobody jumps at "Step done!".
 			if phase == PLAY:
+				if Stage.tend(step_data(), session.state, session.rules, _last_real == 0):
+					set_up()
 				_put_back()
 				_stay_down()
 		WATCH:
