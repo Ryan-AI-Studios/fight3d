@@ -5,6 +5,8 @@
 # For looks only.
 extends RefCounted
 
+## What he does that shows the whole layer: on guard, guarding and walking.
+const STANDING: Array[String] = ["idle", "guard", "step"]
 ## Ticks the layer takes to come or go.
 const FADE: float = 8.0
 ## The most the whole slope drifts, how far the wave bends the tail at its root
@@ -36,7 +38,7 @@ func reset() -> void:
 
 ## Call with each pose; clock is the view's, in ticks.
 func see(fighter: Dictionary, clock: float) -> void:
-	var wanted: float = 1.0 if fighter.action == "idle" and fighter.attack == "" else 0.0
+	var wanted: float = 1.0 if fighter.action in STANDING and fighter.attack == "" else 0.0
 	if _time == -INF or clock < _time - 1.0:
 		_share = wanted
 	else:
