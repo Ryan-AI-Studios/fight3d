@@ -247,6 +247,9 @@ func _dust(at: Vector3, size: float, life: float, landing: bool = true,
 		return
 	if landing and puffs.is_valid() and StageParts.dust:
 		puffs.call(at, _next_seed(), solid if glare else FAINT)
+		# As many seeds as the two rings below, so that every later burst keeps
+		# its shape with the part on or off.
+		_next_seed()
 		return
 	var dim: bool = not _once.is_empty()
 	if dim and not glare:

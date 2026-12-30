@@ -214,6 +214,16 @@ func _landings(t: Check) -> void:
 		t.ok(float(stage.marks.rolling[-1][2]) < 0.7, "smaller than a slam's, " + kind)
 		t.ok(effects.layers.active_count() - before <= 2, "and none of the blows' own, " + kind)
 	t.equal(stage.marks.cracked.size(), 0, "with no cracks")
+	var seeds: Array = []
+	for own: bool in [true, false]:
+		Parts.dust = own
+		var fresh := Effects.new()
+		fresh.hits.puffs = stage.puff
+		fresh.play(at.merged({"kind": "land"}))
+		seeds.append(fresh.hits.get("_seed"))
+		fresh.free()
+	Parts.dust = true
+	t.equal(seeds[0], seeds[1], "later bursts keep their shape with the dust on or off")
 	var before_dash: int = stage.marks.rolling.size()
 	effects.play(at.merged({"kind": "land", "dash": true}))
 	t.equal(stage.marks.rolling.size(), before_dash, "a dash is no landing")
