@@ -19,6 +19,7 @@ func run(t: Check) -> void:
 	_limits(t)
 	_damage(t)
 	_health(t)
+	_nothing(t)
 	_replay(t)
 
 
@@ -78,8 +79,11 @@ func _limits(t: Check) -> void:
 			t.ok(field in _with({field: value}).error, "%s of %d is refused" % [field, value])
 		for value: int in [50, 200]:
 			t.equal(_with({field: value}).error, "", "%s of %d is taken" % [field, value])
-	t.ok("health" in _with({"health": 0}).error, "no health at all is refused")
-	t.equal(_with({"health": 1}).error, "", "one point of health is taken")
+	for health: int in [0, 99, 5001, 4000000000]:
+		t.equal(_with({"health": health}).error, "Itsuki: health must be from 100 to 5000",
+				"%d health is refused" % health)
+	for health: int in [100, 5000]:
+		t.equal(_with({"health": health}).error, "", "%d health is taken" % health)
 
 
 func _damage(t: Check) -> void:
@@ -100,6 +104,20 @@ func _damage(t: Check) -> void:
 	var guarded: Dictionary = {"health": 1000}
 	Energy.chip(guarded, combat, 100, 150)
 	t.equal(guarded.health, 985, "chip takes the percentage too")
+
+
+# A percentage set to nothing on purpose gives nothing, not the least of one.
+func _nothing(t: Check) -> void:
+	var combat: Dictionary = Loader.load_rules().rules.combat
+	for field: String in ["combo_percent", "counter_damage_percent", "energy_chip_percent"]:
+		combat[field] = [0] if field == "combo_percent" else 0
+		var target: Dictionary = {"health": 1000, "combo_hits": 0, "combo_damage": 0, "combo_energy": 0}
+		if field == "energy_chip_percent":
+			Energy.chip(target, combat, 100, 100)
+		else:
+			Combo.deal(target, combat, 100, field == "counter_damage_percent", 100)
+		t.equal(target.health, 1000, "%s of nothing takes no health" % field)
+		combat[field] = [100] if field == "combo_percent" else 100
 
 
 func _health(t: Check) -> void:

@@ -6,6 +6,10 @@ const Check := preload("res://tests/check.gd")
 const Loader := preload("res://data/loader.gd")
 const MoveLoader := preload("res://data/move_loader.gd")
 const Strike := preload("res://tests/strike_kit.gd")
+const TurnPlan := preload("res://view/model/turn_plan.gd")
+const ArmChecks := preload("res://tests/arm_checks.gd")
+const ModelSuite := preload("res://tests/model_suite.gd")
+const Units := preload("res://view/units.gd")
 
 
 func run(t: Check) -> void:
@@ -16,7 +20,35 @@ func run(t: Check) -> void:
 		t.equal(loaded.error, "", who + ": the data loads")
 		if loaded.error == "":
 			_moves(t, who, loaded.rules.fighters[0])
+	TurnPlan.read("res://view/model")
+	await _turns(t)
+	TurnPlan.read(frozen)
 	Loader.home = frozen
+
+
+# The game's own turns against its own numbers. A plan out of date is a warning
+# on the owner's machine, so that balancing stays possible; in CI it fails, as do
+# arms that cannot follow, so that neither is merged.
+func _turns(t: Check) -> void:
+	var strike := Strike.new()
+	var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
+	var ci: bool = OS.get_environment("CI") != ""
+	for name: String in TurnPlan.TURNS:
+		if not TurnPlan.is_stale(name, strike.moves[name], height):
+			continue
+		var said: String = "%s: the planned arms are out of date; save the number through the balance table" % name
+		if OS.get_environment("GITHUB_EVENT_NAME") == "pull_request":
+			t.ok(false, said)
+		else:
+			print("Warning: " + said)
+	if not ci:
+		return
+	var skeleton: Skeleton3D = ModelSuite._skeleton()
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child(skeleton)
+	await tree.process_frame
+	ArmChecks.run(t, strike, TurnPlan.TURNS.keys(), skeleton, "the game's own numbers")
+	skeleton.free()
 
 
 func _moves(t: Check, who: String, fighter: Dictionary) -> void:

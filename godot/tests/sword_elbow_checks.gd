@@ -120,9 +120,7 @@ static func turns(t: Check, strike: Strike) -> void:
 			continue
 		# Against the move as the entry was made: a changed time only stretches it.
 		var made: Array = TurnPlan.made_at(TurnPlan.TURNS[name], strike.moves[name])
-		var as_made: Dictionary = (strike.moves[name] as Dictionary).merged(
-				{"start": made[0], "live": made[1], "total": made[2]}, true)
-		if TurnPlan.key(as_made, height) != TurnPlan.TURNS[name][0]:
+		if TurnPlan.is_stale(name, strike.moves[name], height):
 			stale.append(name)
 		# Six numbers a tick, for every tick up to the last live one and on into the recovery.
 		var rows: Array = TurnPlan.TURNS[name][1]

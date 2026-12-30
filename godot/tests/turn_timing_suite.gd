@@ -5,14 +5,10 @@ extends RefCounted
 
 const Check := preload("res://tests/check.gd")
 const Strike := preload("res://tests/strike_kit.gd")
-const StandIn := preload("res://view/stand_in.gd")
 const Units := preload("res://view/units.gd")
-const Rig := preload("res://view/model/rig.gd")
-const Retarget := preload("res://view/model/retarget.gd")
-const Wrist := preload("res://view/model/wrist.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const ModelSuite := preload("res://tests/model_suite.gd")
-const SwordElbowChecks := preload("res://tests/sword_elbow_checks.gd")
+const ArmChecks := preload("res://tests/arm_checks.gd")
 
 
 func run(t: Check) -> void:
@@ -50,6 +46,10 @@ func _marks(t: Check) -> void:
 			var read: float = TurnPlan.retimed(i * 0.1, move, made)
 			t.ok(read > last, "start %d: the plan never runs back (%.1f)" % [start, i * 0.1])
 			last = read
+	# No rest: the end is where the last live tick is, and is read as the end.
+	var sudden: Dictionary = _move(20, 3, 0)
+	t.equal(TurnPlan.retimed(float(sudden.total), sudden, made), 44.0, "with no rest the end is the end")
+	t.equal(TurnPlan.retimed(sudden.total + 1.0, sudden, made), 45.0, "and it goes on from there")
 	var slow: Dictionary = _move(20, 1, 30)
 	t.ok(TurnPlan.retimed(20.0, slow, made) == 20.0, "a single live tick is read as the first")
 
@@ -71,7 +71,6 @@ func _anchors(t: Check) -> void:
 	var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
 	var plan := TurnPlan.new()
 	plan.arms = Vector2(TurnPlan.Turns.ARMS[0], TurnPlan.Turns.ARMS[1])
-	var seen: int = 0
 	for name: String in TurnPlan.TURNS:
 		var made: Dictionary = strike.moves[name]
 		plan.attack = name
@@ -85,61 +84,25 @@ func _anchors(t: Check) -> void:
 				var got: Array = plan.now()
 				plan.at(float(pair[1]), made, height)
 				var wanted: Array = plan.now()
-				seen += 0 if wanted.is_empty() else 1
+				t.ok(not wanted.is_empty(), "%s: there is a plan at tick %d" % [name, pair[1]])
 				t.equal(got, wanted, "%s, start %+d: tick %d gives what tick %d did" % [name, change,
 						pair[0], pair[1]])
-	t.ok(seen > 0, "the plan was seen to hold somewhere")
+	t.ok(not TurnPlan.TURNS.is_empty(), "there are plans to look at")
 
 
 func _arms(t: Check, change: int, made: Skeleton3D) -> void:
 	var strike := Strike.new()
-	var height: float = 1.75
-	var changed: Array[String] = []
 	var moves: Dictionary = strike.k.rules.fighters[0].moves
 	for name: String in TurnPlan.TURNS:
 		var move: Dictionary = moves[name]
 		move.start = int(move.start) + change
 		move.total = int(move.total) + change
-		changed.append(name)
 	strike.moves = Strike.plain(moves)
-	var rig := Rig.new(made, 1.0)
-	var model := Retarget.new(rig, height, Basis(Vector3.RIGHT, -PI * 0.5), {})
-	# The plan is for these arms, and must hold at the new timing.
-	model.wrist.plan.arms = Vector2(TurnPlan.Turns.ARMS[0], TurnPlan.Turns.ARMS[1])
+	var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
 	var unheld := PackedStringArray()
-	for name: String in changed:
-		model.wrist.plan.attack = name
-		model.wrist.plan.at(float(moves[name].start), strike.moves[name],
-				float(strike.k.rules.fighters[0].height) / Units.METER)
-		if model.wrist.plan.now().is_empty():
+	for name: String in TurnPlan.TURNS:
+		if TurnPlan.is_stale(name, strike.moves[name], height):
 			unheld.append(name)
-	t.ok(unheld.is_empty() and not changed.is_empty(), "start %+d: every plan still holds: %s"
+	t.ok(unheld.is_empty() and not TurnPlan.TURNS.is_empty(), "start %+d: every plan still holds: %s"
 			% [change, ", ".join(unheld)])
-	var stand := StandIn.new()
-	stand.build(height, Color.WHITE)
-	var jumps: int = 0
-	var hovering: int = 0
-	var time: float = 0.0
-	for name: String in changed:
-		strike.begin(name, 16000)
-		model.reset()
-		for tick: int in int(strike.moves[name].total):
-			strike.k.hold(0, 0)
-			var fighter: Dictionary = strike.k.fighter(0)
-			stand.pose(fighter, strike.k.rules, float(fighter.action_tick), float(fighter.attack_tick))
-			time += 1.0
-			model.wrist.plan.attack = name
-			model.state("attack", float(fighter.action_tick), strike.moves[name], time,
-					float(fighter.attack_tick))
-			var was := Vector2(model.wrist.roll, model.wrist.swing)
-			var leant: Vector3 = model.wrist.lean
-			model.apply(stand.joints(), -100.0)
-			if tick > 0 and (absf(wrapf(model.wrist.roll - was.x, -180.0, 180.0)) > Wrist.PER_TICK + 0.1
-					or absf(model.wrist.swing - was.y) > Wrist.PER_TICK + 0.1
-					or leant.distance_to(model.wrist.lean) > deg_to_rad(Wrist.LEAN_TICK) + 0.001):
-				jumps += 1
-			hovering += 1 if not model.off_hand.free and model.off_hand.gap > 0.02 else 0
-	t.ok(jumps == 0, "start %+d: the hand, elbow and blade never turn suddenly (%d)" % [change, jumps])
-	t.ok(hovering == 0, "start %+d: the other hand is on the hilt or clearly free (%d)" % [change, hovering])
-	SwordElbowChecks.arms(t, strike, stand, model, rig)
-	stand.free()
+	ArmChecks.run(t, strike, TurnPlan.TURNS.keys(), made, "start %+d" % change)
