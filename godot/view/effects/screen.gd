@@ -10,6 +10,11 @@ const RIPPLE_LIFE: float = 0.26
 const FLASH_LIFE: float = 0.09
 const DRAIN_IN: float = 0.22
 const DRAIN_OUT: float = 0.45
+## Seconds an Ultimate's dimming takes to come, and how deep it goes.
+const DIM_IN: float = 0.3
+const DIM_DEPTH: float = 0.35
+const DIM_REDUCED: float = 0.15
+const Parts := preload("res://view/stage/parts.gd")
 
 var reduced: bool = false
 var ripple_allowed: bool = true
@@ -27,6 +32,10 @@ var _flash_age: float = FLASH_LIFE
 var _flash_peak: float = 0.0
 var _shake: float = 0.0
 var _clock: float = 0.0
+var _dark: bool = false
+## How far the dimming has come, 0 to 1, and the drain it has seen.
+var _dim: float = 0.0
+var _drained: float = 0.0
 ## Just asked for and not yet drawn: it does not age before its first frame.
 var _new_ripple: bool = false
 var _new_flash: bool = false
@@ -57,6 +66,20 @@ func flash(color: Color, strength: float) -> void:
 	_material.set_shader_parameter("flash_color", color)
 
 
+## The start of an Ultimate: the picture dims while its color drains, and comes
+## back with it. With the part switched off, the single dark frame it was.
+func darken(color: Color, strength: float) -> void:
+	if not Parts.dim:
+		flash(color, strength)
+		return
+	_dark = true
+	_drained = 0.0
+
+
+func dimmed() -> float:
+	return _dim * (DIM_REDUCED if reduced else DIM_DEPTH)
+
+
 func shake(amount: float) -> void:
 	if not reduced:
 		_shake = maxf(_shake, amount)
@@ -70,7 +93,7 @@ func calm() -> void:
 	_shake = 0.0
 	_material.set_shader_parameter("flash", 0.0)
 	_material.set_shader_parameter("ripple_power", 0.0)
-	_node.visible = drain > 0.0
+	_node.visible = drain > 0.0 or _dim > 0.0
 
 
 ## True for a point the camera cannot see because it is behind it. There its
@@ -81,7 +104,7 @@ static func behind(view: Transform3D, at: Vector3) -> bool:
 
 ## Meters to move the camera by this frame, across and up.
 func shake_offset() -> Vector2:
-	return Vector2(sin(_clock * 83.0), cos(_clock * 67.0)) * _shake
+	return Vector2(sin(_clock * 83.0), cos(_clock * 67.0)) * _shake * Parts.shake
 
 
 func set_drain(on: bool, keep: Color) -> void:
@@ -107,6 +130,8 @@ func clear() -> void:
 	_ripple_age = RIPPLE_LIFE
 	_flash_age = FLASH_LIFE
 	_shake = 0.0
+	_dark = false
+	_dim = 0.0
 	_node.visible = false
 
 
@@ -123,7 +148,13 @@ func advance(delta: float, camera: Camera3D) -> void:
 	if camera != null and camera.is_inside_tree() and behind(camera.global_transform, _ripple_at):
 		rippling = false
 	var flashing: bool = _flash_age < FLASH_LIFE
-	_node.visible = rippling or flashing or drain > 0.0
+	# It goes as the color comes back, and not before the color has gone.
+	var back: bool = drain < _drained
+	if _dark and drain <= 0.0 and _drained > 0.0:
+		_dark = false
+	_drained = drain
+	_dim = move_toward(_dim, 1.0 if _dark and not back else 0.0, delta / DIM_IN)
+	_node.visible = rippling or flashing or drain > 0.0 or _dim > 0.0
 	if not _node.visible:
 		return
 	if rippling and camera != null and camera.is_inside_tree():
@@ -133,5 +164,6 @@ func advance(delta: float, camera: Camera3D) -> void:
 	_material.set_shader_parameter("ripple_age", _ripple_age / RIPPLE_LIFE)
 	_material.set_shader_parameter("ripple_power", _ripple_power if rippling else 0.0)
 	_material.set_shader_parameter("drain", drain)
+	_material.set_shader_parameter("dim", dimmed())
 	var left: float = 1.0 - _flash_age / FLASH_LIFE
 	_material.set_shader_parameter("flash", _flash_peak * left if flashing else 0.0)

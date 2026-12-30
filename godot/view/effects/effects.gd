@@ -210,7 +210,7 @@ func _beam_fired(s: Spec) -> void:
 
 func _ultimate(s: Spec) -> void:
 	screen.set_drain(true, s.color)
-	screen.flash(Color(0.0, 0.0, 0.01), 0.8)
+	screen.darken(Color(0.0, 0.0, 0.01), 0.8)
 	var chest: Vector3 = s.at
 	# All of this stands behind the fighter: the start of an attack stays visible.
 	layers.spawn("back_flash", chest, 0.6, 0.05, {"color": s.color, "size": Vector2.ONE * 4.2,

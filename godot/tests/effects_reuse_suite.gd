@@ -190,6 +190,7 @@ func _calm_at_once(t: RefCounted) -> void:
 	effects.play(_event("aura_start", {"who": 1}))
 	effects.advance(0.56)
 	effects.play(_event("ultimate_start"))
+	effects.screen.flash(Color.BLACK, 0.8)
 	effects.play(_event("counter"))
 	effects.play(_event("swing", {"duration": 0.2}))
 	var trail := (effects.get("_trails") as Array)[0].get("_material") as ShaderMaterial

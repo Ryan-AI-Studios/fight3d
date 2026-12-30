@@ -1,0 +1,158 @@
+# The camera and the stage answering a blow: who moves the view, that it comes
+# back, and what each part leaves when switched off.
+extends RefCounted
+
+const Check := preload("res://tests/check.gd")
+const Parts := preload("res://view/stage/parts.gd")
+const Moves := preload("res://view/stage/camera_moves.gd")
+const Stage := preload("res://view/stage/blow_stage.gd")
+const Effects := preload("res://view/effects/effects.gd")
+
+const MID := Vector3(0.0, 0.95, 0.0)
+const NONE := Vector2.ZERO
+
+
+func run(t: Check) -> void:
+	_curves(t)
+	_tiers(t)
+	_settings(t)
+	_marks(t)
+	_dimming(t)
+
+
+func _curves(t: Check) -> void:
+	for tier: String in Moves.KNOCK:
+		t.ok(Moves.knock(0.0, 9.0, 0.3, Vector2(0.0, -1.0)).y < -0.9, "the first kick is along the blow " + tier)
+	t.ok(Moves.knock(10.0, 9.0, 0.3, Vector2(0.0, -1.0)) != NONE, "it lasts past the freeze")
+	t.equal(Moves.knock(15.0, 9.0, 0.3, Vector2(0.0, -1.0)), NONE, "and ends 6 ticks after it")
+	t.ok(Moves.step(1.0, 9.0) == 1.0, "the step is there in 2 ticks")
+	t.equal(Moves.step(9.0, 9.0), 1.0, "and held through the freeze")
+	t.equal(Moves.step(21.0, 9.0), 0.0, "and back 12 ticks later")
+
+
+func _state(tick: int, freeze: int = 9, phase: String = "fight") -> Dictionary:
+	return {"tick": tick, "freeze": freeze, "scene_left": 0, "phase": phase,
+			"fighters": [{"x": -6000, "z": 0}, {"x": 6000, "z": 0}]}
+
+
+func _blow(id: int, tier: String) -> Dictionary:
+	return {"id": id, "tier": tier, "by": 0, "on": 1}
+
+
+# The camera as the view leaves it, moved by the stage at a tick.
+func _seen(stage: Stage, tick: int, reduced: bool = false, old: Vector2 = NONE) -> Transform3D:
+	var camera := Camera3D.new()
+	camera.position = MID + Vector3(0.0, 1.3, 6.5)
+	camera.basis = Basis.looking_at(MID - camera.position)
+	camera.position += camera.basis.x * old.x + camera.basis.y * old.y
+	stage.frame(camera, _state(tick), old, MID, reduced)
+	var result: Transform3D = camera.transform
+	camera.free()
+	return result
+
+
+func _still() -> Transform3D:
+	var stage := Stage.new()
+	var result: Transform3D = _seen(stage, 100)
+	stage.free()
+	return result
+
+
+func _tiers(t: Check) -> void:
+	var still: Transform3D = _still()
+	for tier: String in ["block", "light"]:
+		var stage := Stage.new()
+		stage.feel([_blow(1, tier)], _state(100))
+		t.equal(_seen(stage, 101), still, "no camera for a " + tier)
+		stage.free()
+	for tier: String in ["heavy", "counter", "launch", "slam", "last"]:
+		var stage := Stage.new()
+		stage.feel([_blow(1, tier)], _state(100))
+		var moved: Transform3D = _seen(stage, 102)
+		t.ok(not moved.is_equal_approx(still), "the view moves for " + tier)
+		var closer: bool = moved.origin.distance_to(MID) < still.origin.distance_to(MID) - 0.1
+		t.equal(closer, Moves.STEP.has(tier), "a step closer only where one belongs, " + tier)
+		t.equal(_seen(stage, 102), moved, "the same every time it is drawn, " + tier)
+		t.equal(_seen(stage, 160), still, "and it comes back, " + tier)
+		t.equal(_seen(stage, 99), still, "nothing before the blow, " + tier)
+		stage.free()
+	var stage := Stage.new()
+	for i: int in 3:
+		stage.feel([_blow(i, "slam")], _state(100 + i * 4))
+	t.equal(_seen(stage, 200), still, "after three in a row the view stands where it stood")
+	stage.free()
+
+
+func _settings(t: Check) -> void:
+	var still: Transform3D = _still()
+	var stage := Stage.new()
+	stage.feel([_blow(1, "slam")], _state(100))
+	var full: Transform3D = _seen(stage, 100)
+	var calm: Transform3D = _seen(stage, 100, true)
+	t.ok(calm.origin.is_equal_approx(still.origin), "reduced flash has no step")
+	t.ok(calm.basis.z.angle_to(still.basis.z) < full.basis.z.angle_to(still.basis.z) * 0.6,
+			"and half the knock")
+	Parts.shake = 0.0
+	Parts.step = false
+	t.ok(_seen(stage, 100, false, Vector2(0.05, 0.02)).is_equal_approx(still),
+			"at nought nothing shakes the view")
+	var effects := Effects.new()
+	effects.play({"kind": "clash", "who": 0, "x": 0, "y": 0, "z": 0})
+	effects.advance(0.01)
+	t.equal(effects.shake_offset(), NONE, "nor a clash, which keeps the old shake")
+	Parts.shake = 1.0
+	effects.advance(0.01)
+	t.ok(effects.shake_offset() != NONE, "which the setting brings back")
+	Parts.knock = false
+	t.equal(_seen(stage, 100), still, "switched off, the knock and the step leave the view alone")
+	Parts.knock = true
+	Parts.step = true
+	Parts.turning = false
+	t.ok(_seen(stage, 100).basis.is_equal_approx(still.basis), "moving, the camera does not turn")
+	Parts.turning = true
+	effects.free()
+	stage.free()
+
+
+func _marks(t: Check) -> void:
+	var stage := Stage.new()
+	stage.feel([_blow(1, "heavy")], _state(100))
+	t.equal(stage.marks.cracked.size(), 0, "no cracks under a heavy blow")
+	for i: int in 6:
+		stage.feel([_blow(10 + i, "slam")], _state(110 + i, 0))
+	t.equal(stage.marks.cracked.size(), stage.marks.MOST, "cracks are capped")
+	stage.feel([], _state(112))
+	t.equal(stage.marks.cracked.size(), 1, "and gone again in a match gone back")
+	stage.feel([], _state(400))
+	t.equal(stage.marks.cracked.size(), 1, "they stay for the round")
+	t.equal(stage.marks.rolling.size(), 0, "the dust does not")
+	stage.feel([], _state(401, 0, "opening"))
+	t.equal(stage.marks.cracked.size(), 0, "a new round has a whole floor")
+	Parts.cracks = false
+	Parts.dust = false
+	stage.feel([_blow(30, "slam")], _state(500, 0))
+	t.equal(stage.marks.cracked.size() + stage.marks.rolling.size(), 0, "both switch off")
+	Parts.cracks = true
+	Parts.dust = true
+	stage.free()
+
+
+func _dimming(t: Check) -> void:
+	var effects := Effects.new()
+	effects.play({"kind": "ultimate_start", "who": 0, "x": 0, "y": 0, "z": 0})
+	var screen: Node = effects.screen
+	effects.advance(1.0 / 60.0)
+	var first: float = screen.call("dimmed")
+	t.ok(first > 0.0 and first < 0.05 and screen.get("_flash_peak") == 0.0, "it dims, with no dark frame")
+	for i: int in 24:
+		effects.advance(1.0 / 60.0)
+	t.ok(absf(float(screen.call("dimmed")) - 0.35) < 0.001, "to its depth")
+	effects.play({"kind": "ultimate_end", "who": 0, "x": 0, "y": 0, "z": 0})
+	for i: int in 60:
+		effects.advance(1.0 / 60.0)
+	t.equal(screen.call("dimmed"), 0.0, "and comes back")
+	Parts.dim = false
+	effects.play({"kind": "ultimate_start", "who": 1, "x": 0, "y": 0, "z": 0})
+	t.ok(screen.get("_flash_peak") > 0.0, "switched off, the dark frame is back")
+	Parts.dim = true
+	effects.free()
