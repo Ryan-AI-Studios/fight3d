@@ -39,18 +39,22 @@ static func reaching(joints: Dictionary) -> bool:
 ## main and other are the two hands' orientations on the hilt. step is how much of
 ## the change between holding and free this pose may make.
 func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Basis, other: Basis,
-		behind: float, trunk: Basis, grip: Vector3, let_go: bool, may_move: bool, lying: float,
+		behind: float, trunk: Basis, let_go: bool, may_move: bool, lying: float,
 		floor_at: float, step: float, length: float) -> Vector3:
 	if joints.get("thrown", false):
-		return _cast(arms, joints, palm, way, main, other, behind, trunk, grip, may_move, length)
+		return _cast(arms, joints, palm, way, main, other, behind, trunk, may_move, length)
 	var out: bool = reaching(joints)
 	var wants_free: bool = let_go or out
 	arms.aimed = way
 	gap = 0.0
+	# Where the main hand is: holding the hilt places its arm, and nothing before.
+	var grip: Vector3
 	if not wants_free or _loose < 1.0:
 		grip = arms.hold(palm, way, main, other, behind, trunk, may_move, length)
 		gap = arms.gap
 		wants_free = wants_free or gap > ON_HILT
+	else:
+		grip = arms.place(1, palm, main, trunk)
 	_loose = move_toward(_loose, 1.0 if wants_free else 0.0, step / LET_GO)
 	free = _loose > 0.0
 	if not free:
@@ -91,7 +95,7 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 # A throwing hand follows the stand-in's own path, which is whole from the hilt
 # and back to it: nothing is chosen on the way, so nothing can jump.
 func _cast(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Basis, other: Basis,
-		behind: float, trunk: Basis, grip: Vector3, may_move: bool, length: float) -> Vector3:
+		behind: float, trunk: Basis, may_move: bool, length: float) -> Vector3:
 	var sword: Transform3D = joints.sword
 	var hand: Vector3 = joints.off_hand
 	var end: Vector3 = sword.origin - sword.basis.x.normalized() * 0.25
@@ -102,10 +106,13 @@ func _cast(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Ba
 	arms.aimed = way
 	gap = 0.0
 	var held: Vector3 = hand
+	var grip: Vector3
 	if _loose < 1.0:
 		grip = arms.hold(palm, way, main, other, behind, trunk, may_move, length)
 		gap = arms.gap
 		held = arms.rig.at("WeaponL")
+	else:
+		grip = arms.place(1, palm, main, trunk)
 	if not free:
 		return grip
 	var chest: Basis = arms.rig.turned("UpperChest")
