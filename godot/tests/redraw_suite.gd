@@ -9,6 +9,7 @@ const MatchView := preload("res://view/match_view.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const Throws := preload("res://sim/throws.gd")
 const HeldWeapon := preload("res://view/model/held_weapon.gd")
 
 ## How far a bone or the weapon may differ between two drawings, in metres.
@@ -40,18 +41,54 @@ func run(t: Check) -> void:
 			var first: Dictionary = await _replay(s, lying, how)
 			await _replay(s, lying, "rise" if how != "rise" else "roll")
 			var again: Dictionary = await _replay(s, lying, how)
-			var differs: Array[String] = []
-			for tick: int in first:
-				for part: String in first[tick]:
-					var far: float = (first[tick][part] as Vector3).distance_to(
-							again.get(tick, {}).get(part, Vector3.INF))
-					if far > SAME and differs.size() < 6:
-						differs.append("%s %.0f cm at %d" % [part, far * 100.0, tick])
+			var differs: Array[String] = _differ(first, again, 0)
 			var label: String = way[1] + ", " + how
 			t.ok(first.size() >= 8, "%s: seen for %d ticks" % [label, first.size()])
 			t.ok(differs.is_empty(), "%s: drawn the same again, but %s" % [label, differs])
 		await s._close()
+		await _forward(t, way, lying)
 	MatchView.models = models
+
+
+# The replays above go back in time, which alone clears much of what is carried.
+# Here time only runs on: two knockdowns cut short into the same lying.
+func _forward(t: Check, way: Array, lying: Dictionary) -> void:
+	var seen: Array[Dictionary] = []
+	for blow: String in [way[2], "throw"]:
+		var s: RefCounted = Lie.new()
+		await s._open([way[0], way[1]], 0.9)
+		var game: Node = s._game
+		var fighters: Array = game.session.state.fighters
+		if blow == "throw":
+			fighters[0].buffers[Throws.BUTTON] = 1
+			Throws.try_start(fighters[0], fighters[1])
+		else:
+			Attacks.begin(fighters[0], fighters[1], blow, true)
+		for i: int in 120:
+			await s._tick()
+			if game.session.state.fighters[1].action in [Reactions.FALL, Reactions.LAUNCHED]:
+				break
+		var next: Dictionary = game.session.state.duplicate(true)
+		t.ok(next.fighters[1].action in [Reactions.FALL, Reactions.LAUNCHED],
+				"%s: %s takes him off his feet" % [way[1], blow])
+		next.fighters = lying.fighters.duplicate(true)
+		seen.append(await _replay(s, next, "roll"))
+		await s._close()
+	var differs: Array[String] = _differ(seen[0], seen[1], 6)
+	t.ok(differs.is_empty(), "%s: after either knockdown the roll is drawn the same, but %s"
+			% [way[1], differs])
+
+
+# Where two ways up are drawn apart after this many ticks.
+static func _differ(first: Dictionary, again: Dictionary, after: int) -> Array[String]:
+	var differs: Array[String] = []
+	for tick: int in first:
+		for part: String in first[tick]:
+			var far: float = (first[tick][part] as Vector3).distance_to(
+					again.get(tick, {}).get(part, Vector3.INF))
+			if tick > after and far > SAME and differs.size() < 6:
+				differs.append("%s %.0f cm at %d" % [part, far * 100.0, tick])
+	return differs
 
 
 # The way up from this lying, and where every bone and the weapon's two places
