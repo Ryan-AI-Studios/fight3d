@@ -11,6 +11,9 @@ const JOINT: float = 0.07
 const WRIST: float = 0.04
 const ANKLE: float = 0.05
 const HELD: float = 0.025
+## The staff's radius and the blade's.
+const STAFF: float = 0.022
+const BLADE: float = 0.008
 ## The sword's hilt behind the hand that holds it.
 const HILT: float = 0.22
 

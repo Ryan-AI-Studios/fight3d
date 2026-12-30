@@ -55,9 +55,17 @@ func reset() -> void:
 func _leave(shape: Array[Vector3], from: Dictionary, floor_at: float) -> void:
 	var lying: Array[Vector3] = Tail.points(rig.at("Tail1"), Basis(Vector3.BACK, PI * 0.5),
 			from.shape, _length, FINE, floor_at, THICK)
-	for k: int in shape.size():
-		var late: float = float(k) / float(shape.size() - 1)
-		shape[k] = lying[k].lerp(shape[k], smoothstep(0.0, 4.0, float(from.near) - late))
+	# Piece by piece, turning each from the one way to the other: blended point by
+	# point, two curves that run different ways fold the tail back on itself.
+	var was: Vector3 = shape[0]
+	shape[0] = lying[0].lerp(was, smoothstep(0.0, 4.0, float(from.near)))
+	for k: int in range(1, shape.size()):
+		var share: float = smoothstep(0.0, 4.0, float(from.near) - float(k) / float(shape.size() - 1))
+		var lain: Vector3 = lying[k] - lying[k - 1]
+		var now: Vector3 = shape[k] - was
+		was = shape[k]
+		shape[k] = shape[k - 1] + lain.normalized().slerp(now.normalized(), share) \
+				* lerpf(lain.length(), now.length(), share)
 
 
 ## joints is the stand-in's, floor_at the floor's height in its space, and delta
