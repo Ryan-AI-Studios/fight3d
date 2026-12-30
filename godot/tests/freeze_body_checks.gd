@@ -1,6 +1,9 @@
 # While a blow holds the match still, no joint of either body moves: neither
 # the struck one's nor the striker's, hit or blocked, over every move of both,
-# on the finished models. Cloth, hair and the tail swing by themselves.
+# on the finished models. Joints are measured in the model's own space, as the
+# struck one shivers: his whole model tips or shifts over where he stands
+# (view/shiver.gd), which is held to its limits here, is none for the striker
+# and none once the freeze is over. Cloth, hair and the tail swing by themselves.
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
@@ -10,11 +13,21 @@ const Kit := preload("res://tests/sim_kit.gd")
 const Arms := preload("res://view/model/arms.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const MatchView := preload("res://view/match_view.gd")
+const Units := preload("res://view/units.gd")
 
 ## The two stand this far apart, in units.
 const NEAR: int = 16000
 ## Meters a joint may move from one frozen picture to the next.
 const WANDER: float = 0.001
+## The most the shiver may turn a model, move its chest or a foot, or tip any
+## joint under where it stood.
+const TURN: float = 2.5
+const CHEST_REACH: float = 0.052
+const FOOT_REACH: float = 0.025
+const UNDER: float = 0.011
+
+## Frozen pictures in which a struck model was shivering.
+static var _shivered: int = 0
 const TRUNK: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"]
 const LIMBS: Array[String] = ["Shoulder", "UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg",
 		"Foot"]
@@ -24,6 +37,7 @@ static func run(t: Check) -> void:
 	for first: String in ["itsuki", "shihou"]:
 		var names: Array[String] = [first, "shihou" if first == "itsuki" else "itsuki"]
 		var strike := Strike.new(names)
+		_shivered = 0
 		var view := MatchView.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(view)
 		view.build(strike.k.rules)
@@ -46,6 +60,9 @@ static func run(t: Check) -> void:
 					reaction, seen[reaction], "; ".join(of.keys().map(
 					func(who: String) -> String: return "%s %s" % [who, of[who]]))])
 		_drawn_otherwise(t, strike, view, first)
+		t.ok(not faults.has("shiver"), "%s strikes: the shiver keeps its limits: %s" % [first,
+				faults.get("shiver", {})])
+		t.ok(_shivered > 0, "%s strikes: the one struck was seen to shiver" % first)
 		view.queue_free()
 
 
@@ -150,7 +167,7 @@ static func _joints(view: MatchView) -> Array:
 		for bone: String in names:
 			var id: int = skeleton.find_bone(bone)
 			if id >= 0:
-				where[bone] = model.transform * (model.rig.at(bone) as Vector3)
+				where[bone] = model.rig.at(bone)
 		out.append(where)
 	return out
 
@@ -173,6 +190,7 @@ static func _move(strike: Strike, view: MatchView, name: String, guard: int, see
 		view.model(i).reset()
 	view.draw_between(strike.k.state, strike.k.state, 1.0)
 	var was: Array = _joints(view)
+	var shivers: Dictionary = {}
 	var total: int = 0 if name == "" else int(strike.k.rules.fighters[0].moves[name].total)
 	for tick: int in total + 120:
 		if tick > 1 and name != "" and strike.k.fighter(0).attack != name:
@@ -181,6 +199,7 @@ static func _move(strike: Strike, view: MatchView, name: String, guard: int, see
 		strike.k.hold(0, guard)
 		view.draw_between(older, strike.k.state, 1.0)
 		var now: Array = _joints(view)
+		_shiver(view, strike.k.state, now, shivers)
 		if int(strike.k.state.freeze) > 0 and int(older.freeze) > 0:
 			var reaction: String = strike.k.fighter(1).action
 			seen[reaction] = int(seen.get(reaction, 0)) + 1
@@ -198,3 +217,33 @@ static func _move(strike: Strike, view: MatchView, name: String, guard: int, see
 					if worst == "" or moved * 100.0 > float(worst.get_slice(" ", 1)):
 						of[who] = "%s %.1f cm in %s" % [bone, moved * 100.0, name if name != "" else "Throw"]
 		was = now
+	for fault: String in shivers:
+		faults.get_or_add("shiver", {})[fault] = "in %s" % (name if name != "" else "Throw")
+
+
+# What the shiver does to where each model stands, against its stand-in's place.
+static func _shiver(view: MatchView, state: Dictionary, joints: Array, faults: Dictionary) -> void:
+	for i: int in 2:
+		var model: Node3D = view.model(i)
+		var place: Transform3D = (view.body(i) as Node3D).transform
+		var shaken: Transform3D = model.get("shaken")
+		if not model.transform.is_equal_approx(shaken * place):
+			faults["%d stands elsewhere than it should" % i] = true
+		var still: bool = shaken.is_equal_approx(Transform3D.IDENTITY)
+		if int(state.freeze) == 0 and not still:
+			faults["%d shivers after the freeze" % i] = true
+		if i == 0 and not still:
+			faults["the striker shivers"] = true
+		_shivered += 1 if i == 1 and not still else 0
+		if shaken.basis.get_rotation_quaternion().get_angle() > deg_to_rad(TURN):
+			faults["%d turns too far" % i] = true
+		var height: float = float(view.get("_rules").fighters[i].height) / Units.METER
+		var chest: Vector3 = place.origin + Vector3.UP * MatchView.CHEST * height
+		if (shaken * chest).distance_to(chest) > CHEST_REACH:
+			faults["%d's chest goes too far" % i] = true
+		for bone: String in joints[i]:
+			var at: Vector3 = place * (joints[i][bone] as Vector3)
+			if bone.ends_with("Foot") and (shaken * at).distance_to(at) > FOOT_REACH:
+				faults["%d's foot goes too far" % i] = true
+			if (shaken * at).y < minf(at.y, 0.0) - UNDER:
+				faults["%d goes under the floor" % i] = true
