@@ -17,6 +17,10 @@ const REACH_FULL: float = 0.12
 ## The carrying arm is short by this much when the whole lean is on.
 const LEAN_FULL: float = 0.04
 
+## The most an arm bone rolls about itself in a tick of a strike that gives its
+## elbows a path, in radians. An arm folded on itself would roll right over.
+const ROLL_TICK: float = PI * 0.19
+
 ## Where the staff is, for the mesh: its own +Y is the end behind the right hand.
 var staff := Transform3D.IDENTITY
 
@@ -26,6 +30,12 @@ var _turned: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
 var _thumb: Array[float] = [1.0, 1.0]
 var _swung: Array[float] = [0.0, 0.0]
 var _rested: bool = false
+## Per arm the way a strike asks its elbow to go, and by how much.
+var _guide: Array = []
+var _guided: float = 0.0
+var _round: float = ELBOW_TICK
+## Per arm bone, how it was turned last and the way it ran.
+var _rolled: Dictionary = {}
 
 
 func _hands(joints: Dictionary, floor_at: float) -> void:
@@ -35,6 +45,9 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		_gripped = false
 	_rested = resting
 	_blow = joints.get("blow", Vector2.ZERO)
+	_guide = joints.get("elbow_ways", [])
+	_guided = joints.get("elbow_much", 0.0)
+	_round = joints.get("elbow_round", ELBOW_TICK)
 	var placed: Transform3D = joints.staff
 	var along: Vector3 = placed.basis.x.normalized()
 	var grips: Vector2 = joints.grips
@@ -63,10 +76,12 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		if not resting:
 			pole = ElbowRange.pole(rig.at(side + "UpperArm"), palm - _turned[i] * socket, trunk,
 					-1.0 if i == 0 else 1.0, pole, _upper(side), _lower(side))
+		pole = _led(i, pole)
 		var hand: Basis = _orient(i, palm, pole, trunk)
 		if i == 1:
 			trunk = _lean_to(joints, palm, trunk)
-		var bent: Vector3 = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(), _swung[i])
+		var bent: Vector3 = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(),
+				_swung[i] * (1.0 - _guided))
 		if i == 0 and free > 0.0:
 			# The free hand goes where the stand-in's claw is, and hangs off its arm.
 			palm = palm.lerp(shown, free)
@@ -104,12 +119,49 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			got = _spare(i, palm, hand, trunk, got)
 		if i == 1:
 			grip = got
+	for side: String in ["Left", "Right"]:
+		_unrolled(side + "UpperArm", side + "LowerArm", [side + "LowerArm", side + "Hand"])
+		_unrolled(side + "LowerArm", side + "Hand", [side + "Hand"])
 	_gripped = true
 	_went.assign(_goes)
 	point = placed.origin + along * half
 	missing = 0.0
 	arms.close("Right", 1.0)
 	arms.close("Left", 1.0 - 0.75 * free)
+
+
+func _led(i: int, way: Vector3) -> Vector3:
+	if _guided <= 0.0 or _guide.is_empty():
+		return way
+	return way.normalized().slerp(_guide[i], _guided)
+
+
+func _most_round() -> float:
+	return _round
+
+
+func _bound() -> float:
+	return _guided
+
+
+# Holds a bone's roll near last tick's: the joints below stay where they are.
+func _unrolled(bone: String, next: String, below: Array) -> void:
+	var line: Vector3 = (rig.at(next) - rig.at(bone)).normalized()
+	var now: Quaternion = rig.turned(bone).get_rotation_quaternion()
+	if _gripped and not _guide.is_empty() and _rolled.has(bone):
+		var expected: Quaternion = Quaternion(_rolled[bone][1], line) * (_rolled[bone][0] as Quaternion)
+		var off: Quaternion = now * expected.inverse()
+		var roll: float = wrapf(2.0 * atan2(Vector3(off.x, off.y, off.z).dot(line), off.w), -PI, PI)
+		var most: float = ROLL_TICK * _passed
+		if absf(roll) > most:
+			var kept: Array[Basis] = []
+			for name: String in below:
+				kept.append(rig.turned(name))
+			now = Quaternion(line, signf(roll) * most) * expected
+			rig.turn(bone, Basis(now))
+			for i: int in below.size():
+				rig.turn(below[i], kept[i])
+	_rolled[bone] = [now, line]
 
 
 # Turns the chest toward the left hand's place when its arm would fall short, the
@@ -126,7 +178,7 @@ func _turn_to_reach(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
 	var angle: float = Vector2(now.x, -now.z).angle_to(Vector2(toward.x, -toward.z))
 	# Fading out toward straight behind, where the way round would change sides.
 	var by: float = clampf(angle, -REACH_TURN, REACH_TURN) * clampf(short / REACH_FULL, 0.0, 1.0) \
-			* clampf((PI - absf(angle)) / REACH_TURN, 0.0, 1.0)
+			* clampf((PI - absf(angle)) / REACH_TURN, 0.0, 1.0) * (1.0 - arms.firm)
 	return _chest(joints, Basis(Vector3.UP, by) * trunk)
 
 
@@ -155,7 +207,7 @@ func _lean_to(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
 	if short <= 0.0:
 		return trunk
 	var more: Quaternion = Reach.lean(rig, wrist).get_rotation_quaternion()
-	var much: float = clampf(short / LEAN_FULL, 0.0, 1.0)
+	var much: float = clampf(short / LEAN_FULL, 0.0, 1.0) * (1.0 - arms.firm)
 	return _chest(joints, Basis(Quaternion.IDENTITY.slerp(more, much)) * trunk)
 
 

@@ -84,10 +84,24 @@ static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
 
 
 ## Turns a foot. A kneeling one stands on its toes: its heel comes up as the knee
-## nears the floor and the shin lies along it, the knee staying where it is.
-static func foot(rig: Rig, side: String, flat: Basis, knee_low: float) -> void:
+## nears the floor and the shin lies along it, the knee staying where it is. A
+## standing one raises and turns its heel on its toes as a strike asks, the toes
+## staying where they are: heel.x is which leg, then the lift and the turn.
+static func foot(rig: Rig, side: String, flat: Basis, knee_low: float, leg: int = 0,
+		heel: Vector3 = Vector3.ZERO) -> void:
 	var turned: Basis = flat
-	if rig.id(side + "Toes") >= 0:
+	var toed: bool = rig.id(side + "Toes") >= 0
+	var struck: bool = toed and int(heel.x) == leg and heel.y > 0.001
+	if struck:
+		var ball: Vector3 = flat * (rig.rest(side + "Toes") - rig.rest(side + "Foot"))
+		var about := Basis(Vector3.UP, heel.z)
+		turned = about * Basis((-ball).cross(Vector3.UP).normalized(), heel.y) * flat
+		var knee_way: Vector3 = rig.at(side + "LowerLeg") - rig.at(side + "UpperLeg")
+		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
+				rig.at(side + "Foot") + ball - turned * flat.inverse() * ball, knee_way,
+				Vector3.RIGHT)
+		flat = about * flat
+	if toed and not struck:
 		var knee: Vector3 = rig.at(side + "LowerLeg")
 		var ankle: Vector3 = rig.at(side + "Foot")
 		var slope: float = asin(clampf((ankle.y - knee.y) / knee.distance_to(ankle), -1.0, 1.0))
@@ -106,5 +120,6 @@ static func foot(rig: Rig, side: String, flat: Basis, knee_low: float) -> void:
 					knee - rig.at(side + "UpperLeg"), Vector3.RIGHT)
 			turned = lifted * flat
 	rig.turn(side + "Foot", turned)
-	rig.turn(side + "Toes", flat)
+	if toed:
+		rig.turn(side + "Toes", flat)
 
