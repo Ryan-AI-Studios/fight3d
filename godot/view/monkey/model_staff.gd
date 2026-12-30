@@ -25,6 +25,10 @@ const TOES: Array[String] = ["LeftToes", "RightToes", "LeftToeTips", "RightToeTi
 ## A back rounded into a ball: how far the neck has come forward at most, in
 ## radians, shared down the spine.
 const CURL: float = 1.8
+const FLOOR: Array[String] = ["lie", "roll", "rise", "spring"]
+## Which way the staff's side faces as he comes to lie: the drawings on the floor
+## are posed round it.
+const LAIN_SIDE := Vector3(0.05, 0.96, 0.29)
 const SPINE: Array = [["Spine", 0.25], ["Chest", 0.55], ["UpperChest", 0.85], ["Neck", 1.0],
 		["Head", 1.1]]
 
@@ -46,6 +50,11 @@ func state(action: String, _action_time: float, _move: Dictionary, time: float,
 	if _time < 0.0 or time < _time - 1.0 or time - _time >= 6.0:
 		_gripped = false
 	_passed = clampf(time - _time, 0.0, 6.0)
+	# The staff's roll is carried from tick to tick, and the hands take theirs from
+	# the last: coming to lie, both start afresh, or what was drawn before would
+	# stay in them all the way up.
+	if action in FLOOR and _state not in FLOOR:
+		_side = LAIN_SIDE
 	_state = action
 	_time = time
 

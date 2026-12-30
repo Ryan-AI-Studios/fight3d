@@ -4,6 +4,7 @@ extends RefCounted
 const WORDS: Dictionary = {"H": "Horizontal", "V": "Vertical", "K": "Kick", "E": "Energy",
 		"U": "Ultimate"}
 const GAP: String = "     "
+const Rows := preload("res://modes/move_rows.gd")
 
 
 ## Energy moves, then ground techniques and stances, then what is done from the
@@ -23,13 +24,13 @@ static func line(fighter: Dictionary) -> String:
 		elif rhythms.has(move.name) or move.cancel == "perch":
 			ground.append(named)
 	if fighter.has("stone_echo"):
-		spent.append("Stone Echo: " + _words(fighter.stone_echo.input))
+		spent.append("%s: %s" % [Rows.SPECIAL.stone_echo, _words(fighter.stone_echo.input)])
 	if fighter.has("false_step"):
-		ground.append("False Step: " + _words(fighter.false_step.input))
+		ground.append("%s: %s" % [Rows.SPECIAL.false_step, _words(fighter.false_step.input)])
 	if fighter.has("long_staff"):
-		ground.append("Long Staff: hold Horizontal or Vertical")
+		ground.append("%s: hold Horizontal or Vertical" % Rows.SPECIAL.long_staff)
 	if fighter.has("perch"):
-		above.insert(0, "Perch: %s, and on the staff" % _words(fighter.perch.input))
+		above.insert(0, "%s: %s, and on the staff" % [Rows.SPECIAL.perch, _words(fighter.perch.input)])
 	var lines: PackedStringArray = []
 	for part: PackedStringArray in [spent, ground, above]:
 		if not part.is_empty():

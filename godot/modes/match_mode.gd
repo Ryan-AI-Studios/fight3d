@@ -6,6 +6,10 @@ extends "res://modes/versus.gd"
 const Router := preload("res://input/router.gd")
 const PauseMenu := preload("res://ui/practice_menu.gd")
 const SoundScreen := preload("res://ui/sound_screen.gd")
+const MoveList := preload("res://ui/move_list.gd")
+const Sampler := preload("res://input/sampler.gd")
+const Codes := preload("res://input/codes.gd")
+const Labels := preload("res://input/labels.gd")
 const FinalPrompt := preload("res://ui/final_prompt.gd")
 const Rounds := preload("res://sim/rounds.gd")
 
@@ -21,6 +25,8 @@ var menu: PauseMenu
 ## Whether leaving would lose a match, so that it is asked for twice.
 var asks_before_leaving: bool = true
 var _asking: bool = false
+## The player who last pressed something in the fight: a pause is theirs.
+var _pauser: int = 0
 var prompt: FinalPrompt
 var _slow_left: int = 0
 var _slow_skipped: bool = false
@@ -114,7 +120,8 @@ func open_controls() -> void:
 
 func _add_menu() -> void:
 	add_child(menu)
-	menu.build()
+	# A long menu, Free Practice's, has smaller rows so that all of them fit.
+	menu.build(28 if _menu_items().size() > 12 else 34)
 	menu.chosen.connect(_on_chosen)
 	menu.dismissed.connect(_on_dismissed)
 
@@ -130,8 +137,8 @@ func _on_dismissed() -> void:
 
 
 func _menu_items() -> Array:
-	return [["resume", "Resume"], ["controls", "Controls"], ["sound", "Sound"],
-		["first", "Main menu"]]
+	return [["resume", "Resume"], ["moves", "Moves"], ["controls", "Controls"],
+		["sound", "Sound"], ["first", "Main menu"]]
 
 
 func _ask_to_leave() -> void:
@@ -150,6 +157,8 @@ func _on_chosen(id: String, by: int) -> void:
 	match id:
 		"controls":
 			show_controls()
+		"moves":
+			open_moves()
 		"sound":
 			open_sound()
 		"first":
@@ -162,6 +171,60 @@ func open_sound() -> void:
 	add_child(screen)
 	screen.open(hub_node.hub.folder)
 	screen.dismissed.connect(close_menu)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if view != null and menu == null and controls == null \
+			and (event is InputEventKey or event is InputEventJoypadButton):
+		_note_who(event)
+	super(event)
+
+
+# Who pressed last. On a shared keyboard by the keys; one of neither says nothing.
+func _note_who(event: InputEvent) -> void:
+	var router: Router = hub_node.hub.router
+	var device: int = Sampler.device_of(event)
+	var shared: bool = device == Sampler.KEYBOARD and router.devices.count(device) == 2
+	for slot: int in 2:
+		if router.devices[slot] != device:
+			continue
+		if shared and not (event.is_pressed() and Router._uses(
+				hub_node.hub.profiles[slot].layouts[router.layout_for(slot)],
+				Codes.key(Codes.physical(event as InputEventKey)))):
+			continue
+		_pauser = slot
+		return
+
+
+## The moves of the fighter of whoever paused.
+func open_moves() -> void:
+	var screen := MoveList.new()
+	menu = screen
+	add_child(screen)
+	screen.known = session.rules.fighters
+	screen.open(session.rules.fighters[session.state.fighters[_pauser].who].name.to_lower(),
+			_buttons_shown)
+	screen.dismissed.connect(_close_moves)
+
+
+# Back to the pause menu, on its row.
+func _close_moves() -> void:
+	close_menu()
+	open_controls()
+	if menu != null:
+		menu.list.point_at("moves")
+
+
+# The pauser's layout and the maker's names of their controller.
+func _buttons_shown(last: int) -> Array:
+	var router: Router = hub_node.hub.router
+	var device: int = router.devices[_pauser]
+	var layout: String = router.layout_for(_pauser)
+	if layout == "":
+		device = last
+		layout = "pad" if last >= 0 else "kb_solo"
+	return [hub_node.hub.profiles[_pauser].layouts[layout],
+			Labels.style_for(Input.get_joy_name(device) if device >= 0 else "")]
 
 
 func close_menu() -> void:

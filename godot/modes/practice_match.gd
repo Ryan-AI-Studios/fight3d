@@ -170,8 +170,8 @@ func _menu_items() -> Array:
 	for id: String in SHOWN:
 		var on: bool = view.debug.visible if id == "shapes" else show[id]
 		items.append([id, "%s:  %s" % [SHOWN[id], "shown" if on else "hidden"]])
-	items.append_array([["controls", "Controls"], ["sound", "Sound"], ["first", "Main menu"],
-		["resume", "Resume"]])
+	items.append_array([["moves", "Moves"], ["controls", "Controls"], ["sound", "Sound"],
+		["first", "Main menu"], ["resume", "Resume"]])
 	return items
 
 
@@ -207,6 +207,8 @@ func _on_chosen(id: String, by: int) -> void:
 				reset_positions()
 			"controls":
 				show_controls()
+			"moves":
+				open_moves()
 			"sound":
 				open_sound()
 			"first":
