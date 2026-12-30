@@ -7,6 +7,10 @@ const Check := preload("res://tests/check.gd")
 const Strike := preload("res://tests/strike_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 
+## Degrees an elbow goes round its shoulder in a tick at most, from this long
+## before the hit, once the staff has been raised.
+const ARC: float = 60.0
+const RAISED: int = 11
 ## Who strikes whom, with which strikes.
 const CASES: Array = [["itsuki", "shihou", ["Straight Cut", "First Wind"]],
 		["shihou", "itsuki", ["Lazy Swing", "Pole Drop"]]]
@@ -42,6 +46,7 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 	var hips: Array[float] = []
 	var chest: Array[float] = []
 	var heels: Array[float] = []
+	var arms: Array[Array] = [[], []]
 	var hit: int = 0
 	for tick: int in int(move.total):
 		var older: Dictionary = strike.k.state.duplicate(true)
@@ -51,6 +56,9 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 		hips.append(_heading(rig, "Hips"))
 		chest.append(_heading(rig, "UpperChest"))
 		heels.append(maxf(rig.at("LeftFoot").y, rig.at("RightFoot").y))
+		for i: int in 2:
+			var side: String = "Left" if i == 0 else "Right"
+			arms[i].append((rig.at(side + "LowerArm") - rig.at(side + "UpperArm")).normalized())
 		if int(strike.k.fighter(0).attack_tick) == int(move.start) - 1:
 			hit = tick
 	var lead: float = _half(chest, hit) - _half(hips, hit)
@@ -64,8 +72,35 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 		apart = maxf(apart, absf(chest[i] - hips[i]))
 	t.ok(step <= STEP, "%s: the chest turns %.0f degrees in a tick" % [name, step])
 	t.ok(apart <= APART, "%s: the chest is %.0f degrees off the hips" % [name, apart])
+	if model.retarget.get("staff") != null:
+		_elbows(t, name, arms, chest, hit)
 	var up: float = heels[hit] - heels[0]
 	t.ok(up >= HEEL, "%s: a heel is %.2f higher at the hit" % [name, up])
+
+
+# Each elbow rides one arc, and the fastest of them is not before the chest's
+# fastest by more than a tick: the two may go together.
+static func _elbows(t: Check, name: String, arms: Array[Array], chest: Array[float],
+		hit: int) -> void:
+	var most: float = 0.0
+	var fast: float = 0.0
+	var armed: int = hit
+	for lines: Array in arms:
+		for i: int in range(hit - RAISED + 1, lines.size()):
+			var went: float = rad_to_deg((lines[i] as Vector3).angle_to(lines[i - 1]))
+			most = maxf(most, went)
+			if i > hit - SWING and i <= hit and went > fast:
+				fast = went
+				armed = i
+	var chested: int = hit
+	var turn: float = 0.0
+	for i: int in range(hit - SWING + 1, hit + 1):
+		if absf(chest[i] - chest[i - 1]) > turn:
+			turn = absf(chest[i] - chest[i - 1])
+			chested = i
+	t.ok(most <= ARC, "%s: an elbow goes %.0f degrees round in a tick" % [name, most])
+	t.ok(armed >= chested - 1, "%s: an arm is fastest %d ticks before the hit, the chest %d"
+			% [name, hit - armed, hit - chested])
 
 
 static func _heading(rig: RefCounted, bone: String) -> float:

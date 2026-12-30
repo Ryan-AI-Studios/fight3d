@@ -34,14 +34,14 @@ const ELBOWS: Dictionary = {
 			[Vector3(-9, 8, 25), Vector3(-16, 0, 23), Vector3(-22, -6, 16)]],
 }
 ## The ticks before the hit that the elbows are on their way.
-const ARC: float = 6.0
+const ARC: float = 4.5
 ## The most an elbow turns about its arm in a tick of a staff strike, in radians.
 const ELBOW_ROUND: float = PI * 0.17
 ## A held finish lets go: how far the chest comes back, in degrees.
 const LET: float = 6.0
 ## Held hands are not a still body: before a cut straight down the chest opens,
 ## these degrees round and radians back.
-const OPEN_ROUND: float = 4.0
+const OPEN_ROUND: float = 3.0
 const OPEN_BACK: float = 0.09
 ## A drop's tail sinks once it has landed, in radians at its root.
 const TAIL_SINK: float = 0.35
