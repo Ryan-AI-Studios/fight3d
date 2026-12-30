@@ -59,6 +59,8 @@ const DRAW: float = 0.06
 ## joints turned for the strike named, attack_time ticks into it, or as they were.
 static func into(retarget: RefCounted, joints: Dictionary, attack: String, move: Dictionary,
 		attack_time: float) -> Dictionary:
+	# From this draw alone: a strike broken off leaves nothing behind.
+	retarget.arms.struck = 0.0
 	if move.is_empty() or not FIRST.has(attack):
 		return joints
 	var total: float = float(move.total)
@@ -67,7 +69,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var wound: float = hit * 0.5
 	var home: float = 1.0 - smoothstep(hit + 6.0, total, attack_time)
 	# The chest is not turned for room by anything that comes after.
-	retarget.arms.firm = smoothstep(0.0, 3.0, attack_time) \
+	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
 			* (1.0 - smoothstep(total - 5.0, total, attack_time))
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
@@ -106,8 +108,10 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		out.tail += Vector3.LEFT * TAIL_SINK * smoothstep(hit + 7.0, hit + 18.0, attack_time) * home
 	var ankles: Array = joints.ankles
 	var rear: float = 0.0 if (ankles[0] as Vector3).x < (ankles[1] as Vector3).x else 1.0
-	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0)
-	out.heel = Vector3(rear, HEEL_UP * smoothstep(hit - 6.0, hit, attack_time) * home, turn)
+	var lift: float = smoothstep(hit - 6.0, hit, attack_time) * home
+	# The foot turns only as far as its heel is up, or it would snap flat.
+	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0) * lift
+	out.heel = Vector3(rear, HEEL_UP * lift, turn)
 	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
 			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
 	for name: String in ["sword", "staff"]:
