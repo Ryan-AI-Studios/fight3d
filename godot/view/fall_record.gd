@@ -6,21 +6,40 @@
 # been falling and lying; "rolled", whether he has rolled; "into", how far the
 # picture is from that state in ticks. Either fighter of a throw that is drawn
 # from tables has "throw" too: see throw_view.gd. One just launched has "blow",
-# the height of what struck him.
+# the height of what struck him. That is gone from the state as soon as the other
+# one moves on, so an instance keeps it for as long as the flight lasts.
 extends RefCounted
 
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
+## Per fighter: [the tick his launch was first seen, the blow's height], or [].
+var _launches: Array[Array] = [[], []]
+
+
+## Notes how high the blow came that launched either one off the ground, on the
+## tick it landed. Call with every state, in order. A launch whose start was not
+## seen is taken as "mid" from then on.
+func see(state: Dictionary, rules: Dictionary) -> void:
+	for i: int in 2:
+		var fighter: Dictionary = state.fighters[i]
+		if fighter.action != Reactions.LAUNCHED or int(fighter.air_hits) != 0:
+			_launches[i] = []
+		elif _launches[i].is_empty() or int(state.tick) < int(_launches[i][0]):
+			var other: Dictionary = state.fighters[1 - i]
+			var landed: bool = int(fighter.action_tick) <= 1 and other.attack != ""
+			_launches[i] = [state.tick, Attacks.move_of(other, rules).height if landed else "mid"]
+
+
+## Fighter i's record, with the blow that launched him if he is in that flight.
+func told(i: int, fighter: Dictionary, into: float, throw: Dictionary) -> Dictionary:
+	return of(fighter, into, throw, "" if _launches[i].is_empty() else String(_launches[i][1]))
 
 
 static func of(fighter: Dictionary, into: float = 0.0, throw: Dictionary = {},
-		other: Dictionary = {}, rules: Dictionary = {}) -> Dictionary:
+		blow: String = "") -> Dictionary:
 	var record: Dictionary = _down(fighter, into)
-	# Launched off the ground: how high the blow came, while the other still
-	# shows which it was.
-	if fighter.action == Reactions.LAUNCHED and int(fighter.air_hits) == 0 \
-			and other.get("attack", "") != "":
-		record.blow = Attacks.move_of(other, rules).height
+	if fighter.action == Reactions.LAUNCHED and blow != "":
+		record.blow = blow
 	if not throw.is_empty():
 		record.throw = throw
 	return record
