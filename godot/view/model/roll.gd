@@ -41,6 +41,8 @@ const LIMBS: Array = [["LeftUpperArm", "LeftLowerArm", "LeftHand", Vector3.LEFT,
 		["RightUpperLeg", "RightLowerLeg", "RightFoot", Vector3.RIGHT, "RightToes"]]
 ## How far before him the weapon hand goes to get out from under him.
 const REACHED: float = 0.522
+## How far his trunk reaches round his spine.
+const TRUNK: float = 0.102
 ## The staff's head is bigger, and furred.
 const BIG_HEAD: float = 0.17
 ## The scabbard as modelled, out and back from the sash, and along the leg.
@@ -100,6 +102,33 @@ static func _clear(rig: Rig, floor_at: float, much: float, front: Vector3,
 			to.z = lerpf(to.z, out, much * absf(beside) * signf(out_by))
 		rig.reach(upper, lower, end, to, bent.lerp(Vector3(0.6, 0.8, 0.0), share), limb[3])
 		rig.turn(end, turned)
+
+
+# Where what he holds lies in his trunk, it moves out, the hand with it: away
+# from the spine, and toward his front where it runs near the middle. It comes on
+# with the depth, so nothing jumps.
+static func _off_trunk(retarget: RefCounted, joints: Dictionary, front: Vector3,
+		floor_at: float) -> void:
+	var rig: Rig = retarget.rig
+	var weapon: Transform3D = HeldWeapon.of(retarget)
+	var ends: Array[Vector3] = LieClear._ends(retarget, weapon, joints)
+	var clear: float = TRUNK + (LieClear.STAFF if retarget.has_method("grow") else LieClear.BLADE)
+	var push := Vector3.ZERO
+	for part: Array in [["Hips", "Chest"], ["Chest", "Neck"]]:
+		var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
+				rig.at(part[0]), rig.at(part[1]), ends[0] + push, ends[1] + push)
+		var apart: Vector3 = near[1] - near[0]
+		push += (apart + front * 0.05).normalized() * maxf(clear - apart.length(), 0.0)
+	# Down only as far as the floor allows.
+	push.y = maxf(push.y, minf(floor_at + LieClear.HELD - minf(ends[0].y, ends[1].y), 0.0))
+	if push == Vector3.ZERO:
+		return
+	var turned: Basis = rig.turned("RightHand")
+	rig.reach("RightUpperArm", "RightLowerArm", "RightHand", rig.at("RightHand") + push,
+			rig.at("RightLowerArm") - rig.at("RightUpperArm"), Vector3.LEFT)
+	rig.turn("RightHand", turned)
+	weapon.origin += push
+	HeldWeapon.carry(retarget, weapon)
 
 
 ## Poses the whole model and its weapon and says so. tick is the action tick with
@@ -214,6 +243,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	HeldWeapon.carry(retarget, LieClear.weapon(retarget, carried, socket, joints, floor_at))
+	_off_trunk(retarget, joints, over * Vector3.UP, floor_at)
 	joints.held = HELD * smoothstep(0.0, IN, tick)
 	if joints.has("tail"):
 		# model_tail.gd draws it on its way from that curve, root first.
