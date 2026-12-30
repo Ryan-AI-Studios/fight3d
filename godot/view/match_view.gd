@@ -152,7 +152,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	older_drawn = older
 	blend_drawn = blend
 	var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
-	var clock: float = _clock.now(into)
+	var clock: float = _clock.now(newer, into)
 	var scene: Dictionary = SceneView.bodies(self, newer, blend)
 	# Hair and coat would swing for a second from the jump into the scene's poses.
 	if (int(older.scene_left) == 0) != (int(newer.scene_left) == 0):
@@ -218,7 +218,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			steps.see(_models[i].transform, move, float(to.attack_tick) + into, clock,
 					_models[i].retarget.lunge.reel.kind != "")
 			ModelFighter.Noto.carry(_models[i].retarget.arms, scene if i == scene.get("who", -1) else {})
-			for n: int in _clock.poses(i, newer, not scene.is_empty() or final.after.became != ""):
+			if not _clock.holds(i, not scene.is_empty() or final.after.became != ""):
 				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
 						shape.get("chest", Vector3.INF))

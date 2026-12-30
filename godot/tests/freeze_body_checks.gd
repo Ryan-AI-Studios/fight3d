@@ -30,12 +30,16 @@ static func run(t: Check) -> void:
 		# By what the struck one does then: the frozen ticks seen, and the faults.
 		var seen: Dictionary = {}
 		var faults: Dictionary = {}
+		# The frozen pictures seen after hits, after blocks and in the throw.
+		var kinds: Dictionary = {}
 		var moves: Dictionary = strike.k.rules.fighters[0].moves
 		for guard: int in [0, Kit.G]:
 			for name: String in moves:
 				if int(moves[name].get("scene", 0)) == 0:
-					_move(strike, view, name, guard, seen, faults)
-		_move(strike, view, "", 0, seen, faults)
+					_move(strike, view, name, guard, seen, faults, kinds)
+		_move(strike, view, "", 0, seen, faults, kinds)
+		t.ok(kinds.size() == 3, "%s strikes: hits, blocks and the throw were seen frozen: %s"
+				% [first, kinds])
 		for reaction: String in seen:
 			var of: Dictionary = faults.get(reaction, {})
 			t.ok(of.is_empty(), "%s strikes, %s: nothing moves in %d frozen pictures: %s" % [first,
@@ -60,8 +64,15 @@ static func _drawn_otherwise(t: Check, strike: Strike, view: MatchView, first: S
 		strike.k.hold(0, 0)
 		states.append(strike.k.state.duplicate(true))
 	var at: int = 0
-	while at < states.size() - 1 and int(states[at].freeze) == 0:
+	while at < states.size() and int(states[at].freeze) == 0:
 		at += 1
+	var end: int = at
+	while end < states.size() and int(states[end].freeze) > 0:
+		end += 1
+	if at < 2 or end - at < 5 or end + 1 >= states.size():
+		t.ok(false, "%s strikes: %s brings a freeze of 5 ticks or more to draw: %d to %d" % [first, name,
+				at, end])
+		return
 	for model: int in 2:
 		view.model(model).reset()
 	var plain: Array = []
@@ -82,8 +93,38 @@ static func _drawn_otherwise(t: Check, strike: Strike, view: MatchView, first: S
 	for i: int in [at + 1, at + 2, at + 3, at + 2, at + 4]:
 		view.draw_between(states[i - 1], states[i], 0.5)
 		worst = maxf(worst, _off(_joints(view), plain[i]))
-	t.ok(at > 1 and worst <= WANDER, "%s strikes: a freeze looks the same however it is drawn (%.1f cm)"
+	t.ok(worst <= WANDER, "%s strikes: a freeze looks the same however it is drawn (%.1f cm)"
 			% [first, worst * 100.0])
+	_ends(t, view, states, end, first)
+
+
+# The end of a freeze on a screen faster than the match: the view's clock never
+# falls, and no joint goes out and back.
+static func _ends(t: Check, view: MatchView, states: Array, end: int, first: String) -> void:
+	for i: int in range(end - 3, end):
+		view.draw_between(states[i - 1], states[i], 1.0)
+	var clock: RefCounted = view.get("_clock")
+	var times: Array[float] = [clock.get("last")]
+	var drawn: Array = [_joints(view)]
+	for i: int in [end, end + 1]:
+		for blend: float in [0.2, 0.5, 0.8, 1.0]:
+			view.draw_between(states[i - 1], states[i], blend)
+			times.append(clock.get("last"))
+			drawn.append(_joints(view))
+	var fell: float = 0.0
+	for i: int in range(1, times.size()):
+		fell = maxf(fell, times[i - 1] - times[i])
+	var back: float = 0.0
+	for i: int in range(1, drawn.size() - 1):
+		for model: int in 2:
+			for bone: String in drawn[i][model]:
+				var here: Vector3 = drawn[i][model][bone]
+				var before: Vector3 = drawn[i - 1][model][bone]
+				back = maxf(back, here.distance_to(before)
+						- (drawn[i + 1][model][bone] as Vector3).distance_to(before))
+	t.ok(fell <= 0.0 and back <= 0.01,
+			"%s strikes: a freeze ends forward: the clock falls %.2f, a joint goes back %.1f cm"
+			% [first, fell, back * 100.0])
 
 
 static func _off(a: Array, b: Array) -> float:
@@ -115,7 +156,7 @@ static func _joints(view: MatchView) -> Array:
 
 
 static func _move(strike: Strike, view: MatchView, name: String, guard: int, seen: Dictionary,
-		faults: Dictionary) -> void:
+		faults: Dictionary, kinds: Dictionary) -> void:
 	if name == "":
 		# A throw, from within reach.
 		strike.k.reset()
@@ -131,7 +172,7 @@ static func _move(strike: Strike, view: MatchView, name: String, guard: int, see
 	for i: int in 2:
 		view.model(i).reset()
 	view.draw_between(strike.k.state, strike.k.state, 1.0)
-	var was: Array = []
+	var was: Array = _joints(view)
 	var total: int = 0 if name == "" else int(strike.k.rules.fighters[0].moves[name].total)
 	for tick: int in total + 120:
 		if tick > 1 and name != "" and strike.k.fighter(0).attack != name:
@@ -143,6 +184,8 @@ static func _move(strike: Strike, view: MatchView, name: String, guard: int, see
 		if int(strike.k.state.freeze) > 0 and int(older.freeze) > 0:
 			var reaction: String = strike.k.fighter(1).action
 			seen[reaction] = int(seen.get(reaction, 0)) + 1
+			var kind: String = "throw" if name == "" else "block" if guard != 0 else "hit"
+			kinds[kind] = int(kinds.get(kind, 0)) + 1
 			for i: int in 2:
 				var who: String = ["striker", "struck"][i]
 				for bone: String in now[i]:
