@@ -18,6 +18,7 @@ const SwordElbowChecks := preload("res://tests/sword_elbow_checks.gd")
 func run(t: Check) -> void:
 	_marks(t)
 	_said(t)
+	_anchors(t)
 	var tree := Engine.get_main_loop() as SceneTree
 	await tree.process_frame
 	for change: int in [-2, 2]:
@@ -61,6 +62,33 @@ func _said(t: Check) -> void:
 		var move: Dictionary = moves[name]
 		t.equal(entry[2] if entry.size() > 2 else [], [int(move.start), int(move.live), int(move.total)],
 				name + " says when it was made")
+
+
+# What the plan gives at the first live tick, the last and the end of a changed
+# move is what it gives at those of the timing it was made at.
+func _anchors(t: Check) -> void:
+	var strike := Strike.new()
+	var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
+	var plan := TurnPlan.new()
+	plan.arms = Vector2(TurnPlan.Turns.ARMS[0], TurnPlan.Turns.ARMS[1])
+	var seen: int = 0
+	for name: String in TurnPlan.TURNS:
+		var made: Dictionary = strike.moves[name]
+		plan.attack = name
+		for change: int in [-2, 2]:
+			var move: Dictionary = made.duplicate()
+			move.start = int(made.start) + change
+			move.total = int(made.total) + change
+			for pair: Array in [[move.start - 1, made.start - 1],
+					[move.start + move.live - 2, made.start + made.live - 2], [move.total, made.total]]:
+				plan.at(float(pair[0]), move, height)
+				var got: Array = plan.now()
+				plan.at(float(pair[1]), made, height)
+				var wanted: Array = plan.now()
+				seen += 0 if wanted.is_empty() else 1
+				t.equal(got, wanted, "%s, start %+d: tick %d gives what tick %d did" % [name, change,
+						pair[0], pair[1]])
+	t.ok(seen > 0, "the plan was seen to hold somewhere")
 
 
 func _arms(t: Check, change: int, made: Skeleton3D) -> void:

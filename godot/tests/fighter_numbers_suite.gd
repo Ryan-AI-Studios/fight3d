@@ -10,6 +10,8 @@ const Energy := preload("res://sim/energy.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Kit := preload("res://tests/sim_kit.gd")
 const Movement := preload("res://sim/movement.gd")
+const Match := preload("res://sim/match.gd")
+const Replay := preload("res://session/replay.gd")
 
 
 func run(t: Check) -> void:
@@ -17,6 +19,19 @@ func run(t: Check) -> void:
 	_limits(t)
 	_damage(t)
 	_health(t)
+	_replay(t)
+
+
+# A replay holds only for the numbers it was recorded with.
+func _replay(t: Check) -> void:
+	var file: String = "user://fighter_numbers.replay"
+	var rules: Dictionary = _with({}).rules
+	t.equal(Replay.save(file, rules, Match.new_state(rules), []), "", "saves")
+	t.equal(Replay.load_file(file, rules).error, "", "and loads with the same numbers")
+	for field: String in FighterNumbers.schema():
+		t.ok("different game data" in Replay.load_file(file, _with({field: 101}).rules).error,
+				"a replay is refused after a change of " + field)
+	DirAccess.remove_absolute(file)
 
 
 # The rules with these numbers for player 1's fighter.

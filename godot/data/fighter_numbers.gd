@@ -38,7 +38,7 @@ static func apply(rules: Dictionary) -> String:
 		for percent: String in SCALED:
 			for field: String in SCALED[percent]:
 				movement[field] = _scaled(movement[field], int(fighter[percent]))
-		fighter.movement = movement
+		fighter["movement"] = movement
 	return ""
 
 
