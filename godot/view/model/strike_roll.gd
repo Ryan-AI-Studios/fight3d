@@ -45,7 +45,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	# The hips are the last to turn away and the first to come back.
 	out.hips = _headed(low, _turn(keys[0], [hit - 9.0, hit, hit + 4.0], attack_time),
 			smoothstep(1.0, hit - 8.0, attack_time) * home)
-	out.trunk = _headed(high, _turn(keys[1], [hit - 6.0, hit, hit + 5.0], attack_time),
+	out.trunk = _headed(high, _turn(keys[1], [hit - 6.0, hit, hit + 7.0], attack_time),
 			smoothstep(0.0, wound, attack_time) * home)
 	var apart: float = rad_to_deg(angle_difference(_heading(out.hips), _heading(out.trunk)))
 	out.trunk = _headed(out.trunk, rad_to_deg(_heading(out.hips))
