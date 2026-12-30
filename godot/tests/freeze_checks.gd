@@ -19,8 +19,7 @@ const LIMBS: Array = [["LeftLowerArm", "LeftHand"], ["RightLowerArm", "RightHand
 ## for their own turn.
 const WAITING: Dictionary = {
 	"itsuki": ["Rising Moon", "Root Splitter"],
-	"shihou": ["Double Drop", "Stone Poke", "Tail Feint", "Mountain Fall", "Stone Rhythm",
-			"Felled Tree"],
+	"shihou": ["Double Drop", "Mountain Fall", "Stone Rhythm"],
 }
 
 
