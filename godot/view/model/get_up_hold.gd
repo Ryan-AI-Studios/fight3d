@@ -6,6 +6,7 @@ const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const ElbowRange := preload("res://view/model/elbow_range.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
+const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 
 ## The hand slides no nearer an end of the staff than this share of its half.
 const GRIPS: float = 0.85
@@ -35,6 +36,10 @@ const SWINGS: int = 9
 ## over these ticks, from where the hand has it planted to where the guard does.
 const SPRING_SWINGS := Vector2(16.0, 20.0)
 const SPRING_GRIPS := Vector2(-0.4, 0.33)
+## The get-up's own way from the end of the staff, planted, to the guard's hold:
+## evenly, or the staff would shoot through the fist as its end left the floor.
+const RISE_SWINGS := Vector2(8.0, 13.0)
+const RISE_GRIPS := Vector2(-0.45, -MonkeyPose.GRIP)
 
 
 ## Moves the key's hips so that the lowest of his back is on the floor, and, if
@@ -118,16 +123,27 @@ static func aim(from: Vector3, to: Vector3, tick: float) -> Vector3:
 
 
 ## The staff slid along itself to where the hand should be holding it by now.
-static func regripped(carried: Transform3D, hand: Vector3, tick: float) -> Transform3D:
+static func regripped(carried: Transform3D, hand: Vector3, tick: float,
+		over: Vector2 = SPRING_SWINGS, grips: Vector2 = SPRING_GRIPS) -> Transform3D:
 	var along: Vector3 = carried.basis.y.normalized()
 	var out: Transform3D = carried
 	out.origin += along * ((hand - carried.origin).dot(along)
-			- lerpf(SPRING_GRIPS.x, SPRING_GRIPS.y, _swung(tick)))
+			- lerpf(grips.x, grips.y, _swung(tick, over)))
 	return out
 
 
-static func _swung(tick: float) -> float:
-	return clampf((tick - SPRING_SWINGS.x) / (SPRING_SWINGS.y - SPRING_SWINGS.x), 0.0, 1.0)
+## The way to the guard's hold, once it has begun. A spring goes by its hand,
+## the get-up by the palm's socket, as the check measures it.
+static func to_guard(carried: Transform3D, rig: Rig, tick: float, spring: bool) -> Transform3D:
+	var over: Vector2 = SPRING_SWINGS if spring else RISE_SWINGS
+	if tick <= over.x:
+		return carried
+	return regripped(carried, rig.at("RightHand" if spring else "WeaponR"), tick, over,
+			SPRING_GRIPS if spring else RISE_GRIPS)
+
+
+static func _swung(tick: float, over: Vector2 = SPRING_SWINGS) -> float:
+	return clampf((tick - over.x) / (over.y - over.x), 0.0, 1.0)
 
 
 ## Gets the staff arm out of the staff: fist and staff move sideways until the
