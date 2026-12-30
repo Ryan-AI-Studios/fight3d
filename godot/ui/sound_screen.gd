@@ -25,7 +25,7 @@ func _show() -> void:
 	for name: String in Volume.NAMES:
 		items.append([name, Volume.text(name, volume)])
 	items.append(["back", "Back"])
-	list.show_items("", items, "Left and right change the volume.  B, Start or Escape goes back.")
+	list.show_items("", items, "Left and right change the setting.  B, Start or Escape goes back.")
 
 
 func _on_row(id: String, by: int) -> void:

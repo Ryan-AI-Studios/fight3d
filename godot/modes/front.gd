@@ -18,7 +18,7 @@ const FighterPick := preload("res://ui/fighter_pick.gd")
 
 const MODES: Array[String] = ["two", "computer", "practice", "lesson"]
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
-const SOUND_HELP: String = "Left and right to change the volume.  B or Backspace to go back."
+const SOUND_HELP: String = "Left and right to change the setting.  B or Backspace to go back."
 const MAIN: Array = [["two", "Two Players"], ["computer", "Against the Computer"],
 	["practice", "Free Practice"], ["lessons", "Lessons"], ["sound", "Sound"], ["quit", "Quit"]]
 const PICK: Array = [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["back", "Back"]]
