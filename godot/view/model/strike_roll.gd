@@ -32,7 +32,7 @@ const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Lee Side": [-6.0, -
 		"Stub": [-6.0, -3.0], "Knock Knock": [-6.0, -3.0]}
 ## Where the left elbow leads in an elbow strike, forward, up and to his right,
 ## and the right one hangs.
-const LEADS: Array[Vector3] = [Vector3(1.0, 0.1, 0.3), Vector3(-0.3, -0.7, 0.65)]
+const LEADS: Array[Vector3] = [Vector3(1.0, 0.3, 0.3), Vector3(-0.3, -0.7, 0.65)]
 ## What the body does besides turning, as [tick from the hit, value] in order:
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is

@@ -7,7 +7,6 @@ const Shapes := preload("res://view/shapes.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
-const ClosePose := preload("res://view/close_pose.gd")
 const GaitDash := preload("res://view/gait_dash.gd")
 const BodyPose := preload("res://view/body_pose.gd")
 const DefensePose := preload("res://view/defense_pose.gd")
@@ -165,7 +164,7 @@ func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 
 func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
-	return AttackPose.at(move, time, _height, base, chest) if not move.has("close") else ClosePose.at(
+	return AttackPose.at(move, time, _height, base, chest) if not move.has("close") else preload("res://view/close_pose.gd").at(
 			move, time, _height, AttackPose.guard(_height), AttackPose.contact(move, _height, chest).x)
 
 
