@@ -1,13 +1,13 @@
-# A fighter at rest on the floor, heavy: flat on its back, or on its side after
-# it toppled. Laid over the finished model once the retarget has posed it, and
-# eased in and out, so that nothing jumps. The numbers come with the fighter's
-# art, in meters and degrees; without them a fighter lies as the pose has it.
+# A fighter at rest on the floor, heavy: flat on its back, or on its side after it
+# toppled. Laid over the retargeted model, and eased in and out, so that nothing jumps.
+# Its numbers come with the art, in meters and degrees; without them the pose stands.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 const LieClear := preload("res://view/model/lie_clear.gd")
 const Crumple := preload("res://view/model/crumple.gd")
 const Flight := preload("res://view/model/flight.gd")
+const ThrowBody := preload("res://view/model/throw_body.gd")
 const Join := preload("res://view/model/join.gd")
 const HeldWeapon := preload("res://view/model/held_weapon.gd")
 const GetUp := preload("res://view/model/get_up.gd")
@@ -81,11 +81,11 @@ func _lay(retarget: RefCounted, joints: Dictionary, wanted: String, time: float,
 		weight = 0.0
 		_time = -1.0
 		return
-	if Flight.apply(retarget, joints, fighter, float(fighter.get("action_tick", 0)) + into, floor_at, self):
+	var tick: float = float(fighter.get("action_tick", 0)) + into
+	if ThrowBody.apply(retarget, joints, record, floor_at, self) or Flight.apply(retarget, joints, fighter, tick, floor_at, self):
 		weight = 0.0
 		_time = time
 		return
-	var tick: float = float(fighter.get("action_tick", 0)) + into
 	if GetUp.apply(retarget, joints, fighter, tick, floor_at, self):
 		weight = 0.0
 		_time = time
