@@ -20,10 +20,10 @@ const INTO: String = "res://view/model/arm_turns.gd"
 const FOLDER: String = "res://view/model/arm_turns/"
 ## Poses it takes the arms to arrive from anywhere.
 const ARRIVING: int = 5
-## The most an elbow's way about its arm and a hand turn from one tick's row to
-## the next, in radians. The solver's choices can flip; the arm may not.
+## The most an elbow's way about its arm turns from one tick's row to the next,
+## in radians. The solver's choices can flip; the arm may not. A hand's turn is
+## left as solved: its place on the staff was found for it.
 const WAY_TICK: float = PI / 6.0
-const HAND_TICK: float = PI / 4.0
 
 
 func _initialize() -> void:
@@ -169,19 +169,13 @@ func _near(rows: Array, row: int, to: int) -> void:
 	for arm: int in 2:
 		var here: int = row * ArmPlan.WIDE + 1 + arm * 8
 		var there: int = to * ArmPlan.WIDE + 1 + arm * 8
-		var hand := Quaternion(rows[here], rows[here + 1], rows[here + 2], rows[here + 3]).normalized()
-		var from := Quaternion(rows[there], rows[there + 1], rows[there + 2], rows[there + 3]).normalized()
-		var turn: float = from.angle_to(hand)
-		if turn > HAND_TICK * ticks:
-			hand = from.slerp(hand, HAND_TICK * ticks / turn)
 		var way := Vector3(rows[here + 4], rows[here + 5], rows[here + 6]).normalized()
 		var was := Vector3(rows[there + 4], rows[there + 5], rows[there + 6]).normalized()
 		var round_by: float = was.angle_to(way)
 		if round_by > WAY_TICK * ticks:
 			way = was.slerp(way, WAY_TICK * ticks / round_by)
-		var made: Array = [hand.x, hand.y, hand.z, hand.w, way.x, way.y, way.z]
-		for k: int in made.size():
-			rows[here + k] = made[k]
+		for k: int in 3:
+			rows[here + 4 + k] = way[k]
 
 
 # Draws a tick and returns what the arms did, as a row without its time. near
