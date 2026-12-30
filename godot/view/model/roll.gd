@@ -153,19 +153,23 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var part: float = clampf(minf(tick / IN, (TICKS - tick) / OUT), 0.0, 1.0)
 	# The sword arm is in before he is on it and out only once he is off it. The
 	# staff's long arms have too far to go for that and take their time.
-	# The staff waits a tick: drawn in at once it would catch the thigh.
-	var arms: float = clampf(minf((tick - 1.0) / (STAFF_IN - 1.0) if staff else tick / ARMS,
+	var free: float = clampf(minf(tick / (STAFF_IN if staff else ARMS),
 			(TICKS - tick) / (STAFF_OUT if staff else ARMS)), 0.0, 1.0)
-	rest.blend(rig, lain, curled, arms)
+	# The staff's own arm waits a tick: drawn in at once it would catch the thigh.
+	var arms: float = minf(free, maxf(0.0, (tick - 1.0) / (STAFF_IN - 1.0))) if staff else free
+	rest.blend(rig, lain, curled, free)
 	var tucked: Array[Quaternion] = rest.read(rig)
+	rest.blend(rig, lain, curled, arms)
+	var armed: Array[Quaternion] = rest.read(rig)
 	rest.blend(rig, lain, curled, part)
 	for side: String in ["Left", "Right"]:
 		for bone: String in ["Shoulder", "UpperArm", "LowerArm", "Hand"]:
 			var id: int = rig.id(side + bone)
-			rig.skeleton.set_bone_pose_rotation(id, tucked[rest.index_of(side + bone)])
+			rig.skeleton.set_bone_pose_rotation(id,
+					(armed if side == "Right" else tucked)[rest.index_of(side + bone)])
 	rig.place("Hips", from.lerp(at, smoothstep(0.0, 1.0, part)))
 	# The free hand goes straight in: turned bone by bone it swings up over him.
-	rig.reach("LeftUpperArm", "LeftLowerArm", "LeftHand", spread.lerp(folded, smoothstep(0.0, 1.0, arms)),
+	rig.reach("LeftUpperArm", "LeftLowerArm", "LeftHand", spread.lerp(folded, smoothstep(0.0, 1.0, free)),
 			rig.at("LeftLowerArm") - rig.at("LeftUpperArm"), Vector3.LEFT)
 	# Toward the side he goes to, as stand_in.gd turns a roll.
 	var up: int = int(int(fighter.move) & Intent.UP != 0) - int(int(fighter.move) & Intent.DOWN != 0)
