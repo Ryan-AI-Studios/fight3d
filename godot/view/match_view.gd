@@ -239,7 +239,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].look(there, float(newer.tick) + into)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	var room := Vector3.UP * _loft(float(older.tick) + blend)
-	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU)
+	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU, room.y)
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)

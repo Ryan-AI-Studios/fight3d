@@ -232,6 +232,10 @@ func hide_energy(player: int = -1) -> void:
 			_energy[i].visible = false
 
 
+func set_energy_shown(player: int, on: bool) -> void:
+	_energy[player].visible = on
+
+
 func energy_bar_shown(player: int) -> bool:
 	return _energy[player].visible
 

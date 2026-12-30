@@ -7,7 +7,6 @@ const Stage := preload("res://modes/lessons/stage.gd")
 const Tracker := preload("res://modes/lessons/tracker.gd")
 const Words := preload("res://modes/lessons/words.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
-const Reactions := preload("res://sim/reactions.gd")
 const LessonPanel := preload("res://ui/lesson_panel.gd")
 
 enum {PLAY, DONE, WATCH, READY, FINISHED}
@@ -48,14 +47,15 @@ func _ready() -> void:
 	super()
 	if session == null:
 		return
-	for each: Dictionary in book:
-		if each.id == lesson_id:
-			lesson = each
+	lesson = book.filter(func(each: Dictionary) -> bool: return each.id == lesson_id)[0]
 	panel = LessonPanel.new()
 	add_child(panel)
 	panel.build()
 	hud.set_speakers(["You", "The dummy"])
 	hud.hide_energy()
+	# The floor under both stands above the words.
+	view.camera().set("covered", LessonPanel.COVERS)
+	prompt.from_top = 150.0
 	show = {"inputs": false, "combo": false, "recovery": false}
 	go_to(Progress.next_step(lesson, Progress.read(hub_node.hub.folder)))
 
@@ -76,6 +76,10 @@ func go_to(index: int) -> void:
 ## The two back where the step begins, and the dummy at the start of its loop.
 func set_up() -> void:
 	restart(Stage.start(step_data(), session.rules))
+	view.final.after.clear() # No round opens here to forget a stroke.
+	hud.set_energy_shown(0, step_data().get("energy", false))
+	if step_data().get("offered", false): # So that the closing says the match is won.
+		hud.update(session.state, [{"kind": "final_offer", "who": 0}])
 	recorder.frames = Stage.frames(step_data().get("dummy", Books.Itsuki.STAND), session.rules)
 	recorder.play(true)
 	tracker.restart()
@@ -118,17 +122,19 @@ func _words() -> Array:
 		words[0] = 0
 		if phase != DONE:
 			words[1] = 0
-	return words.map(Stage.quiet)
+	return words.map(func(word: int) -> int: return Stage.taken(step_data(), word))
 
 
 func _observed(events: Array, words: Array) -> void:
+	Stage.hold_bar(step_data(), session.state)
 	match phase:
 		PLAY:
 			_judge(events, words[0])
 			# Not on the tick the step ends: nobody jumps at "Step done!".
 			if phase == PLAY:
+				if Stage.tend(step_data(), session.state, session.rules, _last_real == 0):
+					set_up()
 				_put_back()
-				_stay_down()
 		WATCH:
 			_shown += 1
 			if _shown >= _show.size():
@@ -141,7 +147,8 @@ func _observed(events: Array, words: Array) -> void:
 				set_up()
 				tracker.clean()
 		DONE:
-			_left_ticks -= 1
+			# A scene that earned the step plays out first.
+			_left_ticks -= int(int(session.state.scene_left) == 0)
 			if _left_ticks <= 0:
 				_next()
 
@@ -167,23 +174,15 @@ func _judge(events: Array, word: int) -> void:
 # After a while with nothing going on, two who have drifted, or one who was to
 # lie there and is up, are put back.
 func _put_back() -> void:
-	var me: Dictionary = session.state.fighters[0]
-	var other: Dictionary = session.state.fighters[1]
-	_rest = 0 if _last_real != 0 or Stage.busy(me) or Stage.busy(other) else _rest + 1
+	_rest = 0 if _last_real != 0 or Stage.going(session.state) else _rest + 1
 	if _rest < REST:
 		return
-	var apart: float = Vector2(int(other.x) - int(me.x), int(other.z) - int(me.z)).length()
-	if step_data().get("lying", false) or absf(apart - Stage.gap(step_data(), session.rules)) > ADRIFT:
+	if Stage.drifted(step_data(), session.state, session.rules, ADRIFT):
+		var filled: int = session.state.fighters[0].energy
 		set_up()
+		session.state.fighters[0].energy = filled
+	Stage.refill(step_data(), session.state, session.rules) # One that hits fill is kept.
 	_rest = 0
-
-
-# Lying lasts under a second, too short to read what to do: the player stays
-# down until they press something.
-func _stay_down() -> void:
-	var me: Dictionary = session.state.fighters[0]
-	if step_data().get("lying", false) and me.action == Reactions.LIE and _last_real == 0:
-		me.action_tick = 1
 
 
 func _next() -> void:
@@ -286,8 +285,9 @@ func _process(delta: float) -> void:
 	if panel == null:
 		return
 	var held: Array = Words.held_by(hub_node.hub)
-	# Out of the way of a menu, the controls and "Paused". "Finished" stays.
+	# Out of the way of a menu, the controls, "Paused" and a scene. "Finished" stays.
 	panel.visible = controls == null and (menu == null or phase == FINISHED) \
+			and (int(session.state.scene_left) == 0 or phase == FINISHED) \
 			and not hub_node.hub.router.lost.has(true) \
 			and hub_node.hub.router.devices[0] != Router.NONE
 	panel.heading.text = "%s   %d of %d" % [lesson.title, at + 1, lesson.steps.size()]

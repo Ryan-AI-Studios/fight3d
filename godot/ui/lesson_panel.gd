@@ -5,6 +5,10 @@ extends CanvasLayer
 const WIDTH: float = 1600.0
 ## Above the help line, growing upward so that nobody's head or sword is covered.
 const BOTTOM: float = -74.0
+## Share of the picture's height, from the bottom, to keep the floor under the
+## fighters above: the box with two lines of task and one of hint, which takes
+## 0.30, and room for a foot that is nearer the camera than its fighter.
+const COVERS: float = 0.33
 
 var heading: Label
 var task: Label
