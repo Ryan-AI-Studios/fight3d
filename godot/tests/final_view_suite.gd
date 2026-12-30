@@ -4,7 +4,10 @@
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
+const Art := preload("res://view/model/art.gd")
 const NotoChecks := preload("res://tests/noto_checks.gd")
+const FreezeChecks := preload("res://tests/freeze_checks.gd")
+const StrikeOrder := preload("res://tests/strike_order_checks.gd")
 const Game := preload("res://tests/final_game.gd")
 const Events := preload("res://tests/input_events.gd")
 const MatchView := preload("res://view/match_view.gd")
@@ -32,6 +35,9 @@ func run(t: Check) -> void:
 	await _calm_white(t, g)
 	MatchView.models = true
 	await NotoChecks.new().run(t, g)
+	if not Art.manifest("itsuki").is_empty():
+		StrikeOrder.run(t)
+		FreezeChecks.run(t)
 	g.end()
 	MatchView.models = models
 
