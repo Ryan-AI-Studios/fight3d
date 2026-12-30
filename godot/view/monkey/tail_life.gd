@@ -50,6 +50,8 @@ const UNEVEN: int = 120
 
 var player: int = 0
 var answer := Answer.new()
+## On the floor or getting up from it.
+var floored: bool = false
 var _now := PackedFloat32Array()
 var _time: float = -INF
 var _best: int = 0
@@ -63,6 +65,7 @@ func reset() -> void:
 	_now = PackedFloat32Array()
 	_time = -INF
 	_heavy = false
+	floored = false
 	answer.reset()
 
 
@@ -75,6 +78,7 @@ func clock() -> float:
 ## place in the world and hips where they are on him.
 func see(fighter: Dictionary, clock: float, move: Dictionary, body: Transform3D,
 		hips: Vector3) -> void:
+	floored = fighter.action in DOWN
 	answer.see(fighter, clock, body, hips)
 	var wanted: PackedFloat32Array = _wanted(fighter, move)
 	var ticks: float = clampf(clock - _time, 0.0, 6.0)

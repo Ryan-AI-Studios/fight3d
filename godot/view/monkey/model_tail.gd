@@ -26,7 +26,8 @@ const STAFF: float = 0.0225
 ## A frame counts for no more than this.
 const LONGEST: float = 0.05
 ## The last bones turn no faster than this, in radians a tick: the short end
-## would otherwise snap round when the tail above it moves fast.
+## would otherwise snap round when the tail above it moves fast. Not on the
+## floor, where every way of coming to lie there must be drawn the same.
 const SMOOTHED: int = 13
 const TURNING: float = 0.14
 
@@ -140,7 +141,7 @@ func settle(joints: Dictionary, delta: float, floor_at: float) -> void:
 			for hip: int in [0, 3]:
 				at = _around(from, at, _bones[k - 1], legs[hip], legs[hip + 1], 0.065 + thick)
 				at = _around(from, at, _bones[k - 1], legs[hip + 1], legs[hip + 2], 0.045 + thick)
-		if k >= SMOOTHED and ticks >= 0.0 and not fresh:
+		if k >= SMOOTHED and ticks >= 0.0 and not fresh and not life.floored:
 			at = _turned(from, at, (into * _past[k] - into * _past[k - 1]), ticks * TURNING)
 		# The floor last, and it wins.
 		drawn.append(_above(from, at, _bones[k - 1], floor_at + thick, -hips.x))
