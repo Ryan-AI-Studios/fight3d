@@ -16,6 +16,9 @@ const FIRST: Dictionary = {
 	"Second Wind": [Vector3(-22.0, 24.0, 40.0), Vector3(-40.0, 20.0, 62.0)],
 	"Falling Leaf": [Vector3(-14.0, 12.0, 16.0), Vector3(-18.0, 12.0, 16.0)],
 	"Returning Cut": [Vector3(14.0, -10.0, -14.0), Vector3(18.0, -10.0, -16.0)],
+	"Crosswind": [Vector3(-28.0, 24.0, 48.0), Vector3(-40.0, 22.0, 72.0)],
+	"Long Thrust": [Vector3(-28.0, 10.0, 12.0), Vector3(-58.0, 16.0, 18.0)],
+	"Reed Cutter": [Vector3(-36.0, 28.0, 52.0), Vector3(-76.0, 26.0, 86.0)],
 }
 const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
 ## What the body does besides turning, as [tick from the hit, value] in order:
@@ -47,6 +50,16 @@ const BODY: Dictionary = {
 	"Returning Cut": {"rise": [[-4.0, 0.0], [0.0, -0.05], [5.0, -0.04]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
 			"arch": [[-13.0, 0.0], [-6.0, 0.15], [-3.0, 0.15], [0.0, -0.14], [4.0, -0.2]],
 			"head": [[-5.0, 0.0], [0.0, 0.14], [12.0, 0.0]]},
+	# Wide and level: the weight goes across on to the front foot.
+	"Crosswind": {"rise": [[-6.0, 0.0], [0.0, -0.06], [6.0, -0.04]], "drive": [[-6.0, 0.0], [0.0, 0.08]],
+			"arch": [[-6.0, 0.0], [0.0, -0.09]], "head": [[-5.0, 0.0], [0.0, 0.09], [10.0, 0.0]]},
+	# Coiled, then the whole of him behind the point.
+	"Long Thrust": {"rise": [[-4.0, 0.0], [0.0, -0.05]], "drive": [[-6.0, 0.0], [0.0, 0.11]],
+			"arch": [[-10.0, 0.0], [-5.0, 0.08], [-3.0, 0.08], [0.0, -0.12]],
+			"head": [[-5.0, 0.0], [0.0, 0.12], [12.0, 0.0]]},
+	# Low already: the hips go on through it.
+	"Reed Cutter": {"rise": [[-4.0, 0.0], [0.0, -0.02]], "drive": [[-6.0, 0.0], [0.0, 0.05]],
+			"arch": [[-6.0, 0.0], [0.0, -0.07]], "head": [[-5.0, 0.0], [0.0, 0.07], [10.0, 0.0]]},
 }
 ## A staff strike's elbows, left then right, ride one arc each from the wind-up
 ## to the hit: the way from the shoulder to the elbow at the wind-up, half way
