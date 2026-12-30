@@ -129,8 +129,12 @@ func pose(arms: Arms, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis, st
 		floor_at: float) -> Vector3:
 	var rig: Rig = arms.rig
 	# Where the last answer leaves the shoulder, which comes forward to reach.
-	if not _fresh:
-		arms.place(1, palm, Basis(way, deg_to_rad(roll)) * hand, trunk, deg_to_rad(swing))
+	var placed: Vector3
+	var at_roll: float = roll
+	var at_swing: float = swing
+	var stood: bool = not _fresh
+	if stood:
+		placed = arms.place(1, palm, Basis(way, deg_to_rad(roll)) * hand, trunk, deg_to_rad(swing))
 	var found: Dictionary = _search(rig, palm, way, hand, trunk, floor_at)
 	var best: Vector2 = found.at
 	_looked = _looking
@@ -143,6 +147,9 @@ func pose(arms: Arms, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis, st
 	swing += clampf(best.y - swing, -near, near)
 	var held: Basis = Basis(way, deg_to_rad(roll)) * hand
 	shown = [(trunk.inverse() * held).get_rotation_quaternion(), swing]
+	# Unchanged, the arm is where it was just put.
+	if stood and roll == at_roll and swing == at_swing:
+		return placed
 	return arms.place(1, palm, held, trunk, deg_to_rad(swing))
 
 

@@ -10,6 +10,7 @@ var skeleton: Skeleton3D
 ## Model meters to stand-in meters.
 var scale: float
 var _ids: Dictionary = {}
+var _rests: Dictionary = {}
 
 
 func _init(found: Skeleton3D, model_scale: float) -> void:
@@ -25,7 +26,10 @@ func id(bone: String) -> int:
 
 ## Where a bone rests, in the stand-in's space.
 func rest(bone: String) -> Vector3:
-	return QUARTER * skeleton.get_bone_global_rest(id(bone)).origin * scale
+	# The rest pose never changes, and an arm asks for it many times a picture.
+	if not _rests.has(bone):
+		_rests[bone] = QUARTER * skeleton.get_bone_global_rest(id(bone)).origin * scale
+	return _rests[bone]
 
 
 ## Where a bone is now, in the stand-in's space.

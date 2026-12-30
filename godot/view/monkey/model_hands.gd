@@ -10,6 +10,9 @@ const INSIDE: float = 0.06
 const HAND_TICK: float = PI / 3.0
 ## Ways the elbow may swing from the stand-in's to spare the wrist, in radians.
 const SWINGS: Array[float] = [0.0, -0.5, 0.5, -1.0, 1.0]
+## The turns about the staff the search tries, in 24ths, nearest the last first.
+const NEAR: Array[int] = [0, 1, 23, 2, 22, 3, 21, 4, 20, 5, 19, 6, 18, 7, 17, 8, 16, 9, 15,
+		10, 14, 11, 13, 12]
 ## The free hand and both elbows stay this far above the floor.
 const HAND_FLOOR: float = 0.06
 
@@ -207,7 +210,14 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 	var swung: float = _swung[i]
 	var way: float = _thumb[i]
 	var least: float = INF
-	for thumb: float in [1.0, -1.0]:
+	var first: int = 0
+	# The thumb and turn of last tick first: a good answer found early lets most of
+	# the others be dropped unworked, as no part of a cost is below nothing. Ties
+	# go as they would in the order thumb, turn, swing.
+	for thumb: float in [_thumb[i], -_thumb[i]]:
+		var thumbed: float = 0.0 if thumb > 0.0 else 12.0
+		if thumbed > least:
+			continue
 		var base := staff.basis * (Basis.IDENTITY if thumb > 0.0 else Basis(Vector3.RIGHT, PI)) \
 				* held_by.inverse()
 		# Carried on from the last turn, so that it follows a spinning staff.
@@ -215,28 +225,38 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 			var now: Vector3 = (was * held_by.y).normalized()
 			if now.dot(axis * thumb) > -0.9:
 				base = Basis(Quaternion(now, axis * thumb)) * was
-		for k: int in 24:
+		for k: int in NEAR:
 			var hand: Basis = Basis(axis, TAU * k / 24.0) * base
+			var turn: float = 0.0
+			if _gripped:
+				turn = rad_to_deg(was.get_rotation_quaternion().angle_to(hand.get_rotation_quaternion())) * 0.4
+			if thumbed + turn > least:
+				continue
 			var reach: Vector3 = palm - hand * socket - shoulder
 			var span: float = clampf(reach.length(), absf(upper - lower) + 0.001, upper + lower - 0.0005)
 			var line: Vector3 = reach.normalized()
 			var angle: float = acos(clampf(
 					(upper * upper + span * span - lower * lower) / (2.0 * upper * span), -1.0, 1.0))
-			var turn: float = 0.0
-			if _gripped:
-				turn = rad_to_deg(was.get_rotation_quaternion().angle_to(hand.get_rotation_quaternion())) * 0.4
-			for swing: float in SWINGS:
+			for s: int in SWINGS.size():
+				var swing: float = SWINGS[s]
+				# Added in the order of the whole cost, so that rounding cannot differ.
+				if thumbed + absf(swing) * 40.0 + absf(swing - _swung[i]) * 20.0 + turn > least:
+					continue
 				var elbow: Vector3 = (line * cos(angle) + _swing_of(pole, line, swing) * sin(angle)) * upper
 				var bent: float = rad_to_deg((line * span - elbow).angle_to(hand * knuckles))
 				var cost: float = bent * 0.3 + maxf(bent - 50.0, 0.0) * 3.0 + maxf(bent - 70.0, 0.0) * 20.0 \
-						+ maxf(reach.length() - upper - lower, 0.0) * 500.0 + (0.0 if thumb > 0.0 else 12.0) \
+						+ maxf(reach.length() - upper - lower, 0.0) * 500.0 + thumbed \
 						+ absf(swing) * 40.0 + absf(swing - _swung[i]) * 20.0 + turn
+				if cost > least:
+					continue
 				# An elbow that would have to be moved is no way to spare a wrist.
 				var over: Vector3 = ElbowRange.outside(shoulder, shoulder + elbow, shoulder + reach,
 						trunk, sign_of)
 				cost += maxf(over.x + over.y + over.z - GIVE * _blow.y, 0.0) * 1000.0
-				if cost < least:
+				var place: int = (0 if thumb > 0.0 else 120) + k * 5 + s
+				if cost < least or (cost == least and place < first):
 					least = cost
+					first = place
 					best = hand
 					way = thumb
 					swung = swing

@@ -27,6 +27,22 @@ func _init() -> void:
 	add_child(marks)
 
 
+## Draws a slam's crack and dust once, so that the graphics card has them ready
+## before the first slam: without it that picture stands for a fifth of a second.
+## The caller hides the screen meanwhile. Without a screen there is nothing to do.
+func warm_up() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# The camera is placed by the first drawn frame.
+	await get_tree().process_frame
+	marks.crack(Vector3.ZERO, 0.0, _now)
+	marks.dust(Vector3.ZERO, 0.0, _now, 1.0)
+	marks.draw(_now)
+	for i: int in 2:
+		await get_tree().process_frame
+	marks.clear()
+
+
 ## Takes a tick's state, before anything of that tick raises dust: what a match
 ## gone back has not yet seen goes, and a new round starts clean.
 func turn(state: Dictionary) -> void:

@@ -7,6 +7,7 @@ const Check := preload("res://tests/check.gd")
 const Art := preload("res://view/model/art.gd")
 const NotoChecks := preload("res://tests/noto_checks.gd")
 const FreezeChecks := preload("res://tests/freeze_checks.gd")
+const FreezeBodyChecks := preload("res://tests/freeze_body_checks.gd")
 const ArmPlanChecks := preload("res://tests/arm_plan_checks.gd")
 const StrikeOrder := preload("res://tests/strike_order_checks.gd")
 const Game := preload("res://tests/final_game.gd")
@@ -39,6 +40,7 @@ func run(t: Check) -> void:
 	if not Art.manifest("itsuki").is_empty():
 		StrikeOrder.run(t)
 		FreezeChecks.run(t)
+		FreezeBodyChecks.run(t)
 		ArmPlanChecks.run(t)
 	g.end()
 	MatchView.models = models

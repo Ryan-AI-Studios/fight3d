@@ -141,7 +141,7 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 			under = turned * other
 			got = place(1, target, on, chest)
 		var wanted: Vector3 = got - aim * behind
-		var short: Vector3 = place(0, wanted, _round_hilt(under, aim, wanted), chest) - wanted
+		var short: Vector3 = place(0, wanted, HiltRoom.round_hilt(self, under, aim, wanted), chest) - wanted
 		var strayed: float = 0.0 if may_move else got.distance_to(palm)
 		var score: float = short.length() + maxf(strayed - 0.01, 0.0) * 4.0
 		if best.is_empty() or score < best[0]:
@@ -165,7 +165,7 @@ func hold(palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
 		return before
 	var got: Vector3 = place(1, best[2], best[4], chest)
 	var wanted: Vector3 = got - aimed * behind
-	gap = (place(0, wanted, _round_hilt(best[5], aimed, wanted), chest) - wanted).length()
+	gap = (place(0, wanted, HiltRoom.round_hilt(self, best[5], aimed, wanted), chest) - wanted).length()
 	return HiltRoom.out_of_trunk(self, best, behind, chest, got)
 
 
@@ -177,19 +177,6 @@ func sunk_arm() -> float:
 	var elbow: Vector3 = rig.at("LeftLowerArm")
 	return maxf(elbows.inside(trunk, elbow, rig.at("LeftHand")),
 			elbows.headed(rig.at("LeftUpperArm"), elbow, rig.at("LeftHand")))
-
-
-# The second hand may sit anywhere round the hilt: it takes the side that brings
-# its wrist toward its shoulder.
-func _round_hilt(hand: Basis, way: Vector3, palm: Vector3) -> Basis:
-	var socket: Vector3 = Rig.QUARTER.inverse() * (rig.rest("WeaponL") - rig.rest("LeftHand"))
-	var now: Vector3 = -(hand * socket)
-	var wanted: Vector3 = rig.at("LeftUpperArm") - palm
-	now -= way * now.dot(way)
-	wanted -= way * wanted.dot(way)
-	if now.length() < 0.001 or wanted.length() < 0.001:
-		return hand
-	return Basis(way, clampf(now.signed_angle_to(wanted, way), -ROUND, ROUND)) * hand
 
 
 ## Puts a palm at a point. hand is the socket's orientation, or the identity for a
