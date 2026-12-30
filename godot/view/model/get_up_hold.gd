@@ -28,6 +28,10 @@ const SHOULDERS: float = -0.62
 const ARM_CLEAR: float = 0.08
 const SWING: float = 0.14
 const SWINGS: int = 9
+## Out of the handspring's squat the staff turns and slides evenly to the guard
+## over these ticks, from where the hand has it planted to where the guard does.
+const SPRING_SWINGS := Vector2(16.0, 20.0)
+const SPRING_GRIPS := Vector2(-0.4, 0.33)
 
 
 ## Moves the key's hips so that the lowest of his back is on the floor, and, if
@@ -103,6 +107,24 @@ static func planted(carried: Transform3D, joints: Dictionary, floor_at: float,
 	var slide: float = clampf(short / maxf(along.y, 0.3), -half * GRIPS, half * GRIPS)
 	out.origin += along * slide * (clear if short > 0.0 else plant)
 	return out
+
+
+## Where the staff points on its way from one direction to the other.
+static func aim(from: Vector3, to: Vector3, tick: float) -> Vector3:
+	return from.normalized().slerp(to.normalized(), _swung(tick))
+
+
+## The staff slid along itself to where the hand should be holding it by now.
+static func regripped(carried: Transform3D, hand: Vector3, tick: float) -> Transform3D:
+	var along: Vector3 = carried.basis.y.normalized()
+	var out: Transform3D = carried
+	out.origin += along * ((hand - carried.origin).dot(along)
+			- lerpf(SPRING_GRIPS.x, SPRING_GRIPS.y, _swung(tick)))
+	return out
+
+
+static func _swung(tick: float) -> float:
+	return clampf((tick - SPRING_SWINGS.x) / (SPRING_SWINGS.y - SPRING_SWINGS.x), 0.0, 1.0)
 
 
 ## Gets the staff arm out of the staff: fist and staff move sideways until the

@@ -231,6 +231,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		# it points as the keys have it, which end as the guard holds it.
 		var have: Vector3 = (rig.turned("RightHand") * weapon.basis.y).normalized()
 		var keyed: Vector3 = -(key.staff as Vector3).normalized()
+		if spring and tick > Hold.SPRING_SWINGS.x:
+			keyed = -Hold.aim(of(Hold.SPRING_SWINGS.x, keys).staff, keys.back().staff, tick)
 		rig.turn("RightHand", Basis(Quaternion(have, keyed)) * rig.turned("RightHand"))
 	if staff and spring:
 		if tick > SPRING_FREED.x:
@@ -251,6 +253,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var clear: float = smoothstep(0.0, TAKE, tick) \
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
 		carried = Hold.planted(carried, joints, floor_at, plant, clear)
+		if spring and tick > Hold.SPRING_SWINGS.x:
+			carried = Hold.regripped(carried, rig.at("RightHand"), tick)
 	carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	HeldWeapon.carry(retarget, carried)
 	var at_hilt: Vector2 = SPRING_TAKES if spring else TAKES
