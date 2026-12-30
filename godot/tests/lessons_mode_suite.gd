@@ -84,8 +84,17 @@ func _framing(t: Check, game: LessonMatch) -> void:
 		camera.covered = 0.0
 		camera.place(first, second, 0.0, size)
 		var plain: Transform3D = camera.transform
+		camera.covered = LessonPanel.COVERS
 		camera.place(first, second, 0.0, size)
-		t.equal(camera.transform, plain, "nothing covered, nothing changed")
+		var framed: Transform3D = camera.transform
+		t.ok(not framed.is_equal_approx(plain), "%s: covered, the picture moves" % [case])
+		camera.covered = 0.0
+		camera.place(first, second, 0.0, size)
+		t.equal(camera.transform, plain, "%s: uncovered again, as before" % [case])
+		# Two standing 1.8 m apart, as the camera without any of this stands.
+		if case == [0.0, 0.0, 0.0]:
+			t.ok(plain.origin.is_equal_approx(Vector3(0.0, 2.25, 6.5)) and (-plain.basis.z)
+					.is_equal_approx(Vector3(0.0, -1.3, -6.5).normalized()), "uncovered: %s" % plain)
 		camera.covered = LessonPanel.COVERS
 		camera.place(first, second, 0.0, size)
 		var floor_at: float = _down(camera, Vector3.ZERO, size)

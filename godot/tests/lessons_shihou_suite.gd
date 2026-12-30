@@ -198,9 +198,13 @@ func _judged(t: Check, rules: Dictionary) -> void:
 # The bar as each step fills it, and the offer that waits for the player.
 func _energy(t: Check, rules: Dictionary) -> void:
 	var full: int = int(rules.combat.energy_segment) * int(rules.combat.energy_segments)
+	var filling: int = 0
+	var offers: int = 0
 	for step: Dictionary in _steps("shihou"):
 		if not step.get("energy", false):
 			continue
+		filling += 1
+		offers += int(step.get("offered", false))
 		var state: Dictionary = Stage.start(step, rules)
 		t.equal(state.fighters[0].energy, 0 if step.id == "fill" else full, step.id + " starts with")
 		if not step.get("offered", false):
@@ -215,6 +219,7 @@ func _energy(t: Check, rules: Dictionary) -> void:
 			Match.advance(state, rules, [InputWord.GUARD, 0])
 			again = again or Stage.tend(step, state, rules, false)
 		t.ok(again, "left to run out, the step begins again")
+	t.equal([filling, offers], [6, 1], "his Energy steps were all seen, and the offer")
 
 
 # The way there and back, and what each fighter has done kept apart.

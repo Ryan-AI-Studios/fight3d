@@ -80,8 +80,10 @@ func _step(t: Check, game: LessonMatch, at: int, folder: String) -> void:
 			_word = Relative.to_screen(show[i], state.fighters[0], state.fighters[1], state.view) \
 					if i < show.size() else 0
 			var energy: int = state.fighters[0].energy
-			scene = state.scene_left
+			# Kept: moving on starts a new fight, and this one holds the tick's scene.
+			var fought: Variant = game.session
 			game.step(game._words())
+			scene = fought.state.scene_left
 			if game.at != at or game.phase == LessonMatch.FINISHED:
 				break
 			var now: int = game.session.state.fighters[0].energy
