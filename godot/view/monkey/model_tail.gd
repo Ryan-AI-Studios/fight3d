@@ -58,7 +58,7 @@ func reset() -> void:
 ## is drawn as he is posed, and gives the joints back.
 func seen(joints: Dictionary, fighter: Dictionary, clock: float, move: Dictionary,
 		body: Transform3D) -> Dictionary:
-	life.see(fighter, clock, move, body, (joints.hips as Transform3D).origin.y)
+	life.see(fighter, clock, move, body, (joints.hips as Transform3D).origin)
 	return joints
 
 

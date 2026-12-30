@@ -54,15 +54,14 @@ var _flick: float = 0.0
 func reset() -> void:
 	_now = PackedFloat32Array()
 	_time = -INF
-	_best = 0
 	_heavy = false
 	answer.reset()
 
 
 ## Call once a picture. move is the attack being made or {}, body the fighter's
-## place in the world and hips how high they are above it.
+## place in the world and hips where they are on him.
 func see(fighter: Dictionary, clock: float, move: Dictionary, body: Transform3D,
-		hips: float) -> void:
+		hips: Vector3) -> void:
 	var wanted: PackedFloat32Array = _wanted(fighter, move)
 	var ticks: float = clampf(clock - _time, 0.0, 6.0)
 	if _now.is_empty() or clock < _time:

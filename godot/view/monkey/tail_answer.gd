@@ -18,6 +18,12 @@ const TURN: float = 3.0
 ## Radians a tick of shove per meter a tick the speed changes by: it carries on
 ## as it was going when he sets off, stops and lands.
 const JOLT: float = 3.0
+## A slow sway of the hips, as when he bounces where he stands, counts for this
+## much of its speed, and all of it from GENTLE to FIRM meters a tick: it ripples
+## the tail and never whips it.
+const CALM: float = 0.3
+const GENTLE: float = 0.015
+const FIRM: float = 0.04
 ## No speed counts for more than this many meters a tick.
 const FASTEST: float = 0.12
 const FURTHEST: float = 0.55
@@ -60,9 +66,9 @@ func kick(push: Vector2) -> void:
 	_speed += push
 
 
-## body is where the fighter is drawn and hips how high they are above it.
-func see(fighter: Dictionary, clock: float, body: Transform3D, hips: float) -> void:
-	var place: Vector3 = body.origin + Vector3.UP * hips
+## body is where the fighter is drawn and hips where they are on him.
+func see(fighter: Dictionary, clock: float, body: Transform3D, hips: Vector3) -> void:
+	var place: Vector3 = body * hips
 	var ahead: Vector3 = body.basis.x.normalized()
 	var facing: float = atan2(ahead.z, ahead.x)
 	var ticks: float = clock - _time
@@ -71,6 +77,7 @@ func see(fighter: Dictionary, clock: float, body: Transform3D, hips: float) -> v
 		reset()
 	elif ticks > 0.0001:
 		var moved: Vector3 = (place - _place) / ticks
+		moved *= lerpf(CALM, 1.0, smoothstep(GENTLE, FIRM, moved.length()))
 		var forward: float = clampf(moved.dot(ahead), -FASTEST, FASTEST)
 		var aside: float = clampf(moved.dot(body.basis.z.normalized()), -FASTEST, FASTEST)
 		var rising: float = clampf(moved.y, -FASTEST, FASTEST)
