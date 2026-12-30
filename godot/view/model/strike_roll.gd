@@ -16,8 +16,10 @@ const FIRST: Dictionary = {
 const APART: float = 45.0
 ## The hips are already slowing at the hit: the share of their pace they keep.
 const HIPS_SLOW: float = 0.4
-## A cut straight down drives forward and drops from the back foot, the trunk
-## folding over the hips: meters, meters and radians.
+## This cut drives forward and drops from the back foot, the trunk folding over
+## the hips: meters, meters and radians. The other drop is bent so far already
+## that the same would put his face in his hands.
+const DRIVEN: Array[String] = ["Straight Cut"]
 const DRIVE: float = 0.07
 const DROP: float = 0.06
 const FOLD: float = 0.14
@@ -45,7 +47,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
-	var drive: float = smoothstep(hit - 5.0, hit, attack_time) * home if down else 0.0
+	var drive: float = smoothstep(hit - 5.0, hit, attack_time) * home if DRIVEN.has(attack) else 0.0
 	var low: Transform3D = joints.hips
 	var high: Transform3D = joints.trunk
 	# The hips are the last to turn away and the first to come back.
