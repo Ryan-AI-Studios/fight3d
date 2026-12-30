@@ -43,6 +43,8 @@ static func ease(shape: Dictionary, fighter: Dictionary, rules: Dictionary, acti
 	match phase:
 		"rise":
 			opening = combat.rise_ticks
+		"spring":
+			opening = combat.spring_ticks
 		"broke":
 			opening = combat.throw_broke_ticks
 		"land":

@@ -64,7 +64,8 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	var step: float = clampf(time - _last, 0.0, 6.0)
 	_last = time
 	var action: String = fighter.action
-	var on: bool = record.has("left") and action in ["fall", "lie", "roll", "rise"]
+	var on: bool = record.has("left") and action in ["fall", "lie", "roll", "rise",
+			"spring"]
 	# How far the picture is past the newer state: -1 to 0, a tick behind it.
 	var into: float = float(record.get("into", 0.0))
 	var tick: float = float(fighter.action_tick) + into + 1.0
@@ -72,7 +73,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 	time_down = -1.0
 	if not on:
 		_weight = move_toward(_weight, 0.0, step / LEAVE)
-	elif action in ["roll", "rise"]:
+	elif action in ["roll", "rise", "spring"]:
 		var done: float
 		if action == "roll":
 			done = KNEES * smoothstep(0.0, ROLLING, tick)
@@ -106,7 +107,7 @@ func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, time: 
 		var high: float = rig.rest("Hips").y
 		var solved: Transform3D = _pose(rig, key, high, floor_at, weapon,
 				retarget.has_method("grow"), rest, _loose,
-				HAND_UP_RISING if action in ["roll", "rise"] else HAND_UP)
+				HAND_UP_RISING if action in ["roll", "rise", "spring"] else HAND_UP)
 		_dropped = _lain(solved, high, floor_at, record.left, retarget.has_method("grow"), rest)
 		_kept = rest.read(rig)
 		_shift = rig.at("Hips")

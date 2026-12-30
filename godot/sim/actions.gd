@@ -52,7 +52,12 @@ static func buffer(fighter: Dictionary, rules: Dictionary, read: Dictionary, tic
 	if History.deflect_input(fighter, rules, tick):
 		fighter.deflect_wait = int(rules.movement.button_buffer_ticks) + 1
 	if int(read.buttons) & InputWord.JUMP != 0:
-		fighter.jump_buffer = int(rules.movement.button_buffer_ticks) + 1
+		# On the way down it is kept longer, to spring up as he lands.
+		var kept: int = rules.movement.button_buffer_ticks
+		if fighter.action in [Reactions.FALL, Reactions.LAUNCHED]:
+			# And one more: it is used the tick after he lands.
+			kept = int(rules.combat.spring_press_ticks) + 1
+		fighter.jump_buffer = kept + 1
 
 
 ## Counts the buffers down at the end of a tick. While a dash is committed an

@@ -11,7 +11,7 @@ const WHOLE: Array[String] = [
 	"launch_speed", "gravity", "air_hit_speed", "air_hit_speed_step", "air_hit_gravity",
 	"air_drift_speed", "launch_drift", "launch_drift_ticks", "heavy_push", "heavy_push_ticks",
 	"body_low", "body_high", "body_high_launcher", "low_clear_height", "fall_ticks",
-	"lie_ticks", "roll_ticks", "roll_distance", "rise_ticks", "air_attack_land_ticks",
+	"lie_ticks", "roll_ticks", "roll_distance", "rise_ticks", "spring_ticks", "spring_press_ticks", "air_attack_land_ticks",
 	"throw_start", "throw_live", "throw_rest", "throw_reach", "throw_width", "throw_damage",
 	"throw_escape_ticks", "throw_apart", "throw_recover_ticks", "throw_broke_ticks",
 	"throw_safe_ticks", "deflect_first", "deflect_last", "deflect_rest", "deflect_stagger",
@@ -26,7 +26,7 @@ const WHOLE: Array[String] = [
 const AT_LEAST_ONE: Array[String] = [
 	"push_ticks", "far_push_ticks", "run_past_ticks", "combo_hit_limit", "gravity", "air_hit_gravity",
 	"fall_ticks",
-	"lie_ticks", "roll_ticks", "rise_ticks", "air_attack_land_ticks",
+	"lie_ticks", "roll_ticks", "rise_ticks", "spring_ticks", "air_attack_land_ticks",
 	"throw_start", "throw_live", "throw_recover_ticks", "throw_broke_ticks", "deflect_first",
 	"deflect_stagger", "energy_segment", "energy_segments", "round_open_ticks", "round_close_ticks", "rounds_to_win",
 	"final_offer_ticks",

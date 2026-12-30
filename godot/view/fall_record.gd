@@ -13,7 +13,7 @@ const Reactions := preload("res://sim/reactions.gd")
 static func of(fighter: Dictionary, into: float = 0.0) -> Dictionary:
 	var cause: int = fighter.down_by
 	if cause == Reactions.NOT_DOWN or not String(fighter.action) in [Reactions.FALL,
-			Reactions.LIE, Reactions.ROLL, Reactions.RISE]:
+			Reactions.LIE, Reactions.ROLL, Reactions.RISE, Reactions.SPRING]:
 		return {}
 	if not cause in Reactions.CRUMPLES:
 		return {"none": true}

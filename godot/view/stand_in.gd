@@ -190,8 +190,9 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 	_head.rotation.y = -signf(turned) * neck * float(shape.get("look", 0.0))
 	# Down with a positive nod, as only a scene asks.
 	_head.rotation.z = -float(shape.get("nod", 0.0))
+	var footing: float = shape.get("footing", 1.0)
 	for i: int in 2:
-		if shape.has("feet"):
+		if shape.has("feet") and footing >= 1.0:
 			_reach(i, shape.feet[i], _knee_way(i, shape.feet[i], shape.get("kneeup", 0.0)))
 			_feet[i].basis *= Basis(Vector3.UP, float(shape.get("pivot" if i == 0 else "turn1", 0.0)))
 			if i == 0:
@@ -202,6 +203,9 @@ func _apply(shape: Dictionary, spin_side: float) -> void:
 		_shins[i].rotation = Vector3(0.0, 0.0, bend.y)
 		# The sole stays level with the body's feet, so toes do not dig in.
 		_feet[i].rotation = Vector3(0.0, 0.0, -(bend.x + bend.y))
+		if footing < 1.0:
+			var there: Vector3 = ankle(i).lerp(shape.feet[i], footing)
+			_reach(i, there, _knee_way(i, there, 0.0))
 		if shape.has("pinned"):
 			var held: Vector3 = ankle(i).lerp(shape.pinned[i], shape.pinned_by)
 			_reach(i, held, _knee_way(i, held, 0.0))

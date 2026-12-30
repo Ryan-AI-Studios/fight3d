@@ -73,7 +73,7 @@ static func expression_of(action: String, move: Dictionary, attack_time: float) 
 	match action:
 		"stagger", "launched", "fall":
 			return "pain"
-		"lie", "roll", "rise":
+		"lie", "roll", "rise", "spring":
 			return "dazed"
 		"held", "broke":
 			return "pain"

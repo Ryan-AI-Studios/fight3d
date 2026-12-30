@@ -51,6 +51,7 @@ var _swinging: Array[String] = ["", ""]
 var _falling: Array = [null, null]
 ## Per fighter: the blow of a throw, which waits for the same moment.
 var _slam: Array = [null, null]
+var _sprung: Array = [0, 0]
 var landings := preload("res://view/crumple_landings.gd").new()
 # The last tick's blows, waiting for its bodies to be drawn, and the events that
 # came after them in it.
@@ -237,7 +238,7 @@ func _weapon_markers(who: int, move: String) -> Array:
 
 
 func _land_dust(i: int, fighter: Dictionary, rules: Dictionary) -> void:
-	Parts.land(effects, _falling, _slam, i, fighter, rules)
+	Parts.land(effects, _falling, _slam, _sprung, i, fighter, rules)
 
 
 ## Once for each drawn frame, after the bodies are posed. waiting is true while

@@ -9,6 +9,7 @@ const Actions := preload("res://sim/actions.gd")
 const Dummy := preload("res://modes/practice/dummy.gd")
 const InputLog := preload("res://modes/practice/input_log.gd")
 const MoveNames := preload("res://modes/practice/move_names.gd")
+const Reload := preload("res://modes/practice/reload.gd")
 const Overlay := preload("res://ui/practice_overlay.gd")
 
 const RESET_KEY: int = KEY_1
@@ -164,7 +165,8 @@ func _menu_items() -> Array:
 	var items: Array = [["dummy", "Dummy:  < %s >" % Dummy.TITLES[Dummy.KINDS.find(dummy.kind)]],
 		["record", "Stop recording" if recorder.state == Recorder.RECORDING else "Record the dummy"],
 		["once", "Play the recording once"], ["loop", "Play the recording on a loop"],
-		["stop", "Stop the recording"], ["reset", "Reset positions"]]
+		["stop", "Stop the recording"], ["reset", "Reset positions"],
+		["reload", "Load numbers again"]]
 	for id: String in SHOWN:
 		var on: bool = view.debug.visible if id == "shapes" else show[id]
 		items.append([id, "%s:  %s" % [SHOWN[id], "shown" if on else "hidden"]])
@@ -183,6 +185,13 @@ func _on_chosen(id: String, by: int) -> void:
 	elif SHOWN.has(id):
 		show[id] = not show[id]
 	elif by != 0:
+		return
+	elif id == "reload":
+		var said: String = Reload.run(self)
+		if said == "":
+			close_menu()
+		else:
+			menu.show_items(_menu_items(), said)
 		return
 	else:
 		close_menu()

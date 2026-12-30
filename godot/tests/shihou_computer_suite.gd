@@ -14,6 +14,9 @@ const Stances := preload("res://modes/computer/stances.gd")
 const WINDOWS: int = 200
 
 const ROUNDS: int = 4
+## Climbs are few, fewer than one a round on Easy and near five on Hard: over four
+## rounds the dice alone could break the check.
+const CLIMB_ROUNDS: int = 12
 
 var _climbs: int = 0
 var _fell: int = 0
@@ -27,7 +30,7 @@ func run(t: Check) -> void:
 	var under: int = _climbed("hard", "H")
 	var over: int = _climbed("hard", "V")
 	t.ok(easy * 3 <= under, "Easy hardly climbs: %d against Hard's %d" % [easy, under])
-	t.ok(under >= over * 2 and under > ROUNDS,
+	t.ok(under >= over * 2 and under > CLIMB_ROUNDS,
 			"Hard climbs from cuts that pass under it: %d, and %d from those that do not" % [under, over])
 	for name: String in ["itsuki", "shihou"]:
 		_brings_down(name)
@@ -98,7 +101,7 @@ func _hop_first(t: Check) -> void:
 func _climbed(level: String, input: String) -> int:
 	_climbs = 0
 	var names: Array[String] = ["shihou", "itsuki"]
-	for i: int in ROUNDS:
+	for i: int in CLIMB_ROUNDS:
 		var kit := Kit.new(names)
 		var move: String = kit.rules.fighters[1].by_input[input]
 		kit.play(_counted(kit.computer(level, 40 + i, 0)), Scripts.repeat(kit.rules, 1, move, i * 7))
