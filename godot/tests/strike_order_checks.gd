@@ -14,7 +14,8 @@ const ARC: float = 60.5
 const RAISED: int = 11
 ## Who strikes whom, with which strikes.
 const CASES: Array = [["itsuki", "shihou", ["Straight Cut", "First Wind"]],
-		["shihou", "itsuki", ["Lazy Swing", "Pole Drop"]]]
+		["shihou", "itsuki", ["Lazy Swing", "Pole Drop"]],
+		["itsuki", "shihou", ["Turning Tide", "Rising Moon", "Root Splitter"]]]
 ## The ticks before the hit that the swing is looked for in.
 const SWING: int = 9
 ## Ticks the hips are ahead by, degrees the chest turns in a tick at most and is
