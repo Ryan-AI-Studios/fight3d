@@ -24,6 +24,8 @@ const ARRIVING: int = 5
 ## in radians. The solver's choices can flip; the arm may not. A hand's turn is
 ## left as solved: its place on the staff was found for it.
 const WAY_TICK: float = PI / 6.0
+## The most a hand turns from one tick's row to the next before the blow.
+const HAND_TICK: float = PI / 4.0
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
@@ -106,17 +108,20 @@ func _ticks(strike: RefCounted, name: String) -> Array:
 	return found
 
 
-# Plays the draws from the guard and returns the row of each tick's first one.
+# Plays the draws from the guard and returns the row of each tick's first one,
+# and for the last tick wanted the row the game holds: the hold's last draw.
 func _play(view: Node, draws: Array, ticks: int) -> Array:
 	var rows: Array = []
 	view.model(0).reset()
 	view.draw_between(draws[0][0], draws[0][0], 1.0)
 	for draw: Array in draws:
+		if draw[3] and rows.size() == ticks:
+			break
 		var row: Array = _draw(view, draw, false)
 		if draw[3]:
 			rows.append(row)
-			if rows.size() == ticks:
-				break
+		elif rows.size() == ticks and int(draw[1].freeze) > 0:
+			rows[-1] = row
 	return rows
 
 
@@ -149,22 +154,13 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	back[blow] = arrived
 	for i: int in range(blow - 1, -1, -1):
 		back[i] = _draw(view, ticks[i], true)
-	# And on from it: played to the blow and settled there, then every draw the
-	# game makes after it, the hold's too.
-	_play(view, draws, blow + 1)
-	for again: int in ARRIVING:
-		_draw(view, ticks[blow], true)
-	var on: Array = back.slice(0, blow + 1)
-	for draw: Array in draws.slice(draws.find(ticks[blow]) + 1):
-		var row: Array = _draw(view, draw, false)
-		if draw[3]:
-			on.append(row)
+	# And on from it, as the game goes on.
+	var on: Array = _play(view, draws, ticks.size())
 	var rows: Array = []
 	for i: int in ticks.size():
 		var row: Array
 		if i <= blow:
-			# The wind-up comes over from the guard's way to the blow's.
-			row = ArmPlan.between(played[i], back[i], smoothstep(0.0, float(blow), float(i)))
+			row = _wound(played[i], back[i], smoothstep(0.0, float(blow), float(i)))
 		else:
 			row = on[i]
 		rows.append(float(ticks[i][2]))
@@ -173,16 +169,47 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	return rows
 
 
+# A tick of the wind-up: the elbows come over from the guard's way to the blow's,
+# and the hands stay as they are played, which solving them again would spin.
+func _wound(played: Array, back: Array, share: float) -> Array:
+	var row: Array = ArmPlan.between(played, back, share)
+	for arm: int in 2:
+		for k: int in [0, 1, 2, 3, 7]:
+			row[arm * 8 + k] = played[arm * 8 + k]
+	return row
+
+
 # Out from the blow both ways, which stays as it was solved: each row no further
 # from the one nearer the blow than an arm goes in a tick.
 func _smooth(rows: Array, blow: int) -> void:
 	var count: int = rows.size() / ArmPlan.WIDE
 	for i: int in range(blow - 1, -1, -1):
 		_near(rows, i, i + 1)
+		_turned(rows, i, i + 1)
 	for i: int in range(blow + 1, count):
 		if i == blow + 1:
 			_kept(rows, i, blow)
 		_near(rows, i, i - 1)
+
+
+# Before the blow only, a hand turns into the blow's turn over several ticks:
+# the game lets it settle in the hold. After the blow the hands are as played.
+func _turned(rows: Array, row: int, to: int) -> void:
+	var ticks: float = absf(float(rows[row * ArmPlan.WIDE]) - float(rows[to * ArmPlan.WIDE]))
+	for arm: int in 2:
+		var here: int = row * ArmPlan.WIDE + 1 + arm * 8
+		var there: int = to * ArmPlan.WIDE + 1 + arm * 8
+		var turn := Quaternion(rows[here], rows[here + 1], rows[here + 2], rows[here + 3]).normalized()
+		var was := Quaternion(rows[there], rows[there + 1], rows[there + 2], rows[there + 3]).normalized()
+		var dot: float = was.dot(turn)
+		var by: float = 2.0 * acos(minf(absf(dot), 1.0))
+		if by <= HAND_TICK * ticks:
+			continue
+		turn = was.slerp(turn if dot >= 0.0 else -turn, HAND_TICK * ticks / by)
+		rows[here] = turn.x
+		rows[here + 1] = turn.y
+		rows[here + 2] = turn.z
+		rows[here + 3] = turn.w
 
 
 # The tick the hold lets go on: an arm whose hand has not moved keeps the elbow
