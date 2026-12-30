@@ -55,6 +55,7 @@ func state(action: String, _action_time: float, move: Dictionary, time: float,
 	# stay in them all the way up.
 	if action in FLOOR and _state not in FLOOR:
 		_side = LAIN_SIDE
+		_gripped = false
 	_state = action
 	_time = time
 	arm_plan.at(wrist.plan.attack, attack_time, move, _height)

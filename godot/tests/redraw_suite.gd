@@ -14,6 +14,9 @@ const HeldWeapon := preload("res://view/model/held_weapon.gd")
 
 ## How far a bone or the weapon may differ between two drawings, in metres.
 const SAME: float = 0.005
+## How many ticks into the fall the lying is cut to, after a knockdown: what was
+## drawn until then differs with each, and one alone may match by luck.
+const CUTS: Array[int] = [0, 1, 2, 8, 14]
 ## Cloth is left out: it swings on from where it was, as cloth does.
 const SWINGS: String = "Sash"
 
@@ -51,10 +54,12 @@ func run(t: Check) -> void:
 
 
 # The replays above go back in time, which alone clears much of what is carried.
-# Here time only runs on: two knockdowns cut short into the same lying.
+# Here time only runs on: knockdowns cut short into the same lying.
 func _forward(t: Check, way: Array, lying: Dictionary) -> void:
 	var seen: Array[Dictionary] = []
-	for blow: String in [way[2], "throw"]:
+	var labels: Array[String] = []
+	for knockdown: Array in _knockdowns(way):
+		var blow: String = knockdown[0]
 		var s: RefCounted = Lie.new()
 		await s._open([way[0], way[1]], 0.9)
 		var game: Node = s._game
@@ -68,16 +73,28 @@ func _forward(t: Check, way: Array, lying: Dictionary) -> void:
 			await s._tick()
 			if game.session.state.fighters[1].action in [Reactions.FALL, Reactions.LAUNCHED]:
 				break
+		for i: int in int(knockdown[1]):
+			await s._tick()
 		var next: Dictionary = game.session.state.duplicate(true)
 		t.ok(next.fighters[1].action in [Reactions.FALL, Reactions.LAUNCHED],
 				"%s: %s takes him off his feet" % [way[1], blow])
 		next.fighters = lying.fighters.duplicate(true)
 		seen.append(await _replay(s, next, "roll"))
+		labels.append("%s cut %d" % [blow, knockdown[1]])
 		await s._close()
 	t.ok(seen[0].size() >= 8, "%s: seen for %d ticks" % [way[1], seen[0].size()])
-	var differs: Array[String] = _differ(seen[0], seen[1], 7)
-	t.ok(differs.is_empty(), "%s: after either knockdown the roll is drawn the same, but %s"
-			% [way[1], differs])
+	for i: int in range(1, seen.size()):
+		var differs: Array[String] = _differ(seen[0], seen[i], 7)
+		t.ok(differs.is_empty(), "%s: after %s the roll is drawn as after %s, but %s"
+				% [way[1], labels[i], labels[0], differs])
+
+
+static func _knockdowns(way: Array) -> Array:
+	var all: Array = []
+	for blow: String in [way[2], "throw"]:
+		for cut: int in CUTS:
+			all.append([blow, cut])
+	return all
 
 
 # Where two ways up are drawn apart from this tick on.

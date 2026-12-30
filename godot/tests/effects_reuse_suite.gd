@@ -7,6 +7,7 @@ const Layers := preload("res://view/effects/layers.gd")
 const FlashBudget := preload("res://view/effects/flash_budget.gd")
 const LabFighter := preload("res://view/effects/lab_fighter.gd")
 const LabActions := preload("res://view/effects/lab_actions.gd")
+const Spec := preload("res://view/effects/spec.gd")
 
 
 func run(t: RefCounted) -> void:
@@ -100,31 +101,31 @@ func _busy(effects: Effects, kind: String) -> bool:
 	return _pool(effects.layers, kind).any(func(layer: RefCounted) -> bool: return layer.get("active"))
 
 
-## Big contacts stay whole for four ticks and are open over the target after.
+## A beam's source burst stays whole for four ticks and is open over the one
+## firing after; a small glint off the staff never opens.
 func _openings(t: RefCounted) -> void:
-	for kind: String in ["hit", "counter", "launch"]:
-		var effects := Effects.new()
-		effects.play(_event(kind))
-		for tick: int in 4:
-			effects.advance(1.0 / 60.0)
-			t.ok(_busy(effects, "flash"), "%s has a flash on tick %d" % [kind, tick + 1])
-			t.equal(_opened(effects, "flash"), 0.0, "%s is whole on tick %d" % [kind, tick + 1])
-		for tick: int in 4:
-			effects.advance(1.0 / 60.0)
-		t.equal(_opened(effects, "flash"), 1.0, kind + " is open by tick 8")
-		effects.free()
-	var light := Effects.new()
-	light.play(_event("hit", {"strength": 0.3}))
+	var effects := Effects.new()
+	effects.hits.muzzle(Spec.read(_event("muzzle")))
+	for tick: int in 4:
+		effects.advance(1.0 / 60.0)
+		t.ok(_busy(effects, "flash"), "the burst is there on tick %d" % (tick + 1))
+		t.equal(_opened(effects, "flash"), 0.0, "and whole on tick %d" % (tick + 1))
+	for tick: int in 4:
+		effects.advance(1.0 / 60.0)
+	t.equal(_opened(effects, "flash"), 1.0, "open by tick 8")
+	effects.free()
+	var small := Effects.new()
+	small.play(_event("grow"))
 	var playing: int = 0
 	var most: float = 0.0
 	for tick: int in 30:
-		light.advance(1.0 / 60.0)
-		if _busy(light, "flash"):
+		small.advance(1.0 / 60.0)
+		if _busy(small, "flash"):
 			playing += 1
-			most = maxf(most, _opened(light, "flash"))
-	t.ok(playing > 7, "the light flash is watched past the time a heavy one opens")
-	t.equal(most, 0.0, "a light hit does not open on any tick")
-	light.free()
+			most = maxf(most, _opened(small, "flash"))
+	t.ok(playing > 4, "the small one is watched")
+	t.equal(most, 0.0, "and does not open on any tick")
+	small.free()
 
 
 func _beam_shape(t: RefCounted) -> void:
@@ -202,7 +203,7 @@ func _calm_at_once(t: RefCounted) -> void:
 	t.equal(body.get_shader_parameter("power"), 1.0, "at full heat")
 	t.equal(trail.get_shader_parameter("power"), 1.0, "the swing trail is bright")
 	t.equal(aura.get_shader_parameter("power"), 1.0, "so is the aura")
-	t.equal(_white(effects), 1.0, "a flash is white")
+	t.equal(_white(effects), 1.0, "a glint is white")
 	t.ok(effects.screen.get("_flash_age") < effects.screen.FLASH_LIFE, "the full-picture flash is on")
 	t.ok(effects.shake_offset() != Vector2.ZERO, "and the camera shakes")
 	effects.set_reduced_flash(true)
@@ -211,7 +212,7 @@ func _calm_at_once(t: RefCounted) -> void:
 	t.equal(body.get_shader_parameter("punch"), 0.0, "a firing beam loses its hard frame at once")
 	t.equal(body.get_shader_parameter("power"), 0.35, "and its heat")
 	t.ok(not effects.hits.glare and effects.hits.heat == 0.35, "and so does the next contact")
-	t.ok(_busy(effects, "flash"), "flashes already playing stay")
+	t.ok(_busy(effects, "rich"), "shapes already playing stay")
 	t.equal(_white(effects), 0.0, "but lose their white")
 	t.ok(effects.screen.get("_flash_age") >= effects.screen.FLASH_LIFE, "the full-picture flash ends")
 	t.equal(effects.shake_offset(), Vector2.ZERO, "and the shake")
@@ -220,7 +221,7 @@ func _calm_at_once(t: RefCounted) -> void:
 
 func _white(effects: Effects) -> float:
 	var most: float = 0.0
-	for layer: RefCounted in _pool(effects.layers, "flash"):
+	for layer: RefCounted in _pool(effects.layers, "rich"):
 		var value: Variant = (layer.get("material") as ShaderMaterial).get_shader_parameter("white")
 		if layer.get("active") and value != null:
 			most = maxf(most, value)
@@ -273,6 +274,9 @@ func _calm_ribbon(t: RefCounted) -> void:
 		effects.advance(1.0 / 60.0)
 		effects.advance(1.0 / 60.0)
 		var trail: Object = (effects.get("_trails") as Array)[0]
-		var fade: float = (trail.get("node") as MeshInstance3D).material_override.get_shader_parameter("fade")
-		t.ok(fade < 0.31 if calm else fade > 0.99, "the ribbon's solidness, calm %s: %.2f" % [calm, fade])
+		var material: ShaderMaterial = (trail.get("node") as MeshInstance3D).material_override
+		var solid: float = material.get_shader_parameter("solid")
+		t.ok(solid < 0.31 if calm else solid > 0.99, "the ribbon's solidness, calm %s: %.2f" % [calm, solid])
+		var fade: float = material.get_shader_parameter("fade")
+		t.ok(fade > 0.99, "and its shape whole while the swing is live, calm %s: %.2f" % [calm, fade])
 		effects.free()

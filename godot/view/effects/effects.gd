@@ -62,6 +62,7 @@ func _init() -> void:
 func set_quality(level: int) -> void:
 	quality = clampi(level, Look.Quality.LOW, Look.Quality.HIGH)
 	hits.spark_share = Look.SPARKS[quality]
+	hits.dust_size = hits.Dust.SIZES[quality]
 	layers.lights_allowed = Look.LIGHTS[quality]
 	screen.ripple_allowed = Look.RIPPLE[quality]
 
@@ -105,8 +106,7 @@ func stop_trails() -> void:
 		trail.stop()
 
 
-## True when the event did something. A repeated id is a replayed tick, so it
-## stays quiet.
+## True when the event did something. A repeated id, a replayed tick, is quiet.
 func play(event: Dictionary) -> bool:
 	var s: Spec = Spec.read(event)
 	if not KINDS.has(s.kind):
@@ -121,7 +121,9 @@ func play(event: Dictionary) -> bool:
 		"hit":
 			hits.hit(s)
 			if s.strength >= 0.6:
-				_heavy(s, 1.0, 0.04)
+				_heavy(s, 0.0, 0.02)
+			# Any blow's ribbon goes past the one struck, so that his face is seen.
+			Trail.set_behind(_trails, s.who, s, s.strength >= 0.6)
 		"clash":
 			hits.clash(s)
 			_heavy(s, 1.0, 0.04)
@@ -129,13 +131,18 @@ func play(event: Dictionary) -> bool:
 			hits.block(s)
 		"counter":
 			hits.counter(s)
-			_heavy(s, 1.0 if s.strength >= 0.6 else 0.0, 0.055 if s.strength >= 0.6 else 0.02)
+			_heavy(s, 0.0, 0.055 if s.strength >= 0.6 else 0.02)
+			Trail.set_behind(_trails, s.who, s, s.strength >= 0.6)
 		"deflect":
 			hits.deflect(s)
 			screen.shake(0.025)
 		"launch":
 			hits.launch(s)
-			_heavy(s, 0.9, 0.05)
+			Trail.set_behind(_trails, s.who, s)
+			# Reduced flash asks for calm: the swing's trail stops where it struck.
+			if reduced_flash and not s.calm:
+				end_swing(s.who)
+			_heavy(s, 0.0, 0.025)
 		"knockdown":
 			hits.knockdown(s)
 			screen.shake(0.05)
@@ -175,17 +182,18 @@ func _aim(s: Spec) -> void:
 	var camera: Camera3D = _camera()
 	hits.lean = _screen_angle(camera, s.direction)
 	hits.right = camera.global_basis.x if camera != null else Vector3.RIGHT
+	hits.forward = -camera.global_basis.z if camera != null else Vector3.FORWARD
 
 
 ## Reduced flash keeps every shape but leaves the middle in the signature color.
-## Contacts themselves are not rationed: they are too small on screen to count
-## as flashes. Only the full-picture ones are.
+## Only full-picture flashes are rationed: a contact is too small to count.
 func _set_heat(calm: bool = false) -> void:
 	hits.glare = not (reduced_flash or calm)
 	hits.heat = 0.35 if reduced_flash or calm else 1.0
 	beams.calm = reduced_flash
 
 
+# Hits have no ripple: it doubled the ink outlines into black blocks.
 func _heavy(s: Spec, ripple: float, shake: float) -> void:
 	if ripple > 0.0:
 		screen.ripple(s.at, ripple)
@@ -274,7 +282,7 @@ func advance(delta: float, held: bool = false) -> void:
 	beams.advance(delta)
 	for trail: Trail in _trails:
 		if held:
-			trail.hold()
+			trail.hold(delta)
 		else:
 			trail.advance(delta)
 	screen.advance(delta, camera)

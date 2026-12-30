@@ -93,5 +93,7 @@ void light() {
 		float edge = 0.25 + 0.75 * smoothstep(0.35, 0.65, rim_edge);
 		color = LIGHT_COLOR / 3.14159 * min(ATTENUATION, 1.0) * facing * edge;
 		DIFFUSE_LIGHT += min(color, vec3(0.8));
+		// A narrow rim in the light's own color, which dark cloth would swallow.
+		SPECULAR_LIGHT += min(color * smoothstep(0.55, 0.7, rim_edge) * 0.3, vec3(0.45));
 	}
 }

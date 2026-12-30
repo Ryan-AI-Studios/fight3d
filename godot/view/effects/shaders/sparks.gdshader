@@ -25,6 +25,8 @@ uniform float motes = 0.0;
 // A strong blow: it arrives whole and then only fades, so that it counts as one
 // flash. Every other contact opens as it always has.
 uniform bool once = false;
+// 1 makes each go out at its own time, one by one.
+uniform float embers = 0.0;
 
 varying float fade_v;
 varying float hot_v;
@@ -49,15 +51,24 @@ void vertex() {
 	// A slowing spark thins away instead of turning into a little square.
 	wide *= mix(clamp(len / max(wide * 7.0, 0.0001), 0.3, 1.0), 1.0, motes);
 	len = mix(max(len, wide * 2.5), wide * 3.0, motes);
+	if (embers > 0.0) {
+		// Four sizes, each a little drawn out along its way.
+		wide = thickness * (0.5 + 0.4 * floor(hash(CUSTOM0.w * 57.0) * 4.0)) * (1.0 - 0.4 * t);
+		len = wide * 3.2;
+	}
 	vec2 centre = mix((head + tail) * 0.5, head, motes);
 	vec2 offset = centre + u * VERTEX.x * len + vec2(-u.y, u.x) * VERTEX.y * wide * mix(2.0, 3.0, motes);
 	float pick = hash(CUSTOM0.x * 91.7 + CUSTOM0.w * 43.1);
 	fade_v = (CUSTOM0.z < fraction && pick < share && age >= lag * 0.12 && age < 1.0)
 			? 1.0 - smoothstep(once ? 0.1 : 0.6, once ? 0.9 : 1.0, t) : 0.0;
+	if (embers > 0.0) {
+		float out_at = 0.35 + 0.65 * CUSTOM0.w;
+		fade_v = (CUSTOM0.z < fraction && pick < share && age < out_at) ? 1.0 - smoothstep(out_at - 0.12, out_at, age) : 0.0;
+	}
 	if (fade_v <= 0.0) {
 		offset = vec2(0.0);
 	}
-	hot_v = (1.0 - smoothstep(0.0, 0.55, t)) * step(0.7, CUSTOM0.z + CUSTOM0.y * 0.4);
+	hot_v = (1.0 - smoothstep(0.0, 0.55, t)) * step(0.7, CUSTOM0.z + CUSTOM0.y * 0.4) * (1.0 - embers);
 	vec3 centre_view = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 	centre_view -= centre_view / max(length(centre_view), 0.001) * 0.4;
 	VERTEX = centre_view + vec3(offset, (CUSTOM0.y - 0.5) * 0.3);
@@ -68,7 +79,7 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float diamond = abs(p.x) + abs(p.y);
 	float round_dot = length(p);
-	float d = mix(diamond, round_dot, motes);
+	float d = mix(diamond, round_dot, max(motes, embers));
 	float body = 1.0 - smoothstep(1.0 - max(fwidth(d), 0.001) * 1.5, 1.0, d);
 	float core = 1.0 - smoothstep(0.25, 0.6, mix(abs(p.y) * 1.4 + abs(p.x) * 0.3, round_dot * 1.4, motes));
 	vec3 c = mix(color.rgb * (1.2 + power), vec3(1.0) * (1.2 + 1.0 * power), core * hot_v * step(0.01, power));

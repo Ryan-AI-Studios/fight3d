@@ -29,19 +29,15 @@ void fragment() {
 	float aspect = VIEWPORT_SIZE.x / VIEWPORT_SIZE.y;
 	vec2 offset = (uv - centre) * vec2(aspect, 1.0);
 	float r = length(offset);
-	float split = 0.0;
 	if (ripple_power > 0.0 && ripple_age < 1.0) {
 		float front = ripple_age * 0.55;
 		float off = (r - front) * 16.0;
 		float band = exp(-off * off) * (1.0 - ripple_age);
 		uv -= offset / max(r, 0.001) / vec2(aspect, 1.0) * band * ripple_power * 0.028;
-		split = band * ripple_power * 0.004;
 	}
+	// No color split: a shift of even a pixel or two broke the sword's wrapped
+	// grip and the fingers into red and yellow.
 	vec3 c = texture(screen, uv).rgb;
-	if (split > 0.0) {
-		c.r = texture(screen, uv + vec2(split, 0.0)).r;
-		c.b = texture(screen, uv - vec2(split, 0.0)).b;
-	}
 	if (drain > 0.0) {
 		float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		float high = max(c.r, max(c.g, c.b));

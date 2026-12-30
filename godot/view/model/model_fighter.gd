@@ -18,6 +18,7 @@ const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
 const Noto := preload("res://view/model/noto.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
+const Dressing := preload("res://view/model/dressing.gd")
 
 var rig: Rig
 var retarget: Retarget
@@ -36,6 +37,8 @@ var moments: Array[String] = []
 var _gaze: Gaze
 ## Toppled onto its side by a scene, and at rest there.
 var toppled: bool = false
+## The shiver on top of where this model stands, in the world: see view/shiver.gd.
+var shaken := Transform3D.IDENTITY
 var fell: Dictionary = {} ## how he went down: see view/fall_record.gd
 var _lie: LieRest
 var _lit: Array[ShaderMaterial] = []
@@ -73,7 +76,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		var found: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
 		var meshes: Array = found.find_children("*", "MeshInstance3D", true, false)
 		for mesh: MeshInstance3D in meshes:
-			_paint(mesh, materials)
+			Dressing.paint(mesh, materials)
 			mesh.visible = not (part.get("hide", []) as Array).has(String(mesh.name))
 			var how: Dictionary = art.get("meshes", {}).get(String(mesh.name), {})
 			if not how.get("shadow", true):
@@ -85,7 +88,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 			holder.add_child(scene)
 		else:
 			for mesh: MeshInstance3D in meshes:
-				_move(mesh, found, skeleton)
+				Dressing.move(mesh, found, skeleton)
 			scene.free()
 	cloth = Cloth.new(skeleton)
 	face = Face.new(skeleton.find_children("*", "MeshInstance3D", true, false),
@@ -184,14 +187,19 @@ func head_point() -> Vector3:
 ## What swings after the pose: the tail, then the cloth, then the sash's long end
 ## laid on the floor. delta is in seconds.
 func settle(delta: float) -> void:
+	# What swings is worked out where he stands without the shiver, so none of it whips.
+	var drawn: Transform3D = transform
+	transform = shaken.affine_inverse() * drawn
 	if tail != null and not _joints.is_empty():
 		tail.settle(_joints, delta, -position.y)
 	cloth.update(delta, 0.0, _joints.get("aloft", false), _joints.get("held", 0.0))
 	Sash.lay(skeleton, -position.y / _size)
+	transform = drawn
 
 
 ## Forgets how the last round left the hands, the tail and the cloth.
 func reset() -> void:
+	shaken = Transform3D.IDENTITY
 	retarget.reset()
 	if _lie != null:
 		_lie.reset()
@@ -265,36 +273,3 @@ static func _mesh_of(art: Dictionary, file: String) -> Mesh:
 static func _light(node: Node) -> void:
 	for mesh: Node in node.find_children("*", "MeshInstance3D", true, false):
 		(mesh as MeshInstance3D).set_layer_mask_value(Arena.MODEL_LAYER, true)
-
-
-static func _paint(mesh: MeshInstance3D, materials: Dictionary) -> void:
-	for surface: int in mesh.mesh.get_surface_count():
-		var own: Material = mesh.mesh.surface_get_material(surface)
-		if own != null and materials.has(own.resource_name):
-			mesh.set_surface_override_material(surface, materials[own.resource_name])
-
-
-# Puts a mesh from another file of the same fighter on this skeleton. The two files
-# do not count their bones alike, and the importer renames a bone that shares its
-# name with a mesh. A bone this skeleton lacks gives its part to the one above it.
-static func _move(mesh: MeshInstance3D, from: Skeleton3D, to: Skeleton3D) -> void:
-	var skin: Skin = mesh.skin.duplicate()
-	for bind: int in skin.get_bind_count():
-		var named: String = String(skin.get_bind_name(bind))
-		var bone: int = from.find_bone(named) if named != "" else skin.get_bind_bone(bind)
-		var found: int = -1
-		while found < 0 and bone >= 0:
-			var name: String = from.get_bone_name(bone)
-			found = to.find_bone(name)
-			if found < 0:
-				found = to.find_bone(name.trim_suffix("_2"))
-			bone = from.get_bone_parent(bone)
-		found = maxi(found, 0)
-		skin.set_bind_name(bind, to.get_bone_name(found))
-		# The mesh stays where it was modelled, whatever the bone's rest.
-		skin.set_bind_pose(bind, to.get_bone_global_rest(found).affine_inverse())
-	mesh.owner = null
-	mesh.get_parent().remove_child(mesh)
-	mesh.skin = skin
-	to.add_child(mesh)
-	mesh.skeleton = NodePath("..")
