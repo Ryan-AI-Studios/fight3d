@@ -142,7 +142,7 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
 	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
-	_joints = joints if tail == null else tail.seen(joints, fighter, time)
+	_joints = joints if tail == null else tail.seen(joints, fighter, time, move, transform)
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
 		# A full bar shows the paint as it is; an empty one all but dark.

@@ -24,9 +24,9 @@ static func points(root: Vector3, hips: Basis, shape: Vector3, length: float, pa
 		var rise: float = here.x + here.z * along
 		var round_to: float = here.y * along
 		if life != null:
-			var own: Vector2 = life.at(along)
-			rise += own.x
-			round_to += own.y
+			var own: Vector2 = life.bend(along, Vector2(rise, round_to))
+			rise = own.x
+			round_to = own.y
 		var way: Vector3 = hips * Vector3(-cos(rise) * cos(round_to), sin(rise),
 				cos(rise) * sin(round_to))
 		way = way.normalized()

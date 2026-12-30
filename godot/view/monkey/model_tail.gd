@@ -54,10 +54,11 @@ func reset() -> void:
 	life.reset()
 
 
-## Takes note of the fighter and the view's tick as he is posed, and gives the
-## joints back.
-func seen(joints: Dictionary, fighter: Dictionary, clock: float) -> Dictionary:
-	life.see(fighter, clock)
+## Takes note of the fighter, the view's tick, the attack he makes and where he
+## is drawn as he is posed, and gives the joints back.
+func seen(joints: Dictionary, fighter: Dictionary, clock: float, move: Dictionary,
+		body: Transform3D) -> Dictionary:
+	life.see(fighter, clock, move, body, (joints.hips as Transform3D).origin.y)
 	return joints
 
 
