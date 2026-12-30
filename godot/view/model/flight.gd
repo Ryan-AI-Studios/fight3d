@@ -60,7 +60,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		return false
 	var flying: bool = fighter.action == Reactions.LAUNCHED
 	# Up early, he leaves the landing shape on the way, so that nothing jumps.
-	var early: bool = fighter.action in [Reactions.ROLL, Reactions.RISE] \
+	var early: bool = fighter.action in [Reactions.ROLL, Reactions.RISE, Reactions.SPRING] \
 			and int(fighter.down_ticks) - int(fighter.action_tick) < TOUCHED \
 			and float(fighter.action_tick) < LEFT
 	var landed: bool = int(fighter.down_by) == Reactions.LAUNCH and (early
@@ -123,7 +123,7 @@ static func land(retarget: RefCounted, fighter: Dictionary) -> void:
 	if fighter.action == Reactions.LAUNCHED:
 		ahead = (LIE_AT + SLIDE) * smoothstep(0.0, 1.0, 1.0 - float(fighter.y) / LOW) \
 				* _coming(fighter)
-	elif fighter.action in [Reactions.LIE, Reactions.ROLL, Reactions.RISE]:
+	elif fighter.action in [Reactions.LIE, Reactions.ROLL, Reactions.RISE, Reactions.SPRING]:
 		var ticks: float = fighter.down_ticks
 		ahead = SLIDE * (1.0 - sin(minf(ticks / SLIDE_TICKS, 1.0) * PI * 0.5))
 		up = HOP * sin(minf(ticks / HOP_TICKS, 1.0) * PI)

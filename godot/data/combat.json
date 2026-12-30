@@ -48,6 +48,8 @@
   "roll_ticks": 16,
   "roll_distance": 12000,
   "rise_ticks": 14,
+  "spring_ticks": 20,
+  "spring_press_ticks": 10,
   "air_attack_land_ticks": 8,
   "throw_start": 17,
   "throw_live": 2,

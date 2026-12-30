@@ -10,7 +10,8 @@ const LieClear := preload("res://view/model/lie_clear.gd")
 
 ## The ticks each of these is reached over, and after what: "" is after anything.
 const OVER: Dictionary = {"dazed": 12.0, "rise": 6.0, "idle": 8.0}
-const AFTER: Dictionary = {"dazed": [""], "rise": ["lie", "roll"], "idle": ["rise"]}
+const AFTER: Dictionary = {"dazed": [""], "rise": ["lie", "roll"],
+		"idle": ["rise", "spring"]}
 ## How high a foot is lifted to its new place, in meters, when it has this far to go.
 const STEP: float = 0.07
 const STRIDE: float = 0.25
@@ -104,12 +105,27 @@ func _close(retarget: RefCounted, share: float, stepping: bool) -> Variant:
 	weapon = Transform3D(Basis(Quaternion.IDENTITY.slerp(_gap.turn, left)) * weapon.basis,
 			weapon.origin + (_gap.origin as Vector3) * left)
 	if kind == "from_hand":
+		# Hand and grip turn back separately and between them would swing it
+		# about: it goes straight from where it pointed to where it will.
+		if _action == "idle":
+			_point(retarget, weapon, (_from.weapon as Transform3D).basis, new.weapon.basis, share)
 		weapon = Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
 	HeldWeapon.carry(retarget, weapon)
 	# Held in both hands before and after, it does not leave one between.
 	if new.second == null or _from.second == null:
 		return null
 	return (_from.second as Vector3).lerp(new.second, share)
+
+
+# Turns the weapon hand until what it holds, carried as in, points this share of
+# the way from one to the other.
+static func _point(retarget: RefCounted, carried: Transform3D, from: Basis, to: Basis,
+		share: float) -> void:
+	var rig: RefCounted = retarget.rig
+	var axis: int = 1 if retarget.has_method("grow") else 2
+	var have: Vector3 = (rig.turned("RightHand") * carried.basis[axis]).normalized()
+	var want: Vector3 = from[axis].normalized().slerp(to[axis].normalized(), share)
+	rig.turn("RightHand", Basis(Quaternion(have, want)) * rig.turned("RightHand"))
 
 
 # One in the hand tips about it; one lying apart is lifted as it lies.

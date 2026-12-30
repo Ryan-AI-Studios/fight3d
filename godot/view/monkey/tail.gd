@@ -7,17 +7,20 @@ extends RefCounted
 
 
 ## The points from the root to the end. hips places the root, floor_at is the
-## floor's height and thick how far the tail's middle stays above it.
+## floor's height and thick how far the tail's middle stays above it. tip, if
+## given, is the shape its far end still has from a moment ago.
 static func points(root: Vector3, hips: Basis, shape: Vector3, length: float, parts: int,
-		floor_at: float, thick: float) -> Array[Vector3]:
+		floor_at: float, thick: float, tip: Variant = null) -> Array[Vector3]:
 	# A body rolling over brings the root down to the floor too.
 	var at := Vector3(root.x, maxf(root.y, floor_at + thick), root.z)
 	var result: Array[Vector3] = [at]
 	var step: float = length / float(parts)
 	for i: int in parts:
 		var along: float = float(i + 1) / float(parts)
-		var rise: float = shape.x + shape.z * along
-		var round_to: float = shape.y * along
+		var here: Vector3 = shape if tip == null \
+				else shape.lerp(tip, smoothstep(0.35, 1.0, along))
+		var rise: float = here.x + here.z * along
+		var round_to: float = here.y * along
 		var way: Vector3 = hips * Vector3(-cos(rise) * cos(round_to), sin(rise),
 				cos(rise) * sin(round_to))
 		way = way.normalized()
