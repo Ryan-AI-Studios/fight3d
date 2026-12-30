@@ -47,6 +47,7 @@ var _gaits: Array[Gait] = [Gait.new(), Gait.new()]
 var _throws := ThrowView.new()
 var final := FinalShow.new()
 var _echoes := EchoShow.new()
+var _clock := preload("res://view/still_clock.gd").new()
 ## How the last picture was drawn, for what is drawn over it: the state before,
 ## and how far from it to the newest.
 var older_drawn: Dictionary = {}
@@ -124,6 +125,7 @@ func body(i: int) -> Node3D:
 ## Follows the feet. Call with every state, in order, even those not drawn.
 func observe(state: Dictionary) -> void:
 	_throws.observe(state)
+	_clock.see(state)
 	for i: int in 2:
 		_gaits[i].observe(state.fighters[i], _rules, state.tick)
 
@@ -132,7 +134,7 @@ func observe(state: Dictionary) -> void:
 func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	var points: Array[Vector3] = []
 	# Both are back at their places for a new round: nothing is drawn between.
-	if newer.phase == "opening" and older.phase != "opening":
+	if _clock.went_back(newer) or newer.phase == "opening" and older.phase != "opening":
 		older = newer
 		_lofted = 0.0
 		_gaits = [Gait.new(), Gait.new()]
@@ -142,15 +144,15 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	observe(older)
 	observe(newer)
 	final.after.see(newer)
+	blend = _clock.reach(newer, blend)
 	for i: int in 2:
 		var from: Dictionary = older.fighters[i]
 		var to: Dictionary = newer.fighters[i]
-		var at: Vector3 = Units.point(from.x, from.y, from.z).lerp(Units.point(to.x, to.y, to.z), blend)
-		points.append(at)
+		points.append(Units.point(from.x, from.y, from.z).lerp(Units.point(to.x, to.y, to.z), blend))
 	older_drawn = older
 	blend_drawn = blend
-	# Nothing moves in a hit's freeze, so nothing is drawn moving either.
 	var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
+	var clock: float = _clock.now(newer, into)
 	var scene: Dictionary = SceneView.bodies(self, newer, blend)
 	# Hair and coat would swing for a second from the jump into the scene's poses.
 	if (int(older.scene_left) == 0) != (int(newer.scene_left) == 0):
@@ -171,7 +173,6 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			drawn[i] = {"at": scene.at[i], "yaw": scene.yaw[i]}
 	for i: int in 2:
 		var to: Dictionary = final.after.shown(newer.fighters[i], i)
-		var from: Dictionary = older.fighters[i]
 		var at: Vector3 = drawn[i].at
 		var yaw: float = final.after.yaw(newer, _rules, i, drawn[i].yaw)
 		var body := Transform3D(Basis(Vector3.UP, yaw), at)
@@ -214,12 +215,13 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].fell = FallRecord.of(to, into)
 			var steps: RefCounted = _models[i].retarget.lunge.chase
 			_models[i].retarget.lunge.reel.see(to, float(to.action_tick) + into)
-			steps.see(_models[i].transform, move, float(to.attack_tick) + into,
-					float(newer.tick) + into, _models[i].retarget.lunge.reel.kind != "")
+			steps.see(_models[i].transform, move, float(to.attack_tick) + into, clock,
+					_models[i].retarget.lunge.reel.kind != "")
 			ModelFighter.Noto.carry(_models[i].retarget.arms, scene if i == scene.get("who", -1) else {})
-			_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
-					else ViewMoves.for_body(move), float(newer.tick) + into,
-					float(to.attack_tick) + into, shape.get("chest", Vector3.INF))
+			if not _clock.holds(i, not scene.is_empty() or final.after.became != ""):
+				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
+						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
+						shape.get("chest", Vector3.INF))
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.get("sheathed", -1000.0), scene.get("click", 54.0))
@@ -228,15 +230,13 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			elif not scene.is_empty() and scene.get("stowed", [false, false])[i]:
 				_models[i].sheathe(0.0, 1.0, false)
 		debug.call("show_fighter", i, points[i], yaw, to)
-		# One who is gone leaves no dark spot on the floor behind.
 		arena.back.ground(i, _bodies[i].transform if there
 				else Transform3D(Basis(), Vector3.UP * 100.0), _bodies[i].call("joints"))
-	# Both are posed now: each looks at where the other's head has got to.
 	for i: int in 2:
 		if _models[i] != null:
 			var there: Vector3 = _models[1 - i].head_point() if _models[1 - i] != null \
 					else (drawn[1 - i].at as Vector3) + Vector3.UP * 1.45
-			_models[i].look(there, float(newer.tick) + into)
+			_models[i].look(there, clock)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	var room := Vector3.UP * _loft(float(older.tick) + blend)
 	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU, room.y)
