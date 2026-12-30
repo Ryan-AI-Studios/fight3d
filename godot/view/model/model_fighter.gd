@@ -17,7 +17,6 @@ const LieRest := preload("res://view/model/lie_rest.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
 const Noto := preload("res://view/model/noto.gd")
-const StrikeRoll := preload("res://view/model/strike_roll.gd")
 
 var rig: Rig
 var retarget: Retarget
@@ -38,6 +37,7 @@ var _gaze: Gaze
 var toppled: bool = false
 var fell: Dictionary = {} ## how he went down: see view/fall_record.gd
 var _lie: LieRest
+var _contact := preload("res://view/model/contact.gd").new()
 var _lit: Array[ShaderMaterial] = []
 ## How bright painted jade is left at an empty bar.
 const EMPTY_JADE: float = 0.04
@@ -139,9 +139,8 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: float,
 		attack_time: float, chest: Vector3 = Vector3.INF) -> void:
 	retarget.wrist.plan.attack = "" if move.is_empty() else String(fighter.attack)
-	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
-	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
+	_contact.pose(retarget, joints, fighter, move, time, attack_time, chest, -position.y)
 	_joints = joints
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
@@ -193,6 +192,7 @@ func settle(delta: float) -> void:
 ## Forgets how the last round left the hands, the tail and the cloth.
 func reset() -> void:
 	retarget.reset()
+	_contact.reset()
 	if _lie != null:
 		_lie.reset()
 	cloth.reset()

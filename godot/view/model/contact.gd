@@ -9,6 +9,7 @@ const StrikeRoll := preload("res://view/model/strike_roll.gd")
 const ARRIVING: int = 5
 
 var _arrived: String = ""
+var _time: float = 0.0
 
 
 func pose(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, move: Dictionary,
@@ -17,6 +18,10 @@ func pose(retarget: RefCounted, joints: Dictionary, fighter: Dictionary, move: D
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	var turned: Dictionary = StrikeRoll.into(retarget, joints, attack, move, attack_time)
 	var times: int = 1
+	# Gone back in time, as a rewind does: the blow arrives again.
+	if time < _time:
+		_arrived = ""
+	_time = time
 	if attack == "" or attack_time < float(move.start) - 1.01:
 		_arrived = ""
 	elif attack != _arrived:
