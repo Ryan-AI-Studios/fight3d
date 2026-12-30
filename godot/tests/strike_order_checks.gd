@@ -6,6 +6,7 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Strike := preload("res://tests/strike_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
+const InputWord := preload("res://sim/input_word.gd")
 
 ## Degrees an elbow goes round its shoulder, and its upper arm turns, in a tick at most, from this long
 ## before the hit, once the staff has been raised.
@@ -23,6 +24,9 @@ const STEP: float = 20.0
 const APART: float = 46.0
 const TURNED: float = 14.0
 const HEEL: float = 0.03
+## Ticks watched after a broken strike, up to his guard, and degrees still counted as the same.
+const AFTER: int = 60
+const SAME: float = 2.0
 
 
 static func run(t: Check) -> void:
@@ -34,6 +38,53 @@ static func run(t: Check) -> void:
 		view.build(strike.k.rules)
 		for name: String in who[2]:
 			_strike(t, strike, view, name)
+		view.queue_free()
+	_broken(t)
+
+
+# A strike broken off by a blow leaves nothing behind: after it he is drawn as one
+# who never struck. Followed without the sheathing, as a copy of him is.
+static func _broken(t: Check) -> void:
+	var names: Array[String] = ["itsuki", "shihou"]
+	var strike := Strike.new(names)
+	var views: Array[MatchView] = []
+	for i: int in 3:
+		views.append(MatchView.new())
+		(Engine.get_main_loop() as SceneTree).root.add_child(views[i])
+		views[i].build(strike.k.rules)
+	var used: Node3D = views[0].model(0)
+	var fresh: Node3D = views[2].model(0)
+	strike.begin("Straight Cut", 12000, InputWord.KICK)
+	used.reset()
+	views[0].draw_between(strike.k.state, strike.k.state, 1.0)
+	var reached: int = 0
+	for tick: int in 30:
+		if strike.k.fighter(0).attack != "Straight Cut":
+			break
+		reached = int(strike.k.fighter(0).attack_tick)
+		var older: Dictionary = strike.k.state.duplicate(true)
+		strike.k.hold(0, 0)
+		# The blow's own draw goes the copy's way below, with nothing cleared for him.
+		if strike.k.fighter(0).attack == "Straight Cut":
+			views[0].draw_between(older, strike.k.state, 1.0)
+	var start: int = int(strike.moves["Straight Cut"].start)
+	t.ok(strike.k.fighter(0).attack == "" and reached >= 3 and reached < start,
+			"Straight Cut is broken off on the way, at %d of %d" % [reached, start])
+	var off: float = 0.0
+	for tick: int in AFTER:
+		var older: Dictionary = strike.k.state.duplicate(true)
+		strike.k.hold(InputWord.GUARD, 0)
+		views[1].draw_between(older, strike.k.state, 1.0)
+		var joints: Dictionary = views[1].body(0).call("joints")
+		for model: Node3D in [used, fresh]:
+			model.follow(joints, strike.k.fighter(0), {}, float(strike.k.state.tick), 0.0)
+		if tick >= AFTER / 2:
+			off = maxf(off, rad_to_deg(absf(angle_difference(
+					deg_to_rad(_heading(used.retarget.rig, "UpperChest")),
+					deg_to_rad(_heading(fresh.retarget.rig, "UpperChest"))))))
+	t.ok(used.retarget.arms.firm == 0.0 and off < SAME,
+			"a broken strike leaves the chest free, %.1f degrees from a fresh one" % off)
+	for view: MatchView in views:
 		view.queue_free()
 
 
@@ -48,7 +99,7 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 	var heels: Array[float] = []
 	var arms: Array[Array] = [[], []]
 	var rolls: Array[Array] = [[], []]
-	var hit: int = 0
+	var hit: int = -1
 	for tick: int in int(move.total):
 		var older: Dictionary = strike.k.state.duplicate(true)
 		strike.k.hold(0, 0)
@@ -63,6 +114,9 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 			rolls[i].append(rig.turned(side + "UpperArm").get_rotation_quaternion())
 		if int(strike.k.fighter(0).attack_tick) == int(move.start) - 1:
 			hit = tick
+	t.ok(hit >= RAISED, "%s: the tick the blow lands on was met" % name)
+	if hit < RAISED:
+		return
 	var lead: float = _half(chest, hit) - _half(hips, hit)
 	t.ok(lead >= LEAD, "%s: the hips go %.1f ticks ahead of the chest" % [name, lead])
 	var turned: float = absf(hips[hit] - hips[hit - SWING])

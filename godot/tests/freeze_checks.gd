@@ -23,6 +23,10 @@ const WAITING: Dictionary = {
 }
 
 
+## Moves that do not connect from where the test stands, so are never frozen.
+const UNSEEN: Dictionary = {"itsuki": ["Air Kick"], "shihou": ["Air Kick", "Scratch", "Low Swipe"]}
+
+
 static func run(t: Check) -> void:
 	for first: String in ["itsuki", "shihou"]:
 		var names: Array[String] = [first, "shihou" if first == "itsuki" else "itsuki"]
@@ -31,14 +35,16 @@ static func run(t: Check) -> void:
 		(Engine.get_main_loop() as SceneTree).root.add_child(view)
 		view.build(strike.k.rules)
 		var wander: Dictionary = {}
-		var frozen: int = 0
+		var unseen: Array[String] = []
 		var moves: Dictionary = strike.k.rules.fighters[0].moves
 		for name: String in moves:
 			if int(moves[name].get("scene", 0)) == 0:
-				frozen += _move(strike, view, name, wander)
+				if _move(strike, view, name, wander) == 0 and not UNSEEN[first].has(name):
+					unseen.append(name)
 		var fresh: Array = wander.keys().filter(
 				func(name: String) -> bool: return not WAITING[first].has(name))
-		t.ok(frozen > 0, "%s: blows froze him to be looked at" % first)
+		t.ok(unseen.is_empty(), "%s: a blow froze him in each move looked at, not in: %s" % [first,
+				", ".join(unseen)])
 		t.ok(fresh.is_empty(), "%s: no elbow or knee moves while a blow holds him: %s" % [first,
 				", ".join(fresh.map(func(name: String) -> String: return "%s %s" % [name, wander[name]]))])
 		view.queue_free()
@@ -61,7 +67,10 @@ static func _move(strike: Strike, view: MatchView, name: String, wander: Diction
 	var seen: int = 0
 	var worst: float = 0.0
 	var where: String = ""
-	for tick: int in int(strike.k.rules.fighters[0].moves[name].total):
+	# Ticks a blow holds him do not count into total: on until the move is over.
+	for tick: int in int(strike.k.rules.fighters[0].moves[name].total) + 120:
+		if tick > 1 and strike.k.fighter(0).attack != name:
+			break
 		var older: Dictionary = strike.k.state.duplicate(true)
 		strike.k.hold(0, 0)
 		view.draw_between(older, strike.k.state, 1.0)
