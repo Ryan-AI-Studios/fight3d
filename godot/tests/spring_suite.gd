@@ -104,7 +104,7 @@ func _early(t: Check, way: String) -> void:
 		k.hold(0)
 		t.equal(k.fighter(1).action == Reactions.SPRING, case[1],
 				"%s: a Jump %d ticks before he lies" % [way, ahead])
-	t.ok(landing > 0 and ran > 0, "%s: the early presses were tried" % way)
+	t.ok(landing > 0 and ran == 3, "%s: all three early presses were tried, %d" % [way, ran])
 
 
 # The longer memory starts a spring or runs out: whenever it was pressed on the
