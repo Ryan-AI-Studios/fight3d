@@ -33,6 +33,11 @@ func _curves(t: Check) -> void:
 		t.ok(float(Moves.KNOCK[tier][0]) > 0.0 and float(Moves.KNOCK[tier][1]) > 0.0
 				and float(Moves.KNOCK[tier][0]) <= float(Moves.KNOCK.slam[0]), "a slam jolts hardest, " + tier)
 	t.ok(Moves.knock(0.0, 9.0, 0.3, Vector2(0.0, -1.0)).y < -0.9, "the first kick is along the blow")
+	var down := Vector2(0.0, -1.0)
+	t.ok(Moves.knock(0.0, 9.0, 0.3, down, 3.0) == Moves.knock(0.0, 9.0, 0.3, down)
+			and Moves.knock(6.0, 9.0, 0.3, down, float(Moves.FALL_BY.launch)).length()
+			< Moves.knock(6.0, 9.0, 0.3, down).length() * 0.6,
+			"a launcher's kick is as hard and dies sooner")
 	t.ok(Moves.knock(10.0, 9.0, 0.3, Vector2(0.0, -1.0)) != NONE, "it lasts past the freeze")
 	t.equal(Moves.knock(15.0, 9.0, 0.3, Vector2(0.0, -1.0)), NONE, "and ends 6 ticks after it")
 	t.ok(Moves.step(1.0, 9.0) == 1.0, "the step is there in 2 ticks")
