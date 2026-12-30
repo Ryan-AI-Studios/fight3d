@@ -98,6 +98,11 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		else:
 			bent = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(),
 					_swung[i] * (1.0 - _guided))
+			# The right elbow comes round where a pose asks, so that its forearm
+			# shows from the side the camera is on.
+			var round_by: float = joints.get("elbow_turn", 0.0)
+			if i == 1 and round_by != 0.0:
+				bent = _swing_of(bent, (palm - rig.at(side + "UpperArm")).normalized(), round_by)
 		if i == 0 and free > 0.0:
 			# The free hand goes where the stand-in's claw is, and hangs off its arm.
 			palm = palm.lerp(shown, free)

@@ -210,7 +210,8 @@ static func _clawed(pose: Dictionary, target: Vector3, creep: float) -> Dictiona
 static func _blend(from: Dictionary, to: Dictionary, part: float, how: String) -> Dictionary:
 	var result: Dictionary = to.duplicate()
 	for key: String in ["grip", "grip2", "free", "hip", "drive", "sway", "lean", "yaw", "twist",
-			"look", "recline", "tilt", "glance", "elbow_low"]:
+			"look", "recline", "tilt", "glance", "elbow_low",
+			"elbow_turn"]:
 		result[key] = lerpf(from.get(key, 0.0), to.get(key, 0.0), part)
 	for key: String in ["claw", "tail"]:
 		result[key] = (from[key] as Vector3).lerp(to[key], part)

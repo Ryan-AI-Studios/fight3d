@@ -8,8 +8,6 @@ const Tail := preload("res://view/monkey/tail.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const MonkeyPerch := preload("res://view/monkey/monkey_perch.gd")
 
-## The actions drawn by monkey_perch.gd.
-
 const SHOULDER: float = 0.155
 const ARM: float = 0.66
 const TAIL_LONG: float = 1.0
@@ -42,6 +40,7 @@ var _rides: bool = false
 var _half: float = MonkeyPose.HALF
 var _grown: float = 0.0
 var _striking: float = 0.0
+var _shape_turn: float = 0.0
 var _blow := Vector2.ZERO
 var _rod: MeshInstance3D
 var _caps: Array[MeshInstance3D] = []
@@ -157,6 +156,7 @@ func _hold(shape: Dictionary) -> void:
 	_head.scale = Vector3.ONE
 	_tuck = shape.get("tuck", 0.0)
 	_rides = shape.get("rides", false)
+	_shape_turn = shape.get("elbow_turn", 0.0)
 	_lofted = shape.get("lofted", 0.0)
 	if shape.get("grounded", false):
 		_ground(shape)
@@ -192,7 +192,6 @@ func _hold(shape: Dictionary) -> void:
 	_blade.scale.x = _half - grip
 	_blade.position.x = grip + (_half - grip) * 0.5
 	var trunk: Transform3D = _hips.transform * _spine.transform
-	var claw := Vector3.ZERO
 	for i: int in 2:
 		var sign_of: float = -1.0 if i == 0 else 1.0
 		var shoulder: Vector3 = trunk * Vector3(0.0, _trunk * 0.85, sign_of * _height * SHOULDER)
@@ -204,7 +203,6 @@ func _hold(shape: Dictionary) -> void:
 			at = at.lerp(shape.get("off_hand", at), _free)
 			at = shoulder + (at - shoulder).limit_length(ARM)
 			_off_hand = at
-			claw = at
 		# The elbow hangs out and down, and straightens as the arm reaches.
 		var to_hand: Vector3 = at - shoulder
 		var way: Vector3 = to_hand.normalized()
@@ -222,7 +220,7 @@ func _hold(shape: Dictionary) -> void:
 	_head.rotation.y += float(shape.get("glance", 0.0))
 	_tail_shape = shape.get("tail", Vector3(-0.3, 0.0, 1.5))
 	_wag()
-	_point_striker(claw, trunk)
+	_point_striker(_off_hand, trunk)
 
 
 func _wag() -> void:
@@ -281,6 +279,7 @@ func joints() -> Dictionary:
 	out.tip = _half - _grips.x
 	out.grown = _grown
 	out.off_hand = _body.transform * _off_hand
+	out.elbow_turn = _shape_turn
 	out.elbows = [_body.transform * _elbows[0], _body.transform * _elbows[1]]
 	out.staff = _body.transform * Transform3D(_staff.basis, _middle)
 	out.shoulders = [_body.transform * _shoulders[0], _body.transform * _shoulders[1]]

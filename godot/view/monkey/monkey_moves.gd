@@ -57,7 +57,7 @@ const DROPPED: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16), 
 # lifted over hips gone forward, so that the face shows under the arms.
 const OVERHEAD: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16), "over": -0.24,
 	"aim": -0.08, "apart": 0.46, "sink": 0.08,
-	"via": {"hand": Vector3(0.1, 1.25, -0.36), "dir": Vector3(-0.3, 0.95, 0.0)},
+	"via": {"elbow_turn": 0.6, "hand": Vector3(0.1, 1.25, -0.36), "dir": Vector3(-0.3, 0.95, 0.0)},
 	"wound": {"hand": Vector3(-0.14, 1.6, -0.19), "dir": Vector3(-0.85, 0.52, 0.0), "grip": -0.45,
 		"grip2": -0.15, "hip": 0.68, "lean": -0.28, "drive": 0.08, "yaw": -0.1, "glance": -0.8,
 		"tail": Vector3(-0.6, 0.0, 0.7),
