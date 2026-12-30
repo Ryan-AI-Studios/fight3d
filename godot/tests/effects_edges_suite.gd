@@ -24,6 +24,7 @@ func run(t: RefCounted) -> void:
 	_slow_frame(t)
 	_layers(t)
 	_no_scene(t)
+	await _warms_all(t)
 	_behind(t)
 	_fire_last(t)
 	_projectile_turn(t)
@@ -121,6 +122,19 @@ func _no_scene(t: RefCounted) -> void:
 	effects.warm_up(Vector3.ZERO)
 	t.ok(effects.automatic, "warming up outside the scene stops and gives control back")
 	t.equal(effects.layers.active_count(), 0, "and leaves nothing playing")
+	effects.free()
+
+
+# Whatever is not drawn while loading is compiled at its first use, mid-fight.
+func _warms_all(t: RefCounted) -> void:
+	var effects := Effects.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(effects)
+	effects.set_quality(0)
+	await effects.warm_up(Vector3.ZERO)
+	var pools: Dictionary = effects.layers.get("_pools")
+	for kind: String in Layers.SHADERS:
+		t.ok((pools[kind] as Array).any(func(layer: RefCounted) -> bool:
+				return not (layer.get("values") as Dictionary).is_empty()), "warm-up draws %s" % kind)
 	effects.free()
 
 

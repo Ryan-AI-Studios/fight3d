@@ -130,7 +130,7 @@ func _statue(t: Check, s: Echoes, show: Node3D, model: ModelFighter, models: Arr
 	t.ok(copy._lines.size() > 0 and _line(copy) > 0.0, "a line round it, steady")
 	var whole: int = copy.pieces().size()
 	copy.staff.visible = false
-	t.ok(copy.pieces().size() < whole, "riding its staff it has none to break")
+	t.ok(copy.pieces().size() == whole - 4, "riding its staff it has none to break")
 	copy.staff.visible = true
 	_breaks(t, s, show, models)
 

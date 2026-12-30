@@ -6,6 +6,7 @@ extends Node3D
 const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
+const GuardPoint := preload("res://view/effects/guard_point.gd")
 const ContactPoint := preload("res://view/contact_point.gd")
 const Units := preload("res://view/units.gd")
 const Parts := preload("res://view/effect_parts.gd")
@@ -53,8 +54,7 @@ var _falling: Array = [null, null]
 var _slam: Array = [null, null]
 var _sprung: Array = [0, 0]
 var landings := preload("res://view/crumple_landings.gd").new()
-# The last tick's blows, waiting for its bodies to be drawn, and the events that
-# came after them in it.
+# The last tick's blows, waiting for its bodies, and the events that came after.
 var _landing: Array = []
 var _clock: float = 0.0
 var _tick: int = 0
@@ -197,7 +197,7 @@ func _show(event: Dictionary) -> void:
 	if event.kind == "swing":
 		_swing(event)
 	else:
-		effects.play(event)
+		effects.play(GuardPoint.place(event, _blades, _feet))
 
 
 # Plays what waits, the blows on the bodies if those are still their tick's.

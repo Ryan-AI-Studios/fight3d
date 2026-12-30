@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Look := preload("res://view/effects/look.gd")
+const Dust := preload("res://view/effects/dust.gd")
 
 const STEP: float = 0.03
 ## Long enough for the beam to charge and fire.
@@ -23,6 +24,9 @@ static func run(effects: Variant, at: Vector3) -> void:
 		for kind: String in ["swing", "hit", "block", "counter", "deflect", "launch", "knockdown", "land", "grow",
 				"projectile", "beam", "pierced", "clash", "aura_start", "ultimate_start"]:
 			effects.call("play", {"kind": kind, "style": style, "position": at, "strength": 1.0})
+		# The dust behind a struck man's feet needs one standing, which no event
+		# here has; drawn by itself it gives no later burst another shape.
+		Dust.roll(effects.get("layers"), at, 1.0, 0.5, 0.0, 0.0)
 		for i: int in STEPS:
 			effects.call("advance", STEP)
 			await (effects as Node).get_tree().process_frame

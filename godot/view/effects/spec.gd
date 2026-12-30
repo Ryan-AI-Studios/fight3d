@@ -18,6 +18,8 @@ var length: float = 8.0
 var speed: float = 9.0
 ## Where the one being hit stands, when the event says so.
 var target: Vector3 = Vector3.INF
+## True when the one struck is dressed in stone, which gives paler dust.
+var stone: bool = false
 ## A beam's true hit width in meters.
 var width: float = 0.3
 ## False leaves out the flash of an event that shares its contact with another.
@@ -50,6 +52,7 @@ static func read(event: Dictionary) -> RefCounted:
 	spec.flash = event.get("flash") != false
 	spec.calm = event.get("calm") == true
 	spec.dash = event.get("dash") == true
+	spec.stone = event.get("stone") == true
 	spec.width = clampf(_number(event.get("width"), 0.3), 0.05, 2.0)
 	return spec
 

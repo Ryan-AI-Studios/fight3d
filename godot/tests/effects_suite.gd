@@ -107,8 +107,10 @@ func _reduced(t: RefCounted) -> void:
 	for reduced: bool in [false, true]:
 		var effects := Effects.new()
 		effects.set_reduced_flash(reduced)
-		effects.play(_event("counter"))
+		effects.play(_event("clash"))
 		effects.screen.flash(Color.BLACK, 0.8)
+		# The Ultimate still darkens the whole picture for a frame.
+		effects.play(_event("ultimate_start"))
 		effects.advance(0.01)
 		var screen: Node = effects.screen
 		var moves: bool = effects.shake_offset() != Vector2.ZERO
@@ -122,7 +124,7 @@ func _reduced(t: RefCounted) -> void:
 		effects.free()
 	var low := Effects.new()
 	low.set_quality(Look.Quality.LOW)
-	low.play(_event("hit"))
+	low.play(_event("clash"))
 	t.ok(low.screen.get("_ripple_power") == 0.0 and not low.layers.lights_allowed, "low drops ripple and lights")
 	low.set_quality(50)
 	t.equal(low.quality, Look.Quality.HIGH, "quality is kept in range")
@@ -191,7 +193,7 @@ func _ripples(t: RefCounted) -> void:
 	for kind: String in ["hit", "counter", "launch"]:
 		var effects := Effects.new()
 		effects.play(_event(kind))
-		t.ok(effects.screen.get("_ripple_power") > 0.0, "a heavy %s ripples" % kind)
+		t.equal(effects.screen.get("_ripple_power"), 0.0, "a heavy %s does not bend the picture" % kind)
 		effects.free()
 
 
