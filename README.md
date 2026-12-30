@@ -28,7 +28,7 @@ Each fighter's own numbers are in `godot/data/fighters/<name>.json`: `health` (1
 
 On Windows, double-click `balance-open.cmd`: it writes every fighter's and move's numbers to two tables and opens them. Change the numbers, save as CSV, then double-click `balance-save.cmd`. It says what changed, or why nothing was written. `node tools/balance.mjs out` and `in` do the same elsewhere.
 
-"Frames" are sixtieths of a second. "Frames before it hits" counts only those before the first one that can hit, so before, can hit and after add up to the whole move. The advantage if a move hits is a number of frames or one of `knockdown`, `launch`, `push_back`, `runs_past` and `heavy`. Start the game again to play with the new numbers.
+"Frames" are sixtieths of a second. "Frames before it hits" counts only those before the first one that can hit, so before, can hit and after add up to the whole move. The advantage if a move hits is a number of frames or one of `knockdown`, `launch`, `push_back`, `runs_past` and `heavy`. In Free Practice the menu's "Load numbers again" takes them at once and starts the practice over, or says why it cannot; matches take them when the game is started again.
 
 A new reach for one of Itsuki's sword moves also works out how his arms hold the sword through it, which takes a moment and needs the private art.
 
