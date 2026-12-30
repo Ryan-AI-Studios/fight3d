@@ -13,9 +13,8 @@ const HINTS: Dictionary = {
 	"late": "Too late. Press a little sooner.",
 	"height": "Wrong height. Hold {down} with {guard} for low attacks only.",
 	"guarded": "Your opponent blocked that one.",
-	"running": "You were already running, so another attack came out. Stand still first, then press.",
-	"running_both": "You were already running, so another attack came out. Stand still first, "
-			+ "then press both at the same moment.",
+	"running": "You were running, so another attack came out. Stand still, then press.",
+	"running_both": "You were running, so another attack came out. Stand still, then press both.",
 }
 ## Of the inputs that all press one action, how many are named.
 const NAMED: int = 2

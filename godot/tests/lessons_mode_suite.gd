@@ -3,6 +3,8 @@
 extends RefCounted
 
 const Check := preload("res://tests/check.gd")
+const FightCamera := preload("res://view/fight_camera.gd")
+const LessonPanel := preload("res://ui/lesson_panel.gd")
 const Front := preload("res://modes/front.gd")
 const ComputerMatch := preload("res://modes/computer_match.gd")
 const LessonMatch := preload("res://modes/lesson_match.gd")
@@ -35,6 +37,7 @@ func run(t: Check) -> void:
 	game.hub_node.hub.folder = FOLDER
 	game.input_source = func(player: int) -> int: return _word if player == 0 else 0
 	game.go_to(0)
+	_framing(t, game)
 	_no_energy(t, game)
 	_hint_and_watch(t, game)
 	_finishing(t, game)
@@ -62,6 +65,50 @@ func _steps(game: LessonMatch, count: int, word: int = 0) -> void:
 	for i: int in count:
 		game.step(game._words())
 	_word = 0
+
+
+# The camera keeps the floor above the words, and a raised head in the picture.
+func _framing(t: Check, game: LessonMatch) -> void:
+	t.equal(game.view.camera().get("covered"), LessonPanel.COVERS, "a Lesson frames above its words")
+	t.ok(game.prompt.from_top > 0.0, "the Final Stroke's prompt is not under them either")
+	var camera := FightCamera.new()
+	game.add_child(camera)
+	var size := Vector2(1920, 1080)
+	var box_top: float = size.y * 0.7
+	# Standing, one up on a staff, and one launched: the height framed by, and
+	# how much higher than it the highest head's fighter may be.
+	for case: Array in [[0.0, 0.0, 0.0], [0.6, 0.6, 0.6], [0.0, 1.25, 0.0], [0.0, 2.5, 0.0]]:
+		var first := Vector3(-0.9, case[0], 0.0)
+		var second := Vector3(0.9, case[1], 0.0)
+		camera.above = case[2]
+		camera.covered = 0.0
+		camera.place(first, second, 0.0, size)
+		var plain: Transform3D = camera.transform
+		camera.covered = LessonPanel.COVERS
+		camera.place(first, second, 0.0, size)
+		var framed: Transform3D = camera.transform
+		t.ok(not framed.is_equal_approx(plain), "%s: covered, the picture moves" % [case])
+		camera.covered = 0.0
+		camera.place(first, second, 0.0, size)
+		t.equal(camera.transform, plain, "%s: uncovered again, as before" % [case])
+		# Two standing 1.8 m apart, as the camera without any of this stands.
+		if case == [0.0, 0.0, 0.0]:
+			t.ok(plain.origin.is_equal_approx(Vector3(0.0, 2.25, 6.5)) and (-plain.basis.z)
+					.is_equal_approx(Vector3(0.0, -1.3, -6.5).normalized()), "uncovered: %s" % plain)
+		camera.covered = LessonPanel.COVERS
+		camera.place(first, second, 0.0, size)
+		var floor_at: float = _down(camera, Vector3.ZERO, size)
+		var head: float = _down(camera,
+				Vector3.UP * (maxf(case[0], case[1]) + float(case[2]) + FightCamera.CROWN), size)
+		t.ok(floor_at < box_top, "%s: the floor at %d stands above the words" % [case, floor_at])
+		t.ok(head > 0.0, "%s: the head at %d is in the picture" % [case, head])
+	camera.queue_free()
+
+
+# How far down the picture a point is, in pixels.
+func _down(camera: Camera3D, point: Vector3, size: Vector2) -> float:
+	var local: Vector3 = camera.transform.affine_inverse() * point
+	return (1.0 - local.y / (-local.z * tan(deg_to_rad(camera.fov) * 0.5))) * 0.5 * size.y
 
 
 # Energy and Ultimate wait for their own Lesson, and so does their bar.

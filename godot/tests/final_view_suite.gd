@@ -167,6 +167,10 @@ func _prompt(t: Check, g: Game) -> void:
 			g.state().fighters[winner].down_at = int(g.state().tick) + 1 - late
 			g.game._process(0.0)
 			t.equal(prompt.down_lit(), late <= limit, "Down lit %d ticks on" % late)
+		# Accepted, and the stroke not yet struck.
+		g.state().fighters[winner].asked = 1
+		g.game._process(0.0)
+		t.ok(not prompt.visible, "gone once the input is taken")
 		await g.leave()
 
 
