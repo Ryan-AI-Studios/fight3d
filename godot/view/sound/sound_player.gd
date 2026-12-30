@@ -144,6 +144,8 @@ func advance(delta: float) -> void:
 ## deeper of what is left and its own, so a flurry does not pump.
 func duck(decibels: float) -> void:
 	_blow_db = maxf(decibels, _blow_down())
+	# What was an earlier blow's own steps back for this one.
+	_own.fill(false)
 	_blow_left = BLOW_HOLD + BLOW_BACK
 	_set_levels()
 

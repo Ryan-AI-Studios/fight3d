@@ -19,6 +19,7 @@ func run(t: Check) -> void:
 	_throw(t, rules)
 	_thuds(t, rules)
 	_scene(t, rules)
+	_together(t, rules)
 	_duck(t)
 
 
@@ -96,6 +97,42 @@ func _thuds(t: Check, rules: Dictionary) -> void:
 	Sound._done(sounds)
 
 
+# What shares a frame: a slam with a heavy hit, a dash with a blow, and a hit
+# told too late to be heard.
+func _together(t: Check, rules: Dictionary) -> void:
+	var heavy: String = moves(rules)[1]
+	var sounds: MatchSounds = Sound._sounds()
+	var state: Dictionary = Sound._state(rules)
+	state.fighters[1].action = "fall"
+	state.fighters[1].action_tick = 1
+	sounds.observe([Sound._event(1, "hit", 0, "Throw")], state, rules)
+	sounds.frame(false, null)
+	state.tick = int(rules.combat.fall_ticks)
+	state.fighters[1].action_tick = state.tick
+	sounds.observe([Sound._event(2, "hit", 0, heavy, state.tick)], state, rules)
+	sounds.frame(false, null)
+	t.equal(sounds.played.filter(func(name: String) -> bool: return name.begins_with("thud")),
+			["thud_slam"] as Array[String], "the lighter thud is dropped")
+	t.ok(sounds.played.has("hit_heavy") and sounds.played.has("throw_land"), "and no hit sound")
+	sounds.clear()
+	state = Sound._state(rules, 20)
+	sounds.observe([Sound._event(3, "hit", 0, heavy, 2)], state, rules)
+	sounds.frame(false, null)
+	t.equal(sounds.played, [] as Array[String], "a hit told too late has neither hit nor thud")
+	sounds.observe([Sound._event(4, "hit", 0, heavy, 20), Sound._event(5, "swing", 0, heavy, 20),
+			Sound._event(6, "dash", 1, "", 20)], state, rules)
+	sounds.frame(false, null)
+	var levels: Dictionary = {}
+	for i: int in sounds.player.get_child_count():
+		var voice := sounds.player.get_child(i) as AudioStreamPlayer2D
+		if voice.playing:
+			levels[sounds.player._names[i]] = voice.volume_db
+	var swing: String = MatchSounds.name_of(Sound._event(5, "swing", 0, heavy), state, rules)
+	t.equal(levels.get(swing), levels.hit_heavy, "the blow's own swing is full")
+	t.ok(levels.dash < levels.hit_heavy, "a dash beside it steps back")
+	Sound._done(sounds)
+
+
 func _duck(t: Check) -> void:
 	var player := SoundPlayer.new()
 	Sound._root().add_child(player)
@@ -121,6 +158,8 @@ func _duck(t: Check) -> void:
 	player.duck(6.0)
 	player.play("swing_light", 1, Vector2.ZERO, -1, true)
 	t.equal((player.get_child(2) as AudioStreamPlayer2D).volume_db, full, "the blow's own swing is full")
+	player.duck(6.0)
+	t.ok((player.get_child(2) as AudioStreamPlayer2D).volume_db < full, "until the next blow")
 	player.streams["wind_flight"] = [Sound._stream()]
 	player.stop_all()
 	player.play("wind_flight", 3, Vector2.ZERO)

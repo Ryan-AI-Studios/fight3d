@@ -52,7 +52,7 @@ func read(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			continue
 		var by: int = event.who
 		var blow: Dictionary = {"id": event.id, "tier": "block", "by": by, "on": 1 - by,
-				"at": Units.point(event.x, event.y, event.z)}
+				"tick": int(event.tick), "at": Units.point(event.x, event.y, event.z)}
 		if event.kind == "block":
 			blows.append(blow)
 			continue
@@ -88,6 +88,8 @@ func slam(fallen: int, at: Vector3) -> void:
 	var blow: Dictionary = _thrown[fallen]
 	blow.tier = "slam"
 	blow.at = at
+	# Weighed now, not when he was taken hold of.
+	blow.erase("tick")
 	blows.append(blow)
 	_thrown[fallen] = {}
 

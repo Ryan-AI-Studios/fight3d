@@ -139,7 +139,7 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_waiting.append([name, int(event.tick), Units.point(event.x, event.y, event.z)])
 	for blow: Dictionary in weight.blows:
 		if Weight.THUD.has(blow.tier) and blow.id is int:
-			_waiting.append([Weight.THUD[blow.tier], _tick, blow.at])
+			_waiting.append([Weight.THUD[blow.tier], int(blow.get("tick", _tick)), blow.at])
 
 
 ## The sound an event asks for, or "".
@@ -241,8 +241,9 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 		if camera != null:
 			at = camera.get_viewport().get_visible_rect().size * 0.5 if ROUNDS.has(name) \
 					else camera.unproject_position(due[key])
-		# What starts with a thud is the blow's own, and stays full.
-		player.play(name, PRIORITY[name], at, key[1], thud != "")
+		# The swing that lands with a thud is the blow's own, and stays full.
+		var own: bool = thud != "" and (name.contains("swing") or name == "drawn_breath")
+		player.play(name, PRIORITY[name], at, key[1], own)
 
 
 ## A restart or rematch: nothing of the last fight is heard.
