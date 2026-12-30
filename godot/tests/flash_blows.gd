@@ -15,6 +15,8 @@ const FlashCount := preload("res://tests/flash_count.gd")
 
 ## The share of the picture this project limits.
 const AREA: float = 0.025
+## Flashes a second a case may show as drawn; more and the run fails.
+const LIMITS: Dictionary = {"normal": 3.0, "reduced": 2.5}
 const NAMES: Array[String] = ["itsuki", "shihou"]
 ## Meters apart in the near case.
 const NEAR: float = 1.2
@@ -37,6 +39,7 @@ const SCRIPTED: Array[Dictionary] = [
 ]
 
 var _folder: String = ""
+var _over: bool = false
 
 
 
@@ -58,7 +61,7 @@ func _run(args: PackedStringArray) -> void:
 	for attacker: String in NAMES:
 		for seat: int in (1 if _folder != "" else 2):
 			await _seated(attacker, seat, wanted)
-	quit()
+	quit(1 if _over else 0)
 
 
 # One scene for each of the two seats the striker may sit in.
@@ -194,3 +197,7 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,
 				",".join(kinds), _after(shown.changes, contact), _after(plain.changes, contact),
 				",".join(struck)])
+		if shown.flashes_in_a_second() > float(LIMITS[_mode]):
+			_over = true
+			print("OVER %s %s p%d: %.1f flashes a second" % [name, where, by + 1,
+					shown.flashes_in_a_second()])

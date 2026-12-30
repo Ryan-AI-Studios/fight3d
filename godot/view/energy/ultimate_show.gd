@@ -38,13 +38,14 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 		if _playing:
 			clear()
 			effects.screen.hold_drain(0.0, Color.WHITE)
+			effects.screen.lift()
 		return
 	var color: Color = Contacts.color(who, state, rules)
 	var t: float = Scene.time(state, rules, blend)
 	var total: float = Scene.move_of(state, rules).scene
 	if not _playing:
 		_playing = true
-		effects.screen.flash(Color(0.0, 0.0, 0.01), 0.7)
+		effects.screen.darken(Color(0.0, 0.0, 0.01), 0.7)
 		effects.stop_trails()
 	effects.screen.hold_drain(minf(t / DRAIN, clampf((total - t) / RETURN, 0.0, 1.0)), color)
 	var spots: Array[Vector3] = Scene.places(state, rules)

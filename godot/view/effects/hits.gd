@@ -5,10 +5,21 @@ extends RefCounted
 const Look := preload("res://view/effects/look.gd")
 const Spec := preload("res://view/effects/spec.gd")
 const Layers := preload("res://view/effects/layers.gd")
+const StageParts := preload("res://view/stage/parts.gd")
 
 ## Meters the standing dust is set back, so that a body in it stays in front.
 const BEHIND: float = 0.5
+## How solid the stage's dust is where more would count as a flash: at a
+## launcher's feet, under the burst, and every landing with reduced flash.
+const SOLID: float = 0.9
+const FAINT: float = 0.45
 
+## Off while a slam lands, whose dust is the stage's own: no chips either, which
+## are round and read as bubbles beside it.
+var floor_dust: bool = true
+## The stage's own landing dust, called with a spot, a seed and how solid it is.
+## Unset, and with that part off, the blows raise theirs.
+var puffs: Callable
 var layers: Layers
 var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
@@ -222,13 +233,24 @@ func launch(s: Spec) -> void:
 		layers.spawn("ring", floor_at, 0.3, 0.0, {"color": s.color, "size": Vector2.ONE * 2.0,
 				"thickness": 0.025, "style": 0, "flat_ground": true, "seed": _next_seed(),
 				"power": 0.0, "turn": 0.0, "lift": 0.0}.merged(_once))
-	_dust(floor_at, 2.6, 0.6)
+	# With reduced flash the feet keep the dim dust of old: without it the burst
+	# over them counts once more.
+	_dust(floor_at, 2.6, 0.6, glare, FAINT)
 	layers.flare(s.at, s.color, 2.2, 0.25)
 
 
 ## A strong blow's dust is dim and small, so that it rolls out after the burst
 ## without counting as another one.
-func _dust(at: Vector3, size: float, life: float) -> void:
+func _dust(at: Vector3, size: float, life: float, landing: bool = true,
+		solid: float = SOLID) -> void:
+	if not floor_dust:
+		return
+	if landing and puffs.is_valid() and StageParts.dust:
+		puffs.call(at, _next_seed(), solid if glare else FAINT)
+		# As many seeds as the two rings below, so that every later burst keeps
+		# its shape with the part on or off.
+		_next_seed()
+		return
 	var dim: bool = not _once.is_empty()
 	if dim and not glare:
 		size *= CALM
@@ -252,9 +274,10 @@ func knockdown(s: Spec) -> void:
 		layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.36, 0.34, 0.32), "size": Vector2.ONE * 2.2,
 				"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
 				"turn": 0.0, "lift": 0.0}.merged(_once))
-	layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
-			"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
-			"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028}.merged(_once))
+	if floor_dust:
+		layers.spawn("sparks", at + Vector3(0.0, 0.05, 0.0), 0.6, 0.0, {"color": Color(0.3, 0.27, 0.25),
+				"reach": 1.3, "aim": PI * 0.5, "spread": 0.42, "fraction": 0.7, "share": spark_share, "power": 0.0,
+				"weight": 1.0, "gravity": 3.0, "motes": 1.0, "thickness": 0.028}.merged(_once))
 
 
 # The staff running out: a small glint and a puff of stone off its end. It stays
@@ -267,4 +290,4 @@ func grow(s: Spec) -> void:
 
 func land(s: Spec) -> void:
 	_open_over(s, false)
-	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45)
+	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45, not s.dash)

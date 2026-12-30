@@ -4,6 +4,7 @@ extends RefCounted
 const Effects := preload("res://view/effects/effects.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Units := preload("res://view/units.gd")
+const StageParts := preload("res://view/stage/parts.gd")
 const Bodies := preload("res://view/bodies.gd")
 const SpringKeys := preload("res://view/model/spring_keys.gd")
 
@@ -69,6 +70,8 @@ static func land(effects: Effects, falling: Array, slam_wait: Array, sprung: Arr
 				"strength": 0.0, "who": i})
 	if falling[i] == null and slam_wait[i] == null:
 		return
+	# A slam has one dust: with the stage's on, the two blows here raise none.
+	effects.hits.floor_dust = slam_wait[i] == null or not StageParts.dust
 	var tick: int = fighter.action_tick if fighter.action == Reactions.FALL else int(rules.combat.fall_ticks)
 	if tick >= int(rules.combat.fall_ticks) - FLOOR_EARLY:
 		if falling[i] != null:
@@ -88,6 +91,7 @@ static func land(effects: Effects, falling: Array, slam_wait: Array, sprung: Arr
 			slam.position = Units.point(fighter.x, 0, fighter.z) + Vector3.UP * 0.25
 			effects.play(slam)
 			slam_wait[i] = null
+	effects.hits.floor_dust = true
 
 
 ## The striking end of the staff as drawn, in the match view's space.

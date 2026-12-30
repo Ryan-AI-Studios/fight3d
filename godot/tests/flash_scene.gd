@@ -126,6 +126,7 @@ func _tick(words: Array = [0, 0]) -> void:
 	_scene.step(words)
 	_scene.view.draw_between(_scene._older, _scene.session.state, 1.0)
 	_scene.effects.frame(1.0 / 60.0, false, _scene.session.state, _scene.session.rules)
+	_scene.frame_stage(false)
 	await process_frame
 	# Cloth and tail move by a tick, not by how long the picture took.
 	for i: int in 2:

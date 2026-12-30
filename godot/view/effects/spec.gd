@@ -24,6 +24,8 @@ var width: float = 0.3
 var flash: bool = true
 ## True draws the contact as reduced flash does, whatever the setting.
 var calm: bool = false
+## The dust of a dash, which is no landing.
+var dash: bool = false
 
 
 static func read(event: Dictionary) -> RefCounted:
@@ -47,6 +49,7 @@ static func read(event: Dictionary) -> RefCounted:
 	spec.target = _vector(event.get("target"), Vector3.INF)
 	spec.flash = event.get("flash") != false
 	spec.calm = event.get("calm") == true
+	spec.dash = event.get("dash") == true
 	spec.width = clampf(_number(event.get("width"), 0.3), 0.05, 2.0)
 	return spec
 

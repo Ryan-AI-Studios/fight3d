@@ -238,6 +238,7 @@ static func _dust(event: Dictionary, state: Dictionary, rules: Dictionary) -> Di
 	# A jump lands lightly, a launched body hard, and a dash barely stirs.
 	var launched: bool = fighter.action == "lie"
 	result.strength = 0.0 if event.kind == "dash" else (0.7 if launched else 0.2)
+	result.dash = event.kind == "dash"
 	result.kind = "land"
 	return result
 
