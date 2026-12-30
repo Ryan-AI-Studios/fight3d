@@ -212,7 +212,7 @@ func _menu_items() -> Array:
 		if _following() != "":
 			items.push_front(["onward", "Next Lesson"])
 		return items
-	return [["resume", "Resume"], ["watch", "Show me"], ["restart", "Start this step again"],
+	return [["resume", "Resume"], ["moves", "Moves"], ["watch", "Show me"], ["restart", "Start this step again"],
 		["skip", "Skip this step"], ["previous", "Go back a step"], ["controls", "Controls"],
 		["sound", "Sound"], ["first", LEAVE]]
 
@@ -243,6 +243,8 @@ func _on_chosen(id: String, by: int) -> void:
 			go_to(0)
 		"controls":
 			show_controls()
+		"moves":
+			open_moves()
 		"sound":
 			open_sound()
 		"first":

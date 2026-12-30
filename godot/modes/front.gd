@@ -15,12 +15,17 @@ const Styles := preload("res://ui/styles.gd")
 const Volume := preload("res://view/sound/volume.gd")
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
 const FighterPick := preload("res://ui/fighter_pick.gd")
+const MoveList := preload("res://ui/move_list.gd")
+const Store := preload("res://input/store.gd")
+const Labels := preload("res://input/labels.gd")
+const Sampler := preload("res://input/sampler.gd")
 
 const MODES: Array[String] = ["two", "computer", "practice", "lesson"]
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
 const SOUND_HELP: String = "Left and right to change the setting.  B or Backspace to go back."
 const MAIN: Array = [["two", "Two Players"], ["computer", "Against the Computer"],
-	["practice", "Free Practice"], ["lessons", "Lessons"], ["sound", "Sound"], ["quit", "Quit"]]
+	["practice", "Free Practice"], ["lessons", "Lessons"], ["moves", "Moves"],
+	["sound", "Sound"], ["quit", "Quit"]]
 const PICK: Array = [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["back", "Back"]]
 
 var menu: ListMenu
@@ -37,6 +42,8 @@ var save_folder: String = "user://"
 var volume: Dictionary
 ## Plays a blow when the volume changes, so that the change is heard.
 var sample: SoundPlayer
+## The move list, while it is open.
+var moves: MoveList
 
 
 func _ready() -> void:
@@ -155,6 +162,26 @@ func _show_lessons() -> void:
 	menu.point_at(items[0][0])
 
 
+# With no one joined, the buttons are player 1's, for whatever was last pressed.
+func _show_moves(press: InputEvent) -> void:
+	var profile: Object = Store.load_profile(save_folder, 0).profile
+	moves = MoveList.new()
+	add_child(moves)
+	moves.open(fighters.chosen[0], func(device: int) -> Array:
+		return [profile.layouts["pad" if device >= 0 else "kb_solo"],
+				Labels.style_for(Input.get_joy_name(device) if device >= 0 else "")],
+			maxi(Sampler.device_of(press), -1) if press != null else -1)
+	moves.dismissed.connect(_close_moves)
+
+
+func _close_moves() -> void:
+	remove_child(moves)
+	moves.queue_free()
+	moves = null
+	_reader.held.clear()
+	menu.point_at("moves")
+
+
 func _show_sound() -> void:
 	_screen = "sound"
 	var items: Array = []
@@ -171,7 +198,7 @@ func _back() -> void:
 
 
 func choose(id: String, press: InputEvent = null) -> void:
-	if running != null:
+	if running != null or moves != null:
 		return
 	if fighters.picking():
 		if id == "back":
@@ -198,6 +225,8 @@ func choose(id: String, press: InputEvent = null) -> void:
 					_show_levels("normal")
 				"lessons":
 					_show_lessons()
+				"moves":
+					_show_moves(press)
 				"sound":
 					_show_sound()
 				"quit":
@@ -233,7 +262,7 @@ func _fighter_back() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if running != null:
+	if running != null or moves != null:
 		return
 	var command: String = _reader.read(event)
 	if command == "":
