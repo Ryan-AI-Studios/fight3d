@@ -197,6 +197,7 @@ func restart(fresh: Dictionary) -> void:
 	effects.clear()
 	sounds.clear()
 	rumble.clear()
+	stage.clear()
 	hud.clear()
 	hud.update(session.state)
 

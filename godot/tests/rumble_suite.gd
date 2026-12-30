@@ -102,7 +102,7 @@ func _rumble(t: Check) -> void:
 
 func _old_settings(t: Check) -> void:
 	FileAccess.open(Volume.path(FOLDER), FileAccess.WRITE).store_string("{\"master\":3,\"effects\":0}")
-	t.equal(Volume.read(FOLDER), {"master": 3, "effects": 0, "rumble": 7},
+	t.equal(Volume.read(FOLDER), {"master": 3, "effects": 0, "rumble": 7, "shake": 10},
 			"a file from before rumble keeps its volumes")
 	DirAccess.remove_absolute(Volume.path(FOLDER))
 

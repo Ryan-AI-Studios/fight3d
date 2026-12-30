@@ -9,7 +9,9 @@ const MatchView := preload("res://view/match_view.gd")
 const MatchEffects := preload("res://view/match_effects.gd")
 const MatchSounds := preload("res://view/sound/match_sounds.gd")
 const Rumble := preload("res://view/rumble.gd")
+const BlowStage := preload("res://view/stage/blow_stage.gd")
 const Advantage := preload("res://view/advantage.gd")
+const Units := preload("res://view/units.gd")
 const Bodies := preload("res://view/bodies.gd")
 const Hud := preload("res://ui/fight_hud.gd")
 const PauseOverlay := preload("res://ui/pause_overlay.gd")
@@ -35,6 +37,7 @@ var view: MatchView
 var effects: MatchEffects
 var sounds: MatchSounds
 var rumble: Rumble
+var stage: BlowStage
 var hud: Hud
 var pause: PauseOverlay
 var advantage := Advantage.new()
@@ -61,6 +64,9 @@ func _ready() -> void:
 	add_child(effects)
 	effects.build(view)
 	view.final.effects = effects.effects
+	# In the view's own space, where the fighters are.
+	stage = BlowStage.new()
+	view.add_child(stage)
 	effects.warm_up()
 	sounds = MatchSounds.new()
 	add_child(sounds)
@@ -144,6 +150,7 @@ func step(words: Array) -> void:
 	effects.observe(events, session.state, session.rules)
 	sounds.observe(events, session.state, session.rules)
 	rumble.feel(sounds.weight.blows)
+	stage.feel(sounds.weight.blows, session.state, [view.model(0), view.model(1)])
 	hud.update(session.state, events)
 	_observed(events, words)
 
@@ -175,6 +182,7 @@ func _process(delta: float) -> void:
 	effects.frame(delta, _is_waiting(), session.state, session.rules)
 	sounds.frame(_is_waiting(), get_viewport().get_camera_3d())
 	rumble.frame(delta, _is_waiting())
+	frame_stage(_is_waiting())
 	var hub_router: Object = hub_node.hub.router
 	var notice: String = ""
 	pause.refresh(controls != null)
@@ -184,6 +192,16 @@ func _process(delta: float) -> void:
 		lines.append("Press any button on each player's controller or keyboard to join.")
 		notice = "\n".join(lines)
 	hud.set_lines(HELP + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
+
+
+## The camera's and the stage's answer to a blow. Last in a frame: the view has
+## placed the camera and the effects have shaken it. waiting holds the camera.
+func frame_stage(waiting: bool) -> void:
+	var fighters: Array = session.state.fighters
+	var mid: Vector3 = (Units.point(fighters[0].x, 0, fighters[0].z)
+			+ Units.point(fighters[1].x, 0, fighters[1].z)) * 0.5 + Vector3.UP * 0.95
+	stage.frame(null if waiting else get_viewport().get_camera_3d(), session.state,
+			effects.effects.shake_offset(), mid, effects.effects.reduced_flash)
 
 
 func _unhandled_input(event: InputEvent) -> void:

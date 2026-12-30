@@ -8,8 +8,9 @@ const PAST: float = 6.0
 const IN: float = 2.0
 const BACK: float = 12.0
 ## [meters moved, degrees turned] at the first kick, by the blow's tier.
-const KNOCK: Dictionary = {"heavy": [0.07, 0.35], "counter": [0.07, 0.35],
-		"launch": [0.09, 0.45], "slam": [0.15, 0.75], "last": [0.09, 0.45]}
+# The two of a pair move the middle of the picture alike.
+const KNOCK: Dictionary = {"heavy": [0.043, 0.36], "counter": [0.043, 0.36],
+		"launch": [0.055, 0.46], "slam": [0.09, 0.75], "last": [0.055, 0.46]}
 ## The share of the way to the fighters that the camera comes closer.
 const STEP: Dictionary = {"counter": 0.05, "launch": 0.06, "slam": 0.06, "last": 0.08}
 
@@ -22,8 +23,8 @@ static func knock(age: float, hold: float, seed: float, way: Vector2) -> Vector2
 		return Vector2.ZERO
 	var left: float = pow(1.0 - age / life, 1.5)
 	var across := Vector2(-way.y, way.x)
-	var along: float = cos(age * PI * 0.55)
-	var aside: float = sin(age * 2.3) * sin(seed * 12.9 + age * 1.1) * 0.45
+	var along: float = cos(age * PI * 0.36)
+	var aside: float = sin(age * 1.7) * sin(seed * 12.9 + age * 1.1) * 0.45
 	return (way * along + across * aside).limit_length(1.0) * left
 
 

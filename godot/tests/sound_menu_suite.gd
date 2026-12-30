@@ -20,10 +20,10 @@ func run(t: Check) -> void:
 func _volume_file(t: Check) -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	DirAccess.remove_absolute(Volume.path(FOLDER))
-	var full: Dictionary = {"master": 10, "effects": 10, "rumble": 7}
+	var full: Dictionary = {"master": 10, "effects": 10, "rumble": 7, "shake": 10}
 	t.equal(Volume.read(FOLDER), full, "full volume at first")
 	t.ok(Volume.save(FOLDER, {"master": 3, "effects": 0, "rumble": 2}), "it saves")
-	t.equal(Volume.read(FOLDER), {"master": 3, "effects": 0, "rumble": 2}, "and reads back")
+	t.equal(Volume.read(FOLDER), {"master": 3, "effects": 0, "rumble": 2, "shake": 10}, "and reads back")
 	Volume.apply(Volume.read(FOLDER))
 	t.ok(AudioServer.is_bus_mute(Volume.bus()) and not AudioServer.is_bus_mute(0),
 			"nought is silent")
@@ -57,7 +57,7 @@ func _menu(t: Check) -> void:
 	front._unhandled_input(Events.button(JOY_BUTTON_DPAD_RIGHT, true))
 	t.equal(front.volume.effects, 9, "and from a controller")
 	t.equal(front.menu.text_of("effects"), "Effects: 90%", "shown")
-	t.equal(Volume.read(FOLDER), {"master": 9, "effects": 9, "rumble": 7}, "and saved")
+	t.equal(Volume.read(FOLDER), {"master": 9, "effects": 9, "rumble": 7, "shake": 10}, "and saved")
 	front._unhandled_input(Events.button(JOY_BUTTON_A, true))
 	front._unhandled_input(Events.button(JOY_BUTTON_A, true))
 	t.equal(front.volume.effects, 0, "choosing goes round past full")
