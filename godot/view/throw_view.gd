@@ -7,6 +7,7 @@ extends RefCounted
 const Units := preload("res://view/units.gd")
 const Throws := preload("res://sim/throws.gd")
 const Reactions := preload("res://sim/reactions.gd")
+const Actions := preload("res://sim/actions.gd")
 const Bodies := preload("res://view/bodies.gd")
 const Keys := preload("res://view/model/throw_keys.gd")
 
@@ -19,6 +20,8 @@ const LET_GO: float = 6.0
 const OVER: float = 0.45
 const ASIDE: float = 0.45
 
+## Ticks into the other's lying over which a free thrower comes up into guard.
+const GUARD: float = 6.0
 ## Ticks of the flight: those of a fall, so that the back meets the floor on the
 ## tick its effect plays.
 var flight: float = 20.0
@@ -71,11 +74,15 @@ func place(drawn: Dictionary, fighter: Dictionary, other: Dictionary, index: int
 		_fly(drawn, other, other_time, float(fighters[fighter.who].height) / Units.METER)
 		if keyed:
 			drawn.middle = (drawn.throw.frame as Transform3D) \
-					* (Keys.at(Keys.THROWN, "hips", minf(drawn.throw.t, Keys.LANDS)) as Vector3) \
+					* (Keys.at(Keys.THROWN, "hips", minf(drawn.throw.t, Keys.END)) as Vector3) \
 					+ Vector3.UP * 0.1
 	elif fighter.action == Reactions.LIE and fighter.down_by == Reactions.THROW \
 			and _keyed(other, theirs, mine):
 		drawn.throw = {"role": "thrown", "t": Keys.END + time}
+	elif fighter.action == Actions.IDLE and other.action == Reactions.LIE \
+			and other.down_by == Reactions.THROW and other_time < GUARD:
+		# Free, he comes up into guard; anything he does takes over at once.
+		_tell(drawn, fighter, mine, theirs, "throws", fighter, Keys.END + other_time)
 	elif fighter.action == Throws.TOSS:
 		var yaw: float = -Units.radians(fighter.facing)
 		var keyed: bool = _tell(drawn, fighter, mine, theirs, "throws", fighter, Keys.TOSS + time)
@@ -112,7 +119,7 @@ static func _tell(drawn: Dictionary, holder: Dictionary, holders: String, others
 # The yaw from the holder to where the held one stood: a throw to the far side
 # has turned him round since.
 static func _way(holder: Dictionary) -> float:
-	var turned: bool = holder.action == Throws.TOSS and int(holder.throw_away) != 0
+	var turned: bool = holder.action != Throws.HOLD and int(holder.throw_away) != 0
 	return -Units.radians(holder.facing) + (PI if turned else 0.0)
 
 
