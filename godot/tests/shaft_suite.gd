@@ -25,17 +25,10 @@ const LIMBS: Array = [["hip", "Hips", "Hips", 0.1], ["belly", "Hips", "Chest", 0
 ## The staff's radius and the blade's.
 const STAFF: float = 0.022
 const BLADE: float = 0.008
-## Touches left as they are: who, what, when and the depth allowed, in metres.
-## The first three rows are too slight to pose round. The rest are the blade or
-## staff across his front as a roll opens and closes, still to be posed: the trunk
-## is taken as 0.1 thick all round.
-const KNOWN: Array = [["itsuki", "hip", "roll 8", 0.01], ["itsuki", "thigh R", "roll 8", 0.01],
-		["shihou", "upper arm R", "rise 2", 0.01], ["itsuki", "belly", "roll 8", 0.01],
-		["itsuki", "chest", "roll 15", 0.01], ["shihou", "belly", "roll 2", 0.005],
-		["itsuki", "belly", "roll 2", 0.025], ["itsuki", "chest", "roll 2", 0.035],
-		["itsuki", "belly", "roll 3", 0.02], ["itsuki", "chest", "roll 3", 0.02],
-		["itsuki", "belly", "roll 14", 0.025], ["itsuki", "chest", "roll 14", 0.035],
-		["shihou", "chest", "roll 2", 0.04]]
+## Touches left as they are, all too slight to pose round: who, what, when and
+## the depth allowed, in metres.
+const KNOWN: Array = [["itsuki", "hip", "roll 8", 0.01], ["itsuki", "belly", "roll 8", 0.01],
+		["shihou", "chest", "roll 2", 0.012]]
 ## The first ticks of standing are part of getting up.
 const AFTER: int = 6
 
