@@ -54,7 +54,7 @@ const PLANTS := Vector2(3.0, 6.0)
 const LIFTS := Vector2(10.0, 13.5)
 ## His free hand stays where it carried until the first of these and is back at
 ## the second.
-const FREED := Vector2(10.0, 13.0)
+const FREED := Vector2(8.0, 13.0)
 ## The ticks in which that hand turns palm down and lifts off again, and how far
 ## its fingers spread, in degrees about straight up.
 const PRESSES := Vector2(3.0, 6.0)
@@ -172,7 +172,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
 	# The spring has less time left: its hand comes away over all of it.
 	var away: Vector2 = SPRING_FREED if spring else FREED
-	if staff and tick > (away.x if spring else float(STAFF[4].t)):
+	if staff and tick > away.x:
 		# The curve would take it off the floor early and all at once.
 		var free: float = clampf((tick - away.x) / (away.y - away.x), 0.0, 1.0)
 		key.handL = (STAFF[4].handL as Vector3).lerp(STAFF.back().handL,
@@ -253,8 +253,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var clear: float = smoothstep(0.0, TAKE, tick) \
 				* (1.0 - smoothstep(LIFTS.x, LIFTS.y, late))
 		carried = Hold.planted(carried, joints, floor_at, plant, clear)
-		if spring and tick > Hold.SPRING_SWINGS.x:
-			carried = Hold.regripped(carried, rig.at("RightHand"), tick)
+		carried = Hold.to_guard(carried, rig, tick, spring)
 	carried = LieClear.weapon(retarget, carried, socket, joints, floor_at)
 	HeldWeapon.carry(retarget, carried)
 	var at_hilt: Vector2 = SPRING_TAKES if spring else TAKES
