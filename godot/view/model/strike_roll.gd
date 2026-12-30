@@ -4,40 +4,15 @@
 # stopped tick is a stopped body.
 extends RefCounted
 
-## Only these strikes yet. Headings in degrees, left of the opponent is positive,
-## wound up, at the hit and followed through: hips, then chest.
-const FIRST: Dictionary = {
-	"Straight Cut": [Vector3(-8.0, 8.0, 10.0), Vector3(-8.0, 5.0, 9.0)],
-	"First Wind": [Vector3(-28.0, 20.0, 45.0), Vector3(-40.0, 13.0, 65.0)],
-	"Lazy Swing": [Vector3(-40.0, 18.0, 42.0), Vector3(-69.0, -12.0, 49.0)],
-	"Pole Drop": [Vector3(10.0, -8.0, -18.0), Vector3(4.0, -8.0, -38.0)],
-	"Turning Tide": [Vector3(-28.0, 30.0, 38.0), Vector3(-40.0, 25.0, 55.0)],
-	"Rising Moon": [Vector3(-20.0, 18.0, 24.0), Vector3(-24.0, 18.0, 24.0)],
-	"Root Splitter": [Vector3(-10.0, 8.0, 12.0), Vector3(-10.0, 5.0, 11.0)],
-}
+## The strikes and what each one does: view/model/strike_table.gd.
+const Table := preload("res://view/model/strike_table.gd")
+const FIRST: Dictionary = Table.FIRST
 ## When the hips and then the chest set out, peak and end, in ticks from the hit,
 ## where a strike differs from the others.
 const HIPS_AT: Array[float] = [-9.0, 0.0, 4.0]
 const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
-const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
-## What the body does besides turning, as [tick from the hit, value] in order:
-## the hips' height and way forward in meters, and how far the trunk arches back
-## in radians, folding forward below zero. Legs stay planted, so a lower hip is
-## bent knees.
-const BODY: Dictionary = {
-	# Weight goes on to the front foot.
-	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
-			"arch": [[-6.0, 0.0], [0.0, -0.14]]},
-	# Down, then up out of the legs with the blade.
-	"Rising Moon": {"rise": [[-19.0, 0.0], [-9.0, -0.15], [-4.0, -0.15], [0.0, -0.075], [4.0, -0.03]],
-			"drive": [[-5.0, 0.0], [0.0, 0.14], [4.0, 0.01]],
-			"arch": [[-19.0, 0.0], [-9.0, -0.12], [-4.0, -0.12], [0.0, 0.05], [4.0, 0.08]],
-			"head": [[-6.0, 0.0], [0.0, 0.2], [8.0, 0.1], [14.0, 0.0]]},
-	# The spine as a bow, then folded from the hips with the knees giving.
-	"Root Splitter": {"rise": [[-3.0, 0.0], [1.0, -0.035]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
-			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
-			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
-}
+const EARLIER: Dictionary = Table.EARLIER
+const BODY: Dictionary = Table.BODY
 ## From this far ahead, in meters, a body begins to give way to the reach, and
 ## by the second it has given it all.
 const STRETCHED := Vector2(1.3, 1.6)
@@ -52,19 +27,8 @@ const DRIVEN: Array[String] = ["Straight Cut"]
 const DRIVE: float = 0.07
 const DROP: float = 0.06
 const FOLD: float = 0.14
-## A staff strike's elbows, left then right, ride one arc each from the wind-up
-## to the hit: the way from the shoulder to the elbow at the wind-up, half way
-## and at the hit, forward, up and to his right. Left to the arms' own rules they
-## cross over in one tick.
-const ELBOWS: Dictionary = {
-	"Lazy Swing": [[Vector3(-21, -2, 18), Vector3(0, -4, 26), Vector3(27, 5, 1)],
-			[Vector3(-11, -21, 14), Vector3(0, -6, 27), Vector3(23, 6, 15)]],
-	"Pole Drop": [[Vector3(-24, 12, 9), Vector3(-6, -22, 16), Vector3(16, -23, 2)],
-			[Vector3(-9, 8, 25), Vector3(-16, 0, 23), Vector3(-22, -6, 16)]],
-}
-## The tick after the hit at which an elbow goes back to the arms' own rules. The
-## drop's hands stand still through the blow's hold, so its elbow waits longer.
-const ELBOWS_LEAVE: Dictionary = {"Lazy Swing": 1.0, "Pole Drop": 7.0}
+const ELBOWS: Dictionary = Table.ELBOWS
+const ELBOWS_LEAVE: Dictionary = Table.ELBOWS_LEAVE
 ## The ticks before the hit that the elbows are on their way.
 const ARC: float = 5.0
 ## The most an elbow turns about its arm in a tick of a staff strike, in radians.
