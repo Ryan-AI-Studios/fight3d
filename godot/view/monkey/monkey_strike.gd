@@ -81,6 +81,11 @@ static func _swing_at(move: Dictionary, row: Dictionary, time: float,
 		# There by two thirds of the way, then held and coiling a little more.
 		var part: float = smoothstep(0.0, 1.0, time / maxf(swing * 0.8, 1.0))
 		var pose: Dictionary = _blend(ready, wound, part, "straight")
+		# A way up that goes round his head: through this halfway.
+		if row.has("via"):
+			var via: Dictionary = ready.merged(row.via, true)
+			pose = _blend(ready, via, part * 2.0, "straight") if part < 0.5 \
+					else _blend(via, wound, part * 2.0 - 1.0, "straight")
 		var coil: float = clampf((time - swing * 0.8) / maxf(swing * 0.2, 1.0), 0.0, 1.0)
 		pose.hip = float(pose.hip) - 0.03 * coil
 		return pose

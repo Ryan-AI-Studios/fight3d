@@ -214,9 +214,8 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 	# The thumb and turn of last tick first: a good answer found early lets most of
 	# the others be dropped unworked, as no part of a cost is below nothing. Ties
 	# go as they would in the order thumb, turn, swing.
-	# A strike's rows are found with the front thumb the way his guard holds it, so
-	# that the hand never goes over on the staff.
-	for thumb: float in ([1.0] if arm_plan.guard_grip and i == 0 else [_thumb[i], -_thumb[i]]):
+	# A hand arm_plan.gd holds to the guard's grip keeps its thumb that way.
+	for thumb: float in ([1.0] if i in arm_plan.guard_hands else [_thumb[i], -_thumb[i]]):
 		var thumbed: float = 0.0 if thumb > 0.0 else 12.0
 		if thumbed > least:
 			continue
