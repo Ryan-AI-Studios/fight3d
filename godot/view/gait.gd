@@ -105,7 +105,7 @@ static func _next(last: Dictionary, fighter: Dictionary, rules: Dictionary, tick
 		var begins: bool = not last.dashing or (action == Actions.STEP and int(fighter.action_tick) == 1)
 		GaitDash.aim(result, begins, fighter, moved)
 		GaitDash.step(result, begins, fighter, [_rest(body, 0), _rest(body, 1)], distance)
-		var carried: Vector3 = GaitDash.carry(fighter, rules.movement,
+		var carried: Vector3 = GaitDash.carry(fighter, rules.fighters[int(fighter.who)].movement,
 				(result.way as Vector3).dot(body.side), RUN_HIP)
 		hip = carried.x
 		tilt = carried.y
@@ -230,11 +230,11 @@ static func _arc(part: float) -> float:
 static func _step(result: Dictionary, fighter: Dictionary, rules: Dictionary, body: Dictionary,
 		way: Vector3, begins: bool) -> void:
 	var tick: int = fighter.action_tick
-	var units: Array = rules.movement.step_units
-	var percent: int = Movement._step_percent(rules.movement, fighter.move)
+	var movement: Dictionary = rules.fighters[int(fighter.who)].movement
+	var percent: int = Movement._step_percent(movement, fighter.move)
 	var left: float = 0.0
-	for i: int in range(tick, units.size()):
-		left += float(units[i]) * percent / 100.0 / Units.METER
+	for i: int in range(tick, movement.step_units.size()):
+		left += float(movement.step_units[i]) * percent / 100.0 / Units.METER
 	var lead: int = 0 if way.dot(body.side) * REST[0].y + way.dot(body.ahead) * REST[0].x \
 			> way.dot(body.side) * REST[1].y + way.dot(body.ahead) * REST[1].x else 1
 	if begins or tick == 1:
@@ -247,7 +247,7 @@ static func _step(result: Dictionary, fighter: Dictionary, rules: Dictionary, bo
 			_lift(result, body, other, float(tick - 1))
 			result.going[other] = DROPPING
 	for i: int in 2:
-		var lands: int = LEAD_LANDS if i == lead else units.size() - 1
+		var lands: int = LEAD_LANDS if i == lead else movement.step_units.size() - 1
 		if result.planted[i]:
 			var waits: bool = i != lead and tick < lands and _trail(body, i, result.feet[i]) > REACH
 			if waits or (i != lead and tick >= LEAD_LANDS and result.going[i] == 0):

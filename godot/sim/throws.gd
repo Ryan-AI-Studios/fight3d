@@ -185,7 +185,8 @@ static func _throw(state: Dictionary, rules: Dictionary, index: int, fighting: b
 	# A round already over takes no more damage.
 	if not fighting:
 		return
-	var damage: int = Combo.deal(target, combat, combat.throw_damage, false)
+	var damage: int = Combo.deal(target, combat, combat.throw_damage, false,
+			rules.fighters[int(holder.who)].damage_percent)
 	Energy.landed(holder, target, combat)
 	var at: Array = Events.place(target)
 	Events.emit(events, tick, "hit", index, at, damage, "Throw")

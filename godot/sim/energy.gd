@@ -19,7 +19,8 @@ static func landed(attacker: Dictionary, target: Dictionary, combat: Dictionary)
 
 
 ## A share of a blocked Energy Attack gets through, but never the last of anyone.
-static func chip(target: Dictionary, combat: Dictionary, damage: int) -> void:
+static func chip(target: Dictionary, combat: Dictionary, damage: int, power: int) -> void:
 	if int(target.health) > 0:
 		target.health = maxi(int(target.health)
-				- Fx.div_round(damage * int(combat.energy_chip_percent), 100), 1)
+				- maxi(Fx.div_round(damage * int(combat.energy_chip_percent) * power, 10000),
+						int(damage > 0)), 1)

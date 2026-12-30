@@ -83,7 +83,8 @@ static func _end(state: Dictionary, rules: Dictionary, tick: int, events: Array)
 		var move: Dictionary = rules.fighters[attacker.who].moves[
 				rules.fighters[attacker.who].by_input["U"]]
 		target.combo_energy = 1
-		var damage: int = Combo.deal(target, combat, move.damage, by[i] == COUNTER)
+		var damage: int = Combo.deal(target, combat, move.damage, by[i] == COUNTER,
+				rules.fighters[attacker.who].damage_percent)
 		Energy.landed(attacker, target, combat)
 		Reactions.clear(target)
 		Reactions.put_down(target, Reactions.ULTIMATE)
