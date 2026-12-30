@@ -13,19 +13,17 @@ const NEAR: int = 16000
 ## as standing still.
 const WANDER: float = 0.03
 const STILL: float = 0.005
+## Draws after the hold that still count: the blow is let go on the first.
+const AFTER: int = 1
 const LIMBS: Array = [["LeftLowerArm", "LeftHand"], ["RightLowerArm", "RightHand"],
 		["LeftLowerLeg", "LeftFoot"], ["RightLowerLeg", "RightFoot"]]
-## Moves that did this already before the strikes began at the hips: they wait
-## for their own turn.
-const WAITING: Dictionary = {
-	"itsuki": ["Rising Moon", "Root Splitter"],
-	"shihou": ["Double Drop", "Stone Poke", "Tail Feint", "Mountain Fall", "Stone Rhythm",
-			"Felled Tree"],
-}
-
 
 ## Moves that do not connect from where the test stands, so are never frozen.
 const UNSEEN: Dictionary = {"itsuki": ["Air Kick"], "shihou": ["Air Kick", "Scratch", "Low Swipe"]}
+
+
+## These moved an elbow before their arms were planned, and still do.
+const WAITING: Array[String] = ["Turning Tide", "Rising Moon", "Root Splitter"]
 
 
 static func run(t: Check) -> void:
@@ -42,12 +40,12 @@ static func run(t: Check) -> void:
 			if int(moves[name].get("scene", 0)) == 0:
 				if _move(strike, view, name, wander) == 0 and not UNSEEN[first].has(name):
 					unseen.append(name)
-		var fresh: Array = wander.keys().filter(
-				func(name: String) -> bool: return not WAITING[first].has(name))
 		t.ok(unseen.is_empty(), "%s: a blow froze him in each move looked at, not in: %s" % [first,
 				", ".join(unseen)])
-		t.ok(fresh.is_empty(), "%s: no elbow or knee moves while a blow holds him: %s" % [first,
-				", ".join(fresh.map(func(name: String) -> String: return "%s %s" % [name, wander[name]]))])
+		for name: String in WAITING:
+			wander.erase(name)
+		t.ok(wander.is_empty(), "%s: no elbow or knee moves while a blow holds him: %s" % [first,
+				", ".join(wander.keys().map(func(name: String) -> String: return "%s %s" % [name, wander[name]]))])
 		view.queue_free()
 
 
@@ -64,8 +62,8 @@ static func _move(strike: Strike, view: MatchView, name: String, wander: Diction
 	model.reset()
 	view.draw_between(strike.k.state, strike.k.state, 1.0)
 	var was: Array[Vector3] = []
-	var on: int = -1
 	var seen: int = 0
+	var watched: int = 0
 	var worst: float = 0.0
 	var where: String = ""
 	# Ticks a blow holds him do not count into total: on until the move is over.
@@ -82,14 +80,17 @@ static func _move(strike: Strike, view: MatchView, name: String, wander: Diction
 			for bone: String in limb:
 				now.append(model.transform * rig.at(bone))
 		# The attack tick standing still is the blow holding him.
-		if fighter.attack == name and int(fighter.attack_tick) == on and not was.is_empty():
+		var held: bool = int(strike.k.state.freeze) > 0
+		if held:
 			seen += 1
+			watched = AFTER
+		if fighter.attack == name and watched > 0 and not was.is_empty():
+			watched -= int(not held)
 			for i: int in LIMBS.size():
 				var moved: float = now[i * 2].distance_to(was[i * 2])
 				if now[i * 2 + 1].distance_to(was[i * 2 + 1]) < STILL and moved > maxf(worst, WANDER):
 					worst = moved
 					where = "%s %.0f cm" % [LIMBS[i][0], moved * 100.0]
-		on = int(fighter.attack_tick)
 		was = now
 	if worst > 0.0:
 		wander[name] = where

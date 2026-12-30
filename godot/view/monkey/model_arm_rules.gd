@@ -16,11 +16,19 @@ const EASY: float = PI * 68.0 / 180.0
 const WRIST: float = PI * 75.0 / 180.0
 ## The most an elbow turns about its arm in a tick, in radians.
 const ELBOW_TICK: float = PI * 0.85
+## The most the chest turns to bring the left shoulder to its hand, in radians,
+## and how short the arm is, in meters, when it turns that far.
+const REACH_TURN: float = 0.6
+const REACH_FULL: float = 0.12
+## The carrying arm is short by this much when the whole lean is on.
+const LEAN_FULL: float = 0.04
 ## Toppled and laid on the floor: the rest on top was fitted to the hands as
 ## they are without these rules.
 var resting: bool = false
 var _gripped: bool = false
 var _passed: float = 1.0
+## The arms are where a plan has them: no rule holds them to the pose before.
+var _planned: bool = false
 ## What the attack asks of the arms, as MonkeyStaff.phase has it.
 var _blow := Vector2.ZERO
 ## Per arm: the way its elbow went last and this time, as the chest has it.
@@ -28,11 +36,62 @@ var _went: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _goes: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 
+# Turns the chest toward the left hand's place when its arm would fall short, the
+# narrower shoulders being further from it than the stand-in's.
+func _turn_to_reach(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
+	rig.turn("LeftShoulder", trunk)
+	var shoulder: Vector3 = rig.at("LeftUpperArm")
+	var short: float = shoulder.distance_to(palm) - Reach.arm(rig, "Left")
+	if short <= 0.0:
+		return trunk
+	var middle: Vector3 = rig.at("UpperChest")
+	var now: Vector3 = shoulder - middle
+	var toward: Vector3 = palm - middle
+	var angle: float = Vector2(now.x, -now.z).angle_to(Vector2(toward.x, -toward.z))
+	# Fading out toward straight behind, where the way round would change sides.
+	var by: float = clampf(angle, -REACH_TURN, REACH_TURN) * clampf(short / REACH_FULL, 0.0, 1.0) \
+			* clampf((PI - absf(angle)) / REACH_TURN, 0.0, 1.0) * (1.0 - arms.firm)
+	return _chest(joints, Basis(Vector3.UP, by) * trunk)
+
+
+# Turns the chest, with the head left looking where it did. Curled into a ball
+# the neck stays curled too.
+func _chest(joints: Dictionary, trunk: Basis) -> Basis:
+	var neck: Quaternion = rig.turned("Neck").get_rotation_quaternion()
+	var head: Basis = rig.turned("Head")
+	rig.turn("UpperChest", trunk)
+	var between: Quaternion = rig.turned("UpperChest").get_rotation_quaternion().slerp(
+			head.get_rotation_quaternion(), 0.5)
+	rig.turn("Neck", Basis(between.slerp(neck, minf(float(joints.get("tuck", 0.0)) * 4.0, 1.0))))
+	rig.turn("Head", head)
+	return rig.turned("UpperChest")
+
+
+# Turns the chest after the carrying hand when the arm alone falls short. The
+# wrist is taken to lie short of the palm toward the shoulder: the hand's own
+# turn changes in steps, and the head would jump with it.
+func _lean_to(joints: Dictionary, palm: Vector3, trunk: Basis) -> Basis:
+	rig.turn("RightShoulder", trunk)
+	var wrist: Vector3 = palm + (rig.at("RightUpperArm") - palm).normalized() \
+			* rig.rest("WeaponR").distance_to(rig.rest("RightHand"))
+	# The whole turn comes on with the first hair short, so it is eased in here.
+	var short: float = rig.at("RightUpperArm").distance_to(wrist) - Reach.arm(rig, "Right") * 0.985
+	if short <= 0.0:
+		return trunk
+	var more: Quaternion = Reach.lean(rig, wrist).get_rotation_quaternion()
+	var much: float = clampf(short / LEAN_FULL, 0.0, 1.0) * (1.0 - arms.firm)
+	return _chest(joints, Basis(Quaternion.IDENTITY.slerp(more, much)) * trunk)
+
+
 # As arms.place, with the elbow kept where an elbow can be, judged from where
 # the shoulder and the wrist came to.
 func _place(i: int, palm: Vector3, hand: Basis, trunk: Basis, toward: Vector3) -> Vector3:
 	var side: String = "Left" if i == 0 else "Right"
 	if resting:
+		return arms.place(i, palm, hand, trunk, 0.0, toward)
+	# A plan's way is where the elbow came to after every rule: taken as it is.
+	if _planned:
+		_goes[i] = trunk.inverse() * toward
 		return arms.place(i, palm, hand, trunk, 0.0, toward)
 	arms.place(i, palm, hand, trunk, 0.0, toward)
 	var kept: Vector3 = ElbowRange.pole(rig.at(side + "UpperArm"), rig.at(side + "Hand"), trunk,
@@ -54,7 +113,7 @@ func _steady(i: int, asked: Vector3, trunk: Basis) -> Vector3:
 	if way.length_squared() < 1e-8:
 		return asked
 	way = way.normalized()
-	if _gripped:
+	if _gripped and not _planned:
 		var was: Vector3 = trunk * _went[i]
 		was -= line * was.dot(line)
 		# An arm come round to where its elbow was has nothing to go on.

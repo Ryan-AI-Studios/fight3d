@@ -44,8 +44,8 @@ func _init(found: Rig, stand_height: float, hold: Basis, fingers: Dictionary,
 	arms.rear_curl = 1.0
 
 
-func state(action: String, _action_time: float, _move: Dictionary, time: float,
-		_attack_time: float = 0.0, _chest: Vector3 = Vector3.INF) -> void:
+func state(action: String, _action_time: float, move: Dictionary, time: float,
+		attack_time: float = 0.0, _chest: Vector3 = Vector3.INF) -> void:
 	# A new round or a long gap starts the hands afresh.
 	if _time < 0.0 or time < _time - 1.0 or time - _time >= 6.0:
 		_gripped = false
@@ -57,6 +57,7 @@ func state(action: String, _action_time: float, _move: Dictionary, time: float,
 		_side = LAIN_SIDE
 	_state = action
 	_time = time
+	arm_plan.at(wrist.plan.attack, attack_time, move, _height)
 
 
 func reset() -> void:
@@ -72,7 +73,11 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	var shift := Vector3.ZERO
 	_body(joints, shift)
 	var drop: float = _drop(joints, floor_at)
-	_dropped = drop if not _gripped else move_toward(_dropped, drop, DROP_TICK * _passed)
+	# As _planned in the hands: a free hand or a body laid down follows no plan.
+	if arm_plan.holds() and float(joints.get("free", 0.0)) <= 0.0 and not resting:
+		_dropped = arm_plan.drop()
+	else:
+		_dropped = drop if not _gripped else move_toward(_dropped, drop, DROP_TICK * _passed)
 	shift.y -= _dropped
 	_body(joints, shift)
 	var sink: float = _sunk(floor_at)

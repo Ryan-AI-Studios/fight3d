@@ -1,0 +1,21 @@
+# Written by tests/make_arm_turns.gd: see view/monkey/arm_plan.gd.
+const TURNS: Dictionary = {
+	"Lazy Swing": preload("arm_turns/lazy_swing.gd").ENTRY,
+	"Other Way": preload("arm_turns/other_way.gd").ENTRY,
+	"Pole Drop": preload("arm_turns/pole_drop.gd").ENTRY,
+	"Double Drop": preload("arm_turns/double_drop.gd").ENTRY,
+	"Millwheel": preload("arm_turns/millwheel.gd").ENTRY,
+	"Stone Poke": preload("arm_turns/stone_poke.gd").ENTRY,
+	"Tail Feint": preload("arm_turns/tail_feint.gd").ENTRY,
+	"Skyhook": preload("arm_turns/skyhook.gd").ENTRY,
+	"Grass Sweep": preload("arm_turns/grass_sweep.gd").ENTRY,
+	"Toe Crusher": preload("arm_turns/toe_crusher.gd").ENTRY,
+	"Monkey Leap": preload("arm_turns/monkey_leap.gd").ENTRY,
+	"Mountain Fall": preload("arm_turns/mountain_fall.gd").ENTRY,
+	"Tumbling Swing": preload("arm_turns/tumbling_swing.gd").ENTRY,
+	"Air Swing": preload("arm_turns/air_swing.gd").ENTRY,
+	"Air Smash": preload("arm_turns/air_smash.gd").ENTRY,
+	"Stone Rhythm": preload("arm_turns/stone_rhythm.gd").ENTRY,
+	"Root and Branch": preload("arm_turns/root_and_branch.gd").ENTRY,
+	"Felled Tree": preload("arm_turns/felled_tree.gd").ENTRY,
+}
