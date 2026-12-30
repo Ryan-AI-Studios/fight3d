@@ -13,6 +13,9 @@ const InputWord := preload("res://sim/input_word.gd")
 ## The furthest each goes in a tick against the model, in meters.
 const MOST: Dictionary = {"Head": 0.25, "Hips": 0.2, "LeftHand": 0.4, "RightHand": 0.4,
 		"LeftFoot": 0.3, "RightFoot": 0.3}
+## The furthest his right hand goes in a tenth of a tick, in meters: a hand that
+## jumps between two pictures can still be within MOST over the whole tick.
+const TENTH: float = 0.13
 ## No joint of these is lower than this above the floor.
 const LOW: float = 0.02
 ## His shoulders, back or hips are this near the floor at every tick, or he
@@ -52,6 +55,9 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 	var last: Dictionary = {}
 	var ticks: int = 0
 	var jumps: Array[String] = []
+	var snaps: Array[String] = []
+	var drawn := Vector3.INF
+	var furthest: float = 0.0
 	var under: Array[String] = []
 	var off: Array[String] = []
 	var hung: Array[String] = []
@@ -59,8 +65,21 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 	for i: int in 320:
 		var me: Dictionary = game.session.state.fighters[1]
 		s._words[1] = InputWord.UP if me.action == Reactions.LIE and int(me.action_tick) >= 20 else 0
+		var older: Dictionary = game.session.state.duplicate(true)
 		await s._tick()
 		me = game.session.state.fighters[1]
+		if me.action == Reactions.ROLL:
+			for tenth: int in range(1, 11):
+				game.view.draw_between(older, game.session.state, tenth / 10.0)
+				var rig: Skeleton3D = game.view.model(1).get("skeleton")
+				var hand: Vector3 = rig.global_transform * rig.get_bone_global_pose(
+						rig.find_bone("RightHand")).origin
+				if drawn != Vector3.INF:
+					furthest = maxf(furthest, hand.distance_to(drawn))
+					if hand.distance_to(drawn) > TENTH and snaps.size() < 6:
+						snaps.append("%.2f at %.1f" % [hand.distance_to(drawn),
+								int(me.action_tick) - 1 + tenth / 10.0])
+				drawn = hand
 		var model: Node3D = game.view.model(1)
 		var skeleton: Skeleton3D = model.get("skeleton")
 		var now: Dictionary = {}
@@ -97,6 +116,8 @@ func _roll(t: Check, names: Array, blow: String) -> void:
 		last = now
 	t.ok(ticks >= 14, "%s: rolled for %d ticks" % [names[1], ticks])
 	t.ok(jumps.is_empty(), "%s: nothing jumps, but %s" % [names[1], jumps])
+	t.ok(snaps.is_empty(), "%s: the right hand does not snap, but %s (furthest %.3f)"
+			% [names[1], snaps, furthest])
 	t.ok(under.is_empty(), "%s: no joint in the floor, but %s" % [names[1], under])
 	t.ok(off.is_empty(), "%s: he rolls on the floor, but %s" % [names[1], off])
 	t.ok(hung.is_empty(), "%s: hips and chest stay down, but %s" % [names[1], hung])

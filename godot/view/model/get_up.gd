@@ -44,7 +44,7 @@ const TAIL_LATE: float = 1.5
 ## again over the last two.
 const PALMS := Vector4(1.0, 3.0, 8.0, 10.0)
 ## The ticks over which the staff's way up ends in the standing pose.
-const STANDS := Vector2(9.0, 14.0)
+const STANDS := Vector2(10.0, 14.0)
 const SPRING_STANDS := Vector2(15.0, 20.0)
 ## His wrists stay this far above the floor, in metres.
 const HAND_UP: float = 0.07
