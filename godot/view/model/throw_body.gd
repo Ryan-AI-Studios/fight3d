@@ -13,8 +13,8 @@ const HeldWeapon := preload("res://view/model/held_weapon.gd")
 ## Ticks in which the pose takes over at the grab, and the counts over which the
 ## thrower gives his back to his guard: the last past the toss, when he is free.
 const TAKE: float = 3.0
-const RECOVER: float = 34.0
-const GUARDED: float = 44.0
+const RECOVER: float = 30.0
+const GUARDED: float = 39.0
 ## Ticks of lying that the landing shape is left to be eased from.
 const TOUCHED: int = 12
 ## Where a thrown body's hips lie, from the fighter's own place, facing +x.
@@ -60,7 +60,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, record: Dictionary, 
 	var carried := Transform3D(rig.turned("RightHand"), rig.at("WeaponR"))
 	carried *= weapon
 	if not thrown and keys.WEAPON == "pole":
-		var held_by: float = smoothstep(0.0, 6.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
+		var held_by: float = smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
 		carried.origin += carried.basis.y * GRIPS * held_by
 	HeldWeapon.carry(retarget, carried)
 	return t <= Keys.END
@@ -184,7 +184,7 @@ static func _thrower(keys: GDScript, retarget: RefCounted, frame: Transform3D, t
 		var aim: Vector3 = (high * (Keys.at(keys.THROWER, "blade", t) as Vector3)).normalized() \
 				if keys.WEAPON == "blade" else _sword_back(keys, rig, frame, t, high)
 		var by_way: Vector3 = (high * Vector3(0.1, -0.75, 0.65)).normalized()
-		var part: float = smoothstep(0.0, 6.0, t)
+		var part: float = smoothstep(0.0, 4.0, t)
 		var way: Vector3 = guard.slerp(by_way, part * 2.0) if part < 0.5 \
 				else by_way.slerp(aim, part * 2.0 - 1.0)
 		# From there it rises to guard in one arc.
@@ -215,7 +215,7 @@ static func _sword_back(keys: GDScript, rig: Rig, frame: Transform3D, t: float,
 static func _pole(keys: GDScript, retarget: RefCounted, frame: Transform3D, t: float,
 		weapon: Transform3D, guard: Vector3, rest: RefCounted) -> void:
 	var rig: Rig = retarget.rig
-	var part: float = smoothstep(0.0, 6.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
+	var part: float = smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(Keys.END, GUARDED, t))
 	var middle: Vector3 = frame * (Keys.at(keys.THROWER, "pole", t) as Vector3)
 	var along: Vector3 = (frame.basis * (Keys.at(keys.THROWER, "axis", t) as Vector3)).normalized()
 	along = guard.slerp(along, part).normalized()
