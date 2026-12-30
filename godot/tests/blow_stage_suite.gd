@@ -7,6 +7,8 @@ const Parts := preload("res://view/stage/parts.gd")
 const Moves := preload("res://view/stage/camera_moves.gd")
 const Stage := preload("res://view/stage/blow_stage.gd")
 const Effects := preload("res://view/effects/effects.gd")
+const EffectParts := preload("res://view/effect_parts.gd")
+const Reactions := preload("res://sim/reactions.gd")
 
 const MID := Vector3(0.0, 0.95, 0.0)
 const NONE := Vector2.ZERO
@@ -18,6 +20,7 @@ func run(t: Check) -> void:
 	_settings(t)
 	_marks(t)
 	_dimming(t)
+	_one_dust(t)
 
 
 func _curves(t: Check) -> void:
@@ -156,3 +159,20 @@ func _dimming(t: Check) -> void:
 	t.ok(screen.get("_flash_peak") > 0.0, "switched off, the dark frame is back")
 	Parts.dim = true
 	effects.free()
+
+
+# A slam has the stage's dust and no other; off, the blows raise their own.
+func _one_dust(t: Check) -> void:
+	var raised: Array = []
+	for own: bool in [true, false]:
+		Parts.dust = own
+		var effects := Effects.new()
+		var down: Dictionary = {"kind": "knockdown", "who": 1, "position": Vector3.ZERO}
+		EffectParts.land(effects, [null, down], [null, down.duplicate()], [0, 0], 1,
+				{"action": Reactions.FALL, "action_tick": 99, "x": 0, "z": 0, "who": 0},
+				{"combat": {"fall_ticks": 40}, "fighters": [{"name": "Itsuki"}]})
+		raised.append(effects.layers.active_count())
+		t.ok(effects.hits.floor_dust, "and later blows raise dust again")
+		effects.free()
+	Parts.dust = true
+	t.ok(raised[0] < raised[1], "a slam's own blows raise no dust under the stage's: %s" % [raised])

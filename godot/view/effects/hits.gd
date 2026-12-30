@@ -9,6 +9,8 @@ const Layers := preload("res://view/effects/layers.gd")
 ## Meters the standing dust is set back, so that a body in it stays in front.
 const BEHIND: float = 0.5
 
+## Off while a slam lands, whose dust is the stage's own.
+var floor_dust: bool = true
 var layers: Layers
 var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
@@ -229,6 +231,8 @@ func launch(s: Spec) -> void:
 ## A strong blow's dust is dim and small, so that it rolls out after the burst
 ## without counting as another one.
 func _dust(at: Vector3, size: float, life: float) -> void:
+	if not floor_dust:
+		return
 	var dim: bool = not _once.is_empty()
 	if dim and not glare:
 		size *= CALM
