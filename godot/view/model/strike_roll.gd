@@ -19,6 +19,10 @@ const APART: float = 45.0
 const DRIVE: float = 0.07
 const DROP: float = 0.06
 const FOLD: float = 0.14
+## The back heel's lift, in radians, and how much of the hips' turn its foot
+## takes on its toes.
+const HEEL_UP: float = 0.5
+const HEEL_TURN: float = 0.6
 ## The held hands draw this much further back while the hips already come on.
 const DRAW: float = 0.06
 
@@ -52,6 +56,10 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 			+ clampf(apart, -APART, APART), 1.0)
 	out.hips.origin += Vector3(DRIVE, -DROP, 0.0) * drive
 	out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, -FOLD * drive)
+	var ankles: Array = joints.ankles
+	var rear: float = 0.0 if (ankles[0] as Vector3).x < (ankles[1] as Vector3).x else 1.0
+	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0)
+	out.heel = Vector3(rear, HEEL_UP * smoothstep(hit - 6.0, hit, attack_time) * home, turn)
 	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
 			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
 	for name: String in ["sword", "staff"]:
