@@ -24,6 +24,16 @@ Each fighter's own numbers are in `godot/data/fighters/<name>.json`: `health`, a
 
 `damage_percent` changes only how much health a hit takes. Whether a move counts as heavy, with its longer freeze and bigger push, still follows the damage written for the move in `godot/data/moves/<name>.json`.
 
+### The balance table
+
+On Windows, double-click `balance-open.cmd`: it writes every fighter's and move's numbers to two tables and opens them. Change the numbers, save as CSV, then double-click `balance-save.cmd`. It says what changed, or why nothing was written. `node tools/balance.mjs out` and `in` do the same elsewhere.
+
+"Frames" are sixtieths of a second. The advantage if a move hits is a number of frames or one of `knockdown`, `launch`, `push_back`, `runs_past` and `heavy`. Start the game again to play with the new numbers.
+
+A new reach for one of Itsuki's sword moves also works out how his arms hold the sword through it, which takes a moment and needs the private art.
+
+For builders: the exact-number tests also play with a frozen copy of the sword's turns. After a meant change to the numbers or the turns, `node tools/balance.mjs freeze` refreshes the copy and says what differed.
+
 The exact-number tests play with a frozen copy of the data in `godot/tests/frozen/`, so changing a number breaks none of them.
 
 ## Run the checks

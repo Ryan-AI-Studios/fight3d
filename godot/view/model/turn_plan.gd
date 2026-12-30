@@ -16,6 +16,26 @@ const WIDE: int = 6
 ## rows, and the [start, live, total] it was made at.
 static var TURNS: Dictionary = Turns.TURNS.merged(TurnsMore.TURNS)
 
+
+## Takes the turns from the two files in a folder, as they are on disk now: the
+## frozen copy for the tests, or what the generator has just written.
+static func read(folder: String) -> void:
+	var found: Dictionary = {}
+	for name: String in ["/turns.gd", "/turns_more.gd"]:
+		var script := ResourceLoader.load(folder + name, "", ResourceLoader.CACHE_MODE_IGNORE) as GDScript
+		found.merge(script.get_script_constant_map().TURNS)
+	TURNS = found
+
+
+## Whether a cut has an entry that was worked out from other poses than it has
+## now: a changed reach, not a changed time.
+static func is_stale(name: String, move: Dictionary, height: float) -> bool:
+	if not TURNS.has(name):
+		return false
+	var made: Array = made_at(TURNS[name], move)
+	return key(move.merged({"start": made[0], "live": made[1], "total": made[2]}, true), height) \
+			!= TURNS[name][0]
+
 ## The attack being made, "" for none, and its time; set before each pose.
 var attack: String = ""
 ## The arms of the model posed: upper and lower, in meters.
@@ -62,11 +82,9 @@ func at(attack_time: float, move: Dictionary, height: float) -> void:
 	_total = float(made[2])
 	# A changed time only stretches the plan; a changed pose puts it aside.
 	_time = retimed(attack_time, move, made)
-	var named: Array = [attack, height, move.hash()]
+	var named: Array = [attack, height, move.hash(), TURNS[attack][0]]
 	if not _known.has(named):
-		var as_made: Dictionary = move.merged({"start": made[0], "live": made[1], "total": made[2]},
-				true)
-		_known[named] = key(as_made, height) == TURNS[attack][0]
+		_known[named] = not is_stale(attack, move, height)
 	_holds = _known[named]
 	_attack = attack
 
