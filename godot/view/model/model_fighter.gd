@@ -145,6 +145,8 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
 	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
+	# The front of the trousers lies over a knee that strikes, not under it.
+	cloth.knee_over = move.get("close", "") == "knee"
 	_joints = joints if tail == null else tail.seen(joints, fighter, time, move, transform)
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)

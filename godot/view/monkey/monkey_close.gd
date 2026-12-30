@@ -26,6 +26,7 @@ static func at(move: Dictionary, time: float, ready: Dictionary, target: Vector3
 static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3) -> Array:
 	var on: float = maxf(step, 0.0)
 	var over: float = target.y - MonkeyPose.TALL * 0.84
+	var low: float = target.y - MonkeyPose.TALL * 0.58
 	var stepped: Array = [Vector3(0.3 + on, 0.031, -0.24), Vector3(-0.3 + on * 0.6, 0.031, 0.24)]
 	var wound: Dictionary
 	var struck: Dictionary
@@ -34,25 +35,25 @@ static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3)
 			wound = _made(ready, {"hand": Vector3(0.05, 0.68, 0.3), "dir": Vector3(-0.1, 0.98, 0.1),
 					"grip": -0.2, "free": 1.0, "claw": Vector3(0.14, 1.0, -0.24), "hip": 0.58, "yaw": 0.0})
 			struck = _made(wound, {"hand": Vector3(-0.1 + step, 0.66, 0.32),
-					"dir": Vector3(-0.4, 0.9, 0.12), "claw": Vector3(0.06 + step, 1.14 + over, 0.06),
-					"drive": step, "lean": 0.12, "yaw": -0.35, "hip": 0.6, "feet": stepped})
+					"dir": Vector3(-0.4, 0.9, 0.12), "claw": Vector3(0.04 + step, 0.94 + over, 0.02),
+					"drive": step, "lean": -0.02, "yaw": -0.35, "hip": 0.63, "feet": stepped})
 		"butt":
 			wound = _made(ready, {"hand": Vector3(0.14, 0.7, 0.26), "dir": Vector3(0.8, 0.5, -0.2),
-					"grip": 0.45, "grip2": -0.15, "hip": 0.5, "lean": 0.35})
-			struck = _made(wound, {"hand": Vector3(target.x - 0.16, target.y + 0.12, 0.16),
-					"dir": Vector3(0.5, 0.86, -0.08), "grip": 0.55, "grip2": -0.05, "drive": step,
+					"grip": 0.34, "grip2": -0.26, "hip": 0.5, "lean": 0.35})
+			struck = _made(wound, {"hand": Vector3(target.x - 0.23 + low * 0.5, target.y - 0.07 + low, 0.01),
+					"dir": Vector3(0.46, 0.89, -0.08), "grip": 0.42, "grip2": -0.18, "drive": step,
 					"lean": 0.2, "hip": 0.64, "feet": stepped})
 		_:
 			wound = _made(ready, {"hand": Vector3(0.22, 0.86, 0.3), "dir": Vector3(0.05, 0.2, -0.98),
 					"grip": -0.3, "grip2": 0.3, "hip": 0.64, "lean": 0.15, "drive": step * 0.4,
 					"feet": [stepped[0] * Vector3(0.6, 1.0, 1.0), Vector3(-0.2, 0.14, 0.24)]})
 			struck = _made(wound, {"hand": Vector3(0.14 + step, 0.98, 0.3), "drive": step,
-					"lean": -0.1, "hip": 0.74,
-					"kneeup": 1.0, "feet": [stepped[0], Vector3(step + 0.26, 0.52, 0.14)]})
+					"lean": -0.45, "hip": 0.74,
+					"kneeup": 1.0, "feet": [stepped[0], Vector3(step + 0.12, 0.52, 0.14)]})
 	var through: Dictionary = struck
 	if kind == "elbow":
 		through = _made(struck, {"drive": step + 0.1, "yaw": -0.55,
-				"claw": Vector3(0.14 + step, 1.06 + over, 0.16)})
+				"claw": Vector3(0.1 + step, 0.94 + over, 0.12)})
 	return [wound, struck, through]
 
 
