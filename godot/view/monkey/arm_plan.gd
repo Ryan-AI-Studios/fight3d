@@ -17,7 +17,7 @@ const WIDE: int = 18
 ## played where they have no rows. Per strike the hands held so: 0 the front
 ## one, 1 the rear. To add one, name it here and run make_arm_turns.gd for it.
 const GUARD_GRIP: Dictionary = {"Felled Tree": [0], "Mountain Fall": [0, 1], "Root and Branch": [0],
-		"Air Smash": [0], "Stone Rhythm": [0], "Double Drop": [0], "Five Finger Mountain": [0]}
+		"Air Smash": [0], "Double Drop": [0], "Five Finger Mountain": [0]}
 
 ## The most the front hand turns in a tick, beyond the staff's own swing, in
 ## radians, where the guard's grip would have it snap round.
