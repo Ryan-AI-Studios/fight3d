@@ -17,7 +17,11 @@ const LIMBS: Array = [["LeftLowerArm", "LeftHand"], ["RightLowerArm", "RightHand
 		["LeftLowerLeg", "LeftFoot"], ["RightLowerLeg", "RightFoot"]]
 ## Moves that did this already before the strikes began at the hips: they wait
 ## for their own turn.
-const WAITING: Dictionary = {"itsuki": [], "shihou": []}
+const WAITING: Dictionary = {
+	"itsuki": ["Rising Moon", "Root Splitter"],
+	"shihou": ["Double Drop", "Stone Poke", "Tail Feint", "Mountain Fall", "Stone Rhythm",
+			"Felled Tree"],
+}
 
 
 static func run(t: Check) -> void:
