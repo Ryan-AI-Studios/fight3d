@@ -7,7 +7,7 @@ const Check := preload("res://tests/check.gd")
 const Strike := preload("res://tests/strike_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 
-## Degrees an elbow goes round its shoulder in a tick at most, from this long
+## Degrees an elbow goes round its shoulder, and its upper arm turns, in a tick at most, from this long
 ## before the hit, once the staff has been raised.
 const ARC: float = 60.0
 const RAISED: int = 11
@@ -47,6 +47,7 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 	var chest: Array[float] = []
 	var heels: Array[float] = []
 	var arms: Array[Array] = [[], []]
+	var rolls: Array[Array] = [[], []]
 	var hit: int = 0
 	for tick: int in int(move.total):
 		var older: Dictionary = strike.k.state.duplicate(true)
@@ -59,6 +60,7 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 		for i: int in 2:
 			var side: String = "Left" if i == 0 else "Right"
 			arms[i].append((rig.at(side + "LowerArm") - rig.at(side + "UpperArm")).normalized())
+			rolls[i].append(rig.turned(side + "UpperArm").get_rotation_quaternion())
 		if int(strike.k.fighter(0).attack_tick) == int(move.start) - 1:
 			hit = tick
 	var lead: float = _half(chest, hit) - _half(hips, hit)
@@ -73,18 +75,21 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 	t.ok(step <= STEP, "%s: the chest turns %.0f degrees in a tick" % [name, step])
 	t.ok(apart <= APART, "%s: the chest is %.0f degrees off the hips" % [name, apart])
 	if model.retarget.get("staff") != null:
-		_elbows(t, name, arms, chest, hit)
+		_elbows(t, name, arms, rolls, chest, hit)
 	var up: float = heels[hit] - heels[0]
 	t.ok(up >= HEEL, "%s: a heel is %.2f higher at the hit" % [name, up])
 
 
 # Each elbow rides one arc, and the fastest of them is not before the chest's
 # fastest by more than a tick: the two may go together.
-static func _elbows(t: Check, name: String, arms: Array[Array], chest: Array[float],
-		hit: int) -> void:
+static func _elbows(t: Check, name: String, arms: Array[Array], rolls: Array[Array],
+		chest: Array[float], hit: int) -> void:
 	var most: float = 0.0
 	var fast: float = 0.0
 	var armed: int = hit
+	for turns: Array in rolls:
+		for i: int in range(hit - RAISED + 1, turns.size()):
+			most = maxf(most, rad_to_deg((turns[i] as Quaternion).angle_to(turns[i - 1])))
 	for lines: Array in arms:
 		for i: int in range(hit - RAISED + 1, lines.size()):
 			var went: float = rad_to_deg((lines[i] as Vector3).angle_to(lines[i - 1]))

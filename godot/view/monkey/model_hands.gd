@@ -17,6 +17,10 @@ const REACH_FULL: float = 0.12
 ## The carrying arm is short by this much when the whole lean is on.
 const LEAN_FULL: float = 0.04
 
+## The most an arm bone rolls about itself in a tick of a strike that gives its
+## elbows a path, in radians. An arm folded on itself would roll right over.
+const ROLL_TICK: float = PI * 0.22
+
 ## Where the staff is, for the mesh: its own +Y is the end behind the right hand.
 var staff := Transform3D.IDENTITY
 
@@ -30,6 +34,8 @@ var _rested: bool = false
 var _guide: Array = []
 var _guided: float = 0.0
 var _round: float = ELBOW_TICK
+## Per arm bone, how it was turned last and the way it ran.
+var _rolled: Dictionary = {}
 
 
 func _hands(joints: Dictionary, floor_at: float) -> void:
@@ -113,6 +119,9 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			got = _spare(i, palm, hand, trunk, got)
 		if i == 1:
 			grip = got
+	for side: String in ["Left", "Right"]:
+		_unrolled(side + "UpperArm", side + "LowerArm", [side + "LowerArm", side + "Hand"])
+		_unrolled(side + "LowerArm", side + "Hand", [side + "Hand"])
 	_gripped = true
 	_went.assign(_goes)
 	point = placed.origin + along * half
@@ -133,6 +142,26 @@ func _most_round() -> float:
 
 func _bound() -> float:
 	return _guided
+
+
+# Holds a bone's roll near last tick's: the joints below stay where they are.
+func _unrolled(bone: String, next: String, below: Array) -> void:
+	var line: Vector3 = (rig.at(next) - rig.at(bone)).normalized()
+	var now: Quaternion = rig.turned(bone).get_rotation_quaternion()
+	if _gripped and not _guide.is_empty() and _rolled.has(bone):
+		var expected: Quaternion = Quaternion(_rolled[bone][1], line) * (_rolled[bone][0] as Quaternion)
+		var off: Quaternion = now * expected.inverse()
+		var roll: float = wrapf(2.0 * atan2(Vector3(off.x, off.y, off.z).dot(line), off.w), -PI, PI)
+		var most: float = ROLL_TICK * _passed
+		if absf(roll) > most:
+			var kept: Array[Basis] = []
+			for name: String in below:
+				kept.append(rig.turned(name))
+			now = Quaternion(line, signf(roll) * most) * expected
+			rig.turn(bone, Basis(now))
+			for i: int in below.size():
+				rig.turn(below[i], kept[i])
+	_rolled[bone] = [now, line]
 
 
 # Turns the chest toward the left hand's place when its arm would fall short, the
