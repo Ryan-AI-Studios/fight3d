@@ -6,6 +6,8 @@ extends RefCounted
 const Check := preload("res://tests/check.gd")
 const Loader := preload("res://data/loader.gd")
 const PracticeMatch := preload("res://modes/practice_match.gd")
+const MatchMode := preload("res://modes/match_mode.gd")
+const LessonMatch := preload("res://modes/lesson_match.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const COPY: String = "user://reload_data"
 
@@ -16,6 +18,8 @@ func run(t: Check) -> void:
 		DirAccess.make_dir_recursive_absolute(COPY.path_join(file).get_base_dir())
 		DirAccess.copy_absolute(home.path_join(file + ".json"), COPY.path_join(file + ".json"))
 	Loader.home = COPY
+	# Reloading reads the game's own turns: the run's are put back afterwards.
+	var turns: Dictionary = TurnPlan.TURNS
 	var tree := Engine.get_main_loop() as SceneTree
 	var game := PracticeMatch.new()
 	tree.root.add_child(game)
@@ -24,8 +28,17 @@ func run(t: Check) -> void:
 	tree.root.remove_child(game)
 	game.queue_free()
 	Loader.home = home
-	TurnPlan.read("res://view/model")
+	TurnPlan.TURNS = turns
+	_elsewhere(t)
 	await tree.process_frame
+
+
+# Matches and lessons play on the numbers they started with.
+func _elsewhere(t: RefCounted) -> void:
+	for mode: Node in [MatchMode.new(), LessonMatch.new()]:
+		var ids: Array = (mode.call("_menu_items") as Array).map(func(item: Array) -> String: return item[0])
+		t.ok(not ids.has("reload"), "a match or a lesson has no row for it")
+		mode.free()
 
 
 # Chooses the row in the open menu; returns what the menu then says, "" if closed.
