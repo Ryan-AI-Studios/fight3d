@@ -18,6 +18,23 @@ static func quiet(word_of_tick: int) -> int:
 	return word_of_tick & ~(InputWord.ENERGY | InputWord.ULTIMATE)
 
 
+## How far apart the two begin: a gap, or a move's reach and so much more.
+static func gap(step: Dictionary, rules: Dictionary) -> int:
+	if not step.has("reach"):
+		return step.gap
+	return int(rules.fighters[0].moves[step.reach[0]].reach) + int(rules.movement.body_radius) \
+			+ int(step.reach[1])
+
+
+static func _ticks(count: Variant, rules: Dictionary) -> int:
+	if not count is Array:
+		return count
+	for fighter: Dictionary in rules.fighters:
+		if (fighter.moves as Dictionary).has(count[0]):
+			return int(fighter.moves[count[0]].start) + int(count[1])
+	return int(count[1])
+
+
 ## A relative word from names, such as "toward guard".
 static func word(names: String) -> int:
 	var result: int = 0
@@ -27,19 +44,20 @@ static func word(names: String) -> int:
 
 
 ## One relative word for each tick of [names, ticks] pairs.
-static func frames(pairs: Array) -> Array[int]:
+static func frames(pairs: Array, rules: Dictionary = {}) -> Array[int]:
 	var result: Array[int] = []
 	for pair: Array in pairs:
-		for i: int in int(pair[1]):
+		for i: int in _ticks(pair[1], rules):
 			result.append(word(pair[0]))
 	return result
 
 
 static func start(step: Dictionary, rules: Dictionary) -> Dictionary:
 	var state: Dictionary = Match.new_state(rules)
-	var half: int = int(step.gap) >> 1
+	var apart: int = gap(step, rules)
+	var half: int = apart >> 1
 	state.fighters[0].x = -half
-	state.fighters[1].x = int(step.gap) - half
+	state.fighters[1].x = apart - half
 	if step.get("lying", false):
 		state.fighters[0].action = Reactions.LIE
 		state.fighters[0].action_tick = 1

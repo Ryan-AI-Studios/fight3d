@@ -2,7 +2,7 @@
 # judged by what the player does. The rules of the fight are Free Practice's.
 extends "res://modes/practice_match.gd"
 
-const Steps := preload("res://modes/lessons/itsuki.gd")
+const Books := preload("res://modes/lessons/books.gd")
 const Stage := preload("res://modes/lessons/stage.gd")
 const Tracker := preload("res://modes/lessons/tracker.gd")
 const Words := preload("res://modes/lessons/words.gd")
@@ -29,6 +29,8 @@ const SKIP: int = InputWord.HORIZONTAL | InputWord.VERTICAL | InputWord.KICK | I
 var lesson_id: String = "movement"
 var lesson: Dictionary
 var at: int = 0
+## The Lessons of whoever this one is for.
+var book: Array = []
 var phase: int = PLAY
 var tracker: Tracker
 var panel: LessonPanel
@@ -42,10 +44,13 @@ var _last_real: int = 0
 
 
 func _ready() -> void:
+	var pupil: String = Books.pupil_of(lesson_id)
+	fighters.assign([pupil, Books.DUMMY])
+	book = Books.lessons(pupil)
 	super()
 	if session == null:
 		return
-	for each: Dictionary in Steps.LESSONS:
+	for each: Dictionary in book:
 		if each.id == lesson_id:
 			lesson = each
 	panel = LessonPanel.new()
@@ -73,7 +78,7 @@ func go_to(index: int) -> void:
 ## The two back where the step begins, and the dummy at the start of its loop.
 func set_up() -> void:
 	restart(Stage.start(step_data(), session.rules))
-	recorder.frames = Stage.frames(step_data().get("dummy", Steps.STAND))
+	recorder.frames = Stage.frames(step_data().get("dummy", Books.Itsuki.STAND), session.rules)
 	recorder.play(true)
 	tracker.restart()
 	_rest = 0
@@ -83,7 +88,7 @@ func set_up() -> void:
 func watch() -> void:
 	set_up()
 	phase = WATCH
-	_show = Stage.frames(step_data().show)
+	_show = Stage.frames(step_data().show, session.rules)
 	_shown = 0
 	_misses = 0
 	message = "Watch your fighter.  Press an attack button to skip."
@@ -173,7 +178,7 @@ func _put_back() -> void:
 	if _rest < REST:
 		return
 	var apart: float = Vector2(int(other.x) - int(me.x), int(other.z) - int(me.z)).length()
-	if step_data().get("lying", false) or absf(apart - float(step_data().gap)) > ADRIFT:
+	if step_data().get("lying", false) or absf(apart - float(Stage.gap(step_data(), session.rules))) > ADRIFT:
 		set_up()
 	_rest = 0
 
@@ -218,8 +223,8 @@ func _menu_items() -> Array:
 
 
 func _following() -> String:
-	var next: int = Steps.LESSONS.find(lesson) + 1
-	return Steps.LESSONS[next].id if next < Steps.LESSONS.size() else ""
+	var next: int = book.find(lesson) + 1
+	return book[next].id if next < book.size() else ""
 
 
 func _on_chosen(id: String, by: int) -> void:
@@ -239,7 +244,7 @@ func _on_chosen(id: String, by: int) -> void:
 			go_to(0)
 		"onward":
 			lesson_id = _following()
-			lesson = Steps.LESSONS[Steps.LESSONS.find(lesson) + 1]
+			lesson = book[book.find(lesson) + 1]
 			go_to(0)
 		"controls":
 			show_controls()

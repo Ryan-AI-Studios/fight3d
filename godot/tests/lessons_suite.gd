@@ -74,8 +74,8 @@ static func _play(step: Dictionary, rules: Dictionary, tracker: Tracker, at: Vec
 		fighter.x = int(fighter.x) + at.x
 		fighter.z = int(fighter.z) + at.y
 	tracker.restart()
-	var theirs: Array[int] = Stage.frames(step.get("dummy", Steps.STAND))
-	var mine: Array[int] = Stage.frames(step.show)
+	var theirs: Array[int] = Stage.frames(step.get("dummy", Steps.STAND), rules)
+	var mine: Array[int] = Stage.frames(step.show, rules)
 	var said: Array = []
 	for i: int in mine.size():
 		var me: Dictionary = state.fighters[0]

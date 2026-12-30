@@ -22,6 +22,8 @@ var device: int
 var layout: Dictionary
 ## The physical inputs down now.
 var _down: Array = []
+## What was last read from them.
+var word: int = 0
 ## What the other holds.
 var other: int = 0
 ## Every move player 1 has been seen in, and every action.
@@ -66,7 +68,8 @@ func hold(held: Array, ticks: int = 1) -> void:
 			_send(id, true)
 			_down.append(id)
 	for i: int in ticks:
-		k.hold(hub.sample([true, false])[0], other)
+		word = hub.sample([true, false])[0]
+		k.hold(word, other)
 		var me: Dictionary = k.fighter(0)
 		moves[me.attack] = true
 		actions[me.action] = true

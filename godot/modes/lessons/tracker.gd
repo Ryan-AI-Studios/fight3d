@@ -44,6 +44,7 @@ func _init(of_step: Dictionary, of_rules: Dictionary) -> void:
 	rules = of_rules
 	for pair: Array in step.show:
 		_allowed |= Stage.word(pair[0]) & BUTTONS
+	_allowed |= Stage.word(step.get("allow", "")) & BUTTONS
 
 
 func finished() -> bool:
