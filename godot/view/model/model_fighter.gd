@@ -17,6 +17,7 @@ const LieRest := preload("res://view/model/lie_rest.gd")
 const Tail := preload("res://view/monkey/model_tail.gd")
 const Sash := preload("res://view/monkey/model_sash.gd")
 const Noto := preload("res://view/model/noto.gd")
+const StrikeRoll := preload("res://view/model/strike_roll.gd")
 
 var rig: Rig
 var retarget: Retarget
@@ -140,14 +141,13 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.wrist.plan.attack = "" if move.is_empty() else String(fighter.attack)
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
-	retarget.apply(joints, -position.y)
+	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
 	_joints = joints
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
 		# A full bar shows the paint as it is; an empty one all but dark.
 		paint.set_shader_parameter("jade_paint", lerpf(EMPTY_JADE, 1.0, clampf(lit / 0.4, 0.0, 1.0)))
 		paint.set_shader_parameter("energy", lit * 1.5)
-		# A shader without it takes no notice.
 		paint.set_shader_parameter("hidden_cracks", 0.0)
 	cloth.tucked = false
 	Scabbard.turn(skeleton, _turns, Scabbard.pose_of(fighter, move))

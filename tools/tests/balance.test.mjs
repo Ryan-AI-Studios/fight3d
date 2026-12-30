@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -101,13 +101,61 @@ test('what the game refuses is not written, and is placed in the table', async t
 
 test('a missing or doubled row, or a missing column, is refused', async t => {
   const root = game(t);
+  const before = data(root, 'moves/itsuki');
+  set(root, 'Straight Cut', 'Damage', '80');
   const rows = table(root, 'moves.csv');
-  put(root, 'moves.csv', rows.filter(row => row[1] !== 'Heel'));
-  assert.match((await load(root)).said, /the row for Itsuki, Heel is missing/);
-  put(root, 'moves.csv', [...rows, rows[1]]);
-  assert.match((await load(root)).said, /this is also row 2; keep one/);
-  put(root, 'moves.csv', rows.map(row => row.slice(0, -1)));
-  assert.match((await load(root)).said, /the column "Advantage if it hits" is missing/);
+  for (const [broken, expected] of [
+    [rows.filter(row => row[1] !== 'Heel'), /the row for Itsuki, Heel is missing/],
+    [[...rows, rows[1]], /this is also row 2; keep one/],
+    [rows.map(row => row.slice(0, -1)), /the column "Advantage if it hits" is missing/],
+    [rows.map(row => [...row, row[rows[0].indexOf('Damage')]]), /the column "Damage" is there twice; keep one/]
+  ]) {
+    put(root, 'moves.csv', broken);
+    const {done, said} = await load(root);
+    assert.equal(done, false);
+    assert.match(said, expected);
+    assert.equal(data(root, 'moves/itsuki'), before);
+  }
+});
+
+test('an unclosed quote is refused in a sentence, and the table kept', async t => {
+  const root = game(t);
+  const before = data(root, 'moves/itsuki');
+  const path = join(root, '.local', 'balance', 'moves.csv');
+  writeFileSync(path, readFileSync(path, 'utf8').replace(',35,', ',"35,'));
+  await assert.rejects(load(root), /Nothing was changed\. In .*moves\.csv a quotation mark \("\) is opened and never closed\./);
+  assert.equal(data(root, 'moves/itsuki'), before);
+  const said = [];
+  out(root, line => said.push(line));
+  assert.ok(said.some(line => line.includes('A copy is in')), said.join('\n'));
+});
+
+test('a cell the spreadsheet only rewrote changes nothing', async t => {
+  const root = game(t);
+  const file = join(root, 'godot', 'data', 'fighters', 'itsuki.json');
+  writeFileSync(file, data(root, 'fighters/itsuki').replace('"health": 1000', '"health": 1200'));
+  set(root, 'Itsuki', 'Health', '1,000', 'fighters.csv');
+  set(root, 'Itsuki', 'Damage %', '100.0', 'fighters.csv');
+  const rows = table(root, 'moves.csv');
+  const at = rows[0].indexOf('Advantage if it hits');
+  const row = rows.find(each => each[at] === 'knockdown');
+  row[at] = 'Knockdown';
+  put(root, 'moves.csv', rows);
+  const {done, said} = await load(root, () => assert.fail('nothing to check'));
+  assert.ok(done, said);
+  assert.match(said, /^Nothing to change/);
+  assert.match(data(root, 'fighters/itsuki'), /"health": 1200/);
+});
+
+test('a table from before a column was added is compared with the game', async t => {
+  const root = game(t);
+  const path = join(root, '.local', 'balance', 'sent.json');
+  const sent = JSON.parse(readFileSync(path, 'utf8'));
+  sent['moves.csv'] = sent['moves.csv'].map(row => row.slice(0, -1));
+  writeFileSync(path, JSON.stringify(sent));
+  const {done, said} = await load(root, () => assert.fail('nothing to check'));
+  assert.ok(done, said);
+  assert.match(said, /^Nothing to change/);
 });
 
 test('a number changed in the game since the table was written is not undone', async t => {
@@ -127,7 +175,8 @@ test('edits that were never loaded are kept when the tables are written again', 
   const said = [];
   out(root, line => said.push(line));
   const kept = /A copy is in (.*)$/.exec(said.find(line => line.includes('copy')))[1];
-  assert.ok(parse(decode(readFileSync(kept))).some(row => row.includes('36')));
+  const rows = parse(decode(readFileSync(kept)));
+  assert.equal(rows.find(row => row.includes('Heel'))[rows[0].indexOf('Damage')], '36');
 });
 
 test('a file held by Excel is said in plain words', () => {
@@ -157,6 +206,20 @@ test('a changed reach works out the arms of that cut only, and a poor fit is sai
   assert.deepEqual(asked, ['Itsuki, Long Thrust']);
   assert.ok(said.includes('Itsuki, Long Thrust: closer to 245'), said.join('\n'));
   assert.match(data(root, 'moves/itsuki'), /"reach_cm": 300,/);
+});
+
+test('the new turns are written with the numbers, and no .new file is left', async t => {
+  const root = armed(t);
+  const made = join(root, 'made');
+  mkdirSync(made);
+  for (const name of ['turns.gd', 'turns_more.gd']) writeFileSync(join(made, name), 'new ' + name);
+  set(root, 'Long Thrust', 'Reach (cm)', '300');
+  assert.ok(await back(root, quiet, takes, async () => ({folder: made, warnings: []})));
+  for (const name of ['turns.gd', 'turns_more.gd']) {
+    const path = join(root, 'godot', 'view', 'model', name);
+    assert.equal(readFileSync(path, 'utf8'), 'new ' + name);
+    assert.ok(!existsSync(path + '.new'));
+  }
 });
 
 test('arms that cannot be worked out write nothing', async t => {
@@ -190,6 +253,10 @@ test('freeze says what differs and copies data and turns together', t => {
   assert.ok(said.includes('turns.gd: the arms of Long Thrust'), said.join('\n'));
   assert.equal(readFileSync(join(root, 'godot', 'tests', 'frozen', 'moves', 'itsuki.json'), 'utf8'),
     readFileSync(file, 'utf8'));
+  for (const name of ['turns.gd', 'turns_more.gd']) {
+    assert.equal(readFileSync(join(root, 'godot', 'tests', 'frozen', name), 'utf8'),
+      readFileSync(join(root, 'godot', 'view', 'model', name), 'utf8'));
+  }
 });
 
 test('a number with a thousands comma is read, and one that could mean two things is refused', async t => {
@@ -208,6 +275,10 @@ test('a number with a thousands comma is read, and one that could mean two thing
 
 test('health outside its range is refused', async t => {
   const root = game(t);
+  const before = data(root, 'fighters/itsuki');
   set(root, 'Itsuki', 'Health', '5001', 'fighters.csv');
-  assert.match((await load(root)).said, /column "Health": it must be at most 5000/);
+  const {done, said} = await load(root);
+  assert.equal(done, false);
+  assert.match(said, /column "Health": it must be at most 5000/);
+  assert.equal(data(root, 'fighters/itsuki'), before);
 });

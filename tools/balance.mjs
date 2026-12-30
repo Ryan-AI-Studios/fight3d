@@ -45,7 +45,17 @@ function load(path) {
   try { return parse(decode(readFileSync(path))); }
   catch (error) {
     if (error.code === 'ENOENT') throw Error(`${path} is not there. Run balance-open first.`);
+    if (!error.code) throw Error(`Nothing was changed. In ${path} ${error.message}.`);
     throw inPlainWords(error, path);
+  }
+}
+
+// Whether the file still reads as it was written. One that cannot be read was edited.
+function same(path, before) {
+  try { return JSON.stringify(parse(decode(readFileSync(path)))) === JSON.stringify(before); }
+  catch (error) {
+    if (error.code) throw inPlainWords(error, path);
+    return false;
   }
 }
 
@@ -60,7 +70,7 @@ function sent(root) {
 function keep(root, name, before, say) {
   const path = join(folder(root), name);
   if (!before || !existsSync(path)) return;
-  if (JSON.stringify(load(path)) === JSON.stringify(before)) return;
+  if (same(path, before)) return;
   const kept = join(folder(root), 'kept', `${Date.now()}-${name}`);
   mkdirSync(dirname(kept), {recursive: true});
   copyFileSync(path, kept);
@@ -106,13 +116,14 @@ export async function back(root, say = console.log, check = godotCheck, arms = g
     }
     if (!problems.length) {
       // Written beside each file first, so a full disk cannot leave half a file.
-      const paths = Object.keys(edited).map(file => join(root, 'godot', 'data', file + '.json'));
-      Object.values(edited).forEach((text, i) => save(paths[i] + '.new', text));
-      for (const path of paths) renameSync(path + '.new', path);
+      const writes = Object.entries(edited).map(([file, text]) =>
+        [join(root, 'godot', 'data', file + '.json'), text]);
       if (turned.folder) {
-        for (const name of TURNS) save(join(root, 'godot', 'view', 'model', name),
-          readFileSync(join(turned.folder, name), 'utf8'));
+        for (const name of TURNS) writes.push([join(root, 'godot', 'view', 'model', name),
+          readFileSync(join(turned.folder, name), 'utf8')]);
       }
+      for (const [path, text] of writes) save(path + '.new', text);
+      for (const [path] of writes) renameSync(path + '.new', path);
     }
   }
   if (problems.length) {

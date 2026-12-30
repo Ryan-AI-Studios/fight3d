@@ -27,6 +27,7 @@ export function parse(text) {
       cell = '';
     } else cell += c;
   }
+  if (quoted) throw Error('a quotation mark (") is opened and never closed');
   if (cell !== '' || row.length) rows.push([...row, cell]);
   rows.separator = separator;
   return rows;

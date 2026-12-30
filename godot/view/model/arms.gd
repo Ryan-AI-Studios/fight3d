@@ -1,5 +1,4 @@
-# One arm each: puts a palm at a point with the hand turned as the sword asks,
-# helping with the shoulder, and closes the fingers.
+# One arm each: a palm put at a point, turned as the sword asks, the shoulder helping; fingers.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
@@ -20,9 +19,10 @@ const POLE_RIGHT := Vector3(-0.45, -1.0, 0.6)
 ## The furthest the chest turns, and the hilt moves, to meet the second hand.
 const CHEST: float = 0.7
 const HILT_MOVE: float = 0.22
-## How far the chest is kept from turning or leaning for room, 0 to 1, as the sword
-## goes home.
-var firm: float = 0.0
+## How far the chest is kept from turning or leaning for room, 0 to 1: the sword going home or a strike.
+var firm: float = 0.0:
+	get: return maxf(firm, struck)
+var struck: float = 0.0
 ## How far the chest's turn to reach comes on with the need, 0 to 1.
 var gentle: float = 0.0
 ## A shoulder rises from 30 degrees of the arm's lift to 150.
