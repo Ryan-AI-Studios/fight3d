@@ -4,6 +4,7 @@ extends RefCounted
 
 const Arms := preload("res://view/model/arms.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
+const Rig := preload("res://view/model/rig.gd")
 
 ## The furthest the chest turns right for a second arm in the trunk, in radians,
 ## and how much of it each meter inside asks for.
@@ -100,4 +101,17 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 static func _moved(arms: Arms, best: Array, behind: float, chest: Basis, by: Vector3) -> Array:
 	var got: Vector3 = arms.place(1, best[2] + by, best[4], chest)
 	var wanted: Vector3 = got - arms.aimed * behind
-	return [got, (arms.place(0, wanted, arms._round_hilt(best[5], arms.aimed, wanted), chest) - wanted).length()]
+	return [got, (arms.place(0, wanted, round_hilt(arms, best[5], arms.aimed, wanted), chest) - wanted).length()]
+
+
+# The second hand may sit anywhere round the hilt: it takes the side that brings
+# its wrist toward its shoulder.
+static func round_hilt(arms: Arms, hand: Basis, way: Vector3, palm: Vector3) -> Basis:
+	var socket: Vector3 = Rig.QUARTER.inverse() * (arms.rig.rest("WeaponL") - arms.rig.rest("LeftHand"))
+	var now: Vector3 = -(hand * socket)
+	var wanted: Vector3 = arms.rig.at("LeftUpperArm") - palm
+	now -= way * now.dot(way)
+	wanted -= way * wanted.dot(way)
+	if now.length() < 0.001 or wanted.length() < 0.001:
+		return hand
+	return Basis(way, clampf(now.signed_angle_to(wanted, way), -Arms.ROUND, Arms.ROUND)) * hand
