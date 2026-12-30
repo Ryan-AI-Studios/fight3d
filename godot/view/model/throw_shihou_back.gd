@@ -8,7 +8,7 @@ const WEAPON: String = "blade"
 const CLOSE := Vector4(7.0, 10.0, 16.0, 19.0)
 ## The thrower's hands on the other: see throw_itsuki_back.gd.
 const HOLDS: Array = [["Left", -1.3, Vector3(0.10, 0.52, 0.26), Vector3.ZERO],
-		["Right", 1.0, Vector3(0.14, 0.06, -0.10), Vector3(0.0, 0.0, 0.05)]]
+		["Right", 1.0, Vector3(0.24, 0.1, -0.11), Vector3(0.0, 0.0, 0.05)]]
 ## Where the thrown one's feet stand while he is loaded, and how far his heels come up.
 const STOOD: Array[Vector3] = [Vector3(0.56, 0.08, 0.10), Vector3(0.76, 0.08, -0.10)]
 const HEEL: float = 0.06
@@ -16,9 +16,9 @@ const HEEL: float = 0.06
 const THROWER: Dictionary = {
 	"hips": [[0.0, Vector3(0.0, 0.71, 0.0)], [4.0, Vector3(0.14, 0.6, 0.02)],
 			[8.0, Vector3(0.22, 0.5, 0.02)], [12.0, Vector3(0.28, 0.44, 0.02)],
-			[15.0, Vector3(0.3, 0.56, 0.02)], [17.0, Vector3(0.28, 0.66, 0.02)],
-			[20.0, Vector3(0.16, 0.64, 0.0)], [23.0, Vector3(0.04, 0.6, 0.0)],
-			[27.0, Vector3(0.0, 0.52, 0.0)], [29.0, Vector3(0.0, 0.46, 0.0)],
+			[15.0, Vector3(0.3, 0.62, 0.02)], [17.0, Vector3(0.28, 0.76, 0.02)],
+			[20.0, Vector3(0.16, 0.75, 0.0)], [23.0, Vector3(0.04, 0.7, 0.0)],
+			[27.0, Vector3(0.0, 0.54, 0.0)], [29.0, Vector3(0.0, 0.46, 0.0)],
 			[30.0, Vector3(0.0, 0.46, 0.0)], [32.0, Vector3(0.0, 0.54, 0.0)],
 			[38.0, Vector3(0.0, 0.71, 0.0)]],
 	"face": [[0.0, 0.0], [4.0, -45.0], [8.0, -120.0], [12.0, -170.0], [15.0, -184.0],
@@ -50,9 +50,9 @@ const THROWER: Dictionary = {
 const THROWN: Dictionary = {
 	"hips": [[0.0, Vector3(0.62, 0.92, 0.0)], [4.0, Vector3(0.62, 0.92, 0.0)],
 			[8.0, Vector3(0.58, 0.9, 0.03)], [12.0, Vector3(0.5, 0.84, 0.07)],
-			[14.0, Vector3(0.44, 0.94, 0.14)], [17.0, Vector3(0.2, 1.05, 0.22)],
-			[19.0, Vector3(-0.08, 1.04, 0.2)], [23.0, Vector3(-0.58, 1.16, 0.16)],
-			[25.0, Vector3(-0.76, 1.1, 0.13)], [27.0, Vector3(-0.95, 0.94, 0.09)],
+			[14.0, Vector3(0.44, 0.94, 0.14)], [17.0, Vector3(0.2, 1.15, 0.22)],
+			[19.0, Vector3(-0.08, 1.11, 0.2)], [23.0, Vector3(-0.58, 1.26, 0.16)],
+			[25.0, Vector3(-0.76, 1.19, 0.13)], [27.0, Vector3(-0.95, 0.94, 0.09)],
 			[29.0, Vector3(-1.1, 0.77, 0.04)], [31.0, Vector3(-1.2, 0.33, 0.0)],
 			[32.0, Vector3(-1.22, 0.17, 0.0)]],
 	"turn": [[0.0, 0.0], [4.0, 4.0], [8.0, 10.0], [12.0, 20.0], [15.0, 48.0], [18.0, 108.0],
