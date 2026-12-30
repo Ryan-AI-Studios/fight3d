@@ -28,6 +28,7 @@ export function parse(text) {
     } else cell += c;
   }
   if (cell !== '' || row.length) rows.push([...row, cell]);
+  rows.separator = separator;
   return rows;
 }
 

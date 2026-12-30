@@ -105,12 +105,15 @@ static func retimed(time: float, move: Dictionary, made: Array) -> float:
 	var to: PackedFloat64Array = _marks(made)
 	if time <= from[0]:
 		return time
+	# With no rest the end is also the last live mark, and the end wins.
+	if time >= from[-1]:
+		return to[-1] + time - from[-1]
 	for i: int in range(1, from.size()):
 		if time < from[i]:
 			return to[i - 1] + (time - from[i - 1]) / (from[i] - from[i - 1]) * (to[i] - to[i - 1])
 		if time == from[i]:
 			return to[i]
-	return to[-1] + time - from[-1]
+	return time
 
 
 # The move's beginning, both ends of its first live tick as it is drawn, the end

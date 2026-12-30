@@ -20,7 +20,7 @@ Controls opens with Escape or the controller's Menu button. Its Controller check
 
 ## Change a number
 
-Each fighter's own numbers are in `godot/data/fighters/<name>.json`: `health`, and percentages of the shared values for damage, walking, dashing, running, jump height and jump length. A percentage is a whole number from 50 to 200; 100 changes nothing. Far from 100 the steps look hurried or lazy; 90 to 110 looks natural.
+Each fighter's own numbers are in `godot/data/fighters/<name>.json`: `health` (100 to 5000), and percentages of the shared values for damage, walking, dashing, running, jump height and jump length. A percentage is a whole number from 50 to 200; 100 changes nothing. Far from 100 the steps look hurried or lazy; 90 to 110 looks natural.
 
 `damage_percent` changes only how much health a hit takes. Whether a move counts as heavy, with its longer freeze and bigger push, still follows the damage written for the move in `godot/data/moves/<name>.json`.
 
@@ -28,7 +28,7 @@ Each fighter's own numbers are in `godot/data/fighters/<name>.json`: `health`, a
 
 On Windows, double-click `balance-open.cmd`: it writes every fighter's and move's numbers to two tables and opens them. Change the numbers, save as CSV, then double-click `balance-save.cmd`. It says what changed, or why nothing was written. `node tools/balance.mjs out` and `in` do the same elsewhere.
 
-"Frames" are sixtieths of a second. The advantage if a move hits is a number of frames or one of `knockdown`, `launch`, `push_back`, `runs_past` and `heavy`. Start the game again to play with the new numbers.
+"Frames" are sixtieths of a second. "Frames before it hits" counts only those before the first one that can hit, so before, can hit and after add up to the whole move. The advantage if a move hits is a number of frames or one of `knockdown`, `launch`, `push_back`, `runs_past` and `heavy`. Start the game again to play with the new numbers.
 
 A new reach for one of Itsuki's sword moves also works out how his arms hold the sword through it, which takes a moment and needs the private art.
 

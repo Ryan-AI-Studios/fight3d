@@ -46,6 +46,10 @@ func _marks(t: Check) -> void:
 			var read: float = TurnPlan.retimed(i * 0.1, move, made)
 			t.ok(read > last, "start %d: the plan never runs back (%.1f)" % [start, i * 0.1])
 			last = read
+	# No rest: the end is where the last live tick is, and is read as the end.
+	var sudden: Dictionary = _move(20, 3, 0)
+	t.equal(TurnPlan.retimed(float(sudden.total), sudden, made), 44.0, "with no rest the end is the end")
+	t.equal(TurnPlan.retimed(sudden.total + 1.0, sudden, made), 45.0, "and it goes on from there")
 	var slow: Dictionary = _move(20, 1, 30)
 	t.ok(TurnPlan.retimed(20.0, slow, made) == 20.0, "a single live tick is read as the first")
 
@@ -67,7 +71,6 @@ func _anchors(t: Check) -> void:
 	var height: float = float(strike.k.rules.fighters[0].height) / Units.METER
 	var plan := TurnPlan.new()
 	plan.arms = Vector2(TurnPlan.Turns.ARMS[0], TurnPlan.Turns.ARMS[1])
-	var seen: int = 0
 	for name: String in TurnPlan.TURNS:
 		var made: Dictionary = strike.moves[name]
 		plan.attack = name
@@ -81,10 +84,10 @@ func _anchors(t: Check) -> void:
 				var got: Array = plan.now()
 				plan.at(float(pair[1]), made, height)
 				var wanted: Array = plan.now()
-				seen += 0 if wanted.is_empty() else 1
+				t.ok(not wanted.is_empty(), "%s: there is a plan at tick %d" % [name, pair[1]])
 				t.equal(got, wanted, "%s, start %+d: tick %d gives what tick %d did" % [name, change,
 						pair[0], pair[1]])
-	t.ok(seen > 0, "the plan was seen to hold somewhere")
+	t.ok(not TurnPlan.TURNS.is_empty(), "there are plans to look at")
 
 
 func _arms(t: Check, change: int, made: Skeleton3D) -> void:

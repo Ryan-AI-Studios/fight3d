@@ -4,27 +4,43 @@
 export const FIGHTERS = ['itsuki', 'shihou'];
 
 const WORDS = ['knockdown', 'launch', 'push_back', 'runs_past', 'heavy'];
+// The whole number a cell holds, however the spreadsheet dressed it. Where cells
+// are parted by semicolons, a comma or full stop may mean either thing.
+function written(text, separator) {
+  if (separator === ';') {
+    if (/[.,]/.test(text)) return {problem: `"${text}": write the number without a comma or full stop`};
+  } else if (/^[+-]?\d{1,3}(,\d{3})+(\.0+)?$/.test(text)) text = text.replaceAll(',', '');
+  if (!/^[+-]?\d{1,7}(\.0+)?$/.test(text)) return {problem: `"${text}" is not a whole number`};
+  return {number: parseInt(text, 10)};
+}
 const whole = (least, shift = 0) => ({
   show: value => String(value - shift),
-  read: text => {
-    if (!/^[+-]?\d{1,7}(\.0+)?$/.test(text)) return {problem: `"${text}" is not a whole number`};
-    const number = parseInt(text, 10);
+  read: (text, separator) => {
+    const {number, problem} = written(text, separator);
+    if (problem) return {problem};
     if (number < least) return {problem: `it must be at least ${least}`};
     return {value: number + shift};
   }
 });
+const health = {
+  show: String,
+  read: (text, separator) => {
+    const read = whole(100).read(text, separator);
+    return read.value > 5000 ? {problem: 'it must be at most 5000'} : read;
+  }
+};
 const percent = {
   show: String,
-  read: text => {
-    const read = whole(50).read(text);
+  read: (text, separator) => {
+    const read = whole(50).read(text, separator);
     return read.value > 200 ? {problem: 'it must be at most 200'} : read;
   }
 };
 const advantage = words => ({
   show: String,
-  read: text => {
+  read: (text, separator) => {
     if (words && WORDS.includes(text.toLowerCase())) return {value: text.toLowerCase()};
-    const read = whole(-9999).read(text);
+    const read = whole(-9999).read(text, separator);
     if (read.problem && words) return {problem: `"${text}" is not a number or one of ${WORDS.join(', ')}`};
     return read;
   }
@@ -35,7 +51,7 @@ const advantage = words => ({
 export const TABLES = {
   'fighters.csv': {
     keys: ['Fighter'],
-    columns: [['Health', 'health', whole(1)], ['Damage %', 'damage_percent', percent],
+    columns: [['Health', 'health', health], ['Damage %', 'damage_percent', percent],
       ['Walk %', 'walk_percent', percent], ['Dash %', 'dash_percent', percent],
       ['Run %', 'run_percent', percent], ['Jump height %', 'jump_height_percent', percent],
       ['Jump length %', 'jump_length_percent', percent]]
@@ -96,7 +112,7 @@ export function compare(name, files, parsed, sent) {
     table.columns.forEach(([heading, field, kind], j) => {
       const text = at(heading);
       if (before && text === before[table.keys.length + (table.fixed?.length ?? 0) + j]) return;
-      const read = kind.read(text);
+      const read = kind.read(text, parsed.separator);
       if (read.problem) return problems.push(`${where}, column "${heading}": ${read.problem}`);
       if (read.value !== row.data[field]) {
         changes.push({table: name, where, heading, field, key, file: row.file, path: row.path + field,

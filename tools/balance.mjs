@@ -29,7 +29,7 @@ function read(root) {
 
 export function inPlainWords(error, path) {
   if (['EBUSY', 'EPERM', 'EACCES'].includes(error.code)) {
-    return Error(`${path} is in use. Close it in Excel and try again.`);
+    return Error(`Close the table in Excel first: ${path} is in use.`);
   }
   return error;
 }

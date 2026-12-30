@@ -131,7 +131,7 @@ test('edits that were never loaded are kept when the tables are written again', 
 });
 
 test('a file held by Excel is said in plain words', () => {
-  assert.match(inPlainWords({code: 'EBUSY'}, 'moves.csv').message, /Close it in Excel/);
+  assert.match(inPlainWords({code: 'EBUSY'}, 'moves.csv').message, /Close the table in Excel first/);
 });
 
 // A root with the two files of turns, one cut in them.
@@ -190,4 +190,24 @@ test('freeze says what differs and copies data and turns together', t => {
   assert.ok(said.includes('turns.gd: the arms of Long Thrust'), said.join('\n'));
   assert.equal(readFileSync(join(root, 'godot', 'tests', 'frozen', 'moves', 'itsuki.json'), 'utf8'),
     readFileSync(file, 'utf8'));
+});
+
+test('a number with a thousands comma is read, and one that could mean two things is refused', async t => {
+  const root = game(t);
+  set(root, 'Shihou', 'Health', '1,100', 'fighters.csv');
+  const first = await load(root);
+  assert.ok(first.done, first.said);
+  assert.equal(first.said, 'Shihou: health 1000 to 1100');
+  const rows = table(root, 'fighters.csv');
+  rows[2][rows[0].indexOf('Health')] = '1.200';
+  writeFileSync(join(root, '.local', 'balance', 'fighters.csv'), rows.map(row => row.join(';')).join('\r\n'));
+  const {done, said} = await load(root);
+  assert.equal(done, false);
+  assert.match(said, /row 3 \(Shihou\), column "Health": "1\.200": write the number without a comma or full stop/);
+});
+
+test('health outside its range is refused', async t => {
+  const root = game(t);
+  set(root, 'Itsuki', 'Health', '5001', 'fighters.csv');
+  assert.match((await load(root)).said, /column "Health": it must be at most 5000/);
 });
