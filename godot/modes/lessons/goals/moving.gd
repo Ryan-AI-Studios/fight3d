@@ -54,9 +54,12 @@ static func avoid(t: RefCounted, events: Array, state: Dictionary) -> String:
 		return ""
 	# Out of its way: aside, or up where it passes underneath while it can reach.
 	if String(t.step.goal.get("on", "")) == "perch":
-		if them.attack != "" and int(them.attack_tick) >= int(Attacks.move_of(them, t.rules).start) \
-				and Perch.is_up(me, t.rules):
-			t.moved_aside = true
+		if them.attack != "" and Perch.is_up(me, t.rules):
+			var cut: Dictionary = Attacks.move_of(them, t.rules)
+			# While it can reach, and not in its recovery.
+			var live: int = int(them.attack_tick) - int(cut.start)
+			if live >= 0 and live < int(cut.live):
+				t.moved_aside = true
 	elif me.action in [Actions.DASH, Actions.STEP, Actions.RUN] and int(me.move) & (4 | 8) != 0:
 		t.moved_aside = true
 	if them.attack == "":

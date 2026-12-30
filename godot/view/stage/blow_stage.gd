@@ -118,7 +118,8 @@ func frame(camera: Camera3D, state: Dictionary, old_shake: Vector2, mid: Vector3
 			closer = maxf(closer, float(Moves.STEP[one.tier]) * Moves.step(age, one.hold))
 		var local: Vector3 = camera.basis.inverse() * (one.way as Vector3)
 		var way: Vector2 = Vector2(local.x, local.y).normalized()
-		var now: Vector2 = Moves.knock(age, one.hold, one.seed, way)
+		var now: Vector2 = Moves.knock(age, one.hold, one.seed, way,
+				float(Moves.FALL_BY.get(one.tier, Moves.FALL)))
 		# The strongest at this moment, never the sum: three in a row do not pile up.
 		if now.length() * float(Moves.KNOCK[one.tier][0]) > knock.length() * float(amounts[0]):
 			knock = now

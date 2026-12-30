@@ -17,6 +17,8 @@ const BAR: float = 620.0
 const LIT := Color(1.0, 0.86, 0.4)
 const PLAIN := Color(0.93, 0.94, 0.96)
 
+## Where it stands, down from the top. None: at the foot of the picture.
+var from_top: float = 0.0
 var _box := Control.new()
 var _down_arrow := Arrow.new()
 var _toward := Arrow.new()
@@ -62,12 +64,13 @@ func _label(parent: Control, size: int) -> Label:
 func show_for(state: Dictionary, rules: Dictionary, hub: Hub, human: Array[bool]) -> void:
 	var by: int = state.final_by
 	visible = state.phase == Rounds.FINISH and by >= 0 and int(state.scene_left) == 0 \
-			and int(state.final_left) > 0 and human[by]
+			and int(state.final_left) > 0 and human[by] \
+			and int(state.fighters[by].asked) == 0
 	if not visible:
 		return
 	var mine: Dictionary = state.fighters[by]
 	var size: Vector2 = _box.get_viewport_rect().size
-	_box.position = Vector2(EDGE if by == 0 else size.x - EDGE - WIDTH, size.y - 150.0)
+	_box.position = Vector2(EDGE if by == 0 else size.x - EDGE - WIDTH, from_top if from_top > 0.0 else size.y - 150.0)
 	var layout: String = hub.router.layout_for(by)
 	var device: int = hub.router.devices[by]
 	var bindings: Array = hub.profiles[by].layouts[layout if layout != "" else "pad"].energy

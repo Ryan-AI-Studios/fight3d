@@ -99,6 +99,8 @@ func _judge(events: Array, state: Dictionary) -> String:
 	match String(goal.type):
 		"hit":
 			return Strikes.hit(self, events, state, goal)
+		"event":
+			return Strikes.told(self, events, state, goal)
 		"combo":
 			return Strikes.combined(self, events, state, goal)
 		"act":
