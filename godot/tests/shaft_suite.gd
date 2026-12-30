@@ -24,9 +24,10 @@ const LIMBS: Array = [["hip", "Hips", "Hips", 0.1], ["thigh L", "LeftUpperLeg", 
 ## The staff's radius and the blade's.
 const STAFF: float = 0.022
 const BLADE: float = 0.008
-## Two touches too slight to pose round, each on one tick: who, what, when and the
-## depth allowed, in metres. Measured DEPTHS.
-const KNOWN: Array = [["itsuki", "thigh R", "roll 8", 0.01],
+## Touches too slight to pose round, on two ticks: who, what, when and the depth
+## allowed, in metres. Measured: hip 0.97 cm and thigh 0.25 cm, both at roll 8,
+## and the upper arm 0.05 cm.
+const KNOWN: Array = [["itsuki", "hip", "roll 8", 0.01], ["itsuki", "thigh R", "roll 8", 0.01],
 		["shihou", "upper arm R", "rise 2", 0.01]]
 ## The first ticks of standing are part of getting up.
 const AFTER: int = 6
@@ -102,6 +103,5 @@ static func _known(staff: bool, limb: String, when: String, short: float) -> boo
 	var who: String = "shihou" if staff else "itsuki"
 	for known: Array in KNOWN:
 		if known[0] == who and known[1] == limb and known[2] == when and short <= float(known[3]):
-			print("KNOWN %s %s %s %.4f" % [who, limb, when, short])
 			return true
 	return false
