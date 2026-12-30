@@ -84,7 +84,9 @@ static func _clear(rig: Rig, floor_at: float, much: float, front: Vector3,
 		# Toes and fingers reach past the joint: they stay out of it too.
 		var tip: String = limb[4]
 		var short: float = maxf(0.0, floor_at + 0.03 - rig.at(tip).y) if rig.id(tip) >= 0 else 0.0
-		if under <= -0.04 and short <= 0.0:
+		# The sword hand goes out beside him clear of the floor or not: left to the
+		# floor's margin it would jump there as it comes into it.
+		if under <= -0.04 and short <= 0.0 and (upper != "RightUpperArm" or out_by == 0.0):
 			continue
 		var share: float = much * clampf((under + 0.04) / 0.1, 0.0, 1.0)
 		var turned: Basis = rig.turned(end)

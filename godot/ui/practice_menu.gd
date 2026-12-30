@@ -15,15 +15,16 @@ var list: ListMenu
 var _reader := MenuInput.new()
 
 
-func build() -> void:
+func build(size: int = 34) -> void:
 	layer = 2
 	var shade := ColorRect.new()
-	shade.color = Color(0, 0, 0, 0.6)
+	# A long menu reaches the lines of help behind it, so those are dimmed further.
+	shade.color = Color(0, 0, 0, 0.6 if size >= 34 else 0.88)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	list = ListMenu.new()
 	add_child(list)
-	list.build(34, 0)
+	list.build(size, 0)
 	list.clicked.connect(func(id: String) -> void: chosen.emit(id, 0))
 
 
