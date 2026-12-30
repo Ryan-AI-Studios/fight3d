@@ -54,6 +54,8 @@ func _ready() -> void:
 	super()
 	if session == null:
 		return
+	# The other is a dummy: no controller of its own to shake.
+	rumble.humans = [true, false]
 	overlay = Overlay.new()
 	add_child(overlay)
 	overlay.build()

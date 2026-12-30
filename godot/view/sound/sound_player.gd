@@ -20,6 +20,17 @@ const OVER_ALL: String = "deflect"
 const DUCK_DB: float = 10.0
 const DUCK_HOLD: float = 0.35
 const DUCK_BACK: float = 0.25
+## A heavy blow also has the others step back, by less: see weight.gd. Its own
+## sounds stay full.
+const BLOW_HOLD: float = 0.15
+const BLOW_BACK: float = 0.3
+const STRIKES: Array[String] = ["hit_light", "hit_heavy", "hit_kick", "claw_hit", "staff_hit_light",
+		"staff_hit_heavy", "counter", "throw_land", "knockdown", "thud_heavy", "thud_launch",
+		"thud_slam", "deflect", "storm_burst"]
+## The sounds that last. A scene does not end them, so before it strikes they are
+## turned down; its own sounds are the owner's picks and stay as they are.
+const BED: Array[String] = ["energy_charge", "wind_flight"]
+const HUSH_DB: float = 12.0
 ## Tones that would sound wrong pitched.
 const FIXED: Array[String] = ["deflect", "round_opens", "round_won", "match_won"]
 
@@ -33,6 +44,11 @@ var _names: Array[String] = []
 ## The fighter each voice's sound is of, or -1.
 var _owners: Array[int] = []
 var _ducked: float = 0.0
+var _blow_db: float = 0.0
+var _blow_left: float = 0.0
+## Per voice: it began with the blow being ducked for, and does not step back.
+var _own: Array[bool] = []
+var _hushing: bool = false
 var _last: Dictionary = {}
 var _count: int = 0
 var _random := RandomNumberGenerator.new()
@@ -53,12 +69,13 @@ func _ready() -> void:
 		_names.append("")
 		_owners.append(-1)
 		_started.append(0)
+		_own.append(false)
 
 
 ## Plays one variant of name at a place on screen, never the one played last.
 ## When every voice is busy it takes the least important, oldest one, if that is
 ## no more important than this.
-func play(name: String, priority: int, at: Vector2, owner_of: int = -1) -> bool:
+func play(name: String, priority: int, at: Vector2, owner_of: int = -1, own: bool = false) -> bool:
 	var found: Array = variants(name)
 	if found.is_empty():
 		return false
@@ -78,6 +95,7 @@ func play(name: String, priority: int, at: Vector2, owner_of: int = -1) -> bool:
 	voice.position = at
 	_names[chosen] = name
 	_owners[chosen] = owner_of
+	_own[chosen] = own
 	if name == OVER_ALL:
 		_ducked = DUCK_HOLD + DUCK_BACK
 	_set_levels()
@@ -116,15 +134,39 @@ func _process(delta: float) -> void:
 
 ## Lets the others come back after the sound over them all.
 func advance(delta: float) -> void:
-	if _ducked > 0.0:
+	if _ducked > 0.0 or _blow_left > 0.0:
 		_ducked = maxf(_ducked - delta, 0.0)
+		_blow_left = maxf(_blow_left - delta, 0.0)
 		_set_levels()
+
+
+## The others step back by this many decibels. A blow inside another's keeps the
+## deeper of what is left and its own, so a flurry does not pump.
+func duck(decibels: float) -> void:
+	_blow_db = maxf(decibels, _blow_down())
+	_blow_left = BLOW_HOLD + BLOW_BACK
+	_set_levels()
+
+
+func hush(on: bool) -> void:
+	if on != _hushing:
+		_hushing = on
+		_set_levels()
+
+
+func _blow_down() -> float:
+	return _blow_db * clampf(_blow_left / BLOW_BACK, 0.0, 1.0)
 
 
 func _set_levels() -> void:
 	var down: float = DUCK_DB * clampf(_ducked / DUCK_BACK, 0.0, 1.0)
 	for i: int in _voices.size():
-		_voices[i].volume_db = GAIN - (0.0 if _names[i] == OVER_ALL else down)
+		var back: float = 0.0 if _names[i] == OVER_ALL else down
+		if not _own[i] and not STRIKES.has(_names[i]):
+			back = maxf(back, _blow_down())
+		if _hushing and BED.has(_names[i]):
+			back += HUSH_DB
+		_voices[i].volume_db = GAIN - back
 
 
 ## Cuts off a sound that has lost its reason, one fighter's alone if he is named.
@@ -136,6 +178,8 @@ func stop(name: String, owner_of: int = -1) -> void:
 
 func stop_all() -> void:
 	_ducked = 0.0
+	_blow_left = 0.0
+	_hushing = false
 	for voice: AudioStreamPlayer2D in _voices:
 		voice.stop()
 

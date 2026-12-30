@@ -90,7 +90,8 @@ func _asked_for(t: Check, rules: Dictionary) -> void:
 	sounds.observe([Sound._event(1, "hit", 0, "First Wind"),
 			Sound._event(2, "hit", 1, "Mountain Fall")], state, rules)
 	sounds.frame(false, null)
-	t.equal(sounds.played, ["staff_hit_heavy"] as Array[String], "the weightiest hit alone")
+	t.equal(sounds.played, ["staff_hit_heavy", "thud_heavy"] as Array[String],
+			"the weightiest hit alone, over its thud")
 	sounds.clear()
 	state.phase = Rounds.OVER
 	sounds.observe([Sound._event(1, "swing", 1, "Lazy Swing")], state, rules)
