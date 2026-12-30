@@ -94,6 +94,8 @@ export function compare(name, files, parsed, sent) {
   const place = new Map(headings(table).map(heading => [heading, head.indexOf(heading.toLowerCase())]));
   const lost = [...place].filter(([, at]) => at < 0).map(([heading]) => heading);
   if (lost.length) return {changes, problems: [`${name}: the column "${lost[0]}" is missing`]};
+  const twice = [...place.keys()].find(heading => head.filter(cell => cell === heading.toLowerCase()).length > 1);
+  if (twice) return {changes, problems: [`${name}: the column "${twice}" is there twice; keep one`]};
   const wanted = new Map(rows(name, files).map(row => [row.names.join(', '), row]));
   const seen = new Map();
   parsed.slice(1).forEach((line, i) => {
@@ -111,8 +113,12 @@ export function compare(name, files, parsed, sent) {
     const before = sent?.find(each => table.keys.every((_, j) => each[j] === row.names[j]));
     table.columns.forEach(([heading, field, kind], j) => {
       const text = at(heading);
-      if (before && text === before[table.keys.length + (table.fixed?.length ?? 0) + j]) return;
+      const was = before?.[table.keys.length + (table.fixed?.length ?? 0) + j];
+      if (before && text === was) return;
       const read = kind.read(text, parsed.separator);
+      // Excel rewrites cells it was not asked to: "1,000", "1000.0", "Knockdown".
+      // A table written before this column was there has nothing to compare with.
+      if (was !== undefined && !read.problem && read.value === kind.read(was, ',').value) return;
       if (read.problem) return problems.push(`${where}, column "${heading}": ${read.problem}`);
       if (read.value !== row.data[field]) {
         changes.push({table: name, where, heading, field, key, file: row.file, path: row.path + field,

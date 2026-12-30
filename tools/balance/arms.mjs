@@ -52,7 +52,9 @@ export async function arms(root, data, changes, say) {
   }
   const checked = await godot(root, 'res://tests/check_arms.gd', [...paths, '--turns=' + folder],
     /^Arms checked/, 600000);
-  const warnings = changes.filter(change => checked.includes('Arms fail: ' + change.key.split(', ').at(-1)))
+  // Whole lines: "Heel" is also the end of "Back Heel".
+  const lines = new Set(checked.split(/\r?\n/));
+  const warnings = changes.filter(change => lines.has('Arms fail: ' + change.key.split(', ').at(-1)))
     .map(change => `${change.key}: with this reach his arms can't follow cleanly. Try a value closer to ${change.old}.`);
   return {folder: into, warnings};
 }
