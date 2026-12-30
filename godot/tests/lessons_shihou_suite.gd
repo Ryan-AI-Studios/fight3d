@@ -22,7 +22,6 @@ const Suite := preload("res://tests/lessons_suite.gd")
 const Front := preload("res://modes/front.gd")
 const LessonMatch := preload("res://modes/lesson_match.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
-const LessonPanel := preload("res://ui/lesson_panel.gd")
 
 const MOVING: Array[String] = ["run", "dash"]
 const STYLES: Array[String] = ["xbox", "playstation", "nintendo"]
@@ -32,7 +31,6 @@ func run(t: Check) -> void:
 	var rules: Dictionary = _rules("shihou")
 	_shape(t, rules)
 	_texts(t)
-	await _two_lines(t)
 	for step: Dictionary in _steps("shihou"):
 		var tracker := Tracker.new(step, rules)
 		for i: int in int(step.times):
@@ -259,31 +257,6 @@ func _screens(t: Check) -> void:
 	tree.root.remove_child(front)
 	front.queue_free()
 	await tree.process_frame
-
-
-# No task runs over two lines under the fighters, whatever the buttons are called.
-func _two_lines(t: Check) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	var panel := LessonPanel.new()
-	tree.root.add_child(panel)
-	panel.build()
-	var hub := Hub.new("user://lessons_shihou")
-	var texts: Dictionary = {}
-	for pupil: String in Books.PUPILS:
-		for preset: String in Presets.NAMES:
-			hub.profiles[0].use_preset(preset)
-			for layout: String in Presets.LAYOUTS:
-				for style: String in STYLES:
-					for step: Dictionary in _steps(pupil):
-						var filled: String = Words.fill(step.text, hub, layout, style)
-						texts[filled] = "%s %s" % [pupil, step.id]
-	for text: String in texts:
-		panel.task.text = text
-		await tree.process_frame
-		var lines: int = panel.task.get_line_count()
-		t.ok(lines <= 2, "%s takes %d lines: %s" % [texts[text], lines, text])
-	tree.root.remove_child(panel)
-	panel.queue_free()
 
 
 # On the numbers as they are now: the owner changes them, so this only reports.

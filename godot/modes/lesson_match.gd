@@ -53,6 +53,9 @@ func _ready() -> void:
 	panel.build()
 	hud.set_speakers(["You", "The dummy"])
 	hud.hide_energy()
+	# The floor under both stands above the words.
+	view.camera().set("covered", LessonPanel.COVERS)
+	prompt.from_top = 150.0
 	show = {"inputs": false, "combo": false, "recovery": false}
 	go_to(Progress.next_step(lesson, Progress.read(hub_node.hub.folder)))
 
@@ -279,8 +282,9 @@ func _process(delta: float) -> void:
 	if panel == null:
 		return
 	var held: Array = Words.held_by(hub_node.hub)
-	# Out of the way of a menu, the controls and "Paused". "Finished" stays.
+	# Out of the way of a menu, the controls, "Paused" and a scene. "Finished" stays.
 	panel.visible = controls == null and (menu == null or phase == FINISHED) \
+			and (int(session.state.scene_left) == 0 or phase == FINISHED) \
 			and not hub_node.hub.router.lost.has(true) \
 			and hub_node.hub.router.devices[0] != Router.NONE
 	panel.heading.text = "%s   %d of %d" % [lesson.title, at + 1, lesson.steps.size()]
