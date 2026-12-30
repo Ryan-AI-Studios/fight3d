@@ -13,6 +13,9 @@ const FIRST: Dictionary = {
 	"Turning Tide": [Vector3(-28.0, 30.0, 38.0), Vector3(-40.0, 25.0, 55.0)],
 	"Rising Moon": [Vector3(-20.0, 18.0, 24.0), Vector3(-24.0, 18.0, 24.0)],
 	"Root Splitter": [Vector3(-10.0, 8.0, 12.0), Vector3(-10.0, 5.0, 11.0)],
+	"Second Wind": [Vector3(-22.0, 24.0, 40.0), Vector3(-40.0, 20.0, 62.0)],
+	"Falling Leaf": [Vector3(-14.0, 12.0, 16.0), Vector3(-18.0, 12.0, 16.0)],
+	"Returning Cut": [Vector3(14.0, -10.0, -14.0), Vector3(18.0, -10.0, -16.0)],
 }
 const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
 ## What the body does besides turning, as [tick from the hit, value] in order:
@@ -32,6 +35,18 @@ const BODY: Dictionary = {
 	"Root Splitter": {"rise": [[-3.0, 0.0], [1.0, -0.035]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
 			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
 			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
+	# The second of the pair: the weight comes on to the front foot with it.
+	"Second Wind": {"rise": [[-5.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
+			"arch": [[-6.0, 0.0], [0.0, -0.08]], "head": [[-5.0, 0.0], [0.0, 0.08], [10.0, 0.0]]},
+	# The end of the three: the spine opens under the raised blade, then all of
+	# him comes down with it.
+	"Falling Leaf": {"rise": [[-4.0, 0.0], [0.0, -0.08], [6.0, -0.07]], "drive": [[-6.0, 0.0], [0.0, 0.09]],
+			"arch": [[-14.0, 0.0], [-7.0, 0.2], [-4.0, 0.2], [0.0, -0.22], [4.0, -0.3]],
+			"head": [[-5.0, 0.0], [0.0, 0.2], [12.0, 0.0]]},
+	# Back the other way from the first cut: the other hip leads.
+	"Returning Cut": {"rise": [[-4.0, 0.0], [0.0, -0.05], [5.0, -0.04]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
+			"arch": [[-13.0, 0.0], [-6.0, 0.15], [-3.0, 0.15], [0.0, -0.14], [4.0, -0.2]],
+			"head": [[-5.0, 0.0], [0.0, 0.14], [12.0, 0.0]]},
 }
 ## A staff strike's elbows, left then right, ride one arc each from the wind-up
 ## to the hit: the way from the shoulder to the elbow at the wind-up, half way
