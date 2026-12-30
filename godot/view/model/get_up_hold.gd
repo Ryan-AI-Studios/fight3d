@@ -26,6 +26,9 @@ const SHOULDERS: float = -0.62
 ## The upper arm's radius and the staff's, and a swing of the elbow and how many
 ## of them are tried each way.
 const ARM_CLEAR: float = 0.08
+## The push off the shoulder comes on over this depth: all at once, the hand
+## would jump as the staff comes near.
+const ARM_SOFT: float = 0.04
 const SWING: float = 0.14
 const SWINGS: int = 9
 ## Out of the handspring's squat the staff turns and slides evenly to the guard
@@ -180,7 +183,7 @@ static func _past(shoulder: Vector3, ends: Array[Vector3]) -> Vector3:
 		away = -away
 	var side: float = off.dot(away)
 	var want: float = sqrt(maxf(ARM_CLEAR * ARM_CLEAR - (off - away * side).length_squared(), 0.0))
-	return away * maxf(want - side, 0.0)
+	return away * maxf(want - side, 0.0) * smoothstep(0.0, ARM_SOFT, ARM_CLEAR - off.length())
 
 
 # How near the upper arm's bone comes to the staff's line.
