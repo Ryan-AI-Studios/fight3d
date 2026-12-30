@@ -163,7 +163,7 @@ func _bound() -> float:
 func _unrolled(bone: String, next: String, below: Array) -> void:
 	var line: Vector3 = (rig.at(next) - rig.at(bone)).normalized()
 	var now: Quaternion = rig.turned(bone).get_rotation_quaternion()
-	if _gripped and not _planned and not _guide.is_empty() and _rolled.has(bone):
+	if _gripped and not _guide.is_empty() and _rolled.has(bone):
 		var expected: Quaternion = Quaternion(_rolled[bone][1], line) * (_rolled[bone][0] as Quaternion)
 		var off: Quaternion = now * expected.inverse()
 		var roll: float = wrapf(2.0 * atan2(Vector3(off.x, off.y, off.z).dot(line), off.w), -PI, PI)
