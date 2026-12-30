@@ -189,7 +189,7 @@ static func _thrower(retarget: RefCounted, frame: Transform3D, t: float, floor_a
 	back = (back + high * Vector3(0.0, 0.0, 0.33) * loading).normalized()
 	# Once the other is over, simply out to his own right and behind.
 	back = back.slerp((high * Vector3(-0.35, -0.3, 0.9)).normalized(), smoothstep(13.0, 16.0, t))
-	back = back.slerp((high * Vector3(0.6, -0.65, 0.45)).normalized(), smoothstep(22.0, 27.0, t))
+	back = back.slerp((high * Vector3(-0.15, -0.55, 0.82)).normalized(), smoothstep(22.0, 27.0, t))
 	var by_way: Vector3 = (high * Vector3(0.1, -0.75, 0.65)).normalized()
 	var part: float = smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(RECOVER, GUARDED, t))
 	var way: Vector3 = guard.slerp(by_way, part * 2.0) if part < 0.5 \

@@ -62,6 +62,26 @@ static func _bend(game: Node, i: int, a: String, b: String, c: String) -> float:
 	return rad_to_deg((_at(game, i, b) - _at(game, i, a)).angle_to(_at(game, i, c) - _at(game, i, b)))
 
 
+# How near fighter 0's blade comes to either one's shins.
+static func _shins(game: Node) -> float:
+	var model: Node3D = game.view.model(0)
+	var sword: RefCounted = model.get("retarget")
+	var near: float = INF
+	for i: int in 2:
+		for side: String in ["Left", "Right"]:
+			var closest: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
+					model.to_global(sword.grip), model.to_global(sword.point),
+					_at(game, i, side + "LowerLeg"), _at(game, i, side + "Foot"))
+			near = minf(near, closest[0].distance_to(closest[1]) - 0.045)
+	return near
+
+
+# The thrower's left hand from the upper arm it pulls.
+static func _pull(game: Node) -> float:
+	var arm: Vector3 = _at(game, 1, "RightUpperArm").lerp(_at(game, 1, "RightLowerArm"), 0.4)
+	return _at(game, 0, "LeftHand").distance_to(arm)
+
+
 static func _turned(game: Node, i: int, left: String, right: String) -> float:
 	var line: Vector3 = _at(game, i, right) - _at(game, i, left)
 	return rad_to_deg(Vector2(0.0, 1.0).angle_to(Vector2(line.x, line.z)))
@@ -144,7 +164,11 @@ func _back(t: RefCounted) -> void:
 				"hips": _turned(game, 0, "LeftUpperLeg", "RightUpperLeg"),
 				"chest": _turned(game, 0, "LeftUpperArm", "RightUpperArm"),
 				"gap": _gap(game), "sword": _weapon(game, 0), "staff": _weapon(game, 1),
-				"back": chest.y, "head": _at(game, 1, "Head").y}
+				"back": chest.y, "head": _at(game, 1, "Head").y,
+				"toes": maxf(_at(game, 1, "LeftToes").y, _at(game, 1, "RightToes").y),
+				"lifted": _at(game, 1, "Hips").y,
+				"heads": _at(game, 0, "Head").distance_to(_at(game, 1, "Head")),
+				"shins": _shins(game), "pull": _pull(game)}
 		if a.action == Throws.TOSS and int(a.action_tick) in [6, 9] and not frozen:
 			kept.append([older, state.duplicate(true), bones])
 	# Time gone back: the same two states, drawn again.
@@ -156,6 +180,7 @@ func _back(t: RefCounted) -> void:
 		again = maxf(again, _far(_bones(game), one[2]))
 	await s._close()
 	_judge(t, seen, standing, still, jump, again)
+	_weight(t, seen)
 
 
 func _judge(t: RefCounted, seen: Dictionary, standing: float, still: float, jump: float,
@@ -219,3 +244,39 @@ func _judge(t: RefCounted, seen: Dictionary, standing: float, still: float, jump
 	t.ok(still < 0.001, "nothing moves while the blow holds: %.3f m" % still)
 	t.ok(jump <= 0.18, "no jump into lying: %.3f m a tick" % jump)
 	t.ok(again < 0.001, "drawn again after time goes back, the same: %.3f m" % again)
+
+
+# The load and the drive, the two heads, the pulling hand and the way down.
+func _weight(t: RefCounted, seen: Dictionary) -> void:
+	var toes: float = -INF
+	var heads: float = INF
+	var shins: float = INF
+	var pull: float = -INF
+	var sword: float = INF
+	var rise: float = 0.0
+	var drop: float = 0.0
+	for count: int in range(1, int(Keys.END) + 7):
+		if not seen.has(count):
+			continue
+		var now: Dictionary = seen[count]
+		sword = minf(sword, now.sword)
+		if count <= int(Keys.TOSS):
+			toes = maxf(toes, now.toes)
+		if count >= 10 and count <= 15:
+			heads = minf(heads, now.heads)
+			shins = minf(shins, now.shins)
+		if count >= 8 and count <= 18:
+			pull = maxf(pull, now.pull)
+		if seen.has(count - 1) and count > int(Keys.TOSS) and count <= int(Keys.END):
+			rise = maxf(rise, float(now.lifted) - float(seen[count - 1].lifted))
+			drop = maxf(drop, float(seen[count - 1].lifted) - float(now.lifted))
+	var loaded: Dictionary = seen[int(Keys.TOSS)]
+	t.ok(toes <= 0.06, "his toes stay on the floor while he is loaded: %.2f m" % toes)
+	t.ok(loaded.low < loaded.lifted, "the thrower's hips are under his: %.2f, %.2f"
+			% [loaded.low, loaded.lifted])
+	t.ok(rise <= 0.18 and drop <= 0.24, "lifted and let down over ticks: %.2f up, %.2f down"
+			% [rise, drop])
+	t.ok(heads >= 0.14, "the two heads pass each other: %.2f m" % heads)
+	t.ok(shins >= 0.0, "the sword stays out of their shins: %.2f m" % shins)
+	t.ok(sword >= -0.01, "the sword stays out of him to the end: %.2f m" % sword)
+	t.ok(pull <= 0.22, "the free hand is at the arm it pulls: %.2f m" % pull)
