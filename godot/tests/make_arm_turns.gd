@@ -24,6 +24,9 @@ const ARRIVING: int = 5
 ## in radians. The solver's choices can flip; the arm may not. A hand's turn is
 ## left as solved: its place on the staff was found for it.
 const WAY_TICK: float = PI / 6.0
+## A hand turned and placed along the staff this little has not moved.
+const STILL_TURN: float = 0.05
+const STILL_PLACE: float = 0.005
 
 
 func _initialize() -> void:
@@ -84,7 +87,8 @@ func _begin(strike: RefCounted, name: String) -> void:
 	Attacks.begin(strike.k.fighter(0), strike.k.fighter(1), name, true)
 
 
-# The state on either side of each attack tick the move shows, in order.
+# Every draw of the move as the game makes it, the hold's too: the states on
+# either side, the attack tick, and whether it is the first to show that tick.
 func _ticks(strike: RefCounted, name: String) -> Array:
 	var found: Array = []
 	var last: int = 0
@@ -95,14 +99,30 @@ func _ticks(strike: RefCounted, name: String) -> Array:
 		var fighter: Dictionary = strike.k.fighter(0)
 		if fighter.attack != name:
 			break
-		if int(fighter.attack_tick) > last and int(strike.k.state.freeze) == 0:
+		var fresh: bool = int(fighter.attack_tick) > last and int(strike.k.state.freeze) == 0
+		if fresh:
 			last = int(fighter.attack_tick)
-			found.append([older, strike.k.state.duplicate(true), last])
+		found.append([older, strike.k.state.duplicate(true), int(fighter.attack_tick), fresh])
 	return found
 
 
+# Plays the draws from the guard and returns the row of each tick's first one.
+func _play(view: Node, draws: Array, ticks: int) -> Array:
+	var rows: Array = []
+	view.model(0).reset()
+	view.draw_between(draws[0][0], draws[0][0], 1.0)
+	for draw: Array in draws:
+		var row: Array = _draw(view, draw, false)
+		if draw[3]:
+			rows.append(row)
+			if rows.size() == ticks:
+				break
+	return rows
+
+
 func _rows(strike: RefCounted, view: Node, name: String) -> Array:
-	var ticks: Array = _ticks(strike, name)
+	var draws: Array = _ticks(strike, name)
+	var ticks: Array = draws.filter(func(draw: Array) -> bool: return draw[3])
 	# The blow arrives on the tick before the first live one.
 	var blow: int = -1
 	for i: int in ticks.size():
@@ -110,20 +130,16 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 			blow = i
 	if blow < 1:
 		return []
-	var model: Node3D = view.model(0)
-	# As it is played from the guard.
-	var played: Array = []
-	model.reset()
-	view.draw_between(ticks[0][0], ticks[0][0], 1.0)
-	for i: int in blow + 1:
-		played.append(_draw(view, ticks[i], false))
 	# A strike that gives its elbows a way has been looked at as it is played.
 	if StrikeRoll.ELBOWS.has(name):
+		var as_played: Array = _play(view, draws, ticks.size())
 		var whole: Array = []
 		for i: int in ticks.size():
 			whole.append(float(ticks[i][2]))
-			whole.append_array(played[i] if i <= blow else _draw(view, ticks[i], false))
+			whole.append_array(as_played[i])
 		return whole
+	# As it is played from the guard, up to the blow.
+	var played: Array = _play(view, draws, blow + 1)
 	var arrived: Array = played[blow]
 	for again: int in ARRIVING:
 		arrived = _draw(view, ticks[blow], true)
@@ -133,13 +149,16 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	back[blow] = arrived
 	for i: int in range(blow - 1, -1, -1):
 		back[i] = _draw(view, ticks[i], true)
-	# And on from it.
-	model.reset()
-	view.draw_between(ticks[0][0], ticks[0][0], 1.0)
-	for i: int in blow + 1:
-		_draw(view, ticks[i], false)
+	# And on from it: played to the blow and settled there, then every draw the
+	# game makes after it, the hold's too.
+	_play(view, draws, blow + 1)
 	for again: int in ARRIVING:
 		_draw(view, ticks[blow], true)
+	var on: Array = back.slice(0, blow + 1)
+	for draw: Array in draws.slice(draws.find(ticks[blow]) + 1):
+		var row: Array = _draw(view, draw, false)
+		if draw[3]:
+			on.append(row)
 	var rows: Array = []
 	for i: int in ticks.size():
 		var row: Array
@@ -147,7 +166,7 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 			# The wind-up comes over from the guard's way to the blow's.
 			row = ArmPlan.between(played[i], back[i], smoothstep(0.0, float(blow), float(i)))
 		else:
-			row = _draw(view, ticks[i], false)
+			row = on[i]
 		rows.append(float(ticks[i][2]))
 		rows.append_array(row)
 	_smooth(rows, blow)
@@ -161,7 +180,23 @@ func _smooth(rows: Array, blow: int) -> void:
 	for i: int in range(blow - 1, -1, -1):
 		_near(rows, i, i + 1)
 	for i: int in range(blow + 1, count):
+		if i == blow + 1:
+			_kept(rows, i, blow)
 		_near(rows, i, i - 1)
+
+
+# The tick the hold lets go on: an arm whose hand has not moved keeps the elbow
+# the blow held it with.
+func _kept(rows: Array, row: int, held: int) -> void:
+	for arm: int in 2:
+		var here: int = row * ArmPlan.WIDE + 1 + arm * 8
+		var there: int = held * ArmPlan.WIDE + 1 + arm * 8
+		var turn := Quaternion(rows[here], rows[here + 1], rows[here + 2], rows[here + 3]).normalized()
+		var was := Quaternion(rows[there], rows[there + 1], rows[there + 2], rows[there + 3]).normalized()
+		if turn.angle_to(was) > STILL_TURN or absf(float(rows[here + 7]) - float(rows[there + 7])) > STILL_PLACE:
+			continue
+		for k: int in 3:
+			rows[here + 4 + k] = rows[there + 4 + k]
 
 
 func _near(rows: Array, row: int, to: int) -> void:
