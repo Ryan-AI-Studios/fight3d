@@ -4,13 +4,21 @@
 # The record is {} on his feet, {"none": true} for a fall that is no crumple, or
 # a crumple: "left", whether he tips over his left hip; "ticks", how long he has
 # been falling and lying; "rolled", whether he has rolled; "into", how far the
-# picture is from that state in ticks.
+# picture is from that state in ticks. Either fighter of a throw that is drawn
+# from tables has "throw" too: see throw_view.gd.
 extends RefCounted
 
 const Reactions := preload("res://sim/reactions.gd")
 
 
-static func of(fighter: Dictionary, into: float = 0.0) -> Dictionary:
+static func of(fighter: Dictionary, into: float = 0.0, throw: Dictionary = {}) -> Dictionary:
+	var record: Dictionary = _down(fighter, into)
+	if not throw.is_empty():
+		record.throw = throw
+	return record
+
+
+static func _down(fighter: Dictionary, into: float) -> Dictionary:
 	var cause: int = fighter.down_by
 	if cause == Reactions.NOT_DOWN or not String(fighter.action) in [Reactions.FALL,
 			Reactions.LIE, Reactions.ROLL, Reactions.RISE, Reactions.SPRING]:
