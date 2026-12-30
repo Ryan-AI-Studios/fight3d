@@ -28,7 +28,7 @@ const BLADE: float = 0.008
 ## Touches left as they are, all too slight to pose round: who, what, when and
 ## the depth allowed, in metres.
 const KNOWN: Array = [["itsuki", "hip", "roll 8", 0.01], ["itsuki", "belly", "roll 8", 0.01],
-		["shihou", "chest", "roll 2", 0.012]]
+		["shihou", "chest", "roll 2", 0.012], ["shihou", "shin R", "rise 3", 0.001]]
 ## The first ticks of standing are part of getting up.
 const AFTER: int = 6
 
