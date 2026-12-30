@@ -23,6 +23,26 @@ const DRIVEN: Array[String] = ["Straight Cut"]
 const DRIVE: float = 0.07
 const DROP: float = 0.06
 const FOLD: float = 0.14
+## A staff strike's elbows, left then right, ride one arc each from the wind-up
+## to the hit: the way from the shoulder to the elbow at the wind-up, half way
+## and at the hit, forward, up and to his right. Left to the arms' own rules they
+## cross over in one tick.
+const ELBOWS: Dictionary = {
+	"Lazy Swing": [[Vector3(-21, -2, 18), Vector3(0, -4, 26), Vector3(27, 5, 1)],
+			[Vector3(-11, -21, 14), Vector3(0, -6, 27), Vector3(23, 6, 15)]],
+	"Pole Drop": [[Vector3(-24, 12, 9), Vector3(-6, -22, 16), Vector3(28, -1, -4)],
+			[Vector3(-9, 8, 25), Vector3(-16, 0, 23), Vector3(-22, -6, 16)]],
+}
+## The ticks before the hit that the elbows are on their way.
+const ARC: float = 6.0
+## A held finish lets go: how far the chest comes back, in degrees.
+const LET: float = 6.0
+## Held hands are not a still body: before a cut straight down the chest opens,
+## these degrees round and radians back.
+const OPEN_ROUND: float = 4.0
+const OPEN_BACK: float = 0.09
+## A drop's tail sinks once it has landed, in radians at its root.
+const TAIL_SINK: float = 0.35
 ## The back heel's lift, in radians, and how much of the hips' turn its foot
 ## takes on its toes.
 const HEEL_UP: float = 0.5
@@ -47,19 +67,36 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
-	var drive: float = smoothstep(hit - 5.0, hit, attack_time) * home if DRIVEN.has(attack) else 0.0
+	var drive: float = smoothstep(hit - 7.0, hit - 2.0, attack_time) * home if DRIVEN.has(attack) else 0.0
 	var low: Transform3D = joints.hips
 	var high: Transform3D = joints.trunk
 	# The hips are the last to turn away and the first to come back.
 	out.hips = _headed(low, _turn(keys[0], [hit - 9.0, hit, hit + 4.0], attack_time, HIPS_SLOW),
 			smoothstep(1.0, hit - 8.0, attack_time) * home)
-	out.trunk = _headed(high, _turn(keys[1], [hit - 5.0, hit, hit + 7.0], attack_time, 1.0),
+	var open: float = smoothstep(hit - 10.0, hit - 4.0, attack_time) \
+			* (1.0 - smoothstep(hit - 4.0, hit, attack_time)) if DRIVEN.has(attack) else 0.0
+	var let_go: float = LET * smoothstep(hit + 5.0, hit + 11.0, attack_time) \
+			if keys[1].z > 0.0 else 0.0
+	out.trunk = _headed(high, _turn(keys[1], [hit - 5.0, hit, hit + 7.0], attack_time, 1.0)
+			+ OPEN_ROUND * open - let_go,
 			smoothstep(0.0, wound, attack_time) * home)
 	var apart: float = rad_to_deg(angle_difference(_heading(out.hips), _heading(out.trunk)))
 	out.trunk = _headed(out.trunk, rad_to_deg(_heading(out.hips))
 			+ clampf(apart, -APART, APART), 1.0)
 	out.hips.origin += Vector3(DRIVE, -DROP, 0.0) * drive
-	out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, -FOLD * drive)
+	out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, OPEN_BACK * open - FOLD * drive)
+	if ELBOWS.has(attack):
+		var part: float = smoothstep(hit - ARC, hit, attack_time)
+		var ways: Array[Vector3] = []
+		for arm: Array in ELBOWS[attack]:
+			var from: Vector3 = (arm[0 if part < 0.5 else 1] as Vector3).normalized()
+			var to: Vector3 = (arm[1 if part < 0.5 else 2] as Vector3).normalized()
+			ways.append(from.slerp(to, part * 2.0 - floorf(minf(part * 2.0, 1.0))))
+		out.elbow_ways = ways
+		out.elbow_much = smoothstep(hit - 10.0, hit - 7.0, attack_time) \
+				* (1.0 - smoothstep(hit + 1.0, hit + 6.0, attack_time))
+	if down and out.has("tail"):
+		out.tail += Vector3.LEFT * TAIL_SINK * smoothstep(hit + 7.0, hit + 18.0, attack_time) * home
 	var ankles: Array = joints.ankles
 	var rear: float = 0.0 if (ankles[0] as Vector3).x < (ankles[1] as Vector3).x else 1.0
 	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0)

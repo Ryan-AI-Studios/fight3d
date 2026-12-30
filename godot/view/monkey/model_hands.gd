@@ -26,6 +26,9 @@ var _turned: Array[Basis] = [Basis.IDENTITY, Basis.IDENTITY]
 var _thumb: Array[float] = [1.0, 1.0]
 var _swung: Array[float] = [0.0, 0.0]
 var _rested: bool = false
+## Per arm the way a strike asks its elbow to go, and by how much.
+var _guide: Array = []
+var _guided: float = 0.0
 
 
 func _hands(joints: Dictionary, floor_at: float) -> void:
@@ -35,6 +38,8 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		_gripped = false
 	_rested = resting
 	_blow = joints.get("blow", Vector2.ZERO)
+	_guide = joints.get("elbow_ways", [])
+	_guided = joints.get("elbow_much", 0.0)
 	var placed: Transform3D = joints.staff
 	var along: Vector3 = placed.basis.x.normalized()
 	var grips: Vector2 = joints.grips
@@ -63,10 +68,12 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		if not resting:
 			pole = ElbowRange.pole(rig.at(side + "UpperArm"), palm - _turned[i] * socket, trunk,
 					-1.0 if i == 0 else 1.0, pole, _upper(side), _lower(side))
+		pole = _led(i, pole)
 		var hand: Basis = _orient(i, palm, pole, trunk)
 		if i == 1:
 			trunk = _lean_to(joints, palm, trunk)
-		var bent: Vector3 = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(), _swung[i])
+		var bent: Vector3 = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(),
+				_swung[i] * (1.0 - _guided))
 		if i == 0 and free > 0.0:
 			# The free hand goes where the stand-in's claw is, and hangs off its arm.
 			palm = palm.lerp(shown, free)
@@ -110,6 +117,16 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 	missing = 0.0
 	arms.close("Right", 1.0)
 	arms.close("Left", 1.0 - 0.75 * free)
+
+
+func _led(i: int, way: Vector3) -> Vector3:
+	if _guided <= 0.0 or _guide.is_empty():
+		return way
+	return way.normalized().slerp(_guide[i], _guided)
+
+
+func _bound() -> float:
+	return _guided
 
 
 # Turns the chest toward the left hand's place when its arm would fall short, the
