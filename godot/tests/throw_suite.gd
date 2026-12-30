@@ -42,6 +42,10 @@ func run(t: RefCounted) -> void:
 		_back_throw = one[2]
 		_name = "%s_%s" % [one[0], "back" if one[2] else "forward"]
 		await _throw(t, [one[0], one[1]])
+		# As player two, and with a back to the arena's edge: the thrower's, then
+		# the thrown one's.
+		for place: Array in [[1, 0], [0, -1], [0, 1]]:
+			await _placed(t, [one[0], one[1]], place[0], place[1])
 	MatchView.models = models
 
 
@@ -111,6 +115,46 @@ func _throw(t: RefCounted, pair: Array) -> void:
 	await s._close()
 	_judge(t, seen, standing, still, jump, again)
 	_weight(t, seen)
+
+
+# Thrower by either player, from the middle or from the arena's edge: he is drawn
+# without a jump and lies where the rules have him.
+func _placed(t: RefCounted, pair: Array, by: int, wall: int) -> void:
+	var s: RefCounted = Lie.new()
+	await s._open(pair if by == 0 else [pair[1], pair[0]], 0.9)
+	var game: Node = s._game
+	var f: Array = game.session.state.fighters
+	if wall != 0:
+		# Both moved along their line until one of them is at the wall.
+		var radius: int = int(game.session.rules.arena.radius) - 4000
+		var lead: int = 1 - by if wall > 0 else by
+		var shift: int = signi(f[1 - by].x - f[by].x) * wall * radius - int(f[lead].x)
+		for i: int in 2:
+			f[i].x += shift
+			f[i].z = 0
+	f[by].buffers[Throws.BUTTON] = 1
+	f[by].aimed[Throws.BUTTON] = Intent.AWAY if _back_throw else 0
+	Throws.try_start(f[by], f[1 - by])
+	var last := Vector3.INF
+	var jump: float = 0.0
+	for i: int in 90:
+		await s._tick()
+		var a: Dictionary = game.session.state.fighters[by]
+		var b: Dictionary = game.session.state.fighters[1 - by]
+		if b.action == "lie" and int(b.action_tick) > 12:
+			break
+		if a.action == Throws.TOSS or b.action == "lie":
+			var hips: Vector3 = Measure.at(game, 1 - by, "Hips")
+			if last != Vector3.INF:
+				jump = maxf(jump, hips.distance_to(last))
+			last = hips
+	var victim: Dictionary = game.session.state.fighters[1 - by]
+	var off: float = Vector2(last.x, last.z).distance_to(Vector2(victim.x, victim.z) / 10000.0)
+	var where: String = "player %d, wall %d" % [by + 1, wall]
+	_ok(t, jump <= 0.3, "%s: drawn without a jump: %.2f m a tick" % [where, jump])
+	# Itsuki's lying pose has his hips this far from his place, whoever threw him.
+	_ok(t, off <= 0.3, "%s: he lies at his place: %.2f m off" % [where, off])
+	await s._close()
 
 
 func _judge(t: RefCounted, seen: Dictionary, standing: float, still: float, jump: float,
@@ -202,14 +246,14 @@ func _weight(t: RefCounted, seen: Dictionary) -> void:
 			drop = maxf(drop, float(seen[count - 1].lifted) - float(now.lifted))
 	var loaded: Dictionary = seen[int(Keys.TOSS)]
 	_ok(t, toes <= 0.06, "his toes stay on the floor while he is loaded: %.2f m" % toes)
-	_ok(t, not _back_throw or loaded.low < loaded.lifted, "the thrower's hips are under his: %.2f, %.2f"
+	_ok(t, loaded.low < loaded.lifted, "the thrower's hips are under his: %.2f, %.2f"
 			% [loaded.low, loaded.lifted])
 	_ok(t, rise <= 0.18 and drop <= 0.24, "lifted and let down over ticks: %.2f up, %.2f down"
 			% [rise, drop])
-	_ok(t, not _back_throw or heads >= 0.14, "the two heads pass each other: %.2f m" % heads)
+	_ok(t, heads >= 0.14, "the two heads pass each other: %.2f m" % heads)
 	_ok(t, shins >= 0.0, "the sword stays out of their shins: %.2f m" % shins)
 	_ok(t, sword >= -0.01, "the thrower's weapon stays out to the end: %.2f m" % sword)
-	_ok(t, not _back_throw or pull <= 0.22, "the free hand is at the arm it pulls: %.2f m" % pull)
+	_ok(t, _name == "shihou_forward" or pull <= 0.22, "the free hand is at the arm it pulls: %.2f m" % pull)
 
 
 func _ok(t: RefCounted, passed: bool, what: String) -> void:
