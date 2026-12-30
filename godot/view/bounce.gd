@@ -33,6 +33,9 @@ const OUT: float = 14.0
 ## Ticks into a strike by which it is gone, fewer for one that touches sooner
 ## than twice this.
 const STRIKING: float = 4.0
+## The hips' rise and the second heel leave on a strike's first tick: kept, they
+## would swing a straightening knee further than the strike itself does.
+const AT_ONCE: Array[int] = [UP, HEEL2]
 ## After a step this many ticks, and at half.
 const STEPPED: float = 30.0
 ## Holding Guard the bounce all but stops.
@@ -102,7 +105,7 @@ func lay(fighter: Dictionary, springy: bool, clock: float, attack_time: float,
 	_time = clock
 	if fighter.attack != "":
 		# A strike is solved from the plain stance. What was drawn over it goes
-		# before it can touch, the back heel first.
+		# before it can touch, evenly but for those two.
 		if attack_time < _struck:
 			_from = _last
 		_struck = attack_time
@@ -114,7 +117,7 @@ func lay(fighter: Dictionary, springy: bool, clock: float, attack_time: float,
 				0.0, 1.0)
 		_last = _none()
 		for i: int in COUNT:
-			_last[i] = _from[i] * pow(1.0 - past, 3.0 if i == HEEL2 else 1.5)
+			_last[i] = 0.0 if i in AT_ONCE else _from[i] * (1.0 - past)
 		return _last
 	_struck = INF
 	var free: bool = int(fighter.get("y", 0)) == 0

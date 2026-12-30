@@ -81,7 +81,7 @@ func _strikes(t: Check) -> void:
 				first = absf(by[Bounce.FORE] - was)
 			if into >= gone:
 				left = maxf(left, _most(by))
-		t.ok(first <= absf(was) * (1.0 - pow(1.0 - 1.0 / gone, 1.5)) + 0.0001,
+		t.ok(first <= absf(was) / gone + 0.0001,
 				"not all at once: %.4f of %.3f" % [first, was])
 		t.ok(left == 0.0, "gone %d ticks into a strike that touches at %d" % [int(gone), int(start)])
 		# The next strike of a chain starts from nothing.
