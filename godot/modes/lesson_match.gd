@@ -12,25 +12,23 @@ const LessonPanel := preload("res://ui/lesson_panel.gd")
 
 enum {PLAY, DONE, WATCH, READY, FINISHED}
 
-## Misses in a row before the hint, and again before the step is shown.
 ## Leaving a Lesson leads to the list of them, and says so.
 const LEAVE: String = "Back to Lessons"
+## Misses in a row before the hint, and again before the step is shown.
 const MISSES: int = 3
 ## Ticks a finished step stays up, and the signal before control comes back.
 const DONE_TICKS: int = 90
 const READY_TICKS: int = 75
-## Ticks of nothing going on before the two are put back, and how far apart from
-## the step's own gap they must have come.
+## Quiet ticks before the two are put back, and how far from the step's gap.
 const REST: int = 40
 const ADRIFT: int = 3000
 const SKIP: int = InputWord.HORIZONTAL | InputWord.VERTICAL | InputWord.KICK | InputWord.THROW
 
-## Which Lesson, set before the scene starts.
+## Which Lesson, set before the scene starts, and the Lessons it is one of.
 var lesson_id: String = "movement"
 var lesson: Dictionary
-var at: int = 0
-## The Lessons of whoever this one is for.
 var book: Array = []
+var at: int = 0
 var phase: int = PLAY
 var tracker: Tracker
 var panel: LessonPanel
@@ -153,12 +151,11 @@ func _judge(events: Array, word: int) -> void:
 	if result == "success":
 		_misses = 0
 		var praise: String = step_data().get("praise", "")
-		message = "Good!  " + praise if praise != "" else "Good!"
+		message = ("Step done!" if tracker.finished() else "Good!") + ("  " + praise).rstrip(" ")
 		if tracker.finished():
 			Progress.finish(hub_node.hub.folder, "%s/%s" % [lesson.id, step_data().id])
 			phase = DONE
 			_left_ticks = DONE_TICKS
-			message = "Step done!  " + praise if praise != "" else "Step done!"
 	elif result != "":
 		_misses += 1
 		if _misses == MISSES:
@@ -172,13 +169,11 @@ func _judge(events: Array, word: int) -> void:
 func _put_back() -> void:
 	var me: Dictionary = session.state.fighters[0]
 	var other: Dictionary = session.state.fighters[1]
-	var busy: bool = me.attack != "" or other.attack != "" or _last_real != 0 \
-			or Reactions.is_reaction(me.action) or Reactions.is_reaction(other.action)
-	_rest = 0 if busy else _rest + 1
+	_rest = 0 if _last_real != 0 or Stage.busy(me) or Stage.busy(other) else _rest + 1
 	if _rest < REST:
 		return
 	var apart: float = Vector2(int(other.x) - int(me.x), int(other.z) - int(me.z)).length()
-	if step_data().get("lying", false) or absf(apart - float(Stage.gap(step_data(), session.rules))) > ADRIFT:
+	if step_data().get("lying", false) or absf(apart - Stage.gap(step_data(), session.rules)) > ADRIFT:
 		set_up()
 	_rest = 0
 
@@ -217,9 +212,9 @@ func _menu_items() -> Array:
 		if _following() != "":
 			items.push_front(["onward", "Next Lesson"])
 		return items
-	return [["resume", "Resume"], ["moves", "Moves"], ["watch", "Show me"], ["restart", "Start this step again"],
-		["skip", "Skip this step"], ["previous", "Go back a step"], ["controls", "Controls"],
-		["sound", "Sound"], ["first", LEAVE]]
+	return [["resume", "Resume"], ["moves", "Moves"], ["watch", "Show me"],
+		["restart", "Start this step again"], ["skip", "Skip this step"], ["previous", "Go back a step"],
+		["controls", "Controls"], ["sound", "Sound"], ["first", LEAVE]]
 
 
 func _following() -> String:
@@ -278,6 +273,11 @@ func help_line() -> String:
 
 
 func status_text() -> String:
+	return ""
+
+
+## Where special moves are named elsewhere, a Lesson's own words stand.
+func advantage_line() -> String:
 	return ""
 
 

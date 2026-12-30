@@ -211,6 +211,7 @@ func _screens(t: Check) -> void:
 	var who: Array = game.session.state.fighters.map(
 			func(fighter: Dictionary) -> String: return game.session.rules.fighters[fighter.who].name)
 	t.equal([who, game.lesson.title], [["Shihou", "Itsuki"], "Tricks"], "he practices on Itsuki")
+	t.equal(game.advantage_line(), "", "no lines of moves run through the Lesson's words")
 	game.go_to(game.lesson.steps.size() - 1)
 	game._next()
 	t.ok(game._menu_items().any(func(item: Array) -> bool: return item[0] == "onward"), "one follows")

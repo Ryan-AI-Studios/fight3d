@@ -18,6 +18,11 @@ static func quiet(word_of_tick: int) -> int:
 	return word_of_tick & ~(InputWord.ENERGY | InputWord.ULTIMATE)
 
 
+## Attacking, or still taking what was done to it.
+static func busy(fighter: Dictionary) -> bool:
+	return fighter.attack != "" or Reactions.is_reaction(fighter.action)
+
+
 ## How far apart the two begin: a gap, or a move's reach and so much more.
 static func gap(step: Dictionary, rules: Dictionary) -> int:
 	if not step.has("reach"):
