@@ -15,7 +15,12 @@ static func shade(name: String, side: int) -> Color:
 	return SHADES.get(name, SHADES["Itsuki"])[side]
 
 
+## Who fights with the staff. The others fight with the blade.
+static func staffed(name: String) -> bool:
+	return name == "Shihou"
+
+
 static func make(name: String, height: float, side: int) -> Node3D:
-	var body: StandIn = Monkey.new() if name == "Shihou" else StandIn.new()
+	var body: StandIn = Monkey.new() if staffed(name) else StandIn.new()
 	body.build(height, shade(name, side))
 	return body
