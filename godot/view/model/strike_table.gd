@@ -18,7 +18,7 @@ const FIRST: Dictionary = {
 	"Returning Cut": [Vector3(14.0, -10.0, -14.0), Vector3(18.0, -10.0, -16.0)],
 	"Crosswind": [Vector3(-28.0, 24.0, 48.0), Vector3(-40.0, 22.0, 72.0)],
 	"Long Thrust": [Vector3(-28.0, 10.0, 12.0), Vector3(-58.0, 16.0, 18.0)],
-	"Reed Cutter": [Vector3(-36.0, 28.0, 52.0), Vector3(-76.0, 26.0, 86.0)],
+	"Reed Cutter": [Vector3(-36.0, 14.0, 24.0), Vector3(-76.0, 26.0, 60.0)],
 }
 const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Long Thrust": [-5.0, -4.0]}
 ## What the body does besides turning, as [tick from the hit, value] in order:
@@ -59,7 +59,7 @@ const BODY: Dictionary = {
 			"arch": [[-10.0, 0.0], [-5.0, 0.08], [-3.0, 0.08], [0.0, -0.12]],
 			"head": [[-5.0, 0.0], [0.0, 0.12], [12.0, 0.0]]},
 	# Low already: up a little while wound, then down through the cut.
-	"Reed Cutter": {"kneels": true, "rise": [[-17.0, 0.0], [-12.0, 0.15], [-4.0, 0.15], [-1.0, -0.07], [3.0, -0.08],
+	"Reed Cutter": {"kneels": true, "rise": [[-17.0, 0.0], [-12.0, 0.15], [-3.0, 0.15], [0.0, -0.07], [3.0, -0.08],
 			[8.0, -0.1], [15.0, -0.08], [20.0, 0.0]], "drive": [[-6.0, 0.0], [0.0, 0.0]],
 			"arch": [[-6.0, 0.0], [0.0, -0.07]], "head": [[-5.0, 0.0], [0.0, 0.07], [10.0, 0.0]]},
 }
