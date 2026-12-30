@@ -89,7 +89,7 @@ func _flashes(t: RefCounted) -> void:
 	var effects := Effects.new()
 	var flashed: PackedInt32Array = []
 	for tick: int in 300:
-		effects.play(_event("counter" if tick % 2 == 0 else "ultimate_start"))
+		effects.screen.flash(Color.BLACK, 0.8)
 		var fresh: bool = effects.screen.get("_new_flash")
 		effects.advance(1.0 / 60.0)
 		if fresh:
@@ -108,8 +108,7 @@ func _reduced(t: RefCounted) -> void:
 		var effects := Effects.new()
 		effects.set_reduced_flash(reduced)
 		effects.play(_event("counter"))
-		# The Ultimate still darkens the whole picture for a frame.
-		effects.play(_event("ultimate_start"))
+		effects.screen.flash(Color.BLACK, 0.8)
 		effects.advance(0.01)
 		var screen: Node = effects.screen
 		var moves: bool = effects.shake_offset() != Vector2.ZERO

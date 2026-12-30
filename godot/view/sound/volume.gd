@@ -1,11 +1,13 @@
-# The two volume settings and the rumble's strength, saved beside the controls,
-# in tenths.
+# The two volume settings and the strengths of rumble and camera shake, saved
+# beside the controls, in tenths.
 extends RefCounted
 
 const STEPS: int = 10
 const BUS: String = "Effects"
-const NAMES: Array[String] = ["master", "effects", "rumble"]
-const TITLES: Dictionary = {"master": "All sound", "effects": "Effects", "rumble": "Rumble"}
+const Parts := preload("res://view/stage/parts.gd")
+const NAMES: Array[String] = ["master", "effects", "rumble", "shake"]
+const TITLES: Dictionary = {"master": "All sound", "effects": "Effects", "rumble": "Rumble",
+		"shake": "Camera shake"}
 ## Rumble until the player has chosen.
 const RUMBLE: int = 7
 const MAX_BYTES: int = 4096
@@ -22,9 +24,9 @@ static func path(folder: String) -> String:
 	return folder.path_join("sound.json")
 
 
-## Full volume, and RUMBLE, for whatever is missing or cannot be read.
+## Full volume and shake, and RUMBLE, for whatever is missing or cannot be read.
 static func read(folder: String) -> Dictionary:
-	var result: Dictionary = {"master": STEPS, "effects": STEPS, "rumble": RUMBLE}
+	var result: Dictionary = {"master": STEPS, "effects": STEPS, "rumble": RUMBLE, "shake": STEPS}
 	var file: FileAccess = FileAccess.open(path(folder), FileAccess.READ) \
 			if FileAccess.file_exists(path(folder)) else null
 	if file == null or file.get_length() > MAX_BYTES:
@@ -64,6 +66,7 @@ static func turn(volume: Dictionary, name: String, by: int, around: bool) -> boo
 
 static func apply(volume: Dictionary) -> void:
 	rumble_strength = float(volume.get("rumble", RUMBLE)) / STEPS
+	Parts.shake = float(volume.get("shake", STEPS)) / STEPS
 	_set_bus(0, volume.master)
 	_set_bus(bus(), volume.effects)
 

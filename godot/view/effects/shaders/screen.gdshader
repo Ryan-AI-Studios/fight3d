@@ -1,5 +1,5 @@
 // Everything that bends or tints the whole picture: the heavy-hit ripple, the
-// ultimate's draining of color and the single bright or dark impact frame. It
+// ultimate's draining of color and the Ultimate's dimming, and the single bright or dark impact frame. It
 // runs before the other effects, so those keep their full color on top.
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
@@ -9,6 +9,7 @@ uniform vec2 centre = vec2(0.5);
 uniform float ripple_age = 1.0;
 uniform float ripple_power = 0.0;
 uniform float drain = 0.0;
+uniform float dim = 0.0;
 uniform vec4 keep : source_color = vec4(0.1, 0.3, 1.0, 1.0);
 uniform float flash = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0);
@@ -59,6 +60,7 @@ void fragment() {
 		drained *= 1.0 - smoothstep(0.25, 0.75, length(v)) * 0.7;
 		c = mix(c, drained, drain);
 	}
+	c *= 1.0 - dim;
 	c = mix(c, flash_color.rgb, flash);
 	ALBEDO = c;
 	ALPHA = 1.0;

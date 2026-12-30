@@ -10,6 +10,9 @@ const KEPT: int = 48
 ## Seconds of blade history the ribbon shows.
 const SPAN: float = 0.1
 const FADE: float = 0.14
+## How solid the ribbon is with reduced flash: at full, a long sweep straight
+## after a hit counted as one flash more.
+const CALM_SOLID: float = 0.3
 
 var node: MeshInstance3D
 var active: bool = false
@@ -204,5 +207,8 @@ func _draw(after: float, crossed: bool) -> void:
 		_shown_outer[i] = _outer[at].cubic_interpolate(_outer[at + 1], _outer[before], _outer[last], t)
 	_material.set_shader_parameter("inner", _shown_inner)
 	_material.set_shader_parameter("outer", _shown_outer)
-	_material.set_shader_parameter("fade", 1.0 - after / FADE)
+	# A turned-down power is what reduced flash gives a ribbon.
+	var power: Variant = _material.get_shader_parameter("power")
+	var solid: float = 1.0 if power == null or float(power) >= 1.0 else CALM_SOLID
+	_material.set_shader_parameter("fade", (1.0 - after / FADE) * solid)
 	node.visible = true
