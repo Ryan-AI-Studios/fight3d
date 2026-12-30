@@ -27,6 +27,9 @@ const GUARD: float = 6.0
 var flight: float = 20.0
 ## Per holder, how far the held one was drawn from his place, for a break.
 var _gap: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Per holder, where it stood while holding: at the arena's edge the rules move
+## both in as the toss begins.
+var _stood: Array[Vector3] = [Vector3.INF, Vector3.INF]
 
 
 ## Call with every state, in order.
@@ -38,6 +41,7 @@ func observe(state: Dictionary) -> void:
 			if holder.action != Throws.BROKE:
 				_gap[i] = Vector3.ZERO
 			continue
+		_stood[i] = _point(holder)
 		var held: Dictionary = state.fighters[1 - i]
 		var other: Vector3 = _point(held)
 		_gap[i] = drawn_up(_point(holder), other, float(held.action_tick) / CLOSE) - other
@@ -63,14 +67,14 @@ func place(drawn: Dictionary, fighter: Dictionary, other: Dictionary, index: int
 	var theirs: String = fighters[other.who].name
 	if fighter.action == Throws.HELD:
 		drawn.at = drawn_up(_point(other), at, time / CLOSE)
-		_tell(drawn, other, theirs, mine, "thrown", other, time)
+		_tell(drawn, other, theirs, mine, "thrown", other, time, 1 - index)
 	elif fighter.action == Throws.HOLD:
-		_tell(drawn, fighter, mine, theirs, "throws", fighter, time)
+		_tell(drawn, fighter, mine, theirs, "throws", fighter, time, index)
 	elif fighter.action == Throws.BROKE:
 		drawn.at = at + _gap[1 - index] * clampf(1.0 - time / LET_GO, 0.0, 1.0)
 	elif fighter.action == Reactions.FALL and fighter.down_by == Reactions.THROW \
 			and other.action == Throws.TOSS:
-		var keyed: bool = _tell(drawn, other, theirs, mine, "thrown", other, Keys.TOSS + time)
+		var keyed: bool = _tell(drawn, other, theirs, mine, "thrown", other, Keys.TOSS + time, 1 - index)
 		_fly(drawn, other, other_time, float(fighters[fighter.who].height) / Units.METER)
 		if keyed:
 			drawn.middle = (drawn.throw.frame as Transform3D) \
@@ -82,10 +86,10 @@ func place(drawn: Dictionary, fighter: Dictionary, other: Dictionary, index: int
 	elif fighter.action == Actions.IDLE and other.action == Reactions.LIE \
 			and other.down_by == Reactions.THROW and other_time < GUARD:
 		# Free, he comes up into guard; anything he does takes over at once.
-		_tell(drawn, fighter, mine, theirs, "throws", fighter, Keys.END + other_time)
+		_tell(drawn, fighter, mine, theirs, "throws", fighter, Keys.END + other_time, index)
 	elif fighter.action == Throws.TOSS:
 		var yaw: float = -Units.radians(fighter.facing)
-		var keyed: bool = _tell(drawn, fighter, mine, theirs, "throws", fighter, Keys.TOSS + time)
+		var keyed: bool = _tell(drawn, fighter, mine, theirs, "throws", fighter, Keys.TOSS + time, index)
 		var part: float = smoothstep(0.0, 1.0, time / (6.0 if keyed else flight))
 		# Right round for a throw to the far side, and a twist of the hips for one
 		# that keeps the sides.
@@ -107,12 +111,16 @@ static func _keyed(holder: Dictionary, holders: String, others: String) -> bool:
 
 
 # Puts what throw_body.gd needs into drawn, if this throw has tables, and says so.
-static func _tell(drawn: Dictionary, holder: Dictionary, holders: String, others: String,
-		role: String, state: Dictionary, count: float) -> bool:
+func _tell(drawn: Dictionary, holder: Dictionary, holders: String, others: String,
+		role: String, state: Dictionary, count: float, by: int) -> bool:
 	if not _keyed(holder, holders, others):
 		return false
+	var from: Vector3 = _point(holder)
+	# Both are carried in with it, not jumped.
+	if count >= Keys.TOSS and _stood[by] != Vector3.INF:
+		from = _stood[by].lerp(from, smoothstep(Keys.TOSS, Keys.TOSS + 10.0, count))
 	drawn.throw = {"role": role, "t": count,
-			"frame": Transform3D(Basis(Vector3.UP, _way(state)), _point(holder))}
+			"frame": Transform3D(Basis(Vector3.UP, _way(state)), from)}
 	return true
 
 
