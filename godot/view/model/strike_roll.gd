@@ -112,6 +112,9 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		# The share of a fold that the hips take, so the spine does not do it all.
 		if body.has("bow"):
 			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, arch * _along(body.bow, since) * planted)
+		# A fold of the hips' own, where the trunk is bent far already.
+		if body.has("tip"):
+			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, _along(body.tip, since) * home * planted)
 		if body.has("head"):
 			out.head.basis = out.head.basis * Basis(Vector3.BACK, _along(body.head, since) * home * planted)
 	if ELBOWS.has(attack):
@@ -131,9 +134,21 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var ankles: Array = joints.ankles
 	var rear: float = 0.0 if (ankles[0] as Vector3).x < (ankles[1] as Vector3).x else 1.0
 	var lift: float = smoothstep(hit - 6.0, hit, attack_time) * home
+	# In the air there is no floor to raise a heel from.
+	if String(move.get("input", "")).begins_with("air"):
+		lift = 0.0
 	# The foot turns only as far as its heel is up, or it would snap flat.
 	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0) * lift
 	out.heel = Vector3(rear, HEEL_UP * lift, turn)
+	# On the ball of the back foot: its toes stay down where the stand-in hops, and
+	# the leg reaches for the raised ankle itself, so the hips can make it straight.
+	if BODY.get(attack, {}).has("on_ball"):
+		out.on_ball = true
+		var feet: Array = ankles.duplicate()
+		var stood: Vector3 = feet[int(rear)]
+		stood.y = lerpf(stood.y, minf(stood.y, float(BODY[attack].on_ball)), lift)
+		feet[int(rear)] = stood
+		out.ankles = feet
 	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
 			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
 	for name: String in ["sword", "staff"]:

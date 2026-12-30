@@ -13,12 +13,23 @@ const FIRST: Dictionary = {
 	"Turning Tide": [Vector3(-28.0, 30.0, 38.0), Vector3(-40.0, 25.0, 55.0)],
 	"Rising Moon": [Vector3(-20.0, 18.0, 24.0), Vector3(-24.0, 18.0, 24.0)],
 	"Root Splitter": [Vector3(-10.0, 8.0, 12.0), Vector3(-10.0, 5.0, 11.0)],
+	"Other Way": [Vector3(32.0, -24.0, -36.0), Vector3(54.0, -28.0, -74.0)],
+	"Double Drop": [Vector3(14.0, -14.0, -18.0), Vector3(44.0, -18.0, -28.0)],
+	"Grass Sweep": [Vector3(-46.0, 40.0, 52.0), Vector3(-91.0, 6.0, 72.0)],
+	"Millwheel": [Vector3(-28.0, 24.0, 40.0), Vector3(-44.0, -18.0, 64.0)],
+	"Stone Poke": [Vector3(-28.0, -10.0, -10.0), Vector3(-48.0, -38.0, -38.0)],
+	"Skyhook": [Vector3(-24.0, 6.0, 14.0), Vector3(-38.0, -10.0, 4.0)],
+	"Toe Crusher": [Vector3(-30.0, -6.0, -6.0), Vector3(-36.0, -18.0, -18.0)],
+	"Tail Feint": [Vector3(-124.0, 6.0, 30.0), Vector3(-140.0, 10.0, 56.0)],
+	"Air Swing": [Vector3(-28.0, 8.0, 20.0), Vector3(-52.0, 12.0, 40.0)],
 }
-const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
+const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Other Way": [-10.0, -7.0],
+		"Tail Feint": [-14.0, -11.0]}
 ## What the body does besides turning, as [tick from the hit, value] in order:
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is
-## bent knees.
+## bent knees. "on_ball" keeps the back toes down under the raised heel, at this
+## ankle height, and lets the leg reach for it.
 const BODY: Dictionary = {
 	# Weight goes on to the front foot.
 	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
@@ -32,6 +43,41 @@ const BODY: Dictionary = {
 	"Root Splitter": {"rise": [[-3.0, 0.0], [1.0, -0.035]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
 			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
 			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
+	# The weight crosses to the front foot with the swing.
+	"Other Way": {"rise": [[-4.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
+			"arch": [[-6.0, 0.0], [-2.0, 0.13], [0.0, 0.15]], "head": [[-5.0, 0.0], [0.0, 0.28], [8.0, 0.15], [14.0, 0.0]]},
+	# Tall with the staff up, then everything behind it down on to the front knee.
+	# He is bent far already, so he folds at the hips and his head stays up.
+	"Double Drop": {"rise": [[-4.0, 0.0], [0.0, -0.06], [4.0, -0.06]], "drive": [[-6.0, 0.0], [0.0, 0.05]],
+			"arch": [[-14.0, 0.0], [-8.0, 0.22], [-4.0, 0.22], [0.0, 0.27], [5.0, 0.1]],
+			"tip": [[-4.0, 0.0], [0.0, -0.22], [5.0, -0.25]],
+			"head": [[-7.0, 0.0], [-2.0, 0.45], [8.0, 0.3], [14.0, 0.0]]},
+	# Low already: the hips go on through it.
+	"Grass Sweep": {"rise": [[-4.0, 0.0], [0.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
+			"arch": [[-5.0, 0.0], [0.0, -0.06]], "head": [[-5.0, 0.0], [0.0, 0.15], [10.0, 0.0]]},
+	# The wheel done, the step goes out with the swing.
+	"Millwheel": {"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.02]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
+			"arch": [[-7.0, 0.0], [-2.0, 0.25], [0.0, 0.26]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
+	# Coiled back, then the whole body behind the end of the staff.
+	"Stone Poke": {"rise": [[-4.0, 0.0], [0.0, -0.01]], "drive": [[-6.0, -0.0], [0.0, 0.1]],
+			"arch": [[-6.0, 0.0], [0.0, 0.2]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
+	# Down with the hook drawn back, then up out of the legs: tall on the ball of
+	# the back foot.
+	"Skyhook": {"on_ball": 0.031,
+			"rise": [[-14.0, 0.0], [-7.0, -0.05], [0.0, -0.035], [4.0, 0.1]],
+			"drive": [[-5.0, 0.0], [0.0, 0.07], [4.0, 0.02]],
+			"arch": [[-14.0, 0.0], [-7.0, -0.1], [0.0, 0.08], [6.0, 0.12]],
+			"head": [[-6.0, 0.0], [0.0, 0.15], [10.0, 0.0]]},
+	# Kneeling behind the point: the weight goes down the staff, the eyes stay up.
+	"Toe Crusher": {"rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-6.0, 0.0], [0.0, 0.04]],
+			"arch": [[-6.0, 0.0], [0.0, 0.12]], "head": [[-5.0, 0.0], [0.0, 0.25], [12.0, 0.0]]},
+	# The long way round, the hips unwinding it.
+	"Tail Feint": {"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
+			"arch": [[-10.0, 0.0], [-4.0, 0.1], [0.0, 0.05]], "head": [[-5.0, 0.0], [0.0, 0.15], [10.0, 0.0]]},
+	# No ground to push on: the back opens, then shuts on the swing.
+	"Air Swing": {"rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
+			"arch": [[-9.0, 0.0], [-4.0, 0.15], [0.0, -0.05], [4.0, -0.08], [8.0, 0.0]],
+			"head": [[-4.0, 0.0], [0.0, 0.1], [8.0, 0.0]]},
 }
 ## A staff strike's elbows, left then right, ride one arc each from the wind-up
 ## to the hit: the way from the shoulder to the elbow at the wind-up, half way

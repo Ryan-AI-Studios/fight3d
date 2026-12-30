@@ -88,7 +88,7 @@ static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
 ## standing one raises and turns its heel on its toes as a strike asks, the toes
 ## staying where they are: heel.x is which leg, then the lift and the turn.
 static func foot(rig: Rig, side: String, flat: Basis, knee_low: float, leg: int = 0,
-		heel: Vector3 = Vector3.ZERO) -> void:
+		heel: Vector3 = Vector3.ZERO, planted: Vector3 = Vector3.INF, way: Vector3 = Vector3.ZERO) -> void:
 	var turned: Basis = flat
 	var toed: bool = rig.id(side + "Toes") >= 0
 	var struck: bool = toed and int(heel.x) == leg and heel.y > 0.001
@@ -96,9 +96,12 @@ static func foot(rig: Rig, side: String, flat: Basis, knee_low: float, leg: int 
 		var ball: Vector3 = flat * (rig.rest(side + "Toes") - rig.rest(side + "Foot"))
 		var about := Basis(Vector3.UP, heel.z)
 		turned = about * Basis((-ball).cross(Vector3.UP).normalized(), heel.y) * flat
-		var knee_way: Vector3 = rig.at(side + "LowerLeg") - rig.at(side + "UpperLeg")
+		# A nearly straight leg says too little about which way its knee goes.
+		var knee_way: Vector3 = way if planted != Vector3.INF \
+				else rig.at(side + "LowerLeg") - rig.at(side + "UpperLeg")
 		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
-				rig.at(side + "Foot") + ball - turned * flat.inverse() * ball, knee_way,
+				(rig.at(side + "Foot") if planted == Vector3.INF else planted)
+				+ ball - turned * flat.inverse() * ball, knee_way,
 				Vector3.RIGHT)
 		flat = about * flat
 	if toed and not struck:
