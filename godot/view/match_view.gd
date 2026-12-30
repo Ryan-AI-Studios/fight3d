@@ -179,7 +179,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body)
 		# What an attack in the air is aimed at: the opponent's chest.
 		var chest: Vector3 = (drawn[1 - i].at as Vector3) + Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER
-		shape.merge({"clock": clock, "chest": body.affine_inverse() * drawn[1 - i].get("middle", chest)}, true)
+		shape.chest = body.affine_inverse() * drawn[1 - i].get("middle", chest)
 		ThrowView.seen_by(drawn[i], body)
 		if drawn[i].has("middle"):
 			shape.over = {"middle": body.affine_inverse() * (drawn[i].middle as Vector3),

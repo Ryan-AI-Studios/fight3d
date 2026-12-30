@@ -219,8 +219,7 @@ func _leg(i: int, joints: Dictionary, floor_at: float) -> void:
 		if rig.at(side + "LowerLeg").y >= floor_at + KNEE:
 			break
 		pole += Vector3.UP * 0.15
-	Reach.foot(rig, side, foot, floor_at + KNEE, i,
-			Reach.heel_of(joints, i))
+	Reach.foot(rig, side, foot, floor_at + KNEE, i, joints.get("heel", Vector3.ZERO))
 
 
 func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, kicking: bool,

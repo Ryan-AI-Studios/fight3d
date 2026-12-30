@@ -87,14 +87,6 @@ static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
 ## nears the floor and the shin lies along it, the knee staying where it is. A
 ## standing one raises and turns its heel on its toes as a strike asks, the toes
 ## staying where they are: heel.x is which leg, then the lift and the turn.
-static func heel_of(joints: Dictionary, leg: int) -> Vector3:
-	var struck: Vector3 = joints.get("heel", Vector3.ZERO)
-	# A strike's own heel comes before the bounce's.
-	if not joints.get("heels") or int(struck.x) == leg and struck.y > 0.001:
-		return struck
-	return joints.heels[leg]
-
-
 static func foot(rig: Rig, side: String, flat: Basis, knee_low: float, leg: int = 0,
 		heel: Vector3 = Vector3.ZERO) -> void:
 	var turned: Basis = flat
@@ -105,10 +97,6 @@ static func foot(rig: Rig, side: String, flat: Basis, knee_low: float, leg: int 
 		var about := Basis(Vector3.UP, heel.z)
 		turned = about * Basis((-ball).cross(Vector3.UP).normalized(), heel.y) * flat
 		var knee_way: Vector3 = rig.at(side + "LowerLeg") - rig.at(side + "UpperLeg")
-		# A straight leg says nothing of where its knee goes: the way the foot does.
-		var line: Vector3 = (rig.at(side + "Foot") - rig.at(side + "UpperLeg")).normalized()
-		if (knee_way - line * knee_way.dot(line)).length() < 0.01:
-			knee_way += flat.x * 0.02
 		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
 				rig.at(side + "Foot") + ball - turned * flat.inverse() * ball, knee_way,
 				Vector3.RIGHT)
