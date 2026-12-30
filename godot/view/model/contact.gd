@@ -6,7 +6,7 @@ extends RefCounted
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
 
 ## Poses in all for the draw on which the blow arrives.
-const ARRIVING: int = 5
+const ARRIVING: int = 4
 ## Ticks before the blow in which the arms are already run on, so that the last
 ## draw has no more left to do than any draw of the swing, and the poses then.
 const LEAD: float = 2.0
