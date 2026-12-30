@@ -11,8 +11,8 @@ const FIRST: Dictionary = {
 	"First Wind": [Vector3(-28.0, 20.0, 45.0), Vector3(-40.0, 13.0, 65.0)],
 	"Lazy Swing": [Vector3(-40.0, 18.0, 42.0), Vector3(-69.0, -12.0, 49.0)],
 	"Pole Drop": [Vector3(10.0, -8.0, -18.0), Vector3(4.0, -8.0, -38.0)],
-	"Turning Tide": [Vector3(-28.0, 22.0, 36.0), Vector3(-40.0, 14.0, 55.0)],
-	"Rising Moon": [Vector3(-20.0, 15.0, 22.0), Vector3(-24.0, 9.0, 20.0)],
+	"Turning Tide": [Vector3(-28.0, 30.0, 38.0), Vector3(-40.0, 27.0, 55.0)],
+	"Rising Moon": [Vector3(-20.0, 18.0, 24.0), Vector3(-24.0, 18.0, 24.0)],
 	"Root Splitter": [Vector3(-10.0, 8.0, 12.0), Vector3(-10.0, 5.0, 11.0)],
 }
 ## When the hips and then the chest set out, peak and end, in ticks from the hit,
@@ -26,15 +26,17 @@ const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
 ## bent knees.
 const BODY: Dictionary = {
 	# Weight goes on to the front foot.
-	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.04], [3.0, -0.08]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
+	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
 			"arch": [[-6.0, 0.0], [0.0, -0.14]]},
 	# Down, then up out of the legs with the blade.
-	"Rising Moon": {"rise": [[-19.0, 0.0], [-9.0, -0.15], [-4.0, -0.15], [0.0, -0.08], [4.0, 0.02]],
-			"drive": [[-5.0, 0.0], [0.0, 0.11], [4.0, 0.03]],
-			"arch": [[-19.0, 0.0], [-9.0, -0.12], [-4.0, -0.12], [0.0, -0.08], [4.0, 0.08]]},
+	"Rising Moon": {"rise": [[-19.0, 0.0], [-9.0, -0.15], [-4.0, -0.15], [0.0, -0.075], [4.0, -0.03]],
+			"drive": [[-5.0, 0.0], [0.0, 0.14], [4.0, 0.01]],
+			"arch": [[-19.0, 0.0], [-9.0, -0.12], [-4.0, -0.12], [0.0, 0.05], [4.0, 0.08]],
+			"head": [[-6.0, 0.0], [0.0, 0.2], [8.0, 0.1], [14.0, 0.0]]},
 	# The spine as a bow, then folded from the hips with the knees giving.
 	"Root Splitter": {"rise": [[-3.0, 0.0], [1.0, -0.035]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
-			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-4.0, 0.2], [0.0, -0.4], [6.0, -0.45]]},
+			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
+			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
 }
 ## From this far ahead, in meters, a body begins to give way to the reach, and
 ## by the second it has given it all.
@@ -129,8 +131,13 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		var body: Dictionary = BODY[attack]
 		var since: float = attack_time - hit
 		out.hips.origin += Vector3(_along(body.drive, since), _along(body.rise, since), 0.0) * home * planted
-		var arch := Basis(Vector3.BACK, _along(body.arch, since) * home)
-		out.trunk.basis = out.trunk.basis * arch
+		var arch: float = _along(body.arch, since) * home
+		out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, arch)
+		# The share of a fold that the hips take, so the spine does not do it all.
+		if body.has("bow"):
+			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, arch * _along(body.bow, since) * planted)
+		if body.has("head"):
+			out.head.basis = out.head.basis * Basis(Vector3.BACK, _along(body.head, since) * home * planted)
 	if ELBOWS.has(attack):
 		var part: float = smoothstep(hit - ARC, hit, attack_time)
 		var ways: Array[Vector3] = []
