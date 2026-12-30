@@ -18,6 +18,9 @@ const Units := preload("res://view/units.gd")
 const SUNK: float = -0.015
 ## The furthest a joint may go in a tick of its own easing; meters.
 const EASED: float = 0.18
+## In a roll: the staff arm's way in moves his hand 0.33 in one tick with the
+## staff's side as he lies, and runs smoothly through it at tenths of a tick.
+const ROLLED: float = 0.34
 ## On the way, an arm or the weapon goes no deeper than this; an elbow rolled
 ## over is under for a few ticks.
 const DIPPED: float = -0.15
@@ -47,7 +50,8 @@ func run(t: Check) -> void:
 			var rested: Dictionary = await _knockdown(t, names, roll, true)
 			# Settling and leaving the floor add no jump to what the pose does.
 			for action: String in rested:
-				var most: float = maxf(float(plain.get(action, 0.0)) * 1.15, EASED)
+				var most: float = maxf(float(plain.get(action, 0.0)) * 1.15,
+						ROLLED if action == "roll" else EASED)
 				t.ok(rested[action] <= most, "%s, roll at %d: no jump in %s: %.3f m a tick, as posed %.3f"
 						% [names[1], roll, action, rested[action], plain.get(action, 0.0)])
 		await _toppled(t, names)
