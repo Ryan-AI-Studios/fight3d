@@ -125,6 +125,7 @@ func body(i: int) -> Node3D:
 ## Follows the feet. Call with every state, in order, even those not drawn.
 func observe(state: Dictionary) -> void:
 	_throws.observe(state)
+	_clock.see(state)
 	for i: int in 2:
 		_gaits[i].observe(state.fighters[i], _rules, state.tick)
 
@@ -143,16 +144,15 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	observe(older)
 	observe(newer)
 	final.after.see(newer)
+	blend = _clock.reach(newer, blend)
 	for i: int in 2:
 		var from: Dictionary = older.fighters[i]
 		var to: Dictionary = newer.fighters[i]
-		var at: Vector3 = Units.point(from.x, from.y, from.z).lerp(Units.point(to.x, to.y, to.z), blend)
-		points.append(at)
+		points.append(Units.point(from.x, from.y, from.z).lerp(Units.point(to.x, to.y, to.z), blend))
 	older_drawn = older
 	blend_drawn = blend
-	# Nothing moves in a hit's freeze, so nothing is drawn moving either.
 	var into: float = -1.0 + (0.0 if int(newer.freeze) > 0 else blend)
-	var clock: float = _clock.at(older, newer) + into
+	var clock: float = _clock.now() + into
 	var scene: Dictionary = SceneView.bodies(self, newer, blend)
 	# Hair and coat would swing for a second from the jump into the scene's poses.
 	if (int(older.scene_left) == 0) != (int(newer.scene_left) == 0):
@@ -218,7 +218,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			steps.see(_models[i].transform, move, float(to.attack_tick) + into, clock,
 					_models[i].retarget.lunge.reel.kind != "")
 			ModelFighter.Noto.carry(_models[i].retarget.arms, scene if i == scene.get("who", -1) else {})
-			if not _clock.holds(i, newer, to) or not scene.is_empty():
+			if not _clock.holds(i, newer, not scene.is_empty() or final.after.became != ""):
 				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
 						shape.get("chest", Vector3.INF))
