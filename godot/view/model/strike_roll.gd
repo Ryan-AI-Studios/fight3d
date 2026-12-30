@@ -131,6 +131,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		var body: Dictionary = BODY[attack]
 		var since: float = attack_time - hit
 		out.hips.origin += Vector3(_along(body.drive, since), _along(body.rise, since), 0.0) * home * planted
+		# Not faded with the rest: at one far off a fold helps the arms reach.
 		var arch: float = _along(body.arch, since) * home
 		out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, arch)
 		# The share of a fold that the hips take, so the spine does not do it all.
