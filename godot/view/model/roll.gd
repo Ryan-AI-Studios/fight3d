@@ -202,7 +202,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var tip: float = asin(clampf((shoulders - float(needs.Hips)) / reach_up, -0.35, 0.35)) \
 			* smoothstep(1.0, 5.0, tick)
 	rig.turn("Hips", Basis(Vector3.BACK, -tip) * rig.turned("Hips"))
-	var lift: float = lerpf(maxf(needs.Hips, shoulders), needs.Hips, smoothstep(1.0, 5.0, tick))
+	# What tipping could not give the shoulders, the lift does.
+	var lift: float = maxf(needs.Hips, shoulders - reach_up * sin(tip))
 	rig.place("Hips", pivot + Vector3.UP * lift)
 	var head: float = floor_at + (BIG_HEAD if staff else float(THICK.Head)) - rig.at("Head").y
 	lift += maxf(0.0, lerpf(0.0, head, part))

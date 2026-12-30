@@ -85,6 +85,7 @@ func _early(t: Check, way: String) -> void:
 	var landing: int = _landing(way)
 	var k := Kit.new()
 	var kept: int = k.rules.combat.spring_press_ticks
+	var ran: int = 0
 	for case: Array in [[1, true], [kept, true], [kept + 4, false]]:
 		var ahead: int = case[0]
 		# A throw's fall can be shorter than the memory: nothing to show then.
@@ -92,14 +93,18 @@ func _early(t: Check, way: String) -> void:
 		k.hold(0, 0, maxi(landing - 1 - ahead, 0))
 		if k.fighter(1).action not in [Reactions.FALL, Reactions.LAUNCHED]:
 			continue
+		ran += 1
 		k.hold(0, InputWord.JUMP)
+		# He lies for a tick first: a spring straight off the fall is wrong.
 		for i: int in 300:
-			if k.fighter(1).action == Reactions.LIE:
+			if k.fighter(1).action in [Reactions.LIE, Reactions.SPRING]:
 				break
 			k.hold(0)
+		t.equal(k.fighter(1).action, Reactions.LIE, "%s: %d ahead, he comes to lie" % [way, ahead])
 		k.hold(0)
 		t.equal(k.fighter(1).action == Reactions.SPRING, case[1],
 				"%s: a Jump %d ticks before he lies" % [way, ahead])
+	t.ok(landing > 0 and ran > 0, "%s: the early presses were tried" % way)
 
 
 # The longer memory starts a spring or runs out: whenever it was pressed on the
@@ -108,18 +113,21 @@ func _no_late_jump(t: Check, way: String) -> void:
 	var landing: int = _landing(way)
 	var jumped: Array[String] = []
 	var kept: int = Kit.new().rules.combat.spring_press_ticks
+	var ran: int = 0
 	for ahead: int in kept + 8:
 		for after: int in [InputWord.GUARD, InputWord.UP]:
 			var k: Kit = _struck(way)
 			k.hold(0, 0, maxi(landing - 1 - ahead, 0))
 			if k.fighter(1).action not in [Reactions.FALL, Reactions.LAUNCHED]:
 				continue
+			ran += 1
 			k.hold(0, InputWord.JUMP)
 			for i: int in 120:
 				k.hold(0, after)
 				if k.fighter(1).action in ["takeoff", "air"]:
 					jumped.append("%d ahead, then %d" % [ahead, after])
 					break
+	t.ok(landing > 0 and ran > 0, "%s: the late jumps were tried" % way)
 	t.ok(jumped.is_empty(), "%s: a press on the way down makes no jump, but %s" % [way, jumped])
 
 

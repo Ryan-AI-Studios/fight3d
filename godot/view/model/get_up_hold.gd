@@ -170,10 +170,14 @@ static func _past(shoulder: Vector3, ends: Array[Vector3]) -> Vector3:
 		return Vector3.ZERO
 	# Away from the shoulder, and outward when it runs right through it.
 	var along: Vector3 = (ends[1] - ends[0]).normalized()
-	var away: Vector3 = off + Vector3.BACK * 0.02
-	away -= along * away.dot(along)
-	away.y = 0.0
+	# Level and square to the staff, and outward for the right arm unless the
+	# staff itself runs out that way.
+	var away: Vector3 = along.cross(Vector3.UP)
+	if away.length_squared() < 1e-6:
+		away = Vector3.BACK
 	away = away.normalized()
+	if away.dot(off + Vector3.BACK * 0.1) < 0.0:
+		away = -away
 	var side: float = off.dot(away)
 	var want: float = sqrt(maxf(ARM_CLEAR * ARM_CLEAR - (off - away * side).length_squared(), 0.0))
 	return away * maxf(want - side, 0.0)

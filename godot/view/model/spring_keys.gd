@@ -4,6 +4,18 @@
 # the squat of its own get-up, which get_up.gd adds.
 extends RefCounted
 
+## A foot this low in a key is down, in metres.
+const DOWN_AT: float = 0.1
+
+
+## The tick at which both of a spring's feet are down, from its own keys.
+static func lands(staff: bool) -> int:
+	for key: Dictionary in (STAFF if staff else SWORD).slice(1):
+		if maxf(key.footL.y, key.footR.y) <= DOWN_AT:
+			return ceili(key.t)
+	return 0
+
+
 const SWORD: Array[Dictionary] = [
 	{"t": 0.0, "hips": Vector3(-0.27, 0.12, 0.0), "seat": -90.0, "pitch": 0.0, "roll": 0.0, "yaw": 0.0,
 			"neck": 0.0, "toes": 10.0, "footL": Vector3(0.3, 0.09, -0.14), "kneeL": Vector3(0.1, 0.55, -0.14),

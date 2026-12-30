@@ -172,7 +172,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var key: Dictionary = of(clampf(tick, 0.0, keys.back().t), keys)
 	# The spring has less time left: its hand comes away over all of it.
 	var away: Vector2 = SPRING_FREED if spring else FREED
-	if staff and tick > away.x:
+	if staff and tick > (away.x if spring else float(STAFF[4].t)):
 		# The curve would take it off the floor early and all at once.
 		var free: float = clampf((tick - away.x) / (away.y - away.x), 0.0, 1.0)
 		key.handL = (STAFF[4].handL as Vector3).lerp(STAFF.back().handL,

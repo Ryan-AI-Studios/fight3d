@@ -64,6 +64,9 @@ static func spring(names: Array, blow: String) -> Dictionary:
 		if me.action != Reactions.SPRING:
 			if found.ticks > 0:
 				break
+			# Where they lay is what the first tick of the spring comes from.
+			if me.action == Reactions.LIE:
+				last = _places(game.view.model(1))
 			continue
 		found.ticks += 1
 		var tick: int = me.action_tick
@@ -80,14 +83,10 @@ static func spring(names: Array, blow: String) -> Dictionary:
 				found.hovers.append("%.0f cm at %d" % [carried * 100.0, tick])
 		if names[1] == "itsuki" and tick >= SHOULDERED and tick < PUSHES:
 			var shoulder: float = maxf(low.get("shoulder L", INF), low.get("shoulder R", INF))
-			var head: float = low.get("head", INF)
+			var head: float = low.get("head", -INF)
 			if shoulder > HOVER or head < CLEAR:
 				found.necked.append("shoulder %.0f head %.0f cm at %d" % [shoulder * 100.0, head * 100.0, tick])
-		var skeleton: Skeleton3D = model.get("skeleton")
-		var now: Array[Vector3] = []
-		for bone: String in FAST:
-			now.append(skeleton.global_transform
-					* skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
+		var now: Array[Vector3] = _places(model)
 		var most: float = FLYING if tick >= PUSHES and tick <= LANDS else ELSE
 		for k: int in last.size():
 			var step: float = now[k].distance_to(last[k])
@@ -96,3 +95,12 @@ static func spring(names: Array, blow: String) -> Dictionary:
 		last = now
 	await s._close()
 	return found
+
+
+static func _places(model: Node3D) -> Array[Vector3]:
+	var skeleton: Skeleton3D = model.get("skeleton")
+	var out: Array[Vector3] = []
+	for bone: String in FAST:
+		out.append(skeleton.global_transform
+				* skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)
+	return out

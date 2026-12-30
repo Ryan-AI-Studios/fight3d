@@ -10,6 +10,8 @@ const Units := preload("res://view/units.gd")
 const EnergySounds := preload("res://view/sound/energy_sounds.gd")
 const FinalSounds := preload("res://view/sound/final_sounds.gd")
 const Bodies := preload("res://view/bodies.gd")
+const EffectParts := preload("res://view/effect_parts.gd")
+const SpringKeys := preload("res://view/model/spring_keys.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 
 ## Ticks a sound may be late and still be worth playing.
@@ -47,8 +49,8 @@ const PLAIN: Dictionary = {"counter": "counter", "dash": "dash",
 	"perch": "staff_climb", "hop_off": "staff_hop", "false_step": "false_step",
 	"staff_grow": "staff_grow", "knocked_off": "staff_knocked",
 	"stone_echo": "false_step", "echo": "staff_grow", "echo_gone": "staff_knocked"}
-## The ticks of a spring that are heard.
-const SPRUNG: Dictionary = {10: "swing_kick", 16: "land"}
+## The tick of a spring at which its legs are thrown over.
+const KICKS: int = 10
 ## A throw's slam is a hit and a knockdown by this name, which is no move's.
 const THROW: String = "Throw"
 ## Only the weightiest of these is played for one frame: two hits are not louder.
@@ -62,6 +64,7 @@ var played: Array[String] = []
 var _waiting: Array = []
 ## Per fighter: what will be heard when the falling body lands, or "".
 var _falling: Array[String] = ["", ""]
+var _sprung: Array = [0, 0]
 ## Ids of events already taken, as a replayed tick repeats them.
 var _heard: Dictionary = {}
 var _tick: int = 0
@@ -108,8 +111,10 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_waiting.append([_falling[i], _tick, Units.point(fighter.x, 0, fighter.z)])
 			_falling[i] = ""
 		# Springing up: cloth at the kick, both feet at the landing.
-		if fighter.action == Reactions.SPRING and SPRUNG.has(int(fighter.action_tick)):
-			_waiting.append([SPRUNG[int(fighter.action_tick)], _tick,
+		var up: int = EffectParts.spring_tick(_sprung, i, fighter)
+		var lands: int = SpringKeys.lands(Bodies.staffed(rules.fighters[fighter.who].name))
+		if up == KICKS or up == lands:
+			_waiting.append(["swing_kick" if up == KICKS else "land", _tick,
 					Units.point(fighter.x, 0, fighter.z)])
 		var part: String = landings.part(i, state)
 		if part != "":
@@ -235,6 +240,7 @@ func frame(waiting: bool, camera: Camera3D) -> void:
 func clear() -> void:
 	_waiting.clear()
 	_falling = ["", ""]
+	_sprung = [0, 0]
 	_energy.clear()
 	_final.clear()
 	_heard.clear()

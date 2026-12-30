@@ -84,7 +84,9 @@ static func _stand(pose: Dictionary, action: String, time: float, rules: Diction
 	for key: String in ["grip", "grip2", "length", "balance", "hip", "lean", "drive", "sway",
 			"yaw", "tilt"]:
 		pose[key] = lerpf(pose.get(key, 0.0), stood[key], share)
+	# The legs have the feet until now: stand_in.gd takes them over by footing.
 	pose.feet = stood.feet
+	pose.footing = share
 
 
 # What the hands and tail do in each action.

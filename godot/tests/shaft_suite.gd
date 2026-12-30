@@ -14,7 +14,8 @@ const LieClear := preload("res://view/model/lie_clear.gd")
 const Join := preload("res://view/model/join.gd")
 
 ## The limbs it must pass outside of: two bones and how thick it is, in metres.
-const LIMBS: Array = [["hip", "Hips", "Hips", 0.1], ["thigh L", "LeftUpperLeg", "LeftLowerLeg", 0.065],
+const LIMBS: Array = [["hip", "Hips", "Hips", 0.1], ["belly", "Hips", "Chest", 0.1],
+		["chest", "Chest", "Neck", 0.1], ["thigh L", "LeftUpperLeg", "LeftLowerLeg", 0.065],
 		["thigh R", "RightUpperLeg", "RightLowerLeg", 0.065], ["shin L", "LeftLowerLeg", "LeftFoot", 0.045],
 		["shin R", "RightLowerLeg", "RightFoot", 0.045], ["upper arm L", "LeftUpperArm", "LeftLowerArm", 0.045],
 		["upper arm R", "RightUpperArm", "RightLowerArm", 0.045],
@@ -24,11 +25,17 @@ const LIMBS: Array = [["hip", "Hips", "Hips", 0.1], ["thigh L", "LeftUpperLeg", 
 ## The staff's radius and the blade's.
 const STAFF: float = 0.022
 const BLADE: float = 0.008
-## Touches too slight to pose round, on two ticks: who, what, when and the depth
-## allowed, in metres. Measured: hip 0.97 cm and thigh 0.25 cm, both at roll 8,
-## and the upper arm 0.05 cm.
+## Touches left as they are: who, what, when and the depth allowed, in metres.
+## The first three rows are too slight to pose round. The rest are the blade or
+## staff across his front as a roll opens and closes, still to be posed: the trunk
+## is taken as 0.1 thick all round.
 const KNOWN: Array = [["itsuki", "hip", "roll 8", 0.01], ["itsuki", "thigh R", "roll 8", 0.01],
-		["shihou", "upper arm R", "rise 2", 0.01]]
+		["shihou", "upper arm R", "rise 2", 0.01], ["itsuki", "belly", "roll 8", 0.01],
+		["itsuki", "chest", "roll 15", 0.01], ["shihou", "belly", "roll 2", 0.005],
+		["itsuki", "belly", "roll 2", 0.025], ["itsuki", "chest", "roll 2", 0.035],
+		["itsuki", "belly", "roll 3", 0.02], ["itsuki", "chest", "roll 3", 0.02],
+		["itsuki", "belly", "roll 14", 0.025], ["itsuki", "chest", "roll 14", 0.035],
+		["shihou", "chest", "roll 2", 0.04]]
 ## The first ticks of standing are part of getting up.
 const AFTER: int = 6
 
