@@ -5,6 +5,7 @@ extends Node3D
 
 const Art := preload("res://view/model/art.gd")
 const Rig := preload("res://view/model/rig.gd")
+const Dressing := preload("res://view/model/dressing.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
 const Helpers := preload("res://view/model/helpers.gd")
 const StaffPose := preload("res://view/monkey/model_staff.gd")
@@ -59,14 +60,14 @@ func build(art: Dictionary, height: float, number: int = 0, line: Color = JADE_L
 		var found: Skeleton3D = scene.find_children("*", "Skeleton3D", true, false)[0]
 		var meshes: Array = found.find_children("*", "MeshInstance3D", true, false)
 		for mesh: MeshInstance3D in meshes:
-			ModelFighter._paint(mesh, stones)
+			Dressing.paint(mesh, stones)
 			mesh.visible = not (part.get("hide", []) as Array).has(String(mesh.name))
 		if skeleton == null:
 			skeleton = found
 			holder.add_child(scene)
 		else:
 			for mesh: MeshInstance3D in meshes:
-				ModelFighter._move(mesh, found, skeleton)
+				Dressing.move(mesh, found, skeleton)
 			scene.free()
 	var rig := Rig.new(skeleton, height / float(art.height))
 	var fingers: Dictionary = {}
