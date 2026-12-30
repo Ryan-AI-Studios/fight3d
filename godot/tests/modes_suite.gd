@@ -45,7 +45,7 @@ static func _key(code: Key) -> InputEventKey:
 func _first_screen(t: Check) -> void:
 	var front := _front()
 	t.equal(Front.MAIN.map(func(item: Array) -> String: return item[1]),
-			["Two Players", "Against the Computer", "Free Practice", "Lessons", "Sound", "Quit"], "the choices")
+			["Two Players", "Against the Computer", "Free Practice", "Lessons", "Moves", "Sound", "Quit"], "the choices")
 	t.equal(front.menu.current(), "two", "the first is marked")
 	front._unhandled_input(_key(KEY_DOWN))
 	front._unhandled_input(_key(KEY_ENTER))
