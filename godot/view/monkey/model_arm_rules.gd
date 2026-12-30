@@ -37,7 +37,12 @@ func _place(i: int, palm: Vector3, hand: Basis, trunk: Basis, toward: Vector3) -
 	arms.place(i, palm, hand, trunk, 0.0, toward)
 	var kept: Vector3 = ElbowRange.pole(rig.at(side + "UpperArm"), rig.at(side + "Hand"), trunk,
 			-1.0 if i == 0 else 1.0, toward, _upper(side), _lower(side))
-	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, kept, trunk))
+	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, _led(i, kept), trunk))
+
+
+# way, turned toward the elbow's own path where a strike gives it one.
+func _led(_i: int, way: Vector3) -> Vector3:
+	return way
 
 
 # The nearest way into the range can change sides at once; the elbow does not.
@@ -55,7 +60,7 @@ func _steady(i: int, asked: Vector3, trunk: Basis) -> Vector3:
 		# An arm come round to where its elbow was has nothing to go on.
 		if was.length() > 0.2:
 			var turn: float = was.signed_angle_to(way, line)
-			var most: float = ELBOW_TICK * _passed
+			var most: float = _most_round() * _passed
 			if absf(turn) > most:
 				way = was.normalized().rotated(line, signf(turn) * most)
 	_goes[i] = trunk.inverse() * way
@@ -145,7 +150,17 @@ func _spare(i: int, palm: Vector3, hand: Basis, trunk: Basis, got: Vector3) -> V
 				break
 	if best == 0.0:
 		return got
-	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, off.rotated(line, best), trunk))
+	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, off.rotated(line, best * (1.0 - _bound())), trunk))
+
+
+# How far an elbow may turn about its arm in a tick.
+func _most_round() -> float:
+	return ELBOW_TICK
+
+
+# How far a strike holds the elbows to their paths.
+func _bound() -> float:
+	return 0.0
 
 
 static func _beyond(shoulder: Vector3, elbow: Vector3, wrist: Vector3, trunk: Basis,
