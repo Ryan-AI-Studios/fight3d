@@ -101,7 +101,9 @@ func observe(events: Array, state: Dictionary, rules: Dictionary) -> void:
 			_heard.erase(id)
 	var fresh: Array = events.filter(func(event: Dictionary) -> bool: return not _heard.has(event.id))
 	weight.read(fresh, state, rules)
-	player.hush(weight.hush)
+	# A match stepped by hand, out of the tree, has no player yet.
+	if player != null:
+		player.hush(weight.hush)
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
 		# A thrown body is drawn in flight to the end of the fall.
