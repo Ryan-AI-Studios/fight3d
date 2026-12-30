@@ -18,6 +18,7 @@ func run(t: RefCounted) -> void:
 	_openings(t)
 	_beam_shape(t)
 	_lab(t)
+	_calm_ribbon(t)
 	_calm_at_once(t)
 	_null_ids(t)
 	_lab_energy(t)
@@ -261,3 +262,17 @@ func _lab_energy(t: RefCounted) -> void:
 	for fighter: LabFighter in fighters:
 		fighter.free()
 	effects.free()
+
+
+# A ribbon is faint with reduced flash: at full one sweep counted as a flash more.
+func _calm_ribbon(t: RefCounted) -> void:
+	for calm: bool in [true, false]:
+		var effects := Effects.new()
+		effects.set_reduced_flash(calm)
+		effects.play({"kind": "swing", "who": 0, "position": Vector3.UP, "duration": 0.2})
+		effects.advance(1.0 / 60.0)
+		effects.advance(1.0 / 60.0)
+		var trail: Object = (effects.get("_trails") as Array)[0]
+		var fade: float = (trail.get("node") as MeshInstance3D).material_override.get_shader_parameter("fade")
+		t.ok(fade < 0.31 if calm else fade > 0.99, "the ribbon's solidness, calm %s: %.2f" % [calm, fade])
+		effects.free()
