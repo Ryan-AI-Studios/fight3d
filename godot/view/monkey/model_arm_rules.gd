@@ -60,7 +60,7 @@ func _steady(i: int, asked: Vector3, trunk: Basis) -> Vector3:
 		# An arm come round to where its elbow was has nothing to go on.
 		if was.length() > 0.2:
 			var turn: float = was.signed_angle_to(way, line)
-			var most: float = ELBOW_TICK * _passed
+			var most: float = _most_round() * _passed
 			if absf(turn) > most:
 				way = was.normalized().rotated(line, signf(turn) * most)
 	_goes[i] = trunk.inverse() * way
@@ -151,6 +151,11 @@ func _spare(i: int, palm: Vector3, hand: Basis, trunk: Basis, got: Vector3) -> V
 	if best == 0.0:
 		return got
 	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, off.rotated(line, best * (1.0 - _bound())), trunk))
+
+
+# How far an elbow may turn about its arm in a tick.
+func _most_round() -> float:
+	return ELBOW_TICK
 
 
 # How far a strike holds the elbows to their paths.

@@ -35,6 +35,8 @@ const ELBOWS: Dictionary = {
 }
 ## The ticks before the hit that the elbows are on their way.
 const ARC: float = 6.0
+## The most an elbow turns about its arm in a tick of a staff strike, in radians.
+const ELBOW_ROUND: float = PI * 0.17
 ## A held finish lets go: how far the chest comes back, in degrees.
 const LET: float = 6.0
 ## Held hands are not a still body: before a cut straight down the chest opens,
@@ -93,6 +95,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 			var to: Vector3 = (arm[1 if part < 0.5 else 2] as Vector3).normalized()
 			ways.append(from.slerp(to, part * 2.0 - floorf(minf(part * 2.0, 1.0))))
 		out.elbow_ways = ways
+		out.elbow_round = ELBOW_ROUND
 		out.elbow_much = smoothstep(hit - 10.0, hit - 7.0, attack_time) \
 				* (1.0 - smoothstep(hit + 1.0, hit + 6.0, attack_time))
 	if down and out.has("tail"):

@@ -29,6 +29,7 @@ var _rested: bool = false
 ## Per arm the way a strike asks its elbow to go, and by how much.
 var _guide: Array = []
 var _guided: float = 0.0
+var _round: float = ELBOW_TICK
 
 
 func _hands(joints: Dictionary, floor_at: float) -> void:
@@ -40,6 +41,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 	_blow = joints.get("blow", Vector2.ZERO)
 	_guide = joints.get("elbow_ways", [])
 	_guided = joints.get("elbow_much", 0.0)
+	_round = joints.get("elbow_round", ELBOW_TICK)
 	var placed: Transform3D = joints.staff
 	var along: Vector3 = placed.basis.x.normalized()
 	var grips: Vector2 = joints.grips
@@ -123,6 +125,10 @@ func _led(i: int, way: Vector3) -> Vector3:
 	if _guided <= 0.0 or _guide.is_empty():
 		return way
 	return way.normalized().slerp(_guide[i], _guided)
+
+
+func _most_round() -> float:
+	return _round
 
 
 func _bound() -> float:
