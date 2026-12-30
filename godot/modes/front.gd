@@ -8,7 +8,7 @@ const MatchMode := preload("res://modes/match_mode.gd")
 const ComputerMatch := preload("res://modes/computer_match.gd")
 const PracticeMatch := preload("res://modes/practice_match.gd")
 const LessonMatch := preload("res://modes/lesson_match.gd")
-const Steps := preload("res://modes/lessons/itsuki.gd")
+const Books := preload("res://modes/lessons/books.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
 const Levels := preload("res://modes/computer/levels.gd")
 const Styles := preload("res://ui/styles.gd")
@@ -34,9 +34,10 @@ var running: MatchMode
 var _reader := MenuInput.new()
 var _layer: CanvasLayer
 var fighters := FighterPick.new()
-## Which screen the menu shows: "main", "computer", "sound" or "lessons". The
-## lists of fighters are shown over "main" or "computer".
+## "main", "computer", "sound", "pupils" or "lessons". Fighters are picked over two of them.
 var _screen: String = "main"
+## Whose Lessons are listed.
+var _pupil: String = "itsuki"
 ## Where the volume is saved. Tests change it before adding the screen.
 var save_folder: String = "user://"
 var volume: Dictionary
@@ -104,12 +105,11 @@ func start(mode: String, level: String = "normal", press: InputEvent = null) -> 
 		running = PracticeMatch.new()
 	elif mode == "lesson":
 		var taught := LessonMatch.new()
-		if Steps.LESSONS.any(func(each: Dictionary) -> bool: return each.id == level):
+		if Books.pupil_of(level) != "":
 			taught.lesson_id = level
 		running = taught
 	else:
 		running = MatchMode.new()
-	# Only Itsuki has Lessons so far, whoever was picked last.
 	if mode != "lesson":
 		running.fighters.assign(fighters.chosen)
 	running.left.connect(back)
@@ -132,9 +132,8 @@ func back() -> void:
 	fighters.mode = ""
 	# A Lesson is left for the list of Lessons, on the one just played.
 	if played != "":
-		var chosen: String = played if played != "" else menu.current()
-		_show_lessons()
-		menu.point_at(chosen)
+		_show_lessons(Books.pupil_of(played))
+		menu.point_at(played)
 	elif left != "":
 		_show_main(left)
 	else:
@@ -149,16 +148,17 @@ func _show_main(at: String) -> void:
 	menu.point_at(at)
 
 
-func _show_lessons() -> void:
+func _show_pupils() -> void:
+	_screen = "pupils"
+	menu.show_items("Lessons", Books.pupil_items(Progress.read(save_folder)), HELP)
+	menu.point_at(_pupil)
+
+
+func _show_lessons(pupil: String) -> void:
 	_screen = "lessons"
-	var done: Dictionary = Progress.read(save_folder)
-	var items: Array = []
-	for lesson: Dictionary in Steps.LESSONS:
-		items.append([lesson.id, "%s   %d of %d done" % [lesson.title,
-				Progress.count(lesson, done), lesson.steps.size()]])
-	items.append(["back", "Back"])
-	menu.show_items("Lessons: %s" % Steps.FIGHTER, items,
-			"Shihou has no Lessons yet: they are played with Itsuki.\n" + HELP)
+	_pupil = pupil
+	var items: Array = Books.lesson_items(pupil, Progress.read(save_folder))
+	menu.show_items("Lessons: %s" % Books.title(pupil), items, HELP)
 	menu.point_at(items[0][0])
 
 
@@ -193,8 +193,10 @@ func _show_sound() -> void:
 
 
 func _back() -> void:
-	if _screen != "main":
-		_show_main(_screen)
+	if _screen == "lessons":
+		_show_pupils()
+	elif _screen != "main":
+		_show_main("lessons" if _screen == "pupils" else _screen)
 
 
 func choose(id: String, press: InputEvent = null) -> void:
@@ -217,6 +219,8 @@ func choose(id: String, press: InputEvent = null) -> void:
 				_turn(id, 1)
 		"computer":
 			_pick_fighters("computer", id)
+		"pupils":
+			_show_lessons(id)
 		"lessons":
 			start("lesson", id, press)
 		"main":
@@ -224,7 +228,7 @@ func choose(id: String, press: InputEvent = null) -> void:
 				"computer":
 					_show_levels("normal")
 				"lessons":
-					_show_lessons()
+					_show_pupils()
 				"moves":
 					_show_moves(press)
 				"sound":

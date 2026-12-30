@@ -22,10 +22,14 @@ func run(t: Check) -> void:
 	front.save_folder = FOLDER
 	tree.root.add_child(front)
 	front.choose("lessons")
+	front.choose("itsuki")
 	t.equal(front.menu.text_of("offense"), "Offense   0 of 7 done", "the list of Lessons")
+	front.choose("back")
+	t.equal(front.menu.current(), "itsuki", "back to the choice of the fighter")
 	front.choose("back")
 	t.equal(front.menu.current(), "lessons", "and back")
 	front.choose("lessons")
+	front.choose("itsuki")
 	front.choose("offense")
 	var game := front.running as LessonMatch
 	game.hub_node.hub.folder = FOLDER

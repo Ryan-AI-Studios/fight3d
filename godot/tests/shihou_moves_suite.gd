@@ -43,17 +43,15 @@ func run(t: Check) -> void:
 	_lessons(t)
 
 
-# Lessons are Itsuki's alone so far: picking Shihou does not carry into them.
+# A Lesson sets its own two: who was picked for a match does not carry into it.
 func _lessons(t: Check) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var front := Front.new()
 	front.save_folder = "user://tests/shihou_lessons"
 	tree.root.add_child(front)
 	front.fighters.chosen.assign(["shihou", "shihou"])
-	front.choose("lessons")
-	t.ok(front.menu._note.text.contains("Shihou has no Lessons yet"), "the list says so")
 	front.start("lesson", "movement")
-	t.equal(Array(front.running.fighters), ["itsuki", "itsuki"], "and they are played with Itsuki")
+	t.equal(Array(front.running.fighters), ["itsuki", "itsuki"], "Itsuki's are played by Itsuki")
 	front.back()
 	tree.root.remove_child(front)
 	front.queue_free()
