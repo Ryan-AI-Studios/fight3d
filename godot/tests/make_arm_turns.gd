@@ -163,8 +163,7 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	return _smoothed(view, draws, on, today, blow)
 
 
-# The ticks' rows as one flat list, eased out from the blow, smoothed, and drawn
-# to see that they bring no arm where today's does not go.
+# The rows as one flat list, eased, smoothed and held to where today's arms go.
 func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow: int) -> Array:
 	var ticks: Array = draws.filter(func(draw: Array) -> bool: return draw[3])
 	var rows: Array = []
@@ -178,7 +177,7 @@ func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow: int) 
 	# A strike that gives its elbows a way is left as it was solved.
 	if not StrikeRoll.ELBOWS.has(ticks[0][4]):
 		_smooth(rows, blow)
-	# The hit-stop is drawn from the row after the blow's, at the move's start.
+	# blow + 1 is the row at the move's start, which the hit-stop is drawn from.
 	ArmSmooth.run(rows, chests, blow + 1)
 	return ArmRepair.run(view, draws, ticks[0][4], _moves[ticks[0][4]], rows, today, chests, blow + 1)
 
