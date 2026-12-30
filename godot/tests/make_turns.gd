@@ -2,10 +2,13 @@
 # tick of every cut, each worked out from the first live one, both ways. Run it again after a
 # change to a strike's pose. Needs the private art:
 # godot --headless --path godot --script res://tests/make_turns.gd
+# For the balance table, only some cuts, from a copy of the data into a copy of
+# the two files: -- --moves=A,B --data=FOLDER --into=FOLDER
 extends SceneTree
 
 const Strike := preload("res://tests/strike_kit.gd")
 const Units := preload("res://view/units.gd")
+const Loader := preload("res://data/loader.gd")
 const MatchView := preload("res://view/match_view.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const ModelSuite := preload("res://tests/model_suite.gd")
@@ -16,6 +19,10 @@ const MORE: String = "res://view/model/turns_more.gd"
 const MOST: int = 14000
 
 var _missed: bool = false
+# What the command line asks for, and the folder the two files are in.
+var _said_args: Dictionary = {}
+var _only := PackedStringArray()
+var _folder: String = INTO.get_base_dir()
 
 
 func _initialize() -> void:
@@ -24,6 +31,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
+	for word: String in OS.get_cmdline_user_args():
+		_said_args[word.get_slice("=", 0)] = word.substr(word.find("=") + 1)
+	Loader.home = _said_args.get("--data", Loader.home)
+	_folder = _said_args.get("--into", _folder)
+	_only = String(_said_args.get("--moves", "")).split(",", false)
 	var strike := Strike.new()
 	var view := MatchView.new()
 	root.add_child(view)
@@ -41,7 +53,7 @@ func _run() -> void:
 	var lines: Array[String] = []
 	for name: String in strike.moves:
 		var move: Dictionary = strike.moves[name]
-		if move.kind == "kick":
+		if move.kind == "kick" or not (_only.is_empty() or _only.has(name)):
 			continue
 		# Out from the first live tick both ways, each tick near the one before.
 		var start: int = int(move.start)
@@ -68,6 +80,9 @@ func _run() -> void:
 		lines.append("\t\"%s\": [\"%s\", [\n\t\t%s], [%d, %d, %d]]," % [name,
 				TurnPlan.key(move, height), ",\n\t\t".join(rows), move.start, move.live, move.total])
 		print(name)
+	if not _only.is_empty():
+		_replace(lines)
+		return
 	var arms: Vector2 = view.model(0).retarget.wrist.plan.arms
 	var first: int = 0
 	var length: int = 0
@@ -89,6 +104,31 @@ func _run() -> void:
 		file.store_string([head, tail][i])
 		file.close()
 	print("wrote %d strikes" % lines.size())
+	quit()
+
+
+# Puts the new entries in the old ones' places and leaves the rest as it is.
+func _replace(lines: Array[String]) -> void:
+	var paths: Array = [_folder + "/turns.gd", _folder + "/turns_more.gd"]
+	var texts: Array = paths.map(FileAccess.get_file_as_string)
+	var placed: int = 0
+	for line: String in lines:
+		var named := RegEx.create_from_string("(?ms)^" + line.substr(0, line.find(":") + 1)
+				+ " \\[.*?\\]\\],$")
+		for i: int in 2:
+			var found: RegExMatch = named.search(texts[i])
+			if found != null:
+				texts[i] = texts[i].substr(0, found.get_start()) + line + texts[i].substr(found.get_end())
+				placed += 1
+	if _missed or placed != _only.size():
+		printerr("the turns were not written: a cut was never met, or had no entry")
+		quit(1)
+		return
+	for i: int in 2:
+		var file: FileAccess = FileAccess.open(paths[i], FileAccess.WRITE)
+		file.store_string(texts[i])
+		file.close()
+	print("wrote %d strikes" % placed)
 	quit()
 
 

@@ -8,6 +8,9 @@ const Fx := preload("res://sim/fx.gd")
 
 const LEAST: int = 50
 const MOST: int = 200
+const LEAST_HEALTH: int = 100
+## Also keeps time up's cross-multiplying well inside a whole number.
+const MOST_HEALTH: int = 5000
 ## Which shared movement numbers each percentage changes.
 const SCALED: Dictionary = {
 	"walk_percent": ["step_units"],
@@ -29,8 +32,8 @@ static func schema() -> Dictionary:
 ## Gives every fighter in rules its own "movement". Returns "" or the first bad number.
 static func apply(rules: Dictionary) -> String:
 	for fighter: Dictionary in rules.fighters:
-		if int(fighter.health) < 1:
-			return "%s: health must be at least 1" % fighter.name
+		if int(fighter.health) < LEAST_HEALTH or int(fighter.health) > MOST_HEALTH:
+			return "%s: health must be from %d to %d" % [fighter.name, LEAST_HEALTH, MOST_HEALTH]
 		for percent: String in schema():
 			if percent != "health" and (int(fighter[percent]) < LEAST or int(fighter[percent]) > MOST):
 				return "%s: %s must be from %d to %d" % [fighter.name, percent, LEAST, MOST]
