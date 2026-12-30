@@ -11,7 +11,7 @@ const SNAP: float = 5.0
 ## The most the hips go forward to reach, in meters.
 const MOST: float = 0.5
 ## How far ahead of him each strikes with his hips at home, in meters.
-const REACHED: Dictionary = {"elbow": 0.34, "pommel": 0.54, "knee": 0.42}
+const REACHED: Dictionary = {"elbow": 0.29, "pommel": 0.54, "knee": 0.445}
 
 
 ## time is the attack tick minus one, plus the fraction toward the next tick.

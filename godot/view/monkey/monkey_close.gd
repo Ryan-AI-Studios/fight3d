@@ -40,7 +40,7 @@ static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3)
 		"butt":
 			wound = _made(ready, {"hand": Vector3(0.14, 0.7, 0.26), "dir": Vector3(0.8, 0.5, -0.2),
 					"grip": 0.34, "grip2": -0.26, "hip": 0.5, "lean": 0.35})
-			struck = _made(wound, {"hand": Vector3(target.x - 0.23 + low * 0.5, target.y - 0.07 + low, 0.01),
+			struck = _made(wound, {"hand": Vector3(target.x - 0.45 + low * 1.82, target.y - 0.07 + low, 0.01),
 					"dir": Vector3(0.46, 0.89, -0.08), "grip": 0.42, "grip2": -0.18, "drive": step,
 					"lean": 0.2, "hip": 0.64, "feet": stepped})
 		_:
