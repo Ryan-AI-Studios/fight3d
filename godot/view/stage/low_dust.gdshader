@@ -7,6 +7,7 @@ uniform float seed = 0.0;
 uniform float age = 0.0;
 // Which way out is on screen: -1 to the left, 1 to the right.
 uniform float outward = 0.0;
+uniform float strength = 0.9;
 // Under one and a half times the floor's brightness.
 uniform vec4 color : source_color = vec4(0.565, 0.525, 0.48, 1.0);
 
@@ -48,5 +49,5 @@ void fragment() {
 	float kept = smoothstep(-0.25, 0.25, from_behind - mix(-1.6, 0.7, smoothstep(0.2, 1.0, age)));
 	// Lit from above, shaded underneath and between the lumps.
 	ALBEDO = color.rgb * (0.72 + 0.45 * lumps + 0.14 * (-p.y));
-	ALPHA = edge * kept * (1.0 - smoothstep(0.55, 1.0, age)) * 0.9;
+	ALPHA = edge * kept * (1.0 - smoothstep(0.55, 1.0, age)) * strength;
 }

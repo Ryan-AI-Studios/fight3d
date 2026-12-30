@@ -31,7 +31,7 @@ func crack(at: Vector3, seed: float, tick: int) -> void:
 
 
 ## Low puffs running out along the floor on all sides.
-func dust(at: Vector3, seed: float, tick: int, size: float) -> void:
+func dust(at: Vector3, seed: float, tick: int, size: float, strength: float = 0.9) -> void:
 	var ring := Node3D.new()
 	ring.position = Vector3(at.x, 0.0, at.z)
 	ring.visible = false
@@ -44,6 +44,7 @@ func dust(at: Vector3, seed: float, tick: int, size: float) -> void:
 		puff.set_meta("way", Vector3(cos(way), 0.0, sin(way)))
 		puff.set_meta("far", 0.75 + 0.5 * _mix(seed, i + 31))
 		puff.set_meta("bulk", 0.8 + 0.4 * _mix(seed, i + 67))
+		(puff.material_override as ShaderMaterial).set_shader_parameter("strength", strength)
 	rolling.append([ring, tick, size])
 
 

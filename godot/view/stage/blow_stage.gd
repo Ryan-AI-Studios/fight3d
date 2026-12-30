@@ -27,15 +27,21 @@ func _init() -> void:
 	add_child(marks)
 
 
-## Once for each tick, with its blows and the state after it. models are the two
-## drawn fighters, null where there is no art.
-func feel(blows: Array, state: Dictionary, models: Array = [null, null]) -> void:
+## Takes a tick's state, before anything of that tick raises dust: what a match
+## gone back has not yet seen goes, and a new round starts clean.
+func turn(state: Dictionary) -> void:
 	if state.phase == "opening" and _phase != "opening":
 		clear()
 	_phase = state.phase
 	_now = int(state.tick)
 	_forget(int(state.tick))
 	marks.forget(int(state.tick))
+
+
+## Once for each tick, with its blows and the state after it. models are the two
+## drawn fighters, null where there is no art.
+func feel(blows: Array, state: Dictionary, models: Array = [null, null]) -> void:
+	turn(state)
 	# A scene aims the camera and sets its own stage.
 	if int(state.scene_left) > 0:
 		return
@@ -69,8 +75,8 @@ func feel(blows: Array, state: Dictionary, models: Array = [null, null]) -> void
 
 ## The dust of any other landing, and of a launcher's feet, in place of the
 ## blows' own.
-func puff(at: Vector3, seed: float) -> void:
-	marks.dust(at, seed, _now, LANDING)
+func puff(at: Vector3, seed: float, strength: float) -> void:
+	marks.dust(at, seed, _now, LANDING, strength)
 
 
 ## Sends a fighter's cloth and hair away from a spot on the floor, once: the
@@ -117,7 +123,9 @@ func frame(camera: Camera3D, state: Dictionary, old_shake: Vector2, mid: Vector3
 	if not Parts.knock or knock == Vector2.ZERO:
 		return
 	camera.position -= camera.basis.x * old_shake.x + camera.basis.y * old_shake.y
-	var strength: float = Parts.shake * (0.5 if reduced else 1.0)
+	# A quarter with reduced flash: at half, a lit burst moved across the picture
+	# counted as one flash more.
+	var strength: float = Parts.shake * (0.25 if reduced else 1.0)
 	if Parts.turning:
 		var turn: Vector2 = knock * deg_to_rad(float(amounts[1])) * strength
 		camera.rotate_object_local(Vector3.UP, -turn.x)
@@ -137,4 +145,7 @@ func clear() -> void:
 func _forget(tick: int) -> void:
 	_live = _live.filter(func(one: Dictionary) -> bool:
 		var age: int = tick - int(one.tick)
-		return age >= 0 and age < int(one.hold) + int(Moves.BACK) + 1)
+		# Whichever ends later, the knock or the step, which starts its way back
+		# no sooner than it has arrived.
+		var hold: float = one.hold
+		return age >= 0 and age <= maxf(maxf(hold, Moves.IN) + Moves.BACK, hold + Moves.PAST))

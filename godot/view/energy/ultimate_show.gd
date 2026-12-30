@@ -38,6 +38,7 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 		if _playing:
 			clear()
 			effects.screen.hold_drain(0.0, Color.WHITE)
+			effects.screen.lift()
 		return
 	var color: Color = Contacts.color(who, state, rules)
 	var t: float = Scene.time(state, rules, blend)

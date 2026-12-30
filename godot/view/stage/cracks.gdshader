@@ -20,18 +20,19 @@ float wobble(float r, float arm) {
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float turn = atan(p.y, p.x) / TAU + 0.5;
+	// Never from (0, 0), which atan leaves undefined.
+	float turn = atan(p.y, r > 0.0 ? p.x : 1.0) / TAU + 0.5;
 	float dark = 0.0;
 	for (float a = 0.0; a < ARMS; a += 1.0) {
 		float at = (a + hash(a) * 0.7) / ARMS;
 		float reach = 0.45 + 0.55 * hash(a + 17.0);
 		float off = fract(turn - at + 0.5) - 0.5;
 		float away = abs(off * TAU * r + wobble(r, a) * 0.16 * smoothstep(0.0, 0.25, r));
-		float wide = 0.028 * (1.0 - r / reach);
+		float wide = max(0.028 * (1.0 - r / reach), 0.0);
 		dark = max(dark, (1.0 - smoothstep(wide * 0.5, wide + 0.006, away)) * step(r, reach));
 	}
 	// A broken rim close in.
-	float rim = abs(r - 0.2 - wobble(turn * 3.0, 40.0) * 0.08);
+	float rim = abs(r - 0.2 - wobble(abs(turn - 0.5) * 6.0, 40.0) * 0.08);
 	dark = max(dark, (1.0 - smoothstep(0.006, 0.02, rim)) * step(0.45, hash(floor(turn * 11.0) + 3.0)));
 	ALBEDO = vec3(0.012, 0.011, 0.012);
 	ALPHA = dark * 0.85;

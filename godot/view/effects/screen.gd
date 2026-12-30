@@ -36,6 +36,9 @@ var _dark: bool = false
 ## How far the dimming has come, 0 to 1, and the drain it has seen.
 var _dim: float = 0.0
 var _drained: float = 0.0
+## Set once the color starts to return, so that a tick drawn twice does not
+## darken again.
+var _returning: bool = false
 ## Just asked for and not yet drawn: it does not age before its first frame.
 var _new_ripple: bool = false
 var _new_flash: bool = false
@@ -74,6 +77,12 @@ func darken(color: Color, strength: float) -> void:
 		return
 	_dark = true
 	_drained = 0.0
+	_returning = false
+
+
+## Ends the dimming, however far the Ultimate got.
+func lift() -> void:
+	_dark = false
 
 
 func dimmed() -> float:
@@ -110,6 +119,8 @@ func shake_offset() -> Vector2:
 func set_drain(on: bool, keep: Color) -> void:
 	_draining = on
 	held = false
+	if not on:
+		lift()
 	if on:
 		_material.set_shader_parameter("keep", keep)
 
@@ -149,11 +160,11 @@ func advance(delta: float, camera: Camera3D) -> void:
 		rippling = false
 	var flashing: bool = _flash_age < FLASH_LIFE
 	# It goes as the color comes back, and not before the color has gone.
-	var back: bool = drain < _drained
-	if _dark and drain <= 0.0 and _drained > 0.0:
+	_returning = _returning or drain < _drained
+	if drain <= 0.0 and _drained > 0.0:
 		_dark = false
 	_drained = drain
-	_dim = move_toward(_dim, 1.0 if _dark and not back else 0.0, delta / DIM_IN)
+	_dim = move_toward(_dim, 1.0 if _dark and not _returning else 0.0, delta / DIM_IN)
 	_node.visible = rippling or flashing or drain > 0.0 or _dim > 0.0
 	if not _node.visible:
 		return

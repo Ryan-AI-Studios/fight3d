@@ -148,6 +148,7 @@ func step(words: Array) -> void:
 	view.observe(session.state)
 	var events: Array = session.take_confirmed()
 	advantage.observe(events, session.state, session.rules)
+	stage.turn(session.state)
 	effects.observe(events, session.state, session.rules)
 	sounds.observe(events, session.state, session.rules)
 	rumble.feel(sounds.weight.blows)
