@@ -30,8 +30,10 @@ const HOP: float = 0.1
 const HOP_TICKS: float = 10.0
 const SLIDE: float = 0.2
 const SLIDE_TICKS: float = 14.0
-## Ticks the launch takes to bend him.
+## Ticks the launch takes to bend him, and one caught ducking, who has farther
+## to go.
 const TAKE: float = 3.0
+const TAKE_LOW: float = 6.0
 ## Ticks of lying that begin from the landing shape, and those a roll or a rise
 ## begun within them takes to leave it.
 const TOUCHED: int = 12
@@ -78,8 +80,13 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var hips: Vector3 = rig.at("Hips")
 	var blow: String = record.get("blow", "")
 	var folded: bool = flying and Fold.FOLDS.has(blow) and int(fighter.air_hits) == 0
+	var low: bool = flying and int(fighter.air_hits) == 0 and int(fighter.get("struck_low", 0)) != 0
 	var taken: float = 1.0 if folded or landed or int(fighter.air_hits) > 0 \
 			else clampf(since / TAKE, 0.0, 1.0)
+	# One caught ducking goes into the flight from there, a fold too, and shows
+	# the start of it on the first tick, which the freeze holds.
+	if low:
+		taken = clampf((since + 1.0) / TAKE_LOW, 0.0, 1.0)
 	if folded:
 		_opening(rig, rest, fighter, since, staff, blow, weapon, floor_at)
 	else:
@@ -103,7 +110,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var bent: Array[Quaternion] = rest.read(rig)
 		var at: Vector3 = rig.at("Hips")
 		rest.blend(rig, posed, bent, taken)
-		rig.place("Hips", hips.lerp(at, smoothstep(0.0, 1.0, taken)))
+		# Evenly from a duck: eased, the middle ticks would be a jump.
+		rig.place("Hips", hips.lerp(at, taken if low else smoothstep(0.0, 1.0, taken)))
 	var clear: float = 0.0
 	for bone: String in ABOVE:
 		clear = maxf(clear, floor_at + float(ABOVE[bone]) - rig.at(bone).y)

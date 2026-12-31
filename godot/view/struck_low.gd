@@ -51,7 +51,8 @@ static func into(shape: Dictionary, fighter: Dictionary, time: float, rules: Dic
 	var mixed: Dictionary = Cast.blend(Cast.whole(duck), Cast.whole(shape), 1.0 - low)
 	# What the blend leaves alone, or the staff would be held and the body set
 	# as when standing, and jump into the duck as the reaction ends.
-	for key: String in ["grip", "grip2", "tilt", "sway", "tail"]:
+	# tip and lift are a launch's, which begins from the duck and not up in the air.
+	for key: String in ["grip", "grip2", "tilt", "sway", "tail", "tip", "lift"]:
 		if mixed.has(key) and duck.has(key):
 			mixed[key] = lerp(mixed[key], duck[key], low)
 	# The duck plants no feet: its legs take over from the reaction's.
