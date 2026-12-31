@@ -25,6 +25,14 @@ const DROP: float = 0.14
 ## A tick before it comes down on one, it goes this much of the drop the other
 ## way: over his head, not through it.
 const OVER: float = 0.7
+## The farthest an air kick is carried past where its leg alone reaches.
+const AIRED: float = 0.3
+## How far the heel and sole stand out past the ankle that leads them.
+const FOOT: float = 0.03
+## The depth for an air kick, which comes down past the slighter one's shoulder.
+const AIR_DEPTH: Array = [[1.55, 0.1], [1.75, 0.17]]
+## How much nearer an air kick's foot the hips come than would lock the leg.
+const BENT: float = 0.015
 ## How far short of the other a diving kick's soles keep until it lands, and the
 ## nearest to him that folded legs hold them.
 const SHORT: float = 0.25
@@ -43,14 +51,14 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Di
 ## Where a kick that is carried to him takes the other to be: as he was when it
 ## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	if (leaps(move) or dives(move) or slides(move) or cuts(move)) and seen != Vector3.INF:
+	if (leaps(move) or dives(move) or slides(move) or cuts(move) or airs(move)) and seen != Vector3.INF:
 		# How far off he was going to be as it lands, as it looked when the blow
 		# began. One who walks away after that does not drag it after him.
 		var start: float = float(move.start) - 1.0
 		if time <= 1.0 or not memory.has("lands_at"):
 			memory.lands_at = seen.x - _left(move, time, start)
 		move.lands_at = minf(seen.x - _left(move, time, start), memory.lands_at)
-	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) else seen
+	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) or airs(move) else seen
 
 
 static func aims(move: Dictionary) -> bool:
@@ -60,6 +68,21 @@ static func aims(move: Dictionary) -> bool:
 static func leaps(move: Dictionary) -> bool:
 	return move.has("struck") and move.kind == "kick" and move.height == "mid" \
 			and move.direction == "up"
+
+
+static func airs(move: Dictionary) -> bool:
+	return move.has("struck") and move.kind == "kick" and move.height == "mid" \
+			and move.direction == "air"
+
+
+## How much farther an air kick is carried, given how far ahead its ankle comes
+## by the usual step, in meters. seen is the chest.
+static func carried(move: Dictionary, seen: Vector3, ankle: float) -> float:
+	if not airs(move) or seen == Vector3.INF:
+		return 0.0
+	var there := Vector3(minf(seen.x, float(move.get("lands_at", INF))), seen.y, seen.z)
+	return clampf(there.x - depth(move.struck.height, AIR_DEPTH) - FOOT - ankle, 0.0, AIRED) \
+			* on(move, there)
 
 
 static func slides(move: Dictionary) -> bool:

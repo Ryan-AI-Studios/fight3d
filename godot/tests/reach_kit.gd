@@ -156,7 +156,7 @@ func _from(p: Vector3, skin: Array) -> float:
 	if found.is_empty():
 		return 9.0
 	var out: float = sqrt(far[0])
-	if out >= 0.1:
+	if out >= 0.08:
 		return out
 	var sides: Array = found.map(func(one: Array) -> float: return (p - (one[0] as Vector3)).dot(one[1]))
 	sides.sort()

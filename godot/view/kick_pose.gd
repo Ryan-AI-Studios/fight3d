@@ -84,10 +84,15 @@ static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest:
 	var want: float = at.x - 0.1 - (struck.feet[1] as Vector3).x
 	var usual: float = clampf(want, -0.55, longest)
 	var by: float = ReachIn.step(usual, more - minf(more, ReachIn.LEG), start - from) * weight
-	# A slide sent farther is there before its last ticks, which are full already.
+	# A slide or an air kick sent farther is there before its last ticks, which are
+	# full already.
 	var soon: float = weight if time > end - 1.0 else clampf(time / maxf(start - 3.0, 1.0), 0.0, 1.0)
 	by += clampf(want - longest, 0.0, ReachIn.cut(move, chest)) * soon
+	# The air kick's carry comes late, so that its foot is not in him on the way.
+	by += ReachIn.carried(move, chest, (struck.feet[1] as Vector3).x + usual) * late
 	var foot := Vector3(by, 0.0, 0.0)
+	if ReachIn.airs(move):
+		pose.drive = float(pose.drive) + ReachIn.BENT * late * ReachIn.on(move, chest)
 	var down: float = ReachIn.drop(move, chest) * (late - ReachIn.OVER * maxf(1.0 - absf(time - start + 1.0), 0.0))
 	pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + Vector3(leg, down, 0.0)]
 	if by < 0.0:

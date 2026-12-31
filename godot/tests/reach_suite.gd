@@ -20,6 +20,8 @@ const MonkeyPerch := preload("res://view/monkey/monkey_perch.gd")
 const NAMES: Array[String] = ["itsuki", "shihou"]
 const FEET: Array = ["RightFoot", "RightToes"]
 const SOLES: Array = ["RightFoot", "RightToes", "LeftFoot", "LeftToes"]
+## Off the floor, and the kick a few ticks into the jump.
+const AIR: Array = [[InputWord.JUMP, 1], [0, 2], [InputWord.KICK, 1]]
 ## Who strikes, the move, what it strikes with, and what is pressed for it if it
 ## is not simply begun.
 const CASES: Array = [
@@ -29,6 +31,8 @@ const CASES: Array = [
 	["shihou", "Dive Kick", SOLES,
 			[[InputWord.LEFT | InputWord.KICK, 1], [0, 29], [InputWord.KICK, 1]]],
 	["itsuki", "First Wind", ["blade"], []],
+	["itsuki", "Air Kick", FEET, AIR],
+	["shihou", "Air Kick", FEET, AIR],
 	["itsuki", "Slide", SOLES, []],
 	["shihou", "Baseball Slide", SOLES, []],
 ]
@@ -54,12 +58,12 @@ const KNEE: float = 166.0
 ## For the strikes that are carried: the most the hips may move in a tick with the
 ## other standing or walking, each its own worst, by the one struck, and how late
 ## the other sets off. Before this work: 0.153, 0.151, and for First Wind 0.174
-## and 0.306.
+## and 0.306, the slides 0.27 and 0.196.
 const PACE: Dictionary = {"Flying Knee itsuki": 0.155, "Flying Knee shihou": 0.155,
 		"Dive Kick itsuki": 0.16, "Dive Kick shihou": 0.16,
 		"First Wind itsuki": 0.175, "First Wind shihou": 0.31,
-		"Slide itsuki": 0.3, "Slide shihou": 0.3, "Baseball Slide itsuki": 0.3,
-		"Baseball Slide shihou": 0.3}
+		"Slide itsuki": 0.275, "Slide shihou": 0.275, "Baseball Slide itsuki": 0.2,
+		"Baseball Slide shihou": 0.2}
 const LATE: int = 6
 ## The most the foot or the aim moves for 1 cm more between them, in meters.
 const STEP: float = 0.06
