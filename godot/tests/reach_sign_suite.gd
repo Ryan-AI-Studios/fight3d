@@ -75,6 +75,16 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 		t.ok(got > 0.0, "%s: in the %s thigh the head and trunk read %.1f" % [who, side, got * 100.0])
 		var over: float = kit.gap([kit.bone(model, "Head") + Vector3(0.0, 0.4, 0.0)], model, parts)
 		t.ok(over > 0.05, "%s: well over the head reads %.1f" % [who, over * 100.0])
+	# Round the head and shoulders, clear of the skin: beside, before, behind.
+	var held: Array[String] = []
+	for dx: int in [-15, 0, 15]:
+		for dy: int in [-15, -5, 5]:
+			for dz: int in [-20, -15, 15, 20]:
+				var p: Vector3 = kit.bone(model, "Head") + Vector3(dx, dy, dz) / 100.0
+				var got: float = kit.gap([p], model, parts)
+				if got < -0.01 and absf(_winding(faces, p)) < 0.5:
+					held.append("(%d %d %d) %.1f" % [dx, dy, dz, got * 100.0])
+	t.ok(held.is_empty(), "%s: nothing round the head is taken for inside; %s" % [who, held])
 	# Over the open edge of the trunk, the neck is inside and is the head's.
 	var neck: Vector3 = kit.bone(model, "Neck").lerp(kit.bone(model, "Head"), 0.3)
 	var head: float = kit.gap([neck], model, Kit.HEAD)

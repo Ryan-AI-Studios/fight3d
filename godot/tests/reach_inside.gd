@@ -1,6 +1,6 @@
 # Whether a point is inside a drawn figure and how far in, at any depth. Rays go
 # out from it and each crossing counts by the side of the face it meets: from
-# inside most ways cross out once more than in. A hole, as at an open neck or
+# inside, most ways cross out once more than in. A hole, as at an open neck or
 # between two seams, lets a few ways through and no more. How far in is to the
 # nearest skin that is itself outside, so any layer under cloth is passed over.
 # Also the figure at one pose and which part of the body its skin is. Not a
@@ -18,18 +18,22 @@ func _init(faces: PackedVector3Array) -> void:
 	_made = not faces.is_empty() and _mesh.create_from_faces(faces)
 
 
+## Each way votes once. Summed over all of them, a few ways down through loose
+## skirts, each crossing many single sheets, outvoted the rest.
 func holds(p: Vector3) -> bool:
 	if not _made:
 		return false
-	var total: float = 0.0
+	var in_it: int = 0
 	var ways: Array[Vector3] = _ways()
 	for way: Vector3 in ways:
+		var sum: float = 0.0
 		for hit: Array in _crossed(p, way):
-			total += hit[1]
-	return absf(total) > ways.size() * 0.5
+			sum += hit[1]
+		in_it += int(sum > 0.0)
+	return in_it * 2 > ways.size()
 
 
-# [meters from p, +1 out through a face or -1 in], near to far.
+# [meters from p, +1 or -1 by the side of the face met: more +1 from within].
 func _crossed(p: Vector3, way: Vector3) -> Array:
 	var out: Array = []
 	var from: Vector3 = p
