@@ -14,7 +14,7 @@ const HEAD: Array[String] = ["Head", "Neck"]
 const TRUNK: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "LeftShoulder",
 		"RightShoulder"]
 ## The most striking points and the most ticks looked at.
-const POINTS: int = 90
+const POINTS: int = 150
 const TICKS: int = 130
 
 var scene: Node
