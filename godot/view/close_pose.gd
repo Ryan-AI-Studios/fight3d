@@ -30,8 +30,14 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 	var hit: float = float(move.start) - 1.0
 	var last: float = hit + float(move.live) - 1.0
 	var total: float = float(move.total)
-	return _along([[0.0, ready], [maxf(hit - SNAP, 1.0), keys[0]], [hit, keys[1]], [last, keys[2]],
-			[last + (total - last) * 0.15, keys[2]], [total - 1.0, ready]], time)
+	var track: Array = [[0.0, ready], [maxf(hit - SNAP, 1.0), keys[0]], [hit, keys[1]], [last, keys[2]]]
+	if move.close == "knee":
+		# Down again at once: the leg is on the floor long before he is free.
+		track.append_array([[hit + 4.0, keys[2]], [hit + 8.0, keys[3]]])
+	else:
+		track.append([last + (total - last) * 0.15, keys[2]])
+	track.append([total - 1.0, ready])
+	return _along(track, time)
 
 
 static func _keys(kind: String, ready: Dictionary, height: float, step: float,
@@ -68,7 +74,10 @@ static func _keys(kind: String, ready: Dictionary, height: float, step: float,
 	if kind == "elbow":
 		through = _made(struck, {"drive": step + 0.12, "yaw": -0.45,
 				"off_hand": Vector3(0.16 + step, h * 0.74 + over * 2.0, 0.14)})
-	return [wound, struck, through]
+	# A knee has its foot back on the floor.
+	var landed: Dictionary = _made(struck, {"feet": stepped, "kneeup": 0.0, "toe": 0.0, "lean": 0.0,
+			"drive": maxf(step, 0.0) * 0.6, "hip": h * 0.46})
+	return [wound, struck, through, landed]
 
 
 static func _made(from: Dictionary, changes: Dictionary) -> Dictionary:

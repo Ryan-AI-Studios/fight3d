@@ -169,8 +169,14 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		# The elbow comes from its own side and travels across, so that a jaw can
 		# be turned by it. The staff fighter's head sits low: his comes in under
 		# his mouth.
-		var across: Vector3 = LEADS[0].lerp(LEADS[2], smoothstep(hit - 1.0, hit + 2.0, attack_time))
-		var lead: Vector3 = across * Vector3(1.0, 0.5 if attack == "Elbow Room" else 1.0, 1.0)
+		# The sword fighter's elbow has less far to go: it sets off across later.
+		var late: float = 1.5 if attack == "Lee Side" else 0.0
+		var across: Vector3 = LEADS[0].lerp(LEADS[2],
+				smoothstep(hit - 1.0 + late, hit + 2.0 + late, attack_time))
+		# A tall one's shoulder is what the raised free hand is after: up with it.
+		var raised: float = clampf((float(joints.off_hand.y) - 1.0) / 0.3, 0.0, 1.0)
+		var up: float = lerpf(0.5, 1.5, raised) if attack == "Elbow Room" else 1.0
+		var lead: Vector3 = across * Vector3(1.0, up, 1.0)
 		out.elbow_ways = [lead.normalized(), LEADS[1].normalized()]
 		out.elbow_free = true
 		out.elbow_much = smoothstep(hit - 6.0, hit - 1.0, attack_time) \

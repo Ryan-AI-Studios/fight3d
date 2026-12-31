@@ -51,7 +51,9 @@ static func read(events: Array, state: Dictionary, rules: Dictionary) -> Array:
 	for event: Dictionary in events:
 		var kind: String = event.kind
 		# A copy's blow trails no weapon of its owner's.
-		if kind == "swing" and event.get("echo", false):
+		# No trail for a copy's swing, nor for a close strike's: nothing is swung.
+		if kind == "swing" and (event.get("echo", false)
+				or rules.fighters[state.fighters[event.who].who].moves.get(event.move, {}).has("close")):
 			continue
 		match kind:
 			"swing", "block", "counter":
