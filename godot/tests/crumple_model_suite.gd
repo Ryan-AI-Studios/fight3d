@@ -19,8 +19,7 @@ const RISING: float = 0.32
 
 func run(t: Check) -> void:
 	if not Art.manifest("shihou").get("lie", {}).has("crumple"):
-		# The runner fails a suite that checks nothing.
-		t.ok(true, "no art with a crumple to measure")
+		t.skip("art", "no art with a crumple to measure")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

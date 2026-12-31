@@ -23,7 +23,7 @@ const TABLES: Dictionary = {"itsuki": ["turns.gd", "turns_more.gd"], "shihou": [
 func run(t: RefCounted) -> void:
 	_keys(t)
 	if Art.manifest("itsuki").is_empty():
-		t.ok(true, "no art here, so no turns to work out")
+		t.skip("art", "no art here, so no turns to work out")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true
