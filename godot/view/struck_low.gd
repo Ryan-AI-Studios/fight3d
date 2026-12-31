@@ -1,14 +1,16 @@
 # One struck while ducking is drawn from the low pose. A block is taken low for
 # as long as the duck is held. A hit folds him from there and he comes up over
-# the first ticks, since the rules let a high blow meet one who reels. Looks only,
-# and all of it from the state, so a rewind draws the same.
+# the first ticks, since the rules let a high blow meet one who reels, and with
+# the duck still held he goes down again over the last ones. Looks only, and all
+# of it from the state, so a rewind draws the same.
 extends RefCounted
 
 const Intent := preload("res://sim/intent.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Cast := preload("res://view/cast_pose.gd")
 
-## Ticks a hit takes to bring him up to the reaction's own pose.
+## Ticks a hit takes to bring him up to the reaction's own pose, and a stagger
+## to take him down again.
 const UP: float = 8.0
 
 
@@ -21,7 +23,12 @@ static func share(fighter: Dictionary, time: float) -> float:
 		"stagger", "fall", "launched":
 			if int(fighter.get("struck_low", 0)) == 0:
 				return 0.0
-			return 1.0 - smoothstep(0.0, UP, time)
+			var low: float = 1.0 - smoothstep(0.0, UP, time)
+			# A stagger ends on his feet, so he is down as it ends and not after.
+			if fighter.action == "stagger" and int(fighter.held) & Intent.DOWN != 0:
+				var stun: float = float(fighter.stun)
+				low = maxf(low, smoothstep(stun - UP, stun, time))
+			return low
 	return 0.0
 
 

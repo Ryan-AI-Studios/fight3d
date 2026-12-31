@@ -7,6 +7,7 @@ const Kit := preload("res://tests/sim_kit.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const StruckLow := preload("res://view/struck_low.gd")
+const Intent := preload("res://sim/intent.gd")
 
 const DUCK: int = Kit.D | Kit.G
 
@@ -55,7 +56,11 @@ func _height(t: Check) -> void:
 	fighter.held = 0
 	t.equal(StruckLow.share(fighter, 9.0), 0.0, "and not once it is let go")
 	fighter = _struck("Straight Cut", DUCK).fighter(1)
+	fighter.held = 0
 	t.equal([StruckLow.share(fighter, 0.0), StruckLow.share(fighter, StruckLow.UP)], [1.0, 0.0],
-			"a hit begins low and ends at the reaction's own height")
+			"a hit begins low and comes up to the reaction's own height")
+	t.equal(StruckLow.share(fighter, float(fighter.stun)), 0.0, "and ends there once the duck is let go")
+	fighter.held = Intent.DOWN
+	t.equal(StruckLow.share(fighter, float(fighter.stun)), 1.0, "with it held he is down as the stagger ends")
 	fighter = _struck("Straight Cut", 0).fighter(1)
 	t.equal(StruckLow.share(fighter, 0.0), 0.0, "one struck standing is drawn as before")
