@@ -8,6 +8,7 @@ const ArmTurns := preload("res://view/model/arm_turns.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
 const Moves := preload("res://view/monkey/monkey_moves.gd")
+const ArmRoll := preload("res://view/monkey/arm_roll.gd")
 ## A row: the attack's time, then per hand its turn (x, y, z, w) and the elbow's
 ## way (x, y, z), both in the chest's space, and its place on the staff; last
 ## the hips' drop.
@@ -36,6 +37,8 @@ var slow: float = INF
 ## A strike on the long staff's grip: the fists stay along the staff, the thumbs
 ## as they were, and a hand turns only about it.
 var kept: bool = false
+## Where the rear upper arm is rolled to, as ArmRoll.at gives it.
+var roll := Vector2.ZERO
 ## What the last posing did, per hand: [turn, way, place].
 var shown: Array = [[], []]
 ## The chest's turn they were recorded against.
@@ -56,6 +59,7 @@ static func key(name: String, move: Dictionary, height: float) -> String:
 ## Finds the row for the attack's time, or none.
 func at(name: String, attack_time: float, move: Dictionary, height: float) -> void:
 	_row = []
+	roll = Vector2.ZERO if move.is_empty() else ArmRoll.at(name, attack_time, int(move.start))
 	# Held until a row is found: rows that no longer fit leave the strike as
 	# if it had none.
 	guard_hands = GUARD_GRIP.get(name, [])

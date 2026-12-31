@@ -49,6 +49,23 @@ static func run(rows: Array, trunks: Array, held: int) -> void:
 			rows[from + 7] = places[i]
 
 
+# One hand on one tick, halfway round from the tick before to the tick after, as
+# the camera sees it: the chest turns between them.
+static func halfway(rows: Array, chests: Array, arm: int, time: int) -> void:
+	for row: int in range(1, chests.size() - 1):
+		if int(rows[row * ArmPlan.WIDE]) != time:
+			continue
+		var turns: Array[Quaternion] = []
+		for i: int in [row - 1, row + 1]:
+			var from: int = i * ArmPlan.WIDE + 1 + arm * 8
+			turns.append((chests[i] as Quaternion)
+					* Quaternion(rows[from], rows[from + 1], rows[from + 2], rows[from + 3]).normalized())
+		var half: Quaternion = (chests[row] as Quaternion).inverse() * turns[0].slerp(turns[1], 0.5)
+		for k: int in 4:
+			rows[row * ArmPlan.WIDE + 1 + arm * 8 + k] = [half.x, half.y, half.z, half.w][k]
+		return
+
+
 # Puts each tick that lies far off its neighbours' way onto it, until none is left.
 static func _level(values: Array, times: Array, held: int, least: float, apart: Callable,
 		toward: Callable) -> void:

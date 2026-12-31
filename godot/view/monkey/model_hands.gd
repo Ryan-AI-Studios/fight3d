@@ -16,8 +16,7 @@ const NEAR: Array[int] = [0, 1, 23, 2, 22, 3, 21, 4, 20, 5, 19, 6, 18, 7, 17, 8,
 ## The free hand and both elbows stay this far above the floor.
 const HAND_FLOOR: float = 0.06
 
-## The most an arm bone rolls about itself in a tick of a strike that gives its
-## elbows a path, in radians. An arm folded on itself would roll right over.
+## An arm bone's most roll in a tick, in radians, where a strike paths its elbows.
 const ROLL_TICK: float = PI * 0.19
 
 ## Where the staff is, for the mesh: its own +Y is the end behind the right hand.
@@ -92,8 +91,9 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			plan = arm_plan.hand(i, trunk)
 			hand = plan[0]
 			bent = plan[1]
-			palm = placed.origin + along * float(plan[2])
-			on = plan[2]
+			if not arm_plan.kept:
+				palm = placed.origin + along * float(plan[2])
+				on = plan[2]
 			_follow(i, hand)
 		else:
 			bent = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(),
@@ -138,14 +138,16 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 					hand = _slant(0, palm, upright, trunk)
 				got = palm
 			got = _spare(i, palm, hand, trunk, got)
-		if i == 1:
-			grip = got
+		elif _planned and arm_plan.kept and i == 0 and free <= 0.0 and _blow.x > 0.0:
+			got = _straighten(placed.origin, along, on, hand, trunk, bent, grips.x + 0.2, half - INSIDE)
+		grip = got if i == 1 else grip
 		arm_plan.chest = trunk.get_rotation_quaternion()
 		arm_plan.shown[i] = [trunk.get_rotation_quaternion().inverse() * hand.get_rotation_quaternion(),
 				_goes[i], (got - placed.origin).dot(along)]
 	for side: String in ["Left", "Right"]:
 		_unrolled(side + "UpperArm", side + "LowerArm", [side + "LowerArm", side + "Hand"])
 		_unrolled(side + "LowerArm", side + "Hand", [side + "Hand"])
+	ArmPlan.ArmRoll.apply(rig, arm_plan.roll if _planned else Vector2.ZERO)
 	_gripped = true
 	_went.assign(_goes)
 	point = placed.origin + along * half
