@@ -266,11 +266,14 @@ func _sounds(t: Check) -> void:
 func _mirror(t: Check) -> void:
 	var names: Array[String] = ["shihou", "shihou"]
 	var rules: Dictionary = Loader.load_rules(names).rules
+	# The staff that grows is the finished model's, so models are on for this one.
+	var models: bool = MatchView.models
+	MatchView.models = true
 	var view := MatchView.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.build(rules)
-	# With the art here and models asked for, a model that does not load is a fault.
-	if not MatchView.models or Art.manifest("shihou").is_empty():
+	# With the art here, a model that does not load is a fault.
+	if Art.manifest("shihou").is_empty():
 		t.skip("art", "no finished model, so the growing staff is not checked")
 	else:
 		t.ok(view.model(0) != null and view.model(1) != null, "both have their models")
@@ -286,3 +289,4 @@ func _mirror(t: Check) -> void:
 			grew.append(0.0 if out == null else float(out))
 		t.ok(grew[0] > 0.3 and grew[1] == 0.0, "only the drawn-out staff grows: %s" % str(grew))
 	view.free()
+	MatchView.models = models
