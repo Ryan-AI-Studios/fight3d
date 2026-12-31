@@ -47,19 +47,30 @@ func _one_opening(t: Check, kind: String, style: String) -> void:
 	var calm: Dictionary = _played(t, kind, style, true)
 	var label: String = "%s %s" % [style, kind]
 	t.equal(calm.rings + calm.glints, 0, label + ": no ring or glint with reduced flash")
-	# A knockdown is dust alone, with a ring of light in full.
+	# A plain knockdown is dust alone, and reduced flash adds nothing to it.
 	if kind == "knockdown":
-		t.ok(full.burst == 0.0 and calm.burst == 0.0 and full.rings > 0, label + ": no burst, a ring")
+		t.ok(full.burst == 0.0 and calm.burst == 0.0 and full.rings == 0 and full.layers > 0,
+				label + ": dust alone, no burst and no ring")
+		t.ok(calm.layers <= full.layers,
+				label + ": never more layers, %d of %d" % [calm.layers, full.layers])
+		# Under a slam the stage raises the dust, and a faint wave stays in full.
+		var slam: Dictionary = _played(t, kind, style, false, false)
+		var calm_slam: Dictionary = _played(t, kind, style, true, false)
+		t.equal([slam.rings, calm_slam.rings], [1, 0],
+				label + ": a slam's wave in full and none reduced")
 	else:
 		t.ok(full.glints == 1 and calm.burst > 0.0 and calm.burst <= full.burst * Hits.CALM + 0.001,
 				label + ": the burst at two thirds, %.2f of %.2f" % [calm.burst, full.burst])
-	t.ok(calm.layers < full.layers, label + ": fewer layers, %d of %d" % [calm.layers, full.layers])
+		t.ok(calm.layers < full.layers,
+				label + ": fewer layers, %d of %d" % [calm.layers, full.layers])
 
 
 # What playing one strong blow starts: how many layers, rings of light and
 # glints among them, and the width of the largest burst.
-func _played(t: Check, kind: String, style: String, reduced: bool) -> Dictionary:
+func _played(t: Check, kind: String, style: String, reduced: bool,
+		dusted: bool = true) -> Dictionary:
 	var effects := Effects.new()
+	effects.hits.floor_dust = dusted
 	effects.set_reduced_flash(reduced)
 	effects.play(_event(kind, 0.9, style))
 	var found: Dictionary = {"layers": 0, "rings": 0, "glints": 0, "burst": 0.0}

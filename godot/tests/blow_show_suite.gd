@@ -281,9 +281,12 @@ func _floor_light(t: Check) -> void:
 				func(layer: RefCounted) -> bool: return layer.active)
 		var peaks: Array = lit.map(func(layer: RefCounted) -> String: return "%.1f" % layer.peak)
 		t.equal(" ".join(peaks), case[1], case[0] + ": its floor light")
-		if not lit.is_empty():
-			var light: RefCounted = lit[0]
-			effects.advance(light.life * 0.5)
+		# Each light halfway through its own life, the shortest first.
+		lit.sort_custom(func(a: RefCounted, b: RefCounted) -> bool: return a.life < b.life)
+		var gone: float = 0.0
+		for light: RefCounted in lit:
+			effects.advance(light.life * 0.5 - gone)
+			gone = light.life * 0.5
 			t.ok(absf(light.node.light_energy - light.peak * 0.5) < 0.01,
 					case[0] + ": half gone halfway, at %s" % light.node.light_energy)
 		effects.free()

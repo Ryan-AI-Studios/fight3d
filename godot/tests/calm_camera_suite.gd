@@ -175,7 +175,7 @@ func _ticks(t: Check, camera: Camera3D) -> void:
 	held.tick = int(on.tick) + 1
 	held.freeze = 5
 	camera.call("follow", held)
-	_draw(camera, states[-1], held, 1.0)
+	_draw(camera, on, held, 1.0)
 	t.ok(camera.transform.origin.distance_to(last) < 0.001, "it does not ease in a freeze")
 
 
@@ -203,14 +203,15 @@ func _raised_then(t: Check, camera: Camera3D) -> void:
 		for tick: int in range(5000, 5040):
 			before = _state(tick, Vector2(-1.2, minf(4.0, (tick - 5000) * 0.2)), Vector2(1.2, 3.0))
 			camera.call("follow", before)
-		var now: Dictionary = _state(5040, Vector2(-1.2, 2.5), Vector2(1.2, 1.5))
+		var now: Dictionary = _state(0, Vector2(-0.9, 0.0), Vector2(0.9, 0.0))
 		if name == "a scene's end":
-			before = now.duplicate(true)
+			# Down in steps too small to count as a new placing, still raised.
+			before = _state(5040, Vector2(-1.2, 2.5), Vector2(1.2, 1.5))
+			camera.call("follow", before)
+			before = _state(5041, Vector2(-1.2, 1.5), Vector2(1.2, 1.0))
 			before.scene_left = 1
 			camera.call("follow", before)
-			now = _state(5041, Vector2(-0.9, 0.0), Vector2(0.9, 0.0))
-		else:
-			now = _state(0, Vector2(-0.9, 0.0), Vector2(0.9, 0.0))
+			now = _state(5042, Vector2(-0.9, 0.0), Vector2(0.9, 0.0))
 		camera.call("follow", now)
 		_draw(camera, now, now, 0.0)
 		var at: Vector3 = camera.transform.origin
