@@ -1,4 +1,4 @@
-# How a blow is drawn: the large shapes behind the one struck, a glint in front,
+# How a blow is drawn: the large shapes behind the one struck, a glint and a star in front,
 # dust rolling away, the ribbon eaten in the freeze, and the struck body
 # shivering through it with its feet where they are.
 extends RefCounted
@@ -39,6 +39,11 @@ func _playing(effects: Effects, kind: String) -> Array:
 			func(layer: Layers.Layer) -> bool: return layer.active)
 
 
+func _glints(effects: Effects) -> int:
+	return _playing(effects, "rich").filter(func(layer: Layers.Layer) -> bool:
+			return int(layer.values.kind) == 2).size()
+
+
 func _behind(t: Check) -> void:
 	for kind: String in ["hit", "launch", "counter"]:
 		var effects: Effects = _hit(kind)
@@ -49,12 +54,25 @@ func _behind(t: Check) -> void:
 				return float(layer.values.lift) < 0.0 and not layer.values.has("hole_low")),
 				kind + ": set back, with nothing to open")
 		var front: Array = _playing(effects, "rich")
-		t.ok(front.size() == 1 and int(front[0].values.kind) == 2 and (front[0].values.size as Vector2).x <= 0.5,
-				kind + ": only a small glint in front")
-		for tick: int in 4:
+		t.ok(_glints(effects) == 1 and front.size() == 2 and front.all(func(layer: Layers.Layer) -> bool:
+				return int(layer.values.kind) in [0, 2] and (layer.values.size as Vector2).x <= 0.5),
+				kind + ": only a glint and a star in front, both small")
+		for tick: int in 2:
 			effects.advance(TICK)
-		t.equal(_playing(effects, "rich").size(), 0, kind + ": the glint is gone by tick 4")
+		t.equal(_playing(effects, "rich").size(), _glints(effects), kind + ": the star is gone by tick 2")
+		for tick: int in 2:
+			effects.advance(TICK)
+		t.equal(_playing(effects, "rich").size(), 0, kind + ": and the glint by tick 4")
 		effects.free()
+	# A light hit's star is all there is of it: white through the third tick, and
+	# with no ink or dark round it to lie on a face.
+	var poke: Effects = _hit("hit", {"strength": 0.3})
+	var star: Array = _playing(poke, "rich").filter(
+			func(layer: Layers.Layer) -> bool: return int(layer.values.kind) == 0)
+	t.ok(star.size() == 1 and float(star[0].values.get("clean", 0.0)) == 1.0
+			and float(star[0].values.get("core", 0.0)) * float(star[0].life) >= 3.0 * TICK,
+			"a light hit's star is clean and white through tick 3")
+	poke.free()
 	var heavy: Effects = _hit("hit")
 	var burst: Array = _playing(heavy, "back_rich").filter(
 			func(layer: Layers.Layer) -> bool: return int(layer.values.kind) == 1)
@@ -182,7 +200,7 @@ func _calm_launch(t: Check) -> void:
 				"strength": 0.7})
 		var trail: RefCounted = (effects.get("_trails") as Array)[0]
 		t.equal(trail.get("_done"), reduced, "the trail ends at contact only under reduced flash")
-		t.equal(_playing(effects, "rich").size(), 0 if reduced else 1, "and there is no glint there")
+		t.equal(_glints(effects), 0 if reduced else 1, "and there is no glint there")
 		effects.free()
 
 

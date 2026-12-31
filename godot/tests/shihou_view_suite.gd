@@ -17,11 +17,6 @@ const Tail := preload("res://view/monkey/tail.gd")
 
 ## How far the weapon may be from the flash, in meters.
 const MEETS: float = 0.27
-## These three of his close strikes may be farther. The burst is read off the
-## plain figure, whose elbow and knee stand short of the finished model's, and a
-## jumper or a crouching one is out of the plain staff's way. Task m1-20c reads
-## the burst from the finished bodies and takes these out again.
-const SHORT: Dictionary = {"Elbow Room": 0.67, "Knock Knock": 0.47, "Stub": 0.4}
 ## Every action a fighter is drawn in, but an attack.
 const ACTIONS: Array[String] = ["idle", "walk", "guard", "duck", "blockstun", "stagger",
 	"takeoff", "air", "land", "launched", "fall", "lie", "roll", "rise", "dash", "run", "throw",
@@ -114,8 +109,10 @@ func _meets(t: Check, rules: Dictionary) -> void:
 						highest = maxf(highest, case.aim.y)
 			var against: String = "the other" if cross else "his own"
 			t.ok(seen > 0, "%s on %s is measured at all" % [entry[1], against])
-			t.ok(worst <= float(SHORT.get(entry[1], MEETS)),
-					"%s on %s meets its flash (%.2f m)" % [entry[1], against, worst])
+			# A close strike's burst is read off the finished figures: the plain
+			# ones have no elbow to show. contact_model_suite.gd has those.
+			if not move.has("close"):
+				t.ok(worst <= MEETS, "%s on %s meets its flash (%.2f m)" % [entry[1], against, worst])
 			if highest > 0.0:
 				var target: int = 1 - int(entry[0]) if cross else int(entry[0])
 				var tall: float = float(measure.rules.fighters[target].height) / Units.METER

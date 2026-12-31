@@ -207,7 +207,8 @@ func _launch(t: Check, pair: Array) -> void:
 		var steps: Array[float] = _steps(hit.bones)
 		for k: int in range(maxi(int(hit.struck) - 1, 0), steps.size()):
 			most = maxf(most, steps[k])
-		t.ok(hit.struck >= at and hit.bones.size() > int(hit.struck) + 10
+		# The first launch's freeze is the most a sample can lag behind.
+		t.ok(hit.struck >= at and hit.struck <= at + int(hit.states[0].freeze) and hit.bones.size() > int(hit.struck) + 10
 				and int(hit.states[-1].fighters[1].air_hits) == 1, "%s is struck again %d ticks up" % [name, at])
 		t.ok(most <= STRUCK,
 				"%s struck again %d ticks up goes on from his shape: %.3f m in a tick" % [name, at, most])

@@ -23,6 +23,13 @@ uniform int kind = 1;
 uniform float curl = 0.0;
 // How strong the soft dark behind the bright shape is.
 uniform float dark = 0.6;
+// How much heat the star and the torn burst lose over their life.
+uniform float cool = 0.5;
+// The small star on the spot: no ink or dark round it, whole to the end and
+// thinner from its edges, so that it never lies on a face as a dark mark.
+uniform float clean = 0.0;
+// Until this share of its life its middle is white.
+uniform float core = 0.0;
 
 // The dark reaches a little past the shape.
 const float MARGIN = 1.35;
@@ -157,6 +164,7 @@ void fragment() {
 		}
 		// All but full size on the first frame.
 		radius *= mix(0.85, 1.0, open);
+		radius *= 1.0 - 0.7 * clean * smoothstep(0.4, 0.85, age);
 		float d = r - radius;
 		float body = 1.0 - smoothstep(-soft, soft, d);
 		// Eaten away from inside, never faded evenly.
@@ -166,17 +174,21 @@ void fragment() {
 		// A blade's burst is also cut apart along straight slits.
 		float slit = abs(fract(dot(p, vec2(0.45, 0.9)) * 2.3 + seed) - 0.5);
 		kept *= mix(smoothstep(-0.02, 0.02, slit - 0.3 * smoothstep(0.3, 1.0, age)), 1.0, curl);
+		kept = mix(kept, 1.0 - smoothstep(0.5, 0.95, age), clean);
 		// Soft dark first, so that the bright shape stands out on a pale arena.
 		float halo = (1.0 - smoothstep(radius * 0.55, radius * 1.3 + 0.12, r + warp.y * 0.25));
-		out_color = paint(out_color, color.rgb * 0.02, halo * dark * (1.0 - smoothstep(0.3, 0.85, age)));
+		out_color = paint(out_color, color.rgb * 0.02, halo * dark * (1.0 - clean) * (1.0 - smoothstep(0.3, 0.85, age)));
 		float near = 1.0 - clamp(r / max(radius, 0.01), 0.0, 1.0);
-		float heat = clamp(near * 0.85 + 0.2 + (fine - 0.5) * 0.35 - age * 0.5, 0.04, 1.0);
+		// Never cooled to the dark end of the colors when clean.
+		float heat = clamp(near * 0.85 + 0.2 + (fine - 0.5) * 0.35 - age * cool, mix(0.04, 0.25, clean), 1.0);
+		float bright = mix(white, white * (1.0 - smoothstep(core - 0.03, core + 0.12, age)), clean);
 		float ink = 1.0 - smoothstep(-soft, soft, d - 0.022);
-		out_color = paint(out_color, heat_ramp(color.rgb, 0.02, power, white), clamp(ink - body, 0.0, 1.0) * kept * (1.0 - age));
-		out_color = paint(out_color, heat_ramp(color.rgb, heat, power, white), body * kept);
+		out_color = paint(out_color, heat_ramp(color.rgb, 0.02, power, white),
+				clamp(ink - body, 0.0, 1.0) * kept * (1.0 - age) * (1.0 - clean));
+		out_color = paint(out_color, heat_ramp(color.rgb, heat, power, bright), body * kept);
 		// Holes keep a burning rim.
 		float rim = kept * (1.0 - smoothstep(eat + 0.05, eat + 0.14, grain)) * step(0.02, eat);
-		out_color = paint(out_color, heat_ramp(color.rgb, 0.6 - age * 0.35, power, white), body * rim);
+		out_color = paint(out_color, heat_ramp(color.rgb, 0.6 - age * 0.35, power, white), body * rim * (1.0 - clean));
 	}
 	out_color *= above_floor(VERTEX, INV_VIEW_MATRIX);
 	ALBEDO = out_color.rgb;
