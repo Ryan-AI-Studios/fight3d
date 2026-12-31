@@ -39,11 +39,11 @@ const WHEELED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.
 
 # Turns his back, the tail waving at the opponent, and comes all the way round.
 const FEINTED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.22),
-	"apart": 0.46,
+	"apart": 0.42,
 	"wound": {"hand": Vector3(0.1, 1.0, 0.36), "dir": Vector3(-0.96, 0.15, -0.2), "grip": -0.2,
 		"grip2": 0.15, "hip": 0.62, "lean": 0.35, "yaw": -0.3, "twist": -2.2, "look": 0.25,
 		"glance": 0.5, "tail": Vector3(0.9, 0.0, 1.9)},
-	"hit": {"yaw": 0.0, "twist": 0.05, "lean": 0.12, "tail": Vector3(-0.2, 0.8, 0.8)},
+	"hit": {"yaw": 0.25, "twist": 0.5, "lean": 0.35, "tail": Vector3(-0.2, 0.8, 0.8)},
 	"done": {"hand": Vector3(0.22, 0.95, 0.12), "dir": Vector3(0.1, -0.1, -0.95), "yaw": -0.1,
 		"twist": 0.45}}
 
