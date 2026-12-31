@@ -157,7 +157,8 @@ func advance(delta: float) -> void:
 	for layer: Layer in _lights:
 		if _step(layer, delta):
 			var left: float = 1.0 - clampf(layer.age / layer.life, 0.0, 1.0)
-			(layer.node as OmniLight3D).light_energy = layer.peak * left * left
+			# An even fall: a quicker one counted as a flash of its own.
+			(layer.node as OmniLight3D).light_energy = layer.peak * left
 
 
 func _step(layer: Layer, delta: float) -> bool:
