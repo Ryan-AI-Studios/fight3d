@@ -23,8 +23,8 @@ const BACKHAND: Dictionary = {"swing": "round", "swung": 0.12, "from": Vector3(0
 		"grip2": 0.15, "hip": 0.5, "yaw": 0.4, "twist": 0.55, "glance": -0.8,
 		"tail": Vector3(0.0, 1.0, 1.4)},
 	"hit": {"yaw": 0.0, "twist": 0.05},
-	"done": {"hand": Vector3(0.0, 0.95, 0.4), "dir": Vector3(-0.6, 0.0, 0.8), "yaw": -0.35,
-		"twist": -0.5, "tail": Vector3(-0.2, -0.9, 1.2)}}
+	"done": {"hand": Vector3(0.2, 0.85, 0.4), "dir": Vector3(-0.1, 0.0, 1.0), "yaw": -0.35,
+		"twist": -0.2, "tail": Vector3(-0.2, -0.9, 1.2)}}
 
 # A whole wheel before him, then out and round.
 const WHEELED: Dictionary = {"swing": "round", "apart": 0.3, "wheel": true,
@@ -68,13 +68,14 @@ const OVERHEAD: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 
 # DROPPED on the long staff's grip.
 const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.12, 0.0, 0.3),
+	"was": Vector3(0.22, 0.0, 0.16),
 	"over": -0.24, "aim": -0.08, "apart": 0.44, "sink": 0.08,
 	"wound": {"hand": Vector3(-0.02, 1.42, 0.12), "dir": Vector3(-0.8, 0.6, 0.0), "grip": -0.45,
 		"grip2": -0.15, "hip": 0.68, "lean": -0.15, "yaw": -0.1, "glance": -0.8,
 		"tail": Vector3(-0.6, 0.0, 0.7),
 		"feet": [Vector3(0.16, 0.031, -0.22), Vector3(-0.26, 0.031, 0.22)]},
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
-	"done": {"hand": Vector3(0.33, 0.9, 0.3), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.7}}
+	"done": {"hand": Vector3(0.45, 0.9, 0.3), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.7}}
 
 const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"over": -0.22, "aim": -0.05, "apart": 0.46, "sink": 0.1,
@@ -93,6 +94,7 @@ const POKED: Dictionary = {"swing": "straight", "from": Vector3(0.24, 0.0, 0.14)
 
 # From low behind, round the side and up.
 const HOOKED: Dictionary = {"swing": "round", "swung": 0.15, "from": Vector3(0.18, 0.0, 0.26),
+	"was": Vector3(0.3, 0.0, 0.18),
 	"over": -0.42, "aim": -0.06, "apart": 0.46,
 	"wound": {"hand": Vector3(0.24, 0.6, 0.3), "dir": Vector3(-0.82, -0.48, 0.3), "grip": -0.35,
 		"grip2": -0.17, "hip": 0.36, "lean": 0.65, "yaw": -0.5, "twist": -0.3, "glance": -0.8,

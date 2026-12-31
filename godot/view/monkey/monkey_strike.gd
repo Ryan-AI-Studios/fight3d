@@ -168,11 +168,26 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	# What the front end does not run out to, a longer step covers.
 	var further: float = float(row.get("lunge", 0.0)) + (MonkeyStaff.REAR if grown > 0.0 else 0.0)
 	var step: float = clampf(span - along, 0.0, STEP + further)
+	# A moved grip keeps the front end of the staff where it met the blow before:
+	# the end is found as from the old place of the hand, and the staff aimed there.
+	var meets := Vector3.INF
+	if swung and grown == 0.0:
+		var old: Dictionary = row.duplicate()
+		old.erase("swung")
+		old.from = row.get("was", Vector3(0.42, 0.0, 0.08))
+		var there: Dictionary = _landed(move, old, target, creep)
+		meets = (there.hand as Vector3) + (there.dir as Vector3) * (MonkeyPose.HALF - float(there.grip))
+		span = hand.distance_to(meets) - 0.05 + grown
+		along = clampf(span, NEAR, FAR + grown)
+		step = clampf(span - along, 0.0, STEP + further)
+		mark = meets
 	var flat := Vector3(mark.x - hand.x, 0.0, mark.z - hand.z)
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.RIGHT
 	hand += flat * step
 	var dir: Vector3 = (mark - hand).normalized() if mark.distance_to(hand) > 0.05 else flat
-	if move.kind == "horizontal":
+	if meets != Vector3.INF:
+		along = clampf(hand.distance_to(meets) - 0.05 + grown, NEAR, FAR + grown)
+	elif move.kind == "horizontal":
 		var level: float = sqrt(maxf(1.0 - dir.y * dir.y, 0.0))
 		dir = Vector3(cos(round_to) * level, dir.y, sin(round_to) * level)
 	pose.hand = hand
