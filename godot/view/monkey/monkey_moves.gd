@@ -23,10 +23,11 @@ const LEAPT: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.12
 	"hit": {"yaw": 0.45, "twist": 0.0, "lean": 0.2, "tail": Vector3(-0.2, 0.3, 1.2)},
 	"done": SWEPT["done"]}
 
-const AIRED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.12, 0.0, 0.2),
-	"apart": 0.38, "wound": SWEPT["wound"],
-	"hit": {"yaw": 1.1, "twist": 0.0, "lean": 0.65, "tail": Vector3(-0.2, 0.3, 1.2)},
-	"done": SWEPT["done"]}
+# The same blow off a jump: Monkey Leap's trunk, and the hands low after it.
+const AIRED: Dictionary = {"swing": "round", "swung": 0.18, "from": LEAPT["from"],
+	"apart": 0.38, "wound": SWEPT["wound"], "hit": LEAPT["hit"], "carried": true,
+	"done": {"hand": Vector3(0.35, 0.5, 0.0), "dir": Vector3(0.1, -0.05, -0.995), "yaw": 0.2,
+		"twist": 0.8, "lean": 0.3, "tail": Vector3(-0.2, 0.9, 1.2)}}
 
 # The first swing at the end of a run: the hips carry the hands on after it.
 const TUMBLED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.34, 0.0, 0.3),
