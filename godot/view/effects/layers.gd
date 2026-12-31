@@ -34,6 +34,7 @@ class Layer:
 	var life: float = 0.0
 	var delay: float = 0.0
 	var peak: float = 0.0
+	var rise: float = 0.0
 	var active: bool = false
 	## The values the last spawn set, so the next one can undo the rest.
 	var values: Dictionary = {}
@@ -127,14 +128,20 @@ func calm(power: float) -> void:
 
 
 ## A short colored light that falls on the fighters around a hit.
-func flare(at: Vector3, color: Color, energy: float, life: float) -> void:
+## reach is how far it lights. With rise set it comes up over that many seconds
+## and then goes out evenly; without, it is at its peak at once.
+func flare(at: Vector3, color: Color, energy: float, life: float, reach: float = 4.0,
+		rise: float = 0.0) -> void:
 	if not lights_allowed:
 		return
 	var light: Layer = _pick(_lights)
 	_start(light, at, life, 0.0)
 	light.peak = energy
-	(light.node as OmniLight3D).light_color = color
-	(light.node as OmniLight3D).light_energy = energy
+	light.rise = rise
+	var omni := light.node as OmniLight3D
+	omni.light_color = color
+	omni.omni_range = reach
+	omni.light_energy = energy if rise <= 0.0 else 0.0
 
 
 func _start(layer: Layer, at: Vector3, life: float, delay: float) -> void:
@@ -157,7 +164,8 @@ func advance(delta: float) -> void:
 	for layer: Layer in _lights:
 		if _step(layer, delta):
 			var left: float = 1.0 - clampf(layer.age / layer.life, 0.0, 1.0)
-			(layer.node as OmniLight3D).light_energy = layer.peak * left * left
+			(layer.node as OmniLight3D).light_energy = layer.peak * (left * left if layer.rise <= 0.0
+					else left * minf(layer.age / layer.rise, 1.0))
 
 
 func _step(layer: Layer, delta: float) -> bool:
