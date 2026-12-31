@@ -19,6 +19,7 @@ const Sash := preload("res://view/monkey/model_sash.gd")
 const Noto := preload("res://view/model/noto.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
 const Dressing := preload("res://view/model/dressing.gd")
+const BounceLayer := preload("res://view/model/bounce_layer.gd")
 
 var rig: Rig
 var retarget: Retarget
@@ -26,6 +27,7 @@ var retarget: Retarget
 var weapon: Weapon
 var staff: MeshInstance3D
 var tail: Tail
+var bouncing: BounceLayer
 var _joints: Dictionary = {}
 var skeleton: Skeleton3D
 var cloth: Cloth
@@ -100,6 +102,7 @@ func build(art: Dictionary, height: float, color: Color, number: int = 0,
 		_gaze.fit(art, skeleton)
 	cloth.limit(art.get("hair", {}))
 	rig = Rig.new(skeleton, _size)
+	bouncing = BounceLayer.new(rig)
 	var fingers: Dictionary = {}
 	for bone: String in art.fingers:
 		var q: Array = art.fingers[bone]
@@ -144,8 +147,8 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.wrist.plan.attack = "" if move.is_empty() else String(fighter.attack)
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
+	bouncing.off()
 	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
-	_joints = joints if tail == null else tail.seen(joints, fighter, time, move, transform)
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
 		# A full bar shows the paint as it is; an empty one all but dark.
@@ -157,13 +160,16 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	if _lie != null:
 		_lie.apply(retarget, joints, "side" if toppled else ("back" if fighter.action == "lie" else ""),
 				time, -position.y, fighter, fell, attack_time - float(fighter.attack_tick))
+	var drawn: Dictionary = bouncing.on(joints, fighter, staff != null, move, time, attack_time)
+	_joints = drawn if tail == null else tail.seen(drawn, fighter, time, move, transform)
 	Helpers.drive(skeleton)
 	if staff != null:
-		staff.transform = (retarget as StaffPose).staff
+		staff.transform = bouncing.moved * (retarget as StaffPose).staff
 		StaffPose.grow(staff, joints.get("grown", 0.0))
 		staff.visible = not joints.get("rides", false)
 	else:
-		weapon.lie(retarget.grip, retarget.point, retarget.blade_edge)
+		weapon.lie(bouncing.moved * retarget.grip, bouncing.moved * retarget.point,
+				bouncing.moved.basis * retarget.blade_edge)
 	var shown: String = face_wanted
 	if shown == "":
 		shown = face.first_of(moments) if face.has_table() \
@@ -203,6 +209,7 @@ func reset() -> void:
 	retarget.reset()
 	if _lie != null:
 		_lie.reset()
+	bouncing.bounce.reset()
 	cloth.reset()
 	# The tail waits for the new round's first pose.
 	_joints = {}
