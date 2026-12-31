@@ -164,7 +164,7 @@ void fragment() {
 		}
 		// All but full size on the first frame.
 		radius *= mix(0.85, 1.0, open);
-		radius *= 1.0 - 0.7 * clean * smoothstep(core, 0.9, age);
+		radius *= 1.0 - 0.7 * clean * smoothstep(0.4, 0.85, age);
 		float d = r - radius;
 		float body = 1.0 - smoothstep(-soft, soft, d);
 		// Eaten away from inside, never faded evenly.
@@ -174,7 +174,7 @@ void fragment() {
 		// A blade's burst is also cut apart along straight slits.
 		float slit = abs(fract(dot(p, vec2(0.45, 0.9)) * 2.3 + seed) - 0.5);
 		kept *= mix(smoothstep(-0.02, 0.02, slit - 0.3 * smoothstep(0.3, 1.0, age)), 1.0, curl);
-		kept = mix(kept, 1.0 - smoothstep(0.55, 1.0, age), clean);
+		kept = mix(kept, 1.0 - smoothstep(0.5, 0.95, age), clean);
 		// Soft dark first, so that the bright shape stands out on a pale arena.
 		float halo = (1.0 - smoothstep(radius * 0.55, radius * 1.3 + 0.12, r + warp.y * 0.25));
 		out_color = paint(out_color, color.rgb * 0.02, halo * dark * (1.0 - clean) * (1.0 - smoothstep(0.3, 0.85, age)));
