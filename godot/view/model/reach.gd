@@ -51,6 +51,36 @@ static func shift(rig: Rig, wrist: Vector3) -> Vector3:
 	return flat + Vector3.UP * clampf(short.y - flat.length() * 0.5, -DROP, 0.0)
 
 
+## A leg to its ankle, the knee toward pole and no lower than low. A knee that
+## would sink turns up and out; a strike that kneels low keeps it down instead and
+## slides the foot: turned up, a knee a centimeter under swings far out sideways.
+static func leg(rig: Rig, side: String, ankle: Vector3, pole: Vector3, low: float,
+		kneels: bool) -> Vector3:
+	for attempt: int in 8:
+		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", ankle, pole, Vector3.RIGHT)
+		var knee: Vector3 = rig.at(side + "LowerLeg")
+		if knee.y >= low:
+			return pole
+		if kneels:
+			break
+		pole += Vector3.UP * 0.15
+	if not kneels:
+		return pole
+	var from: Vector3 = rig.at(side + "UpperLeg")
+	var thigh: float = from.distance_to(rig.at(side + "LowerLeg"))
+	var shin: float = rig.at(side + "LowerLeg").distance_to(rig.at(side + "Foot"))
+	var down: float = minf(from.y - low, thigh)
+	var flat: Vector3 = rig.at(side + "LowerLeg") - from
+	flat.y = 0.0
+	# A knee right under its hip says no way: the pole does.
+	if flat.length() < 0.001:
+		flat = Vector3(pole.x, 0.0, pole.z)
+	var on: Vector3 = from + flat.normalized() * sqrt(thigh * thigh - down * down) + Vector3.DOWN * down
+	rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
+			on + (ankle - on).normalized() * shin, on - from, Vector3.RIGHT)
+	return pole
+
+
 ## shift with its drop eased until this leg's knee, bent toward pole, is no lower
 ## than lowest: a knee that would sink has no way out but up behind him.
 static func off_knee(rig: Rig, side: String, to: Vector3, pole: Vector3, shift: Vector3,

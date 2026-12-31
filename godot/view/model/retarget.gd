@@ -211,16 +211,11 @@ func _knee_way(i: int, joints: Dictionary) -> Vector3:
 func _leg(i: int, joints: Dictionary, floor_at: float) -> void:
 	var side: String = "Left" if i == 0 else "Right"
 	var foot: Basis = (joints.feet[i] as Basis).orthonormalized()
-	var pole: Vector3 = _knee_way(i, joints)
-	for attempt: int in 8:
-		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", _ankle(i, joints, floor_at),
-				pole, Vector3.RIGHT)
-		# A knee that would sink turns up and out.
-		if rig.at(side + "LowerLeg").y >= floor_at + KNEE:
-			break
-		pole += Vector3.UP * 0.15
+	var ankle: Vector3 = _ankle(i, joints, floor_at)
+	var pole: Vector3 = Reach.leg(rig, side, ankle, _knee_way(i, joints), floor_at + KNEE,
+			joints.has("kneels"))
 	Reach.foot(rig, side, foot, floor_at + KNEE, i, joints.get("heel", Vector3.ZERO),
-			_ankle(i, joints, floor_at) if joints.has("on_ball") else Vector3.INF, pole)
+			ankle if joints.has("on_ball") else Vector3.INF, pole)
 
 
 func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, kicking: bool,

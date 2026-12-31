@@ -12,11 +12,26 @@ const StrikeRoll := preload("res://view/model/strike_roll.gd")
 ## the hips' drop.
 const WIDE: int = 18
 
+## Strikes solved with a hand's thumb the way his guard holds it, so that it
+## never goes over on the staff: while their rows are found, and as they are
+## played where they have no rows. Per strike the hands held so: 0 the front
+## one, 1 the rear. To add one, name it here and run make_arm_turns.gd for it.
+const GUARD_GRIP: Dictionary = {"Felled Tree": [0], "Mountain Fall": [0, 1], "Root and Branch": [0],
+		"Air Smash": [0], "Double Drop": [0], "Five Finger Mountain": [0]}
+
+## The most the front hand turns in a tick, beyond the staff's own swing, in
+## radians, where the guard's grip would have it snap round.
+const SLOW_HAND: Dictionary = {"Five Finger Mountain": 0.5, "Mountain Fall": 0.5}
+
 ## Per strike: what it was worked out from, its rows, the timing it was made at.
 static var TURNS: Dictionary = ArmTurns.TURNS
 
 ## For the generator: the plan is not followed.
 var finding: bool = false
+## The hands of the strike being solved that GUARD_GRIP holds.
+var guard_hands: Array = []
+## The front hand's most in a tick of the strike being solved.
+var slow: float = INF
 ## What the last posing did, per hand: [turn, way, place].
 var shown: Array = [[], []]
 ## The chest's turn they were recorded against.
@@ -35,6 +50,8 @@ static func key(name: String, move: Dictionary, height: float) -> String:
 ## Finds the row for the attack's time, or none.
 func at(name: String, attack_time: float, move: Dictionary, height: float) -> void:
 	_row = []
+	guard_hands = GUARD_GRIP.get(name, []) if finding or not TURNS.has(name) else []
+	slow = SLOW_HAND.get(name, INF)
 	if finding or move.is_empty() or not TURNS.has(name):
 		return
 	var named: Array = [name, height, move.hash(), TURNS[name][0]]

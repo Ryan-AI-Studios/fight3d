@@ -39,7 +39,7 @@ var _bodies: Array[Node3D] = []
 var _models: Array[ModelFighter] = [null, null]
 var _named: Array[String] = []
 var _camera: Camera3D
-const FallRecord := preload("res://view/fall_record.gd")
+var _falls := preload("res://view/fall_record.gd").new()
 ## How high the camera is making room, for one who is up on his staff, and the
 ## tick it was last moved on.
 var _lofted: float = 0.0
@@ -49,8 +49,7 @@ var _throws := ThrowView.new()
 var final := FinalShow.new()
 var _echoes := EchoShow.new()
 var _clock := preload("res://view/still_clock.gd").new()
-## How the last picture was drawn, for what is drawn over it: the state before,
-## and how far from it to the newest.
+## The state before the last picture drawn, and how far from it toward the newest.
 var older_drawn: Dictionary = {}
 var blend_drawn: float = 1.0
 ## Per fighter: how strongly Energy shows, 0 to 1.
@@ -127,6 +126,7 @@ func body(i: int) -> Node3D:
 func observe(state: Dictionary) -> void:
 	_throws.observe(state)
 	_clock.see(state)
+	_falls.see(state, _rules)
 	for i: int in 2:
 		_gaits[i].observe(state.fighters[i], _rules, state.tick)
 
@@ -210,7 +210,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].moments = ModelFighter.Face.moments(newer, i, move,
 					float(to.attack_tick) + into, _bodies[i].call("joints").get("rides", false))
 			_models[i].toppled = shape.get("over", {}).get("down", false)
-			_models[i].fell = FallRecord.of(to, into, drawn[i].get("throw", {}))
+			_models[i].fell = _falls.told(i, to, into, drawn[i].get("throw", {}))
 			var steps: RefCounted = _models[i].retarget.lunge.chase
 			_models[i].retarget.lunge.reel.see(to, float(to.action_tick) + into)
 			steps.see(_models[i].transform, move, float(to.attack_tick) + into, clock,
@@ -220,7 +220,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
 						shape.get("chest", Vector3.INF))
-			Shiver.shake(_models[i], newer, i, _rules, _bodies[i].call("joints"),
+			Shiver.shake(_models[i], newer, i, _rules,
 					CHEST * float(_rules.fighters[i].height) / Units.METER)
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:

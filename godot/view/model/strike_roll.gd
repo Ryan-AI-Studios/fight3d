@@ -45,6 +45,8 @@ const TAIL_SINK: float = 0.35
 ## takes on its toes.
 const HEEL_UP: float = 0.5
 const HEEL_TURN: float = 0.6
+## How far a waiting thrust's hand is ahead of the blade's own way.
+const LED: float = 0.08
 ## The held hands draw this much further back while the hips already come on.
 const DRAW: float = 0.06
 
@@ -55,9 +57,12 @@ const DRAW: float = 0.06
 static func said(name: String) -> String:
 	if not FIRST.has(name):
 		return ""
-	return str([FIRST[name], BODY.get(name), EARLIER.get(name), ELBOWS.get(name), ELBOWS_LEAVE.get(name),
-			HIPS_AT, CHEST_AT, HIPS_SLOW, APART, STRETCHED, DRIVEN.has(name), DRIVE, DROP, FOLD,
-			OPEN_ROUND, OPEN_BACK, LET, ARC, ELBOW_ROUND, DRAW])
+	var made: Array = [FIRST[name], BODY.get(name), EARLIER.get(name), ELBOWS.get(name),
+			ELBOWS_LEAVE.get(name), HIPS_AT, CHEST_AT, HIPS_SLOW, APART, STRETCHED, DRIVEN.has(name),
+			DRIVE, DROP, FOLD, OPEN_ROUND, OPEN_BACK, LET, ARC, ELBOW_ROUND, DRAW]
+	if BODY.get(name, {}).has("arm_waits"):
+		made.append(LED)
+	return str(made)
 
 
 ## joints turned for the strike named, attack_time ticks into it, or as they were.
@@ -84,7 +89,8 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var planted: float = 1.0 - smoothstep(STRETCHED.x, STRETCHED.y, retarget.lunge.stretch) \
 			if BODY.has(attack) else 1.0
 	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
-			* (1.0 - smoothstep(total - 5.0, total, attack_time)) * planted * begun
+			* (1.0 - smoothstep(total - 5.0, total, attack_time)) \
+			* (1.0 if BODY.get(attack, {}).has("two_hands") else planted) * begun
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
@@ -121,6 +127,8 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		# A fold of the hips' own, where the trunk is bent far already.
 		if body.has("tip"):
 			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, _along(body.tip, since) * home * planted)
+		if body.has("kneels"):
+			out.kneels = true
 		if body.has("head"):
 			out.head.basis = out.head.basis * Basis(Vector3.BACK, _along(body.head, since) * home * planted)
 	if ELBOWS.has(attack):
@@ -145,7 +153,10 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		lift = 0.0
 	# The foot turns only as far as its heel is up, or it would snap flat.
 	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0) * lift
-	out.heel = Vector3(rear, HEEL_UP * lift, turn)
+	# A kneeling foot is on its toes already: lifting that heel brings the ankle in,
+	# and the knee goes through the floor.
+	if not BODY.get(attack, {}).has("kneels"):
+		out.heel = Vector3(rear, HEEL_UP * lift, turn)
 	# On the ball of the back foot: its toes stay down where the stand-in hops, and
 	# the leg reaches for the raised ankle itself, so the hips can make it straight.
 	if BODY.get(attack, {}).has("on_ball"):
@@ -160,6 +171,14 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	# The staff's line, moved off his head or throat.
 	if BODY.get(attack, {}).has("staff"):
 		draw += _beside(BODY[attack].staff, attack_time - hit) * home
+	# A thrust's hand arrives with the hit: it is not sent out along the blade ahead.
+	if BODY.get(attack, {}).has("arm_waits") and attack_time < hit:
+		out.tip = minf(out.tip, retarget.LENGTH)
+		# It leads a little while the chest comes round, or the elbow is left behind.
+		var led: Transform3D = out.sword
+		led.origin.x += LED * smoothstep(hit - 6.0, hit - 4.0, attack_time) \
+				* (1.0 - smoothstep(hit - 3.0, hit - 1.0, attack_time))
+		out.sword = led
 	for name: String in ["sword", "staff"]:
 		if out.has(name):
 			var held: Transform3D = out[name]

@@ -98,6 +98,11 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 		else:
 			bent = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(),
 					_swung[i] * (1.0 - _guided))
+			# The right elbow comes round where a pose asks, so that its forearm
+			# shows from the side the camera is on.
+			var round_by: float = joints.get("elbow_turn", 0.0)
+			if i == 1 and round_by != 0.0:
+				bent = _swing_of(bent, (palm - rig.at(side + "UpperArm")).normalized(), round_by)
 		if i == 0 and free > 0.0:
 			# The free hand goes where the stand-in's claw is, and hangs off its arm.
 			palm = palm.lerp(shown, free)
@@ -214,7 +219,8 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 	# The thumb and turn of last tick first: a good answer found early lets most of
 	# the others be dropped unworked, as no part of a cost is below nothing. Ties
 	# go as they would in the order thumb, turn, swing.
-	for thumb: float in [_thumb[i], -_thumb[i]]:
+	# A hand arm_plan.gd holds to the guard's grip keeps its thumb that way.
+	for thumb: float in ([1.0] if i in arm_plan.guard_hands else [_thumb[i], -_thumb[i]]):
 		var thumbed: float = 0.0 if thumb > 0.0 else 12.0
 		if thumbed > least:
 			continue
@@ -266,6 +272,12 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 		var turn: float = from.angle_to(to)
 		var most: float = HAND_TICK * _passed
 		best = Basis(from.slerp(to, 1.0 if turn <= most else most / turn))
+		if i == 0 and arm_plan.slow < INF:
+			# Measured from the hand carried round with the staff, so the swing is free.
+			var carried: Basis = Basis(Quaternion((was * held_by.y).normalized(), axis * way)) * was
+			var past: float = carried.get_rotation_quaternion().angle_to(best.get_rotation_quaternion())
+			if past > arm_plan.slow * _passed:
+				best = carried.slerp(best.orthonormalized(), arm_plan.slow * _passed / past)
 	_turned[i] = best.orthonormalized()
 	_thumb[i] = way
 	_swung[i] = swung if not _gripped else move_toward(_swung[i], swung, 0.35 * _passed)

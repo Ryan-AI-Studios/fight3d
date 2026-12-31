@@ -24,15 +24,25 @@ const FIRST: Dictionary = {
 	"Air Swing": [Vector3(-28.0, 8.0, 20.0), Vector3(-52.0, 12.0, 40.0)],
 	"Monkey Leap": [Vector3(-30.0, 20.0, 38.0), Vector3(-58.0, -18.0, 60.0)],
 	"Tumbling Swing": [Vector3(-30.0, 20.0, 38.0), Vector3(-56.0, -18.0, 62.0)],
+	"Second Wind": [Vector3(-22.0, 24.0, 40.0), Vector3(-40.0, 20.0, 62.0)],
+	"Falling Leaf": [Vector3(-14.0, 12.0, 16.0), Vector3(-18.0, 12.0, 16.0)],
+	"Returning Cut": [Vector3(14.0, -10.0, -14.0), Vector3(18.0, -10.0, -16.0)],
+	"Crosswind": [Vector3(-28.0, 24.0, 48.0), Vector3(-40.0, 22.0, 72.0)],
+	"Long Thrust": [Vector3(-28.0, 10.0, 12.0), Vector3(-58.0, 16.0, 18.0)],
+	"Reed Cutter": [Vector3(-36.0, 14.0, 24.0), Vector3(-76.0, 26.0, 60.0)],
 }
 const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Other Way": [-10.0, -7.0],
-		"Tail Feint": [-14.0, -11.0]}
+		"Tail Feint": [-14.0, -11.0], "Long Thrust": [-5.0, -4.0]}
 ## What the body does besides turning, as [tick from the hit, value] in order:
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is
 ## bent knees. "on_ball" keeps the back toes down under the raised heel, at this
 ## ankle height, and lets the leg reach for it. "staff" moves the staff's line, in
 ## meters forward, up and to his right, where it would pass into his neck or head.
+## "arm_waits" keeps the hand back until the blade's own way there.
+## "kneels" keeps a low knee on the floor and lets the foot give. "two_hands" keeps
+## the chest from turning after a far sword, which leaves the hilt behind the second
+## hand.
 const BODY: Dictionary = {
 	# Weight goes on to the front foot.
 	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
@@ -98,6 +108,29 @@ const BODY: Dictionary = {
 			"after": [-6.0, -2.0], "on_ball": 0.031, "rise": [[-5.0, 0.0], [0.0, -0.05], [5.0, -0.03]],
 			"drive": [[-6.0, 0.0], [0.0, 0.06]], "arch": [[-6.0, 0.0], [-2.0, 0.12], [0.0, 0.15]],
 			"head": [[-4.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
+	# The second of the pair: the weight comes on to the front foot with it.
+	"Second Wind": {"two_hands": true, "rise": [[-5.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
+			"arch": [[-6.0, 0.0], [0.0, -0.08]], "head": [[-5.0, 0.0], [0.0, 0.08], [10.0, 0.0]]},
+	# The end of the three: the spine opens under the raised blade, then all of
+	# him comes down with it.
+	"Falling Leaf": {"rise": [[-4.0, 0.0], [0.0, -0.08], [6.0, -0.07]], "drive": [[-6.0, 0.0], [0.0, 0.09]],
+			"arch": [[-14.0, 0.0], [-7.0, 0.2], [-4.0, 0.2], [0.0, -0.22], [4.0, -0.3]],
+			"head": [[-5.0, 0.0], [0.0, 0.2], [12.0, 0.0]]},
+	# Back the other way from the first cut: the other hip leads.
+	"Returning Cut": {"rise": [[-4.0, 0.0], [0.0, -0.05], [5.0, -0.04]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
+			"arch": [[-13.0, 0.0], [-6.0, 0.15], [-3.0, 0.15], [0.0, -0.14], [4.0, -0.2]],
+			"head": [[-5.0, 0.0], [0.0, 0.14], [12.0, 0.0]]},
+	# Wide and level: the weight goes across on to the front foot.
+	"Crosswind": {"rise": [[-6.0, 0.0], [0.0, -0.06], [6.0, -0.04]], "drive": [[-6.0, 0.0], [0.0, 0.08]],
+			"arch": [[-6.0, 0.0], [0.0, -0.09]], "head": [[-5.0, 0.0], [0.0, 0.09], [10.0, 0.0]]},
+	# Coiled, then the whole of him behind the point.
+	"Long Thrust": {"two_hands": true, "arm_waits": true, "rise": [[-4.0, 0.0], [0.0, -0.05]], "drive": [[-6.0, 0.0], [0.0, 0.11]],
+			"arch": [[-10.0, 0.0], [-5.0, 0.08], [-3.0, 0.08], [0.0, -0.12]],
+			"head": [[-5.0, 0.0], [0.0, 0.12], [12.0, 0.0]]},
+	# Low already: up a little while wound, then down through the cut.
+	"Reed Cutter": {"kneels": true, "rise": [[-17.0, 0.0], [-12.0, 0.15], [-3.0, 0.15], [0.0, -0.07], [3.0, -0.08],
+			[8.0, -0.1], [15.0, -0.08], [20.0, 0.0]], "drive": [[-6.0, 0.0], [0.0, 0.0]],
+			"arch": [[-6.0, 0.0], [0.0, -0.07]], "head": [[-5.0, 0.0], [0.0, 0.07], [10.0, 0.0]]},
 }
 ## A staff strike's elbows, left then right, ride one arc each from the wind-up
 ## to the hit: the way from the shoulder to the elbow at the wind-up, half way

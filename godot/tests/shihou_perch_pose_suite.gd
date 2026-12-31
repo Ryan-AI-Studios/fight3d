@@ -24,6 +24,7 @@ func run(t: Check) -> void:
 	_count(t)
 	_free_hand(t)
 	_dive(t)
+	_circling(t)
 	_camera(t)
 	_long(t)
 	_knocked_feet(t)
@@ -65,6 +66,19 @@ func _dive(t: Check) -> void:
 			Vector3(0.0, 1.0, 0.0), 40.0)
 	var sole: float = ((pose.feet[0] as Vector3).x + (pose.feet[1] as Vector3).x) * 0.5
 	t.ok(sole > 0.1, "the dive lands ahead of where he sat: %.2f m" % sole)
+
+
+# The body comes round over the whole wind-up, not in a whip at its end.
+func _circling(t: Check) -> void:
+	var move: Dictionary = _rules.fighters[0].moves["Circling Kick"]
+	var chest := Vector3(1.2, 1.0, 0.0)
+	var last: Vector3 = MonkeyPerch.attack(move, 0.0, 1.55, chest, 40.0).feet[0]
+	var most: float = 0.0
+	for time: int in range(1, int(move.start) + 1):
+		var foot: Vector3 = MonkeyPerch.attack(move, float(time), 1.55, chest, 40.0).feet[0]
+		most = maxf(most, foot.distance_to(last))
+		last = foot
+	t.ok(most <= 0.28, "Circling Kick's foot goes at most 0.28 m in a tick to the blow: %.2f m" % most)
 
 
 func _camera(t: Check) -> void:

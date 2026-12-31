@@ -8,6 +8,7 @@ const Check := preload("res://tests/check.gd")
 const Effects := preload("res://view/effects/effects.gd")
 const Hits := preload("res://view/effects/hits.gd")
 const Look := preload("res://view/effects/look.gd")
+const GuardPoint := preload("res://view/effects/guard_point.gd")
 const Stage := preload("res://view/stage/blow_stage.gd")
 const StageParts := preload("res://view/stage/parts.gd")
 
@@ -22,6 +23,7 @@ func run(t: Check) -> void:
 	_low(t)
 	_light_is_gone(t)
 	_launch_kick(t)
+	_guard_point(t)
 
 
 func _event(kind: String, strength: float = 0.9, style: String = "anime") -> Dictionary:
@@ -159,3 +161,27 @@ func _launch_kick(t: Check) -> void:
 func _state(tick: int) -> Dictionary:
 	return {"tick": tick, "freeze": 9, "scene_left": 0, "phase": "fight",
 			"fighters": [{"x": -6000, "z": 0}, {"x": 6000, "z": 0}]}
+
+
+# A guarded kick's flash sits on the guarding weapon at the foot's height; a
+# weapon's stands off it toward the striker.
+func _guard_point(t: Check) -> void:
+	var blades: Array = []
+	for ends: Array in [[Vector3(-1.0, 1.0, 0.0), Vector3(0.0, 1.0, 0.0)],
+			[Vector3(0.2, 0.0, 0.0), Vector3(0.2, 2.0, 0.0)]]:
+		var markers: Array = []
+		for end: Vector3 in ends:
+			var marker := Node3D.new()
+			(Engine.get_main_loop() as SceneTree).root.add_child(marker)
+			marker.global_position = end
+			markers.append(marker)
+		blades.append(markers)
+	var feet: Array = [blades[0], blades[1]]
+	for by: int in [1, 2]:
+		var event: Dictionary = {"who": 0, "guarded": by, "position": Vector3(0.3, 1.0, 0.0),
+				"direction": Vector3.RIGHT}
+		var on: Vector3 = GuardPoint.place(event, blades, feet).position
+		var from: float = 0.2 - (GuardPoint.OUT if by == 1 else 0.0)
+		t.ok(on.is_equal_approx(Vector3(from, 1.0, 0.0)), "guarded %d is placed at %s" % [by, on])
+	for marker: Node in blades[0] + blades[1]:
+		marker.free()
