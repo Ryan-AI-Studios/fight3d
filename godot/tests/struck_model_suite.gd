@@ -51,7 +51,7 @@ class Striker extends Node3D:
 
 func run(t: Check) -> void:
 	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
-		t.ok(true, "no private art, nothing to draw")
+		t.skip("art", "no private art, nothing to draw")
 		return
 	var tree := Engine.get_main_loop() as SceneTree
 	var rules: Dictionary = Loader.load_rules(["itsuki", "shihou"] as Array[String]).rules

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { missedSuites, problems, run } from '../process.mjs';
+import { missedSuites, problems, run, skipped } from '../process.mjs';
 
 const result = (output, code = 0) => ({code, timedOut: false, output});
 const passed = /^Checks: [1-9]\d*, failures: 0$/;
@@ -31,4 +31,19 @@ test('a process that runs too long is stopped', async () => {
   const slow = await run(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], {timeout: 300});
   assert.equal(slow.timedOut, true);
   assert.match(problems(slow).join(), /Timed out/);
+});
+
+test('a skip for want of art fails only where the art is here', () => {
+  const art = 'SKIPPED [art] a_suite.gd: no art';
+  const screen = 'SKIPPED [screen] b_suite.gd: no screen';
+  const outputs = [`x\r\n${art}\r\ny`, `${screen}\nSKIPPED [system] c_suite.gd: other system\n`];
+  assert.equal(skipped(outputs, false).report.length, 3);
+  assert.deepEqual(skipped(outputs, false).failures, []);
+  assert.deepEqual(skipped(outputs, true).failures, ['Skipped although the art is here: ' + art]);
+});
+
+test('a skip said any other way always fails', () => {
+  for (const line of ['SKIPPED [models] a_suite.gd: off', 'SKIPPED a_suite.gd: no art', 'SKIP: no art']) {
+    assert.equal(skipped([line], false).failures.length, 1, line);
+  }
 });

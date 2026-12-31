@@ -17,6 +17,15 @@ func ok(passed: bool, message: String) -> void:
 		print("FAIL %s: %s" % [suite, message])
 
 
+## Says in the one agreed form that something was not checked, and why: the kind
+## is "art" (finished art or models missing or off), "screen" or "system".
+## tools/verify.mjs adds these up, and where the art is here an "art" one fails it.
+## It counts as a check, so that a suite that only skips is not one that did nothing.
+func skip(kind: String, why: String) -> void:
+	checks += 1
+	print("SKIPPED [%s] %s: %s" % [kind, suite, why])
+
+
 func equal(actual: Variant, expected: Variant, message: String) -> void:
 	ok(same(actual, expected), "%s (expected %s, got %s)" % [message, expected, actual])
 
