@@ -13,8 +13,12 @@ const DUST_TICKS: int = 24
 const DUST_HIGH: float = 0.34
 const DUST_WIDE: float = 0.62
 const PUFFS: int = 22
-## The dust's share of its strength with reduced flash: at full its pale ring
-## over the dark floor counts as a flash.
+## The dust's share of its strength: at full its pale ring over the dark floor
+## counts as a flash. A busy match sits exactly at the limit with these, so a
+## change to the dust, to the shadows or to the staff has to run
+## tests/flash_match.gd again.
+const FULL: float = 0.5
+## The same with reduced flash.
 const CALM: float = 0.3
 
 ## [node, tick] for each, oldest first.
@@ -80,7 +84,7 @@ func draw(tick: int) -> void:
 			puff.position = way * out + Vector3.UP * high * 0.5
 			var material := puff.material_override as ShaderMaterial
 			material.set_shader_parameter("strength",
-					float(puff.get_meta("strength")) * (CALM if calm else 1.0))
+					float(puff.get_meta("strength")) * (CALM if calm else FULL))
 			material.set_shader_parameter("age", part)
 			material.set_shader_parameter("outward", across)
 
