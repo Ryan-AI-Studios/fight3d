@@ -203,7 +203,7 @@ static func _free(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
 	if Throws.try_start(fighter, opponent):
 		fighter.jump_buffer = 0
 		return Throws.REACH
-	if Attacks.try_start(fighter, opponent, rules, false):
+	if Attacks.try_start(fighter, opponent, rules, false, read.near):
 		fighter.jump_buffer = 0
 		return ""
 	if int(fighter.jump_buffer) > 0:

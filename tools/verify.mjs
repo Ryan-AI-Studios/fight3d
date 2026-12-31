@@ -21,10 +21,11 @@ function privateFolders(user) {
 }
 const env = privateFolders('user');
 
-// The simulation tests run in this many shares: together on a build machine, one
-// after another on a desk, where memory is short.
-const PARTS = 4;
+// The simulation tests run in shares: together on a build machine, one after
+// another on a desk, where memory is short. A desk takes one share more, so that
+// none comes near its time limit.
 const together = Boolean(process.env.CI);
+const PARTS = together ? 4 : 5;
 
 const timings = [];
 async function phase(name, work) {

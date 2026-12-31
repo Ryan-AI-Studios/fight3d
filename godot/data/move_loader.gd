@@ -12,12 +12,12 @@ const REQUIRED: Dictionary = {"name": TYPE_STRING, "input": TYPE_STRING, "kind":
 	"on_hit": TYPE_NIL} # TYPE_NIL: a number of ticks, or one of the words
 ## cost is in segments of the bar. A projectile and a beam give their whole width
 ## as cover, and a projectile its speed and how high the feet must be to pass over
-## it; a beam begins from_cm in front.
+## it; a beam begins from_cm in front. A close strike names the part that strikes.
 const OPTIONAL: Dictionary = {"follow": TYPE_ARRAY, "travel_cm": TYPE_INT, "cost": TYPE_INT,
 	"speed_cm_s": TYPE_INT, "cleared_cm": TYPE_INT, "from_cm": TYPE_INT, "scene_ticks": TYPE_INT,
 	"scene_leaves": TYPE_STRING, "grows": TYPE_INT, "keeps_perch": TYPE_INT, "cancel": TYPE_STRING,
 	"rhythm": TYPE_STRING, "rhythm_ticks": TYPE_INT,
-	"rhythm_early": TYPE_INT,
+	"rhythm_early": TYPE_INT, "close": TYPE_STRING,
 	"launch_speed": TYPE_INT, "gravity": TYPE_INT, "launch_drift_cm": TYPE_INT}
 
 const KINDS: Array[String] = ["horizontal", "vertical", "kick", "projectile", "beam"]
@@ -29,7 +29,9 @@ const ENERGY_BUTTON: int = 3
 const ULTIMATE_BUTTON: int = 5
 ## down_toward is Down then Toward, and perch is a press made on top of Perch.
 const DIRECTIONS: Array[String] = ["toward", "away", "up", "down", "run", "air", "down_toward",
-	"perch"]
+	"perch", "close"]
+## What strikes in a close strike. Drawing only.
+const PARTS: Array[String] = ["elbow", "pommel", "knee", "butt"]
 ## A push or a run past is worth this much advantage.
 const PUSH_ADVANTAGE: int = 4
 ## A heavy stagger's: less than any strike takes to start.
@@ -61,6 +63,8 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 		return _refuse(label + ": expected exactly the lists moves and easy_combo")
 	var moves: Dictionary = {}
 	var by_input: Dictionary = {}
+	# By button: no stick can press them, so they are in no one's by_input.
+	var close: Dictionary = {}
 	var inputs: Dictionary = {}
 	for entry: Variant in data.moves:
 		var read: Dictionary = _move(entry, label, combat)
@@ -73,7 +77,9 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 			return _refuse("%s: two moves use the input %s" % [label, move.input])
 		moves[move.name] = move
 		inputs[move.input] = move.name
-		if move.string == 1:
+		if move.string == 1 and move.direction == "close":
+			close[BUTTONS[move.button]] = move.name
+		elif move.string == 1:
 			by_input[move.input] = move.name
 	var error: String = _check_follows(moves, label, combat)
 	for name: Variant in data.easy_combo:
@@ -81,7 +87,8 @@ static func read_text(text: String, label: String, combat: Dictionary) -> Dictio
 			error = "%s: easy_combo names no move %s" % [label, name]
 	if error != "":
 		return _refuse(error)
-	var result: Dictionary = {"moves": moves, "by_input": by_input, "easy_combo": data.easy_combo,
+	var result: Dictionary = {"moves": moves, "by_input": by_input, "close": close,
+			"easy_combo": data.easy_combo,
 			"final_ticks": int(scene), "error": ""}
 	error = StanceLoader.read(data, inputs, result)
 	if error != "":
@@ -116,6 +123,9 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	for press: String in presses:
 		if not BUTTONS.has(press):
 			return {"error": "%s: unknown input \"%s\"" % [at, data.input]}
+	var part: String = data.get("close", "")
+	if (direction == "close") != PARTS.has(part) or (direction != "close" and data.has("close")):
+		return {"error": "%s: a close input, and only that, needs close to name %s" % [at, ", ".join(PARTS)]}
 	if not KINDS.has(data.kind):
 		return {"error": "%s: unknown kind \"%s\"" % [at, data.kind]}
 	if not HEIGHTS.has(data.height):
@@ -180,7 +190,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		cover *= 50 if data.kind == "projectile" or data.kind == "beam" else 100
 	var button: int = BUTTONS.find(presses[presses.size() - 1])
 	var low_profile: bool = data.kind == "kick" and (direction == "run" or direction == "down")
-	return {"error": "", "move": {
+	var move: Dictionary = {
 		"name": data.name, "input": data.input, "direction": direction,
 		"button": button, "string": presses.size(),
 		"launch_speed": int(data.get("launch_speed", combat.launch_speed)),
@@ -201,7 +211,11 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		"keeps_perch": int(data.get("keeps_perch", 0)), "cancel": data.get("cancel", ""),
 		"rhythm": data.get("rhythm", ""), "rhythm_ticks": int(data.get("rhythm_ticks", 0)),
 		"rhythm_early": int(data.get("rhythm_early", 0)),
-	}}
+	}
+	# Only a close strike has one, so that has("close") says which a move is.
+	if part != "":
+		move["close"] = part
+	return {"error": "", "move": move}
 
 
 # A follow-up adds one button to its parent's input, and the parent is long
@@ -233,4 +247,4 @@ static func _check_follows(moves: Dictionary, label: String, combat: Dictionary)
 
 
 static func _refuse(error: String) -> Dictionary:
-	return {"moves": {}, "by_input": {}, "easy_combo": [], "final_ticks": 0, "error": error}
+	return {"moves": {}, "by_input": {}, "close": {}, "easy_combo": [], "final_ticks": 0, "error": error}

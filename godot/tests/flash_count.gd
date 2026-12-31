@@ -51,6 +51,9 @@ func _init(area: float, bright: float = BRIGHT) -> void:
 ## goes by the clock differs from run to run, and so does the count: says so and
 ## ends the run.
 static func steady(tree: SceneTree) -> bool:
+	# With vsync on, a 60 Hz screen would pass for the flag.
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	for i: int in 4:
 		await tree.process_frame
 		if not is_equal_approx(tree.root.get_process_delta_time(), 1.0 / SECOND):

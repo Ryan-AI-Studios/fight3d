@@ -7,6 +7,7 @@ const ControlsText := preload("res://ui/controls_text.gd")
 const MenuInput := preload("res://ui/menu_input.gd")
 
 const BEFORE: Dictionary = {"run": "Running + ", "perch": "On the staff: ", "lying": "Lying: ",
+	"close": "Up close: ",
 	"grabbed": "As you are grabbed: ", "offered": "When offered, up close: "}
 const HELD: String = "Hold "
 const INCOMING: String = ", just before a blow lands"

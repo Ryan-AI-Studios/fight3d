@@ -15,6 +15,8 @@ const Reactions := preload("res://sim/reactions.gd")
 
 ## The two are this far apart for a fight at arm's length, in units.
 const NEAR: int = 20000
+## And this far for a close strike.
+const CLOSE: int = 9000
 
 var k: Kit
 var hub: Hub
@@ -86,6 +88,9 @@ func perform(row: Dictionary, groups: Array) -> void:
 	if int(k.fighter(0).x) != -(NEAR >> 1):
 		k.place(0, -(NEAR >> 1), 0)
 		k.place(1, NEAR >> 1, 0)
+	if row.state == "close":
+		k.place(0, -(CLOSE >> 1), 0)
+		k.place(1, CLOSE >> 1, 0)
 	for gauge: int in 2:
 		k.fighter(gauge).energy = int(k.rules.combat.energy_segment) * int(k.rules.combat.energy_segments)
 	match String(row.state):

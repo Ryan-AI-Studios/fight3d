@@ -43,10 +43,10 @@ func run(t: RefCounted) -> void:
 		var reeling: float = measure.reeling(entry[0], entry[1])
 		print("Reeling %s: %.2f" % [name, reeling])
 		t.ok(reeling <= REELING_LIMIT, "%s: the flash is %.2f m from the weapon on one reeling" % [name, reeling])
+		var move: Dictionary = measure.rules.fighters[entry[0]].moves[entry[1]]
 		for case: Dictionary in measure.misses(entry[0], entry[1]):
 			t.ok(not case.hit, "%s is a miss by the rules (%s)" % [name, case.name])
 			t.ok(case.gap > 0.0, "%s: a miss is not drawn touching (%s)" % [name, case.name])
-		var move: Dictionary = measure.rules.fighters[entry[0]].moves[entry[1]]
 		var kick: bool = move.kind == "kick"
 		var knee: bool = kick and move.height == "mid" and move.direction == "up"
 		for spot: Array in measure.corners(entry[0], entry[1]):

@@ -109,7 +109,10 @@ func _meets(t: Check, rules: Dictionary) -> void:
 						highest = maxf(highest, case.aim.y)
 			var against: String = "the other" if cross else "his own"
 			t.ok(seen > 0, "%s on %s is measured at all" % [entry[1], against])
-			t.ok(worst <= MEETS, "%s on %s meets its flash (%.2f m)" % [entry[1], against, worst])
+			# A close strike's burst is read off the finished figures: the plain
+			# ones have no elbow to show. contact_model_suite.gd has those.
+			if not move.has("close"):
+				t.ok(worst <= MEETS, "%s on %s meets its flash (%.2f m)" % [entry[1], against, worst])
 			if highest > 0.0:
 				var target: int = 1 - int(entry[0]) if cross else int(entry[0])
 				var tall: float = float(measure.rules.fighters[target].height) / Units.METER

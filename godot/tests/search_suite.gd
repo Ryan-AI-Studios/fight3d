@@ -215,7 +215,7 @@ func _children(node: Dictionary) -> Array:
 			# A link that fails must not have swung anything else either.
 			for event: Dictionary in k.events:
 				if event.kind == "swing" and event.who == 0 and event.move != _real(name) \
-						and not event.get("echo", false):
+						and not event.get("echo", false) and not s.same_press(event.move, _move(name)):
 					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])
 			if not child.is_empty():
 				_tally(child)
