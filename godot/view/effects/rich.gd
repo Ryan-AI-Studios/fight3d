@@ -7,6 +7,8 @@ const Look := preload("res://view/effects/look.gd")
 const Behind := preload("res://view/effects/behind.gd")
 
 const TICK: float = 1.0 / 60.0
+## Meters across the small star that marks the spot.
+const STAR: float = 0.38
 ## Dust knocked out of Itsuki's coat, and the paler stone dust of Shihou.
 const GREY_DUST := Color(0.56, 0.51, 0.46)
 const STONE_DUST := Color(0.72, 0.69, 0.63)
@@ -16,14 +18,12 @@ const STONE_DUST := Color(0.72, 0.69, 0.63)
 static func light(hits: RefCounted, s: Spec) -> void:
 	var seed: float = hits._next_seed()
 	var curl: float = 1.0 if s.style == Look.Style.DONGHUA else 0.0
-	# The burst is on the far side of the head, so that the face is seen; only a
-	# glint is at the contact.
-	var past: Vector3 = s.at + Vector3(s.direction.x, 0.0, s.direction.z).normalized() * 0.44 \
-			+ Vector3.UP * 0.05
+	# The star opens on the contact, small and soon dim, so that a face stays
+	# readable round it.
 	if hits.glare:
 		_shape(hits, "rich", s, 2, Vector2.ONE * 0.42, 3.0 * TICK, 0.0, seed, seed, 0.0, 0.0)
-	_shape(hits, "rich", s, 0, Vector2.ONE * 0.6, 9.0 * TICK, 0.0, hits.lean + seed, seed, curl, 0.45,
-			{}, past)
+	_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 9.0 * TICK, 0.0, hits.lean + seed, seed, curl, 0.45,
+			{"white": 0.0})
 	_puff(hits, s, 1.05, _late(seed) * TICK, 16.0 * TICK, 2 + int(seed * 7.0) % 2, 0.08)
 	_jets(hits, s, hits.lean, 0.16, 0.8, 10.0 * TICK, _late(seed * 7.3) * TICK, 0.18, 3.0)
 	_flare(hits, s, 1.1, 8.0 * TICK)
@@ -38,19 +38,20 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 	var scale: float = (1.0 if hits.glare else hits.CALM) * size
 	# Cut off behind the struck body, so that he reads against it.
 	var set_back: Dictionary = Behind.set_back(s, hits.forward)
-	# Its middle is away from the head: on past the blow and a little low.
-	var burst: Vector3 = s.at + Vector3(s.direction.x, 0.0, s.direction.z).normalized() * 0.22 \
-			- Vector3.UP * (0.0 if rises else 0.18)
 	if hits.glare:
 		_shape(hits, "rich", s, 2, Vector2.ONE * 0.5, 3.0 * TICK, 0.0, seed, seed, 0.0, 0.0)
+	# The large shapes stand behind him with their middle on the contact as the
+	# camera sees it; this small one in front shows the spot.
+	_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 6.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
+			0.45, {"white": 0.0})
 	_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
-			set_back, burst)
+			set_back)
 	_shape(hits, "back_rich", s, 1, Vector2(2.2, 1.8) * scale, 13.0 * TICK, TICK, along, seed + 1.0, curl, 0.72,
-			set_back.merged({"power": hits.heat * 0.3}), burst)
+			set_back.merged({"power": hits.heat * 0.3}))
 	# The ring is kept for the hardest blows.
 	if hits.glare and (rises or s.strength >= 0.85):
 		_shape(hits, "back_rich", s, 3, Vector2.ONE * 2.6, 13.0 * TICK, 2.0 * TICK, along, seed + 2.0, 0.0, 0.0,
-				set_back, burst)
+				set_back)
 	var down: bool = not rises and s.direction.y < -0.3
 	if rises:
 		# A little after the burst: with it, Skyhook at its edge counted once more.
@@ -87,15 +88,13 @@ static func counter(hits: RefCounted, s: Spec) -> void:
 	heavy(hits, s, INF, scale)
 	var pale: Color = s.color.lerp(Color.WHITE, 0.6)
 	var size: Vector2 = Vector2(2.0, 0.4) * scale * (1.0 if hits.glare else hits.CALM)
-	# A little on past the contact, so that the near points stop short of the striker.
-	var centre: Vector3 = s.at + Vector3(s.direction.x, 0.0, s.direction.z).normalized() * 0.25
 	var set_back: Dictionary = Behind.set_back(s, hits.forward)
 	var seed: float = hits._next_seed()
 	_shape(hits, "back_rich", s, 6, size, 14.0 * TICK, 0.0, 0.75, seed, 0.0, 0.0,
-			set_back.merged({"color": pale}), centre)
+			set_back.merged({"color": pale}))
 	if hits.glare:
 		_shape(hits, "back_rich", s, 6, size, 14.0 * TICK, 0.0, -0.75, seed + 3.0, 0.0, 0.0,
-				set_back.merged({"color": pale}), centre)
+				set_back.merged({"color": pale}))
 
 
 ## A blow that was stopped: it goes back the way it came, flat and dull. Two
