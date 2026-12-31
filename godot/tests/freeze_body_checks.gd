@@ -23,6 +23,9 @@ const WANDER: float = 0.001
 ## joint under where it stood.
 const TURN: float = 2.5
 const CHEST_REACH: float = 0.052
+## A foot on the floor stays; one lifted goes with the height it has.
+const PLANTED: float = 0.15
+const PLANTED_REACH: float = 0.006
 const FOOT_REACH: float = 0.025
 const UNDER: float = 0.011
 
@@ -243,7 +246,8 @@ static func _shiver(view: MatchView, state: Dictionary, joints: Array, faults: D
 			faults["%d's chest goes too far" % i] = true
 		for bone: String in joints[i]:
 			var at: Vector3 = place * (joints[i][bone] as Vector3)
-			if bone.ends_with("Foot") and (shaken * at).distance_to(at) > FOOT_REACH:
+			if bone.ends_with("Foot") and (shaken * at).distance_to(at) > \
+					(PLANTED_REACH if at.y < PLANTED else FOOT_REACH):
 				faults["%d's foot goes too far" % i] = true
 			if (shaken * at).y < minf(at.y, 0.0) - UNDER:
 				faults["%d goes under the floor" % i] = true
