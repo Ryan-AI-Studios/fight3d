@@ -74,7 +74,7 @@ func _circling(t: Check) -> void:
 	var chest := Vector3(1.2, 1.0, 0.0)
 	var last: Vector3 = MonkeyPerch.attack(move, 0.0, 1.55, chest, 40.0).feet[0]
 	var most: float = 0.0
-	for time: int in range(1, int(move.start)):
+	for time: int in range(1, int(move.start) + 1):
 		var foot: Vector3 = MonkeyPerch.attack(move, float(time), 1.55, chest, 40.0).feet[0]
 		most = maxf(most, foot.distance_to(last))
 		last = foot

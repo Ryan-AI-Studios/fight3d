@@ -153,7 +153,7 @@ func _shiver(t: Check) -> void:
 	# The balance table may set a freeze this short.
 	for whole: int in [1, 0]:
 		rules.combat.freeze_light = whole
-		state.freeze = 1
+		state.freeze = whole
 		var short: Vector3 = Shiver.offset(state, 1, rules)
 		t.ok(short.is_finite() and short == Vector3.ZERO, "a freeze of %d: %s" % [whole, short])
 
