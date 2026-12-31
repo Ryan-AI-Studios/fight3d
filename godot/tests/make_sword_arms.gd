@@ -11,8 +11,8 @@ const TurnPlan := preload("res://view/model/turn_plan.gd")
 const Units := preload("res://view/units.gd")
 
 const INTO: String = "res://view/model/sword_arms.gd"
-## The strikes that twitch without one.
-const PLANNED: Array[String] = ["Heaven Splitter", "Root Splitter", "Straight Cut"]
+## The strikes that visibly twitch without one, in a part of the move that holds or creeps.
+const PLANNED: Array[String] = ["Heaven Splitter"]
 ## Planned from the other this far off, as near as the strikes land.
 const APART: int = 16000
 ## Ticks on either side that a tick is evened with.

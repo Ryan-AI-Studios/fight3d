@@ -18,8 +18,6 @@ const Units := preload("res://view/units.gd")
 ## usual is the fault left, held to its measured figure.
 const CEILINGS: Dictionary = {
 	"Heaven Splitter": [12.0, 2.0],
-	"Root Splitter": [24.0, 10.0],
-	"Straight Cut": [10.0, 5.0],
 }
 
 
