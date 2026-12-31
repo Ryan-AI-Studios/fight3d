@@ -191,7 +191,7 @@ func opening() -> Dictionary:
 		ticks = 20
 	if ticks <= 0:
 		return {}
-	var found: Dictionary = _mind.mine.answer(_mind.dice, _mind.distance, ticks, _mind.running())
+	var found: Dictionary = _mind.mine.answer(_mind.dice, _mind.distance, _mind.near, ticks, _mind.running())
 	if not found.is_empty() and Stances.passes_under(found, seen):
 		return {}
 	if not found.is_empty():
@@ -229,7 +229,7 @@ func after_block() -> Dictionary:
 	var ticks: int = ahead
 	if _learned:
 		ticks = ahead + int(move.start) - 2
-	var found: Dictionary = _mind.mine.answer(_mind.dice, _mind.distance, ticks, false)
+	var found: Dictionary = _mind.mine.answer(_mind.dice, _mind.distance, _mind.near, ticks, false)
 	if not found.is_empty():
 		_guard_until = 0
 	return found

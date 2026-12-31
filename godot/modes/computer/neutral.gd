@@ -90,7 +90,7 @@ func _engage(bored: bool) -> int:
 			# Nothing has landed for a while: go under or through the guard.
 			guard = "duck" if seen.action == "duck" else "break"
 		var careful: bool = _mind.dice.chance(_mind.level.careful_percent)
-		_move = _mind.mine.choose(_mind.dice, _mind.distance, guard, careful and not bored,
+		_move = _mind.mine.choose(_mind.dice, _mind.distance, _mind.near, guard, careful and not bored,
 				_mind.running())
 		if _move.is_empty():
 			return _pass_time(not bored)
