@@ -14,11 +14,13 @@ const DUST_HIGH: float = 0.34
 const DUST_WIDE: float = 0.62
 const PUFFS: int = 22
 ## The dust's share of its strength: at full its pale ring over the dark floor
-## counts as a flash. A busy match sits exactly at the limit with these, so a
+## counts as a flash. A busy match sits close to the limit with these, so a
 ## change to the dust, to the shadows or to the staff has to run
-## tests/flash_match.gd again.
+## tests/flash_match.gd again, for each of its seeds.
 const FULL: float = 0.5
-## The same with reduced flash.
+## A landing's share, or a launcher's feet: less than a slam's.
+const LANDING_FULL: float = 0.3
+## Both with reduced flash.
 const CALM: float = 0.3
 
 ## [node, tick] for each, oldest first.
@@ -83,8 +85,8 @@ func draw(tick: int) -> void:
 			puff.scale = Vector3(DUST_WIDE * full, high, 1.0)
 			puff.position = way * out + Vector3.UP * high * 0.5
 			var material := puff.material_override as ShaderMaterial
-			material.set_shader_parameter("strength",
-					float(puff.get_meta("strength")) * (CALM if calm else FULL))
+			var share: float = CALM if calm else (FULL if size >= 1.0 else LANDING_FULL)
+			material.set_shader_parameter("strength", float(puff.get_meta("strength")) * share)
 			material.set_shader_parameter("age", part)
 			material.set_shader_parameter("outward", across)
 

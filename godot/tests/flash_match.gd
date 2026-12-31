@@ -1,8 +1,9 @@
 # Counts flashing in a busy match, tick by tick: in the picture as shown, in the
 # same picture without the effects, and in what the effects add to it. See
 # flash_count.gd. Not a suite. Run Godot in a window with --resolution 768x432
-# and pass: -- <ticks> [full|reduced] [fighters, such as itsuki,shihou] [1|2]
-# The last is how many frames are drawn for each tick, as a 60 or a 120 Hz screen
+# and pass: -- <ticks> [full|reduced] [fighters, such as itsuki,shihou] [1|2] [seed]
+# The last is the match played: a limit holds when it holds for each of
+# busy_match.gd's three seeds. Before it is how many frames are drawn for each tick, as a 60 or a 120 Hz screen
 # does; the last of them is counted. Hair and cloth move a little differently
 # between the two, so the higher figure is the one that must hold.
 extends SceneTree
@@ -41,7 +42,7 @@ static func share(with: PackedFloat32Array, without: PackedFloat32Array) -> floa
 func _run(args: PackedStringArray) -> void:
 	var ticks: int = int(args[0]) if args.size() > 0 and args[0].is_valid_int() else 0
 	if ticks <= 0 or (args.size() > 1 and not args[1] in ["reduced", "full"]):
-		printerr("Usage: ... -- <ticks, more than 0> [full|reduced] [one,two] [1|2]")
+		printerr("Usage: ... -- <ticks, more than 0> [full|reduced] [one,two] [1|2] [seed]")
 		quit(1)
 		return
 	var frames: int = int(args[3]) if args.size() > 3 else 1
@@ -70,7 +71,8 @@ func _run(args: PackedStringArray) -> void:
 		model.call("reset")
 	if args.has("reduced"):
 		scene.effects.effects.set_reduced_flash(true)
-	var busy := Busy.new()
+	var seed_of_match: int = int(args[4]) if args.size() > 4 else Busy.SEEDS[0]
+	var busy := Busy.new(seed_of_match)
 	var meters: Array = []
 	for area: float in AREAS:
 		meters.append([FlashCount.new(area), FlashCount.new(area), FlashCount.new(area, INF)])
@@ -110,8 +112,8 @@ func _run(args: PackedStringArray) -> void:
 			row[1].add(plain)
 			row[2].add(added)
 		FlashCount.add_to(windows, shown)
-	print("ticks %d, frames drawn per tick %d, reduced flash %s, events %s" % [ticks, frames,
-			args.has("reduced"), counts])
+	print("ticks %d, seed %d, frames drawn per tick %d, reduced flash %s, events %s" % [ticks,
+			seed_of_match, frames, args.has("reduced"), counts])
 	print("largest share of the picture the effects changed %.1f%%" % (most * 100.0))
 	for n: int in AREAS.size():
 		for i: int in SIGNALS.size():
