@@ -167,12 +167,14 @@ func turns() -> Dictionary:
 	var by: float = size
 	match kind:
 		FACE:
-			out.yaw = -way * ROUND * by * now
-			out.roll = way * TIP * by * now
 			out.turn = -way * ROUND * by * later / 3.0
+			# What is seen of the head is the shoulders' turn and its own: it
+			# goes home first, and they are the last.
+			out.yaw = -way * ROUND * by * now - float(out.turn)
+			out.roll = way * TIP * by * now
 		CHIN:
-			out.pitch = UNDER * by * now
 			out.lean = OPEN * by * later
+			out.pitch = UNDER * by * now - float(out.lean)
 			out.back = 0.04 * by * later
 		BODY:
 			# The lean back every light stagger has is taken out as he folds.

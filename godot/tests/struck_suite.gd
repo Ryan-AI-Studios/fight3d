@@ -55,10 +55,10 @@ func _light(t: Check, rules: Dictionary, who: int, name: String, move: Dictionar
 	var kind: int = Struck.CHIN if Struck.RISING.has(name) else (Struck.FACE if move.height == "high" \
 			else (Struck.LEG if move.height == "low" else Struck.BODY))
 	t.equal(right.kind, kind, label + ": its kind")
-	var out: Dictionary = right.turns()
+	var out: Dictionary = _seen(right)
 	var head: float = 0.0
 	for tick: int in 5:
-		head = maxf(head, rad_to_deg(absf(float(_taken(rules, who, name, 1.0, 0, stun, tick).turns().yaw))))
+		head = maxf(head, rad_to_deg(absf(float(_seen(_taken(rules, who, name, 1.0, 0, stun, tick)).yaw))))
 	match kind:
 		Struck.FACE:
 			t.ok(head > 45.0 * right.size and head <= 60.0, label + ": round by %.0f" % head)
@@ -75,9 +75,16 @@ func _light(t: Check, rules: Dictionary, who: int, name: String, move: Dictionar
 			t.ok(rad_to_deg(-out.lean) > 20.0 * right.size, label + ": folds %.0f" % rad_to_deg(-out.lean))
 		Struck.LEG:
 			t.ok(out.down > 0.1 * right.size, label + ": the knee gives")
+	# The head is well on its way home while the shoulders are still round.
+	if kind in [Struck.FACE, Struck.CHIN] and stun > 12:
+		var key: String = "yaw" if kind == Struck.FACE else "pitch"
+		var peak: float = absf(float(_seen(_taken(rules, who, name, 1.0, 0, stun, 3.0))[key]))
+		var late: float = absf(float(_seen(_taken(rules, who, name, 1.0, 0, stun, 9.0))[key]))
+		t.ok(late <= 0.5 * peak, label + ": at 9 the head keeps %.0f of %.0f"
+				% [rad_to_deg(late), rad_to_deg(peak)])
 	# The freeze shows a third of it.
-	var still: Dictionary = _taken(rules, who, name, 1.0, 0, stun, -1.0).turns()
-	var full: Dictionary = _taken(rules, who, name, 1.0, 0, stun, 3.0).turns()
+	var still: Dictionary = _seen(_taken(rules, who, name, 1.0, 0, stun, -1.0))
+	var full: Dictionary = _seen(_taken(rules, who, name, 1.0, 0, stun, 3.0))
 	for key: String in still:
 		if key != "turn" and absf(full[key]) > 0.05 and not (kind == Struck.BODY and key == "lean"):
 			t.ok(absf(still[key] / full[key] - 1.0 / 3.0) < 0.02 or still[key] == 0.0,
@@ -85,14 +92,23 @@ func _light(t: Check, rules: Dictionary, who: int, name: String, move: Dictionar
 	var home: Dictionary = _taken(rules, who, name, 1.0, 0, stun, stun - 1.0).turns()
 	for key: String in home:
 		t.ok(absf(home[key]) < 0.001, label + ": %s home before he acts" % key)
-	var before: Dictionary = _taken(rules, who, name, 1.0, 0, stun, -1.0).turns()
+	var before: Dictionary = _seen(_taken(rules, who, name, 1.0, 0, stun, -1.0))
 	var step: float = 0.0
 	for tick: int in stun:
-		var now: Dictionary = _taken(rules, who, name, 1.0, 0, stun, tick).turns()
+		var now: Dictionary = _seen(_taken(rules, who, name, 1.0, 0, stun, tick))
 		for key: String in HEAD:
 			step = maxf(step, rad_to_deg(absf(float(now[key]) - float(before[key]))))
 		before = now
 	t.ok(step <= 25.0, label + ": the head moves %.0f a tick at most" % step)
+
+
+# The turns with the head's as it is seen, the shoulders under it counted in.
+static func _seen(struck: Struck) -> Dictionary:
+	var out: Dictionary = struck.turns()
+	out.yaw += out.turn
+	if struck.kind == Struck.CHIN:
+		out.pitch += out.lean
+	return out
 
 
 func _guarded(t: Check, rules: Dictionary) -> void:
