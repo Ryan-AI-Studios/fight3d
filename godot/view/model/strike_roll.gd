@@ -4,40 +4,15 @@
 # stopped tick is a stopped body.
 extends RefCounted
 
-## Only these strikes yet. Headings in degrees, left of the opponent is positive,
-## wound up, at the hit and followed through: hips, then chest.
-const FIRST: Dictionary = {
-	"Straight Cut": [Vector3(-8.0, 8.0, 10.0), Vector3(-8.0, 5.0, 9.0)],
-	"First Wind": [Vector3(-28.0, 20.0, 45.0), Vector3(-40.0, 13.0, 65.0)],
-	"Lazy Swing": [Vector3(-40.0, 18.0, 42.0), Vector3(-69.0, -12.0, 49.0)],
-	"Pole Drop": [Vector3(10.0, -8.0, -18.0), Vector3(4.0, -8.0, -38.0)],
-	"Turning Tide": [Vector3(-28.0, 30.0, 38.0), Vector3(-40.0, 25.0, 55.0)],
-	"Rising Moon": [Vector3(-20.0, 18.0, 24.0), Vector3(-24.0, 18.0, 24.0)],
-	"Root Splitter": [Vector3(-10.0, 8.0, 12.0), Vector3(-10.0, 5.0, 11.0)],
-}
+## The strikes and what each one does: view/model/strike_table.gd.
+const Table := preload("res://view/model/strike_table.gd")
+const FIRST: Dictionary = Table.FIRST
 ## When the hips and then the chest set out, peak and end, in ticks from the hit,
 ## where a strike differs from the others.
 const HIPS_AT: Array[float] = [-9.0, 0.0, 4.0]
 const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
-const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0]}
-## What the body does besides turning, as [tick from the hit, value] in order:
-## the hips' height and way forward in meters, and how far the trunk arches back
-## in radians, folding forward below zero. Legs stay planted, so a lower hip is
-## bent knees.
-const BODY: Dictionary = {
-	# Weight goes on to the front foot.
-	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
-			"arch": [[-6.0, 0.0], [0.0, -0.14]]},
-	# Down, then up out of the legs with the blade.
-	"Rising Moon": {"rise": [[-19.0, 0.0], [-9.0, -0.15], [-4.0, -0.15], [0.0, -0.075], [4.0, -0.03]],
-			"drive": [[-5.0, 0.0], [0.0, 0.14], [4.0, 0.01]],
-			"arch": [[-19.0, 0.0], [-9.0, -0.12], [-4.0, -0.12], [0.0, 0.05], [4.0, 0.08]],
-			"head": [[-6.0, 0.0], [0.0, 0.2], [8.0, 0.1], [14.0, 0.0]]},
-	# The spine as a bow, then folded from the hips with the knees giving.
-	"Root Splitter": {"rise": [[-3.0, 0.0], [1.0, -0.035]], "drive": [[-6.0, 0.0], [0.0, 0.06]],
-			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
-			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
-}
+const EARLIER: Dictionary = Table.EARLIER
+const BODY: Dictionary = Table.BODY
 ## From this far ahead, in meters, a body begins to give way to the reach, and
 ## by the second it has given it all.
 const STRETCHED := Vector2(1.3, 1.6)
@@ -52,19 +27,8 @@ const DRIVEN: Array[String] = ["Straight Cut"]
 const DRIVE: float = 0.07
 const DROP: float = 0.06
 const FOLD: float = 0.14
-## A staff strike's elbows, left then right, ride one arc each from the wind-up
-## to the hit: the way from the shoulder to the elbow at the wind-up, half way
-## and at the hit, forward, up and to his right. Left to the arms' own rules they
-## cross over in one tick.
-const ELBOWS: Dictionary = {
-	"Lazy Swing": [[Vector3(-21, -2, 18), Vector3(0, -4, 26), Vector3(27, 5, 1)],
-			[Vector3(-11, -21, 14), Vector3(0, -6, 27), Vector3(23, 6, 15)]],
-	"Pole Drop": [[Vector3(-24, 12, 9), Vector3(-6, -22, 16), Vector3(16, -23, 2)],
-			[Vector3(-9, 8, 25), Vector3(-16, 0, 23), Vector3(-22, -6, 16)]],
-}
-## The tick after the hit at which an elbow goes back to the arms' own rules. The
-## drop's hands stand still through the blow's hold, so its elbow waits longer.
-const ELBOWS_LEAVE: Dictionary = {"Lazy Swing": 1.0, "Pole Drop": 7.0}
+const ELBOWS: Dictionary = Table.ELBOWS
+const ELBOWS_LEAVE: Dictionary = Table.ELBOWS_LEAVE
 ## The ticks before the hit that the elbows are on their way.
 const ARC: float = 5.0
 ## The most an elbow turns about its arm in a tick of a staff strike, in radians.
@@ -81,8 +45,24 @@ const TAIL_SINK: float = 0.35
 ## takes on its toes.
 const HEEL_UP: float = 0.5
 const HEEL_TURN: float = 0.6
+## How far a waiting thrust's hand is ahead of the blade's own way.
+const LED: float = 0.08
 ## The held hands draw this much further back while the hips already come on.
 const DRAW: float = 0.06
+
+
+## All here that moves the hands or the shoulders of the strike named, for the
+## keys of the arm plans: rows worked out on another body are put aside. "" for a
+## strike nothing here touches.
+static func said(name: String) -> String:
+	if not FIRST.has(name):
+		return ""
+	var made: Array = [FIRST[name], BODY.get(name), EARLIER.get(name), ELBOWS.get(name),
+			ELBOWS_LEAVE.get(name), HIPS_AT, CHEST_AT, HIPS_SLOW, APART, STRETCHED, DRIVEN.has(name),
+			DRIVE, DROP, FOLD, OPEN_ROUND, OPEN_BACK, LET, ARC, ELBOW_ROUND, DRAW]
+	if BODY.get(name, {}).has("arm_waits"):
+		made.append(LED)
+	return str(made)
 
 
 ## joints turned for the strike named, attack_time ticks into it, or as they were.
@@ -103,7 +83,8 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var planted: float = 1.0 - smoothstep(STRETCHED.x, STRETCHED.y, retarget.lunge.stretch) \
 			if BODY.has(attack) else 1.0
 	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
-			* (1.0 - smoothstep(total - 5.0, total, attack_time)) * planted
+			* (1.0 - smoothstep(total - 5.0, total, attack_time)) \
+			* (1.0 if BODY.get(attack, {}).has("two_hands") else planted)
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
@@ -131,11 +112,14 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		var body: Dictionary = BODY[attack]
 		var since: float = attack_time - hit
 		out.hips.origin += Vector3(_along(body.drive, since), _along(body.rise, since), 0.0) * home * planted
+		# Not faded with the rest: at one far off a fold helps the arms reach.
 		var arch: float = _along(body.arch, since) * home
 		out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, arch)
 		# The share of a fold that the hips take, so the spine does not do it all.
 		if body.has("bow"):
 			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, arch * _along(body.bow, since) * planted)
+		if body.has("kneels"):
+			out.kneels = true
 		if body.has("head"):
 			out.head.basis = out.head.basis * Basis(Vector3.BACK, _along(body.head, since) * home * planted)
 	if ELBOWS.has(attack):
@@ -157,9 +141,20 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var lift: float = smoothstep(hit - 6.0, hit, attack_time) * home
 	# The foot turns only as far as its heel is up, or it would snap flat.
 	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0) * lift
-	out.heel = Vector3(rear, HEEL_UP * lift, turn)
+	# A kneeling foot is on its toes already: lifting that heel brings the ankle in,
+	# and the knee goes through the floor.
+	if not BODY.get(attack, {}).has("kneels"):
+		out.heel = Vector3(rear, HEEL_UP * lift, turn)
 	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
 			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
+	# A thrust's hand arrives with the hit: it is not sent out along the blade ahead.
+	if BODY.get(attack, {}).has("arm_waits") and attack_time < hit:
+		out.tip = minf(out.tip, retarget.LENGTH)
+		# It leads a little while the chest comes round, or the elbow is left behind.
+		var led: Transform3D = out.sword
+		led.origin.x += LED * smoothstep(hit - 6.0, hit - 4.0, attack_time) \
+				* (1.0 - smoothstep(hit - 3.0, hit - 1.0, attack_time))
+		out.sword = led
 	for name: String in ["sword", "staff"]:
 		if out.has(name):
 			var held: Transform3D = out[name]
