@@ -8,11 +8,17 @@ import { pathToFileURL } from 'node:url';
 
 export const LIMITS = {normal: 3, reduced: 2.5};
 
+// Each holds only for its own scene and player, up to its ceiling, and with no
+// more changes in the whole scene than given, or than normal where none is given.
+// Add none without asking.
 export const ACCEPTED = [{
   // Up You Go, the Final Stroke: Shihou as player 2 against Itsuki as player 1.
-  normal: 'moon', reduced: 'moonred', name: 'stroke, player 2', fighters: 'itsuki,shihou', ceiling: 2,
-  // Holds only while reduced flash has no more changes in the whole scene.
+  normal: 'moon', reduced: 'moonred', name: 'stroke, player 2', who: 'itsuki,shihou', ceiling: 2,
   why: 'reduced flash leaves out the white of the opening cut, which only shifts the spacing of later changes',
+}, {
+  normal: 'normal', reduced: 'reduced', name: 'ultimate far side', who: 'Eye of the Storm by player 2',
+  ceiling: 2, changes: 10,
+  why: "both figures equal main's and are under the limits, and the extra changes are at ticks 165 to 173",
 }];
 
 // flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
@@ -21,10 +27,11 @@ const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d
 const MATCH = /^over 2\.5% of the picture, (.+?): (\d+) opposing changes, most flashes in a second ([\d.]+)/;
 
 // Each case of one log: its flashes in the busiest second, and, where the tool
-// prints them, its number of changes, its mode and who is player 1 and 2.
+// prints them, its number of changes, its mode and who it is: the two fighters, or
+// the Ultimate and the player.
 export function counts(text) {
   const found = new Map();
-  const fighters = new Map();
+  const who = new Map();
   const missed = [];
   const add = (name, value) => {
     if (found.has(name)) missed.push(`${name} is counted twice in one log`);
@@ -40,11 +47,14 @@ export function counts(text) {
       const part = line.split('|');
       add(part.slice(2, 6).join(' '), {rate: Number(part[6])});
     } else if (line.startsWith('FIGHTERS|')) {
-      const [, name, who] = line.split('|');
-      fighters.set(name, who);
+      const [, name, pair] = line.split('|');
+      who.set(name, pair);
+    } else if (line.startsWith('LANDED ')) {
+      const [name, ultimate] = line.slice(7).split(' | ');
+      who.set(name, ultimate);
     } else if (/^(MISSED |WRONG\|)/.test(line)) missed.push(line);
   }
-  return {found, fighters, missed};
+  return {found, who, missed};
 }
 
 export function compare(normalText, reducedText) {
@@ -66,12 +76,12 @@ export function compare(normalText, reducedText) {
       continue;
     }
     const listed = ACCEPTED.find(one => one.name === name && one.normal === plain.mode
-      && one.reduced === value.mode && one.fighters === normal.fighters.get(name)
-      && one.fighters === reduced.fighters.get(name));
+      && one.reduced === value.mode && one.who === normal.who.get(name)
+      && one.who === reduced.who.get(name));
     const said = `${name} counts ${value.rate} with reduced flash, ${plain.rate} without`;
     if (listed && value.rate <= plain.rate) {
       problems.push(`${said}: its exception is no longer needed, take it out of ACCEPTED`);
-    } else if (listed && value.rate <= listed.ceiling && value.changes <= plain.changes) {
+    } else if (listed && value.rate <= listed.ceiling && value.changes <= (listed.changes ?? plain.changes)) {
       accepted.push(`${said}: accepted, ${listed.why}`);
     } else if (value.rate > plain.rate) {
       problems.push(listed

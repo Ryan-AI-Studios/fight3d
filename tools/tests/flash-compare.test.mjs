@@ -72,3 +72,27 @@ test('the exception covers no other seat, fighter or scene', () => {
   }
   assert.equal(compare(stroke('normal', '1.5'), stroke('reduced', '2.0')).problems.length, 1);
 });
+
+// The Ultimate's accepted case, told apart by what the log says landed.
+const landed = (mode, value, changes, ultimate = 'Eye of the Storm by player 2') =>
+  `LANDED ultimate far side | ${ultimate}\n${mode} | ultimate far side | over 2.5% | as shown: ${changes} changes, ${value} flashes/s, widest 1.0%, at []`;
+const storm = (reduced, changes, ultimate, normal = '1.5') =>
+  compare(landed('normal', normal, 8, ultimate), landed('reduced', reduced, changes, ultimate));
+
+test("the Ultimate's accepted case passes with more changes than normal, up to ten", () => {
+  const {problems, accepted} = storm('2.0', 10);
+  assert.deepEqual(problems, []);
+  assert.match(accepted.join(), /165 to 173/);
+});
+
+test("the Ultimate's accepted case fails past either bound", () => {
+  assert.match(storm('2.5', 10).problems.join(), /beyond its exception/);
+  assert.match(storm('2.0', 11).problems.join(), /beyond its exception/);
+});
+
+test("the Ultimate's exception fails once unneeded and covers no other", () => {
+  assert.match(storm('1.5', 8).problems.join(), /no longer needed/);
+  for (const other of ['Eye of the Storm by player 1', 'Five Finger Mountain by player 2']) {
+    assert.equal(storm('2.0', 10, other).problems.length, 1);
+  }
+});
