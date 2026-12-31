@@ -176,7 +176,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 		var at: Vector3 = drawn[i].at
 		var yaw: float = final.after.yaw(newer, _rules, i, drawn[i].yaw)
 		var body := Transform3D(Basis(Vector3.UP, yaw), at)
-		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body)
+		var shape: Dictionary = _walking(i, int(older.tick), int(newer.tick), blend, body).merged(_clock.seen_of(newer, i))
 		# What an attack in the air is aimed at: the opponent's chest.
 		var chest: Vector3 = (drawn[1 - i].at as Vector3) + Vector3.UP * CHEST * float(_rules.fighters[1 - i].height) / Units.METER
 		shape.chest = body.affine_inverse() * drawn[1 - i].get("middle", chest)
@@ -218,7 +218,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			ModelFighter.Noto.carry(_models[i].retarget.arms, scene if i == scene.get("who", -1) else {})
 			if not _clock.holds(i, not scene.is_empty() or final.after.became != ""):
 				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
-						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
+						else preload("res://view/reach_in.gd").told(ViewMoves.for_body(move), to, _rules, shape), clock, float(to.attack_tick) + into,
 						shape.get("chest", Vector3.INF))
 			Shiver.shake(_models[i], newer, i, _rules,
 					CHEST * float(_rules.fighters[i].height) / Units.METER)

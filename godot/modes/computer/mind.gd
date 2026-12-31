@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Fx := preload("res://sim/fx.gd")
+const Close := preload("res://sim/close.gd")
 const Actions := preload("res://sim/actions.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Dice := preload("res://modes/computer/dice.gd")
@@ -24,6 +25,8 @@ var hands := Hands.new()
 var me: Dictionary
 var tick: int = 0
 var distance: int = 0
+## Whether the opponent as seen is one a close strike would be given against.
+var near: bool = false
 ## The tick at which it last lost health itself.
 var hurt_at: int = 0
 
@@ -60,6 +63,7 @@ func look(state: Dictionary) -> void:
 	var dx: int = int(sight.seen.x) - int(me.x)
 	var dz: int = int(sight.seen.z) - int(me.z)
 	distance = Fx.isqrt(dx * dx + dz * dz)
+	near = Close.near(me, sight.seen, rules)
 
 
 func can_act() -> bool:
