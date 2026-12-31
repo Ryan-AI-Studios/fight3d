@@ -115,7 +115,10 @@ const BODY: Dictionary = {
 			"head": [[-4.0, 0.0], [0.0, 0.1], [8.0, 0.0]]},
 	# In the air from here until it has landed: the back opens at the top of the
 	# leap and shuts on the swing.
-	"Monkey Leap": {"staff": [[5.0, Vector3.ZERO], [9.0, Vector3(0.0, -0.05, 0.0)], [15.0, Vector3(0.0, -0.05, 0.0)], [19.0, Vector3.ZERO]],
+	"Monkey Leap": {"staff": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0.2, 0.0, 0.0)],
+			[-3.0, Vector3(0.3, 0.0, -0.15)], [-1.0, Vector3(0.3, 0.0, -0.15)], [0.0, Vector3.ZERO],
+			[3.0, Vector3.ZERO], [6.0, Vector3(0.2, -0.01, 0.0)], [9.0, Vector3(0.2, -0.05, 0.0)],
+			[13.0, Vector3(0.0, -0.05, 0.0)], [15.0, Vector3(0.0, -0.05, 0.0)], [19.0, Vector3.ZERO]],
 			"aloft": true, "after": [-18.0, -13.0], "rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
 			"arch": [[-10.0, 0.0], [-5.0, 0.15], [0.0, -0.05], [4.0, -0.08], [8.0, 0.0]],
 			"head": [[-4.0, 0.0], [0.0, 0.1], [8.0, 0.0]]},
@@ -151,10 +154,6 @@ const BODY: Dictionary = {
 }
 ## "staff" for a strike with nothing else in BODY, keyed the same way.
 const STAFF: Dictionary = {
-	"Monkey Leap": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0.2, 0.0, 0.0)],
-		[-3.0, Vector3(0.3, 0.0, -0.15)], [-1.0, Vector3(0.3, 0.0, -0.15)], [0.0, Vector3.ZERO],
-		[3.0, Vector3.ZERO], [6.0, Vector3(0.2, 0.0, 0.0)], [9.0, Vector3(0.2, 0.0, 0.0)],
-		[13.0, Vector3.ZERO]],
 	"Air Swing": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0.2, 0.0, 0.0)],
 		[-3.0, Vector3(0.3, 0.0, -0.15)], [-1.0, Vector3(0.3, 0.0, -0.15)], [0.0, Vector3.ZERO],
 		[3.0, Vector3.ZERO], [6.0, Vector3(0.2, 0.0, 0.0)], [9.0, Vector3(0.2, 0.0, 0.0)],
