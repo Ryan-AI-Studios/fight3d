@@ -45,8 +45,8 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 	if hits.glare:
 		_shape(hits, "rich", s, 2, Vector2.ONE * 0.5, 3.0 * TICK, 0.0, seed, seed, 0.0, 0.0)
 	# In reduced flash a second heavy blow in one flight comes among the changes
-	# of the first and of the flight: sparks and a weak light only, with no large
-	# shape and no dust, or it is one more.
+	# of the first and of the flight: sparks and chips only, with no large shape,
+	# no dust and no light, or it is one more.
 	var second: bool = s.again and not hits.glare
 	if not second:
 		# The large shapes stand behind him with their middle on the contact as the

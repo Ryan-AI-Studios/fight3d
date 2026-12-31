@@ -6,6 +6,7 @@ const Check := preload("res://tests/check.gd")
 const Lie := preload("res://tests/lie_rest_suite.gd")
 const Art := preload("res://view/model/art.gd")
 const MatchView := preload("res://view/match_view.gd")
+const ModelContact := preload("res://view/model_contact.gd")
 const Attacks := preload("res://sim/attacks.gd")
 
 ## The most a burst may miss by, in meters.
@@ -28,7 +29,8 @@ const CASES: Array = [["itsuki", "Reed Cutter", "weapon"], ["shihou", "Skyhook",
 	["itsuki", "Heaven Splitter", "weapon"], ["shihou", "Lazy Swing", "weapon"],
 	["shihou", "Scratch", "arms"], ["itsuki", "Lee Side", "elbows"],
 	["shihou", "Elbow Room", "elbows"], ["itsuki", "Threshold", "knees"],
-	["shihou", "Knock Knock", "knees"]]
+	["shihou", "Knock Knock", "knees"], ["shihou", "Stub", "end"],
+	["itsuki", "Short Answer", "pommel"]]
 
 var _game: Node
 
@@ -47,7 +49,7 @@ func run(t: Check) -> void:
 func _case(t: Check, attacker: String, name: String, with: String) -> void:
 	var other: String = "shihou" if attacker == "itsuki" else "itsuki"
 	var scene := Lie.new()
-	var close: bool = name in ["Lee Side", "Elbow Room", "Threshold", "Knock Knock"]
+	var close: bool = name in ["Lee Side", "Elbow Room", "Threshold", "Knock Knock", "Stub", "Short Answer"]
 	await scene._open([attacker, other], 0.8 if close else 1.2)
 	_game = scene._game
 	var fighters: Array = _game.session.state.fighters
@@ -65,11 +67,15 @@ func _case(t: Check, attacker: String, name: String, with: String) -> void:
 		t.ok(on <= MOST, "%s: the burst %.0f cm off the body struck" % [name, on * 100.0])
 		var apart: float = INF
 		var comes: float = INF
-		for part: Array in _striking(with):
+		var striking: Array = _striking(with)
+		for part: Array in striking:
 			apart = minf(apart, burst.distance_to(
 					Geometry3D.get_closest_point_to_segment(burst, part[0], part[1])))
 			for i: int in SAMPLES + 1:
 				comes = minf(comes, maxf(_off_body((part[0] as Vector3).lerp(part[1], float(i) / SAMPLES)), 0.0))
+		# With nothing to measure from, both stay at INF and would pass.
+		t.ok(not striking.is_empty() and is_finite(apart) and is_finite(comes),
+				"%s: what strikes is found" % name)
 		t.ok(apart <= comes + MOST, "%s: the burst %.0f cm from what strikes, which comes to %.0f"
 				% [name, apart * 100.0, comes * 100.0])
 	await scene._close()
@@ -122,6 +128,16 @@ func _striking(with: String) -> Array:
 		"weapon":
 			var blade: Array = _game.effects._blades[0]
 			return [[blade[0].global_position, blade[1].global_position]]
+		"end":
+			var staff: Array = _game.effects._blades[0]
+			var near: Vector3 = staff[0].global_position
+			var far: Vector3 = staff[1].global_position
+			return [[near, near], [far, far]]
+		"pommel":
+			var sword: Array = _game.effects._blades[0]
+			var hilt: Vector3 = sword[0].global_position
+			var back: Vector3 = (hilt - (sword[1].global_position as Vector3)).normalized()
+			return [[hilt, hilt + back * ModelContact.POMMEL]]
 		"legs":
 			bones = LEGS
 		"trunk":
