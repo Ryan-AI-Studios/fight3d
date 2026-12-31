@@ -1,0 +1,169 @@
+# A blow drawn by bodies that first see it part of the way through, or after the
+# match has jumped back, is near what the ones that saw all of it draw: a few cm
+# off while it lasts at most, and nothing once it is over or in the blow after it.
+# With the private art only.
+extends RefCounted
+
+const Kit := preload("res://tests/reach_kit.gd")
+const Reach := preload("res://tests/reach_suite.gd")
+const Checks := preload("res://tests/reach_checks.gd")
+const InputWord := preload("res://sim/input_word.gd")
+const Art := preload("res://view/model/art.gd")
+const MatchView := preload("res://view/match_view.gd")
+
+const NAMES: Array[String] = ["itsuki", "shihou"]
+## How many ticks before the hit, or after it, the new bodies first see the blow.
+const FIRST_SEEN: Array[int] = [-4, 0, 3]
+## The match jumps back this many ticks, this far after the hit, and plays on.
+const BACK: int = 8
+const AFTER: int = 3
+const SAME: float = 0.001
+
+
+func run(t: RefCounted) -> void:
+	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
+		t.ok(true, "no private art, nothing to draw")
+		return
+	var models: bool = MatchView.models
+	MatchView.models = true
+	for case: Array in Reach.CASES:
+		var seat: int = NAMES.find(case[0])
+		var worst: Array = [0.0, 0.0, 0.0, 0.0]
+		for walking: bool in [false, true]:
+			await _blow(t, case, seat, walking, worst)
+		print("Fresh %s %s: %.1f cm standing, %.1f leaving; jumped back %.1f, %.1f" % [case[0], case[1],
+				worst[0] * 100.0, worst[1] * 100.0, worst[2] * 100.0, worst[3] * 100.0])
+	MatchView.models = models
+
+
+func _blow(t: RefCounted, case: Array, seat: int, walking: bool, worst: Array) -> void:
+	var name: String = case[1]
+	var said: String = "%s's %s on one %s" % [case[0], name, "leaving" if walking else "standing"]
+	var played := Kit.new()
+	await played.open(NAMES)
+	var start: int = int(played.scene.session.rules.fighters[seat].moves[name].start)
+	var apart: float = (0.8 + played.edge(seat, name, case[3])) * 0.5
+	var away: int = 0 if not walking else (InputWord.RIGHT if seat == 0 else InputWord.LEFT)
+	played.reset(apart)
+	played.begin(played.scene.session.state, seat, name, case[3])
+	var looks: Array = FIRST_SEEN.duplicate()
+	var others: Array[Kit] = []
+	# State, the one before it, input and hips of each tick of the blow.
+	var seen: Array = []
+	var ended: int = 0
+	for i: int in Kit.TICKS:
+		var input: Array = played.words(case[3], i, seat)
+		var doing: bool = played.scene.session.state.fighters[seat].attack == name
+		if doing:
+			input[1 - seat] = away
+		var events: Array = played.tick(input)
+		for other: Kit in others:
+			other.tick(input)
+		var fighter: Dictionary = played.scene.session.state.fighters[seat]
+		if fighter.attack != name:
+			ended += 1 if not seen.is_empty() else 0
+			for other: Kit in others:
+				var left: float = _apart(played, other, seat)
+				t.ok(left <= SAME, "%s: %.1f cm off once it is over" % [said, left * 100.0])
+			if ended >= 3:
+				break
+			continue
+		seen.append([played.scene.session.state.duplicate(true), played.scene._older.duplicate(true),
+				input, _hips(played, seat)])
+		for other: Kit in others:
+			_within(t, said, _apart(played, other, seat), name, walking, worst, 0)
+		if not looks.is_empty() and int(fighter.attack_tick) - start >= int(looks[0]):
+			looks.pop_front()
+			var other := await _new(played)
+			others.append(other)
+			_within(t, said, _apart(played, other, seat), name, walking, worst, 0)
+	t.ok(others.size() == FIRST_SEEN.size(), said + ": looked at every time")
+	_after(t, said, played, others, case, seat, apart, away)
+	_jumped(t, said, played, seen, name, seat, start, walking, worst)
+	for other: Kit in others:
+		await other.close()
+	await played.close()
+
+
+# The blow after it, begun alike in all.
+func _after(t: RefCounted, said: String, played: Kit, others: Array[Kit], case: Array, seat: int,
+		apart: float, away: int) -> void:
+	var all: Array[Kit] = [played]
+	all.append_array(others)
+	for kit: Kit in all:
+		var state: Dictionary = kit.placed(apart)
+		state.tick = int(kit.scene.session.state.tick)
+		kit.scene.session.state = state
+		kit.scene._older = state.duplicate(true)
+		for i: int in 30:
+			kit.tick()
+		kit.begin(kit.scene.session.state, seat, case[1], case[3])
+	var most: float = 0.0
+	for i: int in Kit.TICKS:
+		var input: Array = played.words(case[3], i, seat)
+		if played.scene.session.state.fighters[seat].attack == case[1]:
+			input[1 - seat] = away
+		for kit: Kit in all:
+			kit.tick(input)
+		for other: Kit in others:
+			most = maxf(most, _apart(played, other, seat))
+	t.ok(most <= SAME, "%s: %.1f cm off in the blow after it" % [said, most * 100.0])
+
+
+# Back and forward again in the bodies that saw it: the same bound, and no step
+# faster than the blow's own, but for the picture that jumps.
+func _jumped(t: RefCounted, said: String, played: Kit, seen: Array, name: String, seat: int,
+		start: int, walking: bool, worst: Array) -> void:
+	var from: int = -1
+	for i: int in seen.size():
+		if from < 0 and int(seen[i][0].fighters[seat].attack_tick) >= start + AFTER:
+			from = i
+	if from < BACK:
+		t.ok(false, said + ": too short to jump back in")
+		return
+	var usual: float = 0.0
+	for i: int in range(1, seen.size()):
+		usual = maxf(usual, (seen[i][3] as Vector3).distance_to(seen[i - 1][3]))
+	played.scene.session.state = (seen[from - BACK][0] as Dictionary).duplicate(true)
+	played.scene._older = (seen[from - BACK][1] as Dictionary).duplicate(true)
+	var was: Vector3 = Vector3.INF
+	var fastest: float = 0.0
+	for i: int in range(from - BACK + 1, seen.size()):
+		played.tick(seen[i][2])
+		var hips: Vector3 = _hips(played, seat)
+		_within(t, said + ", jumped back", hips.distance_to(seen[i][3]), name, walking, worst, 2)
+		if was != Vector3.INF:
+			fastest = maxf(fastest, hips.distance_to(was))
+		was = hips
+	t.ok(fastest <= usual + SAME, "%s, jumped back: the hips move %.3f m in a tick, %.3f before"
+			% [said, fastest, usual])
+
+
+func _within(t: RefCounted, said: String, off: float, name: String, walking: bool, worst: Array,
+		at: int) -> void:
+	var k: int = at + (1 if walking else 0)
+	worst[k] = maxf(worst[k], off)
+	var most: float = float(Checks.OFF[name][1 if walking else 0])
+	t.ok(off <= most, "%s: the hips are %.1f cm off" % [said, off * 100.0])
+
+
+static func _new(played: Kit) -> Kit:
+	var other := Kit.new()
+	await other.open(NAMES)
+	other.scene.session.state = played.scene.session.state.duplicate(true)
+	# A new session given a later state stops after a few ticks without this.
+	other.scene.session.confirmed_tick = int(other.scene.session.state.tick)
+	other.scene._older = played.scene._older.duplicate(true)
+	other.scene.view.observe(other.scene.session.state)
+	other.scene.view.draw_between(other.scene._older, other.scene.session.state, 1.0)
+	for i: int in 2:
+		other.scene.view.model(i).call("settle", 1.0 / 60.0)
+	return other
+
+
+static func _hips(kit: Kit, seat: int) -> Vector3:
+	return kit.bone(kit.scene.view.model(seat), "Hips")
+
+
+static func _apart(a: Kit, b: Kit, seat: int) -> float:
+	return _hips(a, seat).distance_to(_hips(b, seat))
