@@ -32,6 +32,8 @@ const LAIN_SIDE := Vector3(0.05, 0.96, 0.29)
 const SPINE: Array = [["Spine", 0.25], ["Chest", 0.55], ["UpperChest", 0.85], ["Neck", 1.0],
 		["Head", 1.1]]
 
+## True on the first ticks of a light blow.
+var caught: bool = false
 var _side := Vector3.ZERO
 var _dropped: float = 0.0
 
@@ -70,6 +72,8 @@ func reset() -> void:
 func apply(joints: Dictionary, floor_at: float) -> void:
 	# A heavy blow's bend, and the steps of a chase or a stagger.
 	lunge.reel.into(joints)
+	var plain: Dictionary = joints.duplicate() if lunge.struck.on() else {}
+	lunge.struck.into(joints)
 	lunge.chase.into(joints)
 	var shift := Vector3.ZERO
 	_body(joints, shift)
@@ -100,7 +104,14 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 		_body(joints, shift)
 		for i: int in 2:
 			_leg(i, joints, floor_at)
+	if not plain.is_empty():
+		_carry(joints, plain, shift, floor_at)
 	_staff_from(joints)
+	# The blow gives him another grip on the staff, which a hand turning on from
+	# the stance's would be ticks in reaching: the fist would close beside it. It
+	# takes the new one at once, under cover of the blow.
+	if caught:
+		_gripped = false
 	_hands(joints, floor_at)
 
 
@@ -110,6 +121,23 @@ func _sunk(floor_at: float) -> float:
 		if rig.id(bone) >= 0:
 			sink = maxf(sink, floor_at + float(LOW_PARTS[bone]) - rig.at(bone).y)
 	return sink
+
+
+# A light blow turns and lowers his stand-in, and his own body, shorter in the
+# leg and bent from higher up, does not move quite with it: the staff would end
+# up inside him. So it goes by what his chest does from where it would be
+# without the blow, and lies against him as it did.
+func _carry(joints: Dictionary, plain: Dictionary, shift: Vector3, floor_at: float) -> void:
+	var now := Transform3D(rig.turned("UpperChest"), rig.at("UpperChest"))
+	_body(plain, Vector3.ZERO)
+	var low: float = _drop(plain, floor_at)
+	var was := Transform3D(rig.turned("UpperChest"), rig.at("UpperChest") + Vector3.DOWN * low)
+	var by: Transform3D = now * was.affine_inverse()
+	for key: String in ["staff", "sword"]:
+		joints[key] = by * (plain[key] as Transform3D)
+	_body(joints, shift)
+	for i: int in 2:
+		_leg(i, joints, floor_at)
 
 
 # Hips, spine and head, the spine rounded over its bones when he is a ball.

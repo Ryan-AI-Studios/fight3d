@@ -28,6 +28,9 @@ var _when := PackedInt32Array()
 var _high := PackedFloat32Array()
 ## Pixels whose last change is not yet part of one that was counted.
 var _pending := PackedByteArray()
+## Shares that stayed under the area: [tick, way, share]. One whose change is
+## counted a moment later was only its beginning.
+var _near: Array[Array] = []
 
 
 ## area is the share of the picture that must change. A signal that is not a
@@ -35,6 +38,19 @@ var _pending := PackedByteArray()
 func _init(area: float, bright: float = BRIGHT) -> void:
 	_area = area
 	_bright = bright
+
+
+## True if every frame is a sixtieth, as --fixed-fps 60 makes it. Otherwise what
+## goes by the clock differs from run to run, and so does the count: says so and
+## ends the run.
+static func steady(tree: SceneTree) -> bool:
+	for i: int in 4:
+		await tree.process_frame
+		if not is_equal_approx(tree.root.get_process_delta_time(), 1.0 / SECOND):
+			printerr("Run Godot with --fixed-fps 60 (before --): counts differ between runs without it.")
+			tree.quit(1)
+			return false
+	return true
 
 
 ## The relative luminance of each pixel of the picture brought down to SMALL,
@@ -99,6 +115,10 @@ func add(values: PackedFloat32Array) -> void:
 		_count(1)
 	elif _way != -1 and float(falling) / values.size() > _area:
 		_count(-1)
+	for side: Array in [[1, rising], [-1, falling]]:
+		var share: float = float(side[1]) / values.size()
+		if _way != side[0] and share > 0.0 and share <= _area:
+			_near.append([_tick, side[0], share])
 	_tick += 1
 
 
@@ -114,9 +134,20 @@ func flashes_in_a_second() -> float:
 	return most / 2.0
 
 
+## The largest share of the picture that came near a change and was not counted:
+## close under the area, the count may be one more in another run of the game.
+func nearest() -> float:
+	var most: float = 0.0
+	for near: Array in _near:
+		most = maxf(most, near[2])
+	return most
+
+
 func _count(way: int) -> void:
 	_way = way
 	changes.append(_tick)
+	_near = _near.filter(func(near: Array) -> bool:
+			return near[1] != way or _tick - int(near[0]) >= TOGETHER)
 	for i: int in _going.size():
 		# Also one that went the other way on this very tick: an area that
 		# changed places with this one, which is no change back.

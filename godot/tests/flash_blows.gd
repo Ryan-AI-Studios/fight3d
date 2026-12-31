@@ -6,7 +6,7 @@
 # each launcher followed by a second blow in the air, as early and as late as it
 # can land (flash_follow.gd), asked for with the launcher's name.
 # Not a suite. It needs a window:
-#   --resolution 768x432 ... -- normal  (or reduced)
+#   --resolution 768x432 --fixed-fps 60 ... -- normal  (or reduced)
 # A second word is the moves to run, with commas, or "all"; a third word
 # "shots" saves pictures at contact and 3, 6 and 12 ticks later into the folder
 # of the fourth, in place of counting; the word "counter" at the end meets
@@ -61,6 +61,8 @@ func _run(args: PackedStringArray) -> void:
 	_folder = args[3] if args.size() > 3 and args[2] == "shots" else ""
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	if not await FlashCount.steady(self):
+		return
 	for attacker: String in NAMES:
 		for seat: int in (1 if _folder != "" else 2):
 			await _seated(attacker, seat, wanted)
@@ -216,10 +218,10 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 	if follow != null and not followed:
 		print("MISSED %s: nothing followed in the air" % name)
 	if _folder == "":
-		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s|%s|%s" % [_mode, name, where, by + 1, gap,
+		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s|%s|%s|next %.2f" % [_mode, name, where, by + 1, gap,
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,
 				",".join(kinds), _after(shown.changes, contact), _after(plain.changes, contact),
-				",".join(struck)])
+				",".join(struck), shown.nearest() * 100.0])
 		if shown.flashes_in_a_second() > float(LIMITS[_mode]):
 			_over = true
 			print("OVER %s %s p%d: %.1f flashes a second" % [name, where, by + 1,
