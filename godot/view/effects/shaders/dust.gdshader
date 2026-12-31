@@ -40,7 +40,7 @@ void fragment() {
 		float back = abs(away) > 0.2 ? 0.0 : hash(id + 3.0) * 0.35;
 		vec2 centre = vec2(way * run + (hash(id + 2.0) - 0.5) * 0.5, 0.78 - radius * 0.55 - back);
 		float d = length((q - centre) / vec2(radius * 1.8, radius * 0.95)) + rough * 0.8;
-		cover = max(cover, 1.0 - smoothstep(mix(0.55, 0.0, age), mix(1.05, 0.65, age), d));
+		cover = max(cover, (1.0 - smoothstep(mix(0.3, -0.2, age), mix(1.25, 0.85, age), d)) * 0.85);
 	}
 	float alpha = cover * 0.92 * (1.0 - smoothstep(0.5, 1.0, age)) * (1.0 - smoothstep(0.72, 1.0, UV.y * 2.0 - 1.0))
 			* (1.0 - smoothstep(0.85, 1.0, abs(UV.x * 2.0 - 1.0)));

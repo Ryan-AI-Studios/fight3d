@@ -35,9 +35,10 @@ void fragment() {
 	float d = abs(y) / max(profile, 0.001);
 	float soft = max(fwidth(d), 0.02);
 	inside *= smoothstep(0.02, 0.1, profile);
-	float body = (1.0 - smoothstep(0.6 - soft, 0.6 + soft, d)) * inside;
-	float core = (1.0 - smoothstep(0.24 - soft, 0.24 + soft, d)) * inside;
-	float edge = (1.0 - smoothstep(0.9 - soft, 0.9 + soft, d)) * inside * ink;
+	float body = (1.0 - smoothstep(0.35, 0.95 + soft, d)) * inside;
+	float core = (1.0 - smoothstep(0.1, 0.42 + soft, d)) * inside;
+	// Faint smoke beside it in place of a dark line.
+	float edge = exp(-d * d * 0.8) * inside * ink * 0.4;
 	vec4 out_color = vec4(0.0);
 	out_color = paint(out_color, vec3(0.004, 0.003, 0.012), edge);
 	out_color = paint(out_color, color.rgb * (1.0 + 1.2 * power), body);

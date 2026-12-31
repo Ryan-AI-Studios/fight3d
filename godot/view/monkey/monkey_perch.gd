@@ -3,6 +3,7 @@
 # monkey_strike.gd has them.
 extends RefCounted
 
+const ReachIn := preload("res://view/reach_in.gd")
 const Strike := preload("res://view/monkey/monkey_strike.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
@@ -192,7 +193,7 @@ static func _dive(move: Dictionary, time: float, start: float, after: float, hei
 	var mark := Vector3(reach, 0.95, 0.0)
 	if chest != Vector3.INF:
 		# Never behind where he sat, however close the other stands.
-		mark.x = minf(maxf(chest.x - 0.2, 0.2), reach)
+		mark.x = minf(maxf(chest.x - 0.24, 0.2), reach)
 		mark.z = clampf(chest.z, -0.25, 0.25)
 	mark /= scale
 	var fall: float = clampf(time / maxf(start, 1.0), 0.0, 1.0)
@@ -200,8 +201,13 @@ static func _dive(move: Dictionary, time: float, start: float, after: float, hei
 			else 0.45 * (1.0 - smoothstep(0.0, 0.45, after))
 	var sat: Dictionary = seat(clock)
 	var flying: Dictionary = Strike._ready_pose()
-	var soles := Vector3(mark.x, mark.y - up, mark.z)
-	flying.merge({"hip": 0.55, "lean": -0.75, "yaw": 0.0, "drive": 0.1, "glance": 0.0,
+	# What he is carried past his usual mark, over the whole fall, hips and all.
+	# Judged by where he will be as it lands, and all taken early in the fall.
+	var more: float = ReachIn.dived(move, ReachIn.then(move, chest, time, start),
+			mark.x * scale) / scale * fall
+	var soles := Vector3(ReachIn.soles(move, chest, (mark.x + more) * scale, time, start) / scale,
+			mark.y - up, mark.z)
+	flying.merge({"hip": 0.55, "lean": -0.75, "yaw": 0.0, "drive": 0.1 + more, "glance": 0.0,
 			"hand": Vector3(-0.12, 0.66, 0.3), "dir": Vector3(-0.92, 0.36, 0.12).normalized(),
 			"grip": -0.7, "grip2": -0.3, "free": 1.0, "claw": Vector3(-0.3, 1.25, -0.45),
 			"tail": Vector3(-0.4, 0.0, 0.7),

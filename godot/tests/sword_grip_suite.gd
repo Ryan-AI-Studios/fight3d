@@ -19,8 +19,7 @@ func run(t: Check) -> void:
 	var models: bool = MatchView.models
 	MatchView.models = true
 	if Art.manifest("itsuki").is_empty():
-		print("sword_grip: SKIPPED, without the private art")
-		t.ok(true, "nothing to check")
+		t.skip("art", "no art, so no grip to check")
 	else:
 		_grip(t)
 	MatchView.models = models

@@ -273,7 +273,9 @@ func _mirror(t: Check) -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
 	view.build(rules)
 	# With the art here, a model that does not load is a fault.
-	if not Art.manifest("shihou").is_empty():
+	if Art.manifest("shihou").is_empty():
+		t.skip("art", "no finished model, so the growing staff is not checked")
+	else:
 		t.ok(view.model(0) != null and view.model(1) != null, "both have their models")
 		var state: Dictionary = Match.new_state(rules)
 		state.fighters[0].merge({"action": "attack", "attack": "Lazy Swing", "attack_tick": 30,

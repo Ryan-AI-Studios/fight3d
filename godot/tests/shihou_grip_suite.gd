@@ -59,7 +59,7 @@ const BODY: Dictionary = {
 
 func run(t: RefCounted) -> void:
 	if Art.manifest("shihou").is_empty():
-		t.ok(true, "no art here, so no grip to measure")
+		t.skip("art", "no art here, so no grip to measure")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

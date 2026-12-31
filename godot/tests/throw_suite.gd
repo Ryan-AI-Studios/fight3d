@@ -36,6 +36,7 @@ func run(t: RefCounted) -> void:
 		t.ok(turning and is_equal_approx(end, 270.0 if name.ends_with("back") else -90.0),
 				"%s: the thrown one turns one way, onto his back" % name)
 	if not Art.manifest("itsuki").has("lie") or not Art.manifest("shihou").has("lie"):
+		t.skip("art", "no art with a lying pose to draw")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

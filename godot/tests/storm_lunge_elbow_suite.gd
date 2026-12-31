@@ -20,7 +20,7 @@ const FAULT: float = 3.0
 
 func run(t: RefCounted) -> void:
 	if Art.manifest("itsuki").is_empty():
-		t.ok(true, "no art here, so no elbow to watch")
+		t.skip("art", "no art here, so no elbow to watch")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

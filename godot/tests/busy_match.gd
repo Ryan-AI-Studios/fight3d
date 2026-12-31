@@ -8,13 +8,16 @@ const Intent := preload("res://sim/intent.gd")
 const BUTTONS: Array[int] = [InputWord.HORIZONTAL, InputWord.VERTICAL, InputWord.KICK]
 ## Farther apart than this and each comes forward.
 const CLOSE: int = 17000
+## The matches a flash count is judged by. The first is the one a run takes when
+## none is named.
+const SEEDS: Array[int] = [20261227, 7, 1009]
 
 var _random := RandomNumberGenerator.new()
 var _held: Array[int] = [0, 0]
 
 
-func _init() -> void:
-	_random.seed = 20261227
+func _init(seed_of_match: int = SEEDS[0]) -> void:
+	_random.seed = seed_of_match
 
 
 func words(state: Dictionary) -> Array:

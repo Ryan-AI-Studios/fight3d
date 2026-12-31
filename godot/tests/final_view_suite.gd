@@ -42,6 +42,8 @@ func run(t: Check) -> void:
 		FreezeChecks.run(t)
 		FreezeBodyChecks.run(t)
 		ArmPlanChecks.run(t)
+	else:
+		t.skip("art", "no art, so the finished models' sword and strikes are not checked")
 	g.end()
 	MatchView.models = models
 

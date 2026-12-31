@@ -39,6 +39,27 @@ export function missedSuites(outputs) {
   return `The parts ran ${ran} suites of ${said.map(match => match[2]).join(', ')}`;
 }
 
+// The kinds of reason a suite may give for not checking something, said as
+// "SKIPPED [kind] suite: why" (godot/tests/check.gd). "art" is missing models or
+// art, which fails where the art is here; the others are only reported.
+const SKIPS = ['art', 'screen', 'system'];
+
+export function skipped(outputs, artHere) {
+  const report = [];
+  const failures = [];
+  for (const line of outputs.flatMap(output => output.split(/\r?\n/))) {
+    if (!line.startsWith('SKIP')) continue;
+    const said = /^SKIPPED \[(\w+)\] (\S+): (.+)$/.exec(line);
+    if (!said || !SKIPS.includes(said[1])) {
+      failures.push('A skip not said in the agreed way: ' + line);
+      continue;
+    }
+    report.push(line);
+    if (said[1] === 'art' && artHere) failures.push('Skipped although the art is here: ' + line);
+  }
+  return {report, failures};
+}
+
 // Godot can report a script error and still exit with 0, so read what it printed.
 export function problems({code, timedOut, output}, required) {
   const lines = output.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);

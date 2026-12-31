@@ -5,6 +5,8 @@ shader_type sky;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 // A pale mist lying low all round, behind the fighters.
 uniform vec3 mist_color = vec3(0.2);
+// See COURT_LIGHT in arena_mood.gd.
+uniform float light = 1.0;
 
 void sky() {
 	vec3 d = EYEDIR;
@@ -31,7 +33,7 @@ void sky() {
 			nearest = inside;
 		}
 	}
-	color = mix(vec3(0.13, 0.128, 0.13), color, smoothstep(-0.12, -0.005, up));
+	color = mix(light * vec3(0.13, 0.128, 0.13), color, smoothstep(-0.12, -0.005, up));
 	// Thinned ink on paper: brightest at the height of the fighters' shoulders,
 	// thinning upward into the ridges, never quite even, and standing still.
 	float blot = texture(noise, vec2(around * 4.0 + 0.17, up * 5.0)).r;

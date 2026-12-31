@@ -17,10 +17,11 @@ const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 ## Away from a blow an elbow may be this much further out, to spare a wrist.
 const GIVE: float = 0.073
 
-## Elbows the model still has out of the range, by name, in centimeters.
-const NAMED: Dictionary = {"Pole Drop Right": 7.0, "long Pole Drop Left": 4.0,
-		"long Pole Drop Right": 8.0, "Skyhook Right": 6.0, "Grass Sweep Right": 4.0,
-		"Air Smash Right": 3.0, "Felled Tree Right": 7.0, "toss Right": 4.0}
+## Elbows the finished model has out of the range, each held to its measured
+## figure in centimeters. They are not accepted. One that is back in the range
+## fails too, so the list cannot go stale.
+const NAMED: Dictionary = {"Pole Drop Right": 3.7, "long Pole Drop Right": 3.6, "Felled Tree Right": 5.5}
+
 ## Half of the stand-in's arm, one bone.
 const BONE: float = 0.33
 ## An elbow this far outside the range, in meters, is at fault.
@@ -210,9 +211,9 @@ func _draws(base: Dictionary, case: Array) -> Array:
 
 func _model(t: Check) -> void:
 	if Art.manifest("shihou").is_empty():
-		print("elbow_range: SKIPPED on the finished model, without the private art")
+		t.skip("art", "no finished model, so its elbows are not checked")
 		return
-	# The other suites draw stand-ins; this half is about the finished model.
+	# The runner turns the models off, and it is the finished one that is measured.
 	var models: bool = MatchView.models
 	MatchView.models = true
 	var view := MatchView.new()
@@ -263,9 +264,12 @@ func _model(t: Check) -> void:
 					faults[name] = [far, tick]
 	var listed: PackedStringArray = []
 	for name: String in faults:
-		if float(faults[name][0]) * 100.0 > float(NAMED.get(name, 0.0)) + 0.5:
-			listed.append("%s %.0f cm at %d" % [name, float(faults[name][0]) * 100.0, faults[name][1]])
+		if float(faults[name][0]) * 100.0 <= float(NAMED.get(name, 0.0)):
+			continue
+		listed.append("%s %.0f cm at %d" % [name, float(faults[name][0]) * 100.0, faults[name][1]])
 	t.ok(checked > 0, "the model's elbows were looked at")
 	t.ok(listed.is_empty(), "the model's elbows are in the range wherever its arm can be: %s" % ", ".join(listed))
+	var gone: Array = NAMED.keys().filter(func(name: String) -> bool: return not faults.has(name))
+	t.ok(gone.is_empty(), "named elbows are back in the range, so take them off: %s" % ", ".join(gone))
 	view.free()
 	MatchView.models = models
