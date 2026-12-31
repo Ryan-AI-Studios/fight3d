@@ -105,6 +105,27 @@ const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector
 	"done": {"hand": Vector3(0.4, 0.65, 0.28), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.75,
 		"yaw": -0.3, "twist": -0.2}}
 
+# OVERHEAD on the long staff's grip, up to the blow and on to the floor: each
+# drop has the hands where its own reach leaves both arms room.
+const FELLED_HIGH: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.36, 0.0, 0.26),
+	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.48, "sink": 0.08,
+	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
+	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
+	"done": {"hand": Vector3(0.35, 0.45, 0.34), "dir": Vector3(0.92, -0.3, 0.0), "lean": 0.6,
+		"yaw": -0.3, "twist": -0.2}}
+# Five Finger Mountain: the hands out to his side, clear of the hips.
+const PEAKED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.2, 0.0, 0.4),
+	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.44, "sink": 0.08,
+	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
+	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
+	"done": FELLED_HIGH["done"]}
+# Root and Branch: to the shin, the hands drawn in and the chest well over.
+const ROOTED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.12, 0.0, 0.26),
+	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.36, "sink": 0.08,
+	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
+	"hit": {"lean": 0.6, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
+	"done": OVERHEAD["done"]}
+
 const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"over": -0.22, "aim": -0.05, "apart": 0.46, "sink": 0.1,
 	"wound": {"hand": Vector3(-0.06, 1.38, 0.38), "dir": Vector3(-0.35, 0.91, 0.2), "grip": -0.3,
@@ -189,6 +210,8 @@ const NAMED: Dictionary = {
 	"Lazy Swing": SWEPT, "Monkey Leap": LEAPT, "Air Swing": AIRED, "Tumbling Swing": TUMBLED,
 	"Other Way": BACKHAND, "Pole Drop": DROPPED_LONG, "Stone Rhythm": DROPPED,
 	"Double Drop": DROPPED_AGAIN, "Scratch": CLAWED, "Scratch Scratch": RAKED,
+	"Mountain Fall": FELLED_HIGH, "Five Finger Mountain": PEAKED,
+	"Root and Branch": ROOTED,
 	"Millwheel": WHEELED, "Stone Poke": POKED, "Shoulder Roll": ROLLED, "Tail Feint": FEINTED,
 	"Skyhook": HOOKED, "Grass Sweep": SWEPT_LOW, "Toe Crusher": STABBED_LOW,
 	"Low Swipe": SWIPED_LOW, "Two-Foot Stamp": STAMPED, "Vaulting Kick": VAULTED,
