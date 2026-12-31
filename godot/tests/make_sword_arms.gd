@@ -13,7 +13,9 @@ const Units := preload("res://view/units.gd")
 const INTO: String = "res://view/model/sword_arms.gd"
 ## The strikes that visibly twitch without one, in a part that holds or creeps, each
 ## with the ticks it hands back to looking in, where the arm travels far anyway.
-const PLANNED: Dictionary = {"Heaven Splitter": [26, 28]}
+const PLANNED: Dictionary = {
+	"Heaven Splitter": {"when": [-1, 26, 28], "far": APART},
+}
 ## Planned from the other this far off, as near as the strikes land.
 const APART: int = 16000
 ## Ticks on either side that a tick is evened with.
@@ -41,7 +43,7 @@ func _run() -> void:
 	for name: String in PLANNED:
 		var move: Dictionary = strike.moves[name]
 		model.reset()
-		var draws: Array = ArmDraws.of(strike, name, APART)
+		var draws: Array = ArmDraws.of(strike, name, PLANNED[name].far)
 		view.draw_between(draws[0][0], draws[0][0], 1.0)
 		var seen: Array = []
 		seen.resize(int(move.total) + 1)
@@ -75,6 +77,7 @@ func _run() -> void:
 						best = value
 				row.append(best)
 			most.append(row)
+		var when: Array = PLANNED[name].when
 		text += "\t\"%s\": [[%d, %d, %d], [\n" % [name, move.start, move.live, move.total]
 		for tick: int in seen.size():
 			var line: String = "\t\t"
@@ -85,7 +88,7 @@ func _run() -> void:
 				line += "%.3f," % (sum / (2 * EVEN + 1)) + (" " if k < SwordPlan.WIDE - 1 else "")
 			text += line + "\n"
 		text += "\t], \"%s\", %s],\n" % [TurnPlan.key(move,
-				float(strike.k.rules.fighters[0].height) / Units.METER), str(PLANNED[name])]
+				float(strike.k.rules.fighters[0].height) / Units.METER), str(when)]
 		print(name)
 	FileAccess.open(INTO, FileAccess.WRITE).store_string(text + "}\n")
 	SwordPlan.finding = false

@@ -40,11 +40,16 @@ static func reaching(joints: Dictionary) -> bool:
 ## the change between holding and free this pose may make.
 func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Basis, other: Basis,
 		behind: float, trunk: Basis, let_go: bool, may_move: bool, lying: float,
-		floor_at: float, step: float, length: float) -> Vector3:
+		floor_at: float, step: float, length: float, regrip: float = 0.0) -> Vector3:
+	if regrip > 0.0:
+		return _come_back(arms, palm, way, main, other, behind, trunk, may_move, length, regrip)
 	if joints.get("thrown", false):
 		return _cast(arms, joints, palm, way, main, other, behind, trunk, may_move, length)
 	var out: bool = reaching(joints)
-	var wants_free: bool = let_go or out
+	# An elbow that is striking keeps its arm folded, though the stand-in's hand is
+	# back by the hilt: it would drop to the hip and come out again.
+	var struck: float = joints.get("elbow_much", 0.0) if joints.get("elbow_free", false) else 0.0
+	var wants_free: bool = let_go or out or struck > 0.5
 	arms.aimed = way
 	gap = 0.0
 	# Where the main hand is: holding the hilt places its arm, and nothing before.
@@ -63,7 +68,8 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 	var shoulder: Vector3 = arms.rig.at("LeftUpperArm")
 	# The stand-in's own place for a reaching hand, out to the side on the floor,
 	# or hanging by the hip.
-	var rest: Vector3 = joints.off_hand if out else shoulder + chest * Vector3(-0.06, -0.46, -0.2)
+	var rest: Vector3 = joints.off_hand if out or joints.get("elbow_free", false) \
+			else shoulder + chest * Vector3(-0.06, -0.46, -0.2)
 	if lying > 0.0:
 		rest = rest.lerp(shoulder + chest * Vector3(0.0, -0.2, -0.5), lying)
 	rest.y = maxf(rest.y, floor_at + 0.04)
@@ -97,6 +103,23 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 			if deep <= 0.0:
 				break
 		arms.place(0, best, Basis.IDENTITY, chest)
+	return grip
+
+
+# Part of the way from hanging by the hip to the hilt, chest and hands together.
+func _come_back(arms: Arms, palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
+		trunk: Basis, may_move: bool, length: float, regrip: float) -> Vector3:
+	var grip: Vector3 = arms.hold(palm, way, main, other, behind, trunk, may_move, length)
+	var hilt: Vector3 = arms.rig.at("WeaponL")
+	var chest := Basis(trunk.get_rotation_quaternion().slerp(
+			arms.rig.turned("UpperChest").get_rotation_quaternion(), regrip))
+	arms.rig.turn("UpperChest", chest)
+	grip = arms.place(1, palm.lerp(grip, regrip), main, chest)
+	var hung: Vector3 = arms.rig.at("LeftUpperArm") + chest * Vector3(-0.06, -0.46, -0.2)
+	arms.place(0, hung.lerp(hilt, regrip), Basis.IDENTITY, chest)
+	_loose = 1.0 - regrip
+	free = _loose > 0.0
+	gap = 0.0
 	return grip
 
 

@@ -243,7 +243,8 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	var other: Basis = _weapon(way) * MIRROR * held.inverse() * MIRROR
 	arms.room = minf(_give * 2.5, 1.0) if _attacking else 1.0
 	grip = off_hand.pose(arms, joints, palm, way, _hand(way), other, GRIP, trunk,
-			_kicking or LOOSE.has(_state) or lunge.one_handed, not _attacking, lying, floor_at, _step, LENGTH)
+			_kicking or LOOSE.has(_state) or lunge.one_handed and lunge.regrip <= 0.0, not _attacking,
+			lying, floor_at, _step, LENGTH, lunge.regrip)
 	way = arms.aimed
 	grip = wrist.pose(arms, grip, way, _hand(way), rig.turned("UpperChest"), _step, floor_at)
 	for attempt: int in 3 if kicking else 0:

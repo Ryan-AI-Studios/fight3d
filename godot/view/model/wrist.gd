@@ -28,6 +28,10 @@ const ROOMY: float = 62.0
 const STRETCHED: float = 0.93
 ## The elbow stays this far above the floor.
 const LOW: float = 0.07
+## A kick that asks the sword hand most of the way round: how fast it may turn, in
+## degrees a tick, and the attack time it is halfway at, where the sword is not then
+## eased after it. Eased there, the blade lay flat for one tick between upright ones.
+const ROUND_FAST: Dictionary = {"Back Heel": [120.0, 6.0]}
 ## With no plan the last answer is followed in steps of these many degrees, and
 ## everything is looked at again only for a wrist bent past HARD.
 const STEPS: Array[float] = [16.0, 16.0, 16.0, 4.0]
@@ -140,7 +144,8 @@ func pose(arms: Arms, palm: Vector3, way: Vector3, hand: Basis, trunk: Basis, st
 	_looked = _looking
 	_looking = false
 	# A planned turn moves as the plan does, however little time the pose is given.
-	var near: float = INF if _fresh or not planned.is_empty() else PER_TICK * step
+	var most: float = ROUND_FAST.get(plan.attack, [PER_TICK])[0]
+	var near: float = INF if _fresh or not planned.is_empty() else most * step
 	_fresh = false
 	var turn: float = rad_to_deg(angle_difference(deg_to_rad(roll), deg_to_rad(best.x)))
 	roll = wrapf(roll + clampf(turn, -near, near), -180.0, 180.0)
@@ -284,4 +289,6 @@ func ease_sword(rig: Rig) -> Basis:
 	var over: float = fingers.angle_to(forearm) - deg_to_rad(EASY)
 	if over <= 0.0 or axis.length() < 0.001:
 		return Basis.IDENTITY
+	if ROUND_FAST.has(plan.attack):
+		over *= clampf(absf(plan.time() - float(ROUND_FAST[plan.attack][1])) - 0.5, 0.0, 1.0)
 	return Basis(axis.normalized(), over)

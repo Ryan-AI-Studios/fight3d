@@ -42,6 +42,12 @@ var hips: float = 0.0
 var feet: Array[float] = [0.0, 0.0]
 var lifts: Array[float] = [0.0, 0.0]
 var one_handed: bool = false
+## How far a hand that was let go is on its way back to the hilt, by the attack
+## time alone: 0 before and after. It sets out before one_handed ends, or the chest
+## would snap round to it.
+var regrip: float = 0.0
+const REGRIP_FROM: float = 9.0
+const REGRIP_TICKS: float = 5.0
 ## How far ahead the blow lands, in meters: read in the wind-up and kept, so
 ## that one knocked away changes nothing.
 var stretch: float = 0.0
@@ -107,6 +113,8 @@ func at(move: Dictionary, time: float, contact: Vector3, clock: float) -> void:
 			wanted = _asked
 		one_handed = ONE_HANDED.has(String(move.name)) and time >= start - lead \
 				and time <= float(move.total) - 6.0
+		var since: float = (time - float(move.total) + REGRIP_FROM) / REGRIP_TICKS
+		regrip = since if ONE_HANDED.has(String(move.name)) and since > 0.0 and since <= 1.0 else 0.0
 	hips = move_toward(hips, wanted, PER_TICK * passed)
 	_turn = move_toward(_turn, TURN if one_handed else 0.0, TURN_PER_TICK * passed)
 	for i: int in 2:
