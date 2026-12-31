@@ -2,6 +2,8 @@
 # the turns the modeler found for a few poses.
 extends RefCounted
 
+const StruckLow := preload("res://view/struck_low.gd")
+
 ## Frames are eased toward the pose's turn by this much.
 const EASE: float = 0.2
 ## Faster on the way down to the floor, which its end would go into.
@@ -12,6 +14,8 @@ const LANDING: float = 0.45
 static func pose_of(fighter: Dictionary, move: Dictionary) -> String:
 	if not move.is_empty() and move.kind == "kick" and move.height == "low":
 		return "sweep"
+	if StruckLow.share(fighter, float(fighter.action_tick)) > 0.5:
+		return "duck"
 	match String(fighter.action):
 		# Set outright, so that it goes with the hips as they turn over.
 		"launched":

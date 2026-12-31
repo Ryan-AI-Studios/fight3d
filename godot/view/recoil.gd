@@ -3,6 +3,7 @@
 extends RefCounted
 
 const AttackPose := preload("res://view/attack_pose.gd")
+const StruckLow := preload("res://view/struck_low.gd")
 const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 
 ## Ticks after the blow: knocked back furthest, caught, and back at the guard.
@@ -17,7 +18,13 @@ const PAST_END := Vector2(14.0, 20.0)
 
 
 ## Lays the moment over the stagger's shape. time is in ticks since the blow.
-static func into(shape: Dictionary, fighter: Dictionary, time: float, height: float) -> void:
+static func into(shape: Dictionary, fighter: Dictionary, time: float, height: float,
+		rules: Dictionary, shape_of: Callable) -> void:
+	_living(shape, fighter, time, height)
+	StruckLow.into(shape, fighter, time, rules, shape_of)
+
+
+static func _living(shape: Dictionary, fighter: Dictionary, time: float, height: float) -> void:
 	if fighter.action != "stagger" or fighter.reeled_by != "" or int(fighter.parried) != 0:
 		return
 	var staff: bool = shape.has("grip")

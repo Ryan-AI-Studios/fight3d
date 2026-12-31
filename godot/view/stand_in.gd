@@ -79,7 +79,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	var shape: Dictionary = _shape_of(fighter.action, action_time, rules)
 	if walking.has("feet"):
 		shape.merge(walking, true)
-	Recoil.into(shape, fighter, action_time, _height)
+	Recoil.into(shape, fighter, action_time, _height, rules, _shape_of)
 	# The one answer to a follow-up is a Deflect made from the stagger.
 	if int(fighter.counter_tick) > 0 \
 			and int(fighter.counter_tick) <= int(rules.combat.deflect_answer_ticks):

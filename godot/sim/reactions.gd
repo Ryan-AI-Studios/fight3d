@@ -61,6 +61,7 @@ static func _up(fighter: Dictionary) -> void:
 			"down_twist", "down_rate"]:
 		fighter[key] = 0
 	fighter.reeled_by = ""
+	fighter.struck_low = 0
 	fighter.down_was = ""
 	fighter.down_fell = 0
 

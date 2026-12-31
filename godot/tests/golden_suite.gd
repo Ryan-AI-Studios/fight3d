@@ -62,4 +62,6 @@ func _without_stances(state: Dictionary) -> Dictionary:
 	for fighter: Dictionary in copy.fighters:
 		for key: String in STANCE_KEYS:
 			fighter.erase(key)
+		# Drawing only, and newer than the fingerprint.
+		fighter.erase("struck_low")
 	return copy
