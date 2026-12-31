@@ -17,7 +17,8 @@ static func weapon(body: Node3D, move: Dictionary) -> Array:
 	var close: String = move.get("close", "")
 	# A body with strikers of its own says where its elbow strike is: its whole
 	# free arm, which the finished model leads with the elbow.
-	if close in ["pommel", "knee"] or close == "elbow" and not body.has_method("strikers"):
+	if body.has_method("joints") \
+			and (close in ["pommel", "knee"] or close == "elbow" and not body.has_method("strikers")):
 		var point: Vector3 = _short(body, close)
 		# The finished model's thigh is longer than the plain figure's: its knee
 		# is drawn this much higher.
