@@ -25,7 +25,9 @@ const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Long Thrust": [-5.0
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is
 ## bent knees. "arm_waits" keeps the hand back until the blade's own way there.
-## "kneels" keeps a low knee on the floor and lets the foot give.
+## "kneels" keeps a low knee on the floor and lets the foot give. "two_hands" keeps
+## the chest from turning after a far sword, which leaves the hilt behind the second
+## hand.
 const BODY: Dictionary = {
 	# Weight goes on to the front foot.
 	"Turning Tide": {"rise": [[-8.0, 0.0], [-2.0, -0.07], [0.0, -0.11], [3.0, -0.09]], "drive": [[-7.0, 0.0], [0.0, 0.11]],
@@ -40,7 +42,7 @@ const BODY: Dictionary = {
 			"arch": [[-20.0, 0.0], [-9.0, 0.2], [-6.0, 0.2], [-4.0, 0.28], [-3.0, 0.24], [0.0, -0.55], [3.0, -0.68], [10.0, -0.72]],
 			"bow": [[-3.0, 0.0], [0.0, 0.4]]},
 	# The second of the pair: the weight comes on to the front foot with it.
-	"Second Wind": {"rise": [[-5.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
+	"Second Wind": {"two_hands": true, "rise": [[-5.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
 			"arch": [[-6.0, 0.0], [0.0, -0.08]], "head": [[-5.0, 0.0], [0.0, 0.08], [10.0, 0.0]]},
 	# The end of the three: the spine opens under the raised blade, then all of
 	# him comes down with it.
@@ -55,7 +57,7 @@ const BODY: Dictionary = {
 	"Crosswind": {"rise": [[-6.0, 0.0], [0.0, -0.06], [6.0, -0.04]], "drive": [[-6.0, 0.0], [0.0, 0.08]],
 			"arch": [[-6.0, 0.0], [0.0, -0.09]], "head": [[-5.0, 0.0], [0.0, 0.09], [10.0, 0.0]]},
 	# Coiled, then the whole of him behind the point.
-	"Long Thrust": {"arm_waits": true, "rise": [[-4.0, 0.0], [0.0, -0.05]], "drive": [[-6.0, 0.0], [0.0, 0.11]],
+	"Long Thrust": {"two_hands": true, "arm_waits": true, "rise": [[-4.0, 0.0], [0.0, -0.05]], "drive": [[-6.0, 0.0], [0.0, 0.11]],
 			"arch": [[-10.0, 0.0], [-5.0, 0.08], [-3.0, 0.08], [0.0, -0.12]],
 			"head": [[-5.0, 0.0], [0.0, 0.12], [12.0, 0.0]]},
 	# Low already: up a little while wound, then down through the cut.

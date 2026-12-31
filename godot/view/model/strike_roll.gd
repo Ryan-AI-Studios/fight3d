@@ -83,7 +83,8 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var planted: float = 1.0 - smoothstep(STRETCHED.x, STRETCHED.y, retarget.lunge.stretch) \
 			if BODY.has(attack) else 1.0
 	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
-			* (1.0 - smoothstep(total - 5.0, total, attack_time)) * planted
+			* (1.0 - smoothstep(total - 5.0, total, attack_time)) \
+			* (1.0 if BODY.get(attack, {}).has("two_hands") else planted)
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
