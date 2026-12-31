@@ -56,6 +56,14 @@ var _asked: float = 0.0
 ## How fast the hips take it.
 var _rate: float = PER_TICK
 var _past: float = 0.0
+## What ReachIn keeps of the blow being made.
+var _kept: Dictionary = {}
+
+
+## The chest the blade is aimed by, and on the move how far off it was going to
+## be, so that a walk away after the blow began adds nothing.
+func settled(move: Dictionary, attack_time: float, chest: Vector3) -> Vector3:
+	return ReachIn.chest(_kept, move, attack_time, chest)
 var _contact: Vector3 = Vector3.INF
 var _clock: float = -1.0
 ## Which of the stand-in's feet leads, or -1 before a step.

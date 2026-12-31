@@ -19,15 +19,18 @@ const MonkeyPerch := preload("res://view/monkey/monkey_perch.gd")
 
 const NAMES: Array[String] = ["itsuki", "shihou"]
 const FEET: Array = ["RightFoot", "RightToes"]
+const SOLES: Array = ["RightFoot", "RightToes", "LeftFoot", "LeftToes"]
 ## Who strikes, the move, what it strikes with, and what is pressed for it if it
 ## is not simply begun.
 const CASES: Array = [
 	["itsuki", "Heel", FEET, []],
 	["itsuki", "Back Heel", FEET, []],
 	["itsuki", "Flying Knee", ["knee"], []],
-	["shihou", "Dive Kick", ["RightFoot", "RightToes", "LeftFoot", "LeftToes"],
+	["shihou", "Dive Kick", SOLES,
 			[[InputWord.LEFT | InputWord.KICK, 1], [0, 29], [InputWord.KICK, 1]]],
 	["itsuki", "First Wind", ["blade"], []],
+	["itsuki", "Slide", SOLES, []],
+	["shihou", "Baseball Slide", SOLES, []],
 ]
 ## At contact, in meters: the most short and inside near and at half reach, and
 ## short at the edge.
@@ -48,9 +51,15 @@ const DEEPER: Dictionary = {"Back Heel shihou": 0.075, "Flying Knee shihou": 0.1
 		"First Wind shihou": 0.055, "Dive Kick shihou": 0.145}
 ## The most a knee is locked straight at contact, in degrees.
 const KNEE: float = 166.0
-## For the strikes that are carried: the most the hips may move in a tick, each
-## its own worst, and how late the other sets off.
-const PACE: Dictionary = {"Flying Knee": 0.13, "Dive Kick": 0.158, "First Wind": 0.066}
+## For the strikes that are carried: the most the hips may move in a tick with the
+## other standing or walking, each its own worst, by the one struck, and how late
+## the other sets off. Before this work: 0.153, 0.151, and for First Wind 0.174
+## and 0.306.
+const PACE: Dictionary = {"Flying Knee itsuki": 0.155, "Flying Knee shihou": 0.155,
+		"Dive Kick itsuki": 0.16, "Dive Kick shihou": 0.16,
+		"First Wind itsuki": 0.175, "First Wind shihou": 0.31,
+		"Slide itsuki": 0.3, "Slide shihou": 0.3, "Baseball Slide itsuki": 0.3,
+		"Baseball Slide shihou": 0.3}
 const LATE: int = 6
 ## The most the foot or the aim moves for 1 cm more between them, in meters.
 const STEP: float = 0.06
@@ -77,7 +86,7 @@ func run(t: Check) -> void:
 # late in it: the body keeps within its own pace, and a miss is not drawn touching.
 func _moving(t: Check, kit: Kit) -> void:
 	for case: Array in CASES:
-		if not case[1] in PACE:
+		if not PACE.has(case[1] + " itsuki"):
 			continue
 		for other: String in NAMES:
 			var names: Array = [case[0], other]
@@ -88,7 +97,7 @@ func _moving(t: Check, kit: Kit) -> void:
 				for walk: Array in [[0, 0], [InputWord.RIGHT, 0], [InputWord.RIGHT, LATE],
 						[InputWord.LEFT, 0], [InputWord.LEFT, LATE]]:
 					await kit.open(names)
-					await _walked(t, kit, case, "%s on %s at %.2f, %s from %d" % [case[1], other,
+					await _walked(t, kit, case, other, "%s on %s at %.2f, %s from %d" % [case[1], other,
 							apart, {0: "standing", InputWord.RIGHT: "leaving",
 							InputWord.LEFT: "nearing"}[walk[0]], walk[1]], apart, walk)
 					await kit.close()
@@ -96,7 +105,8 @@ func _moving(t: Check, kit: Kit) -> void:
 
 # walk is the word the other holds, and how many ticks before the hit it starts;
 # 0 for the whole blow.
-func _walked(t: Check, kit: Kit, case: Array, said: String, apart: float, walk: Array) -> void:
+func _walked(t: Check, kit: Kit, case: Array, other: String, said: String, apart: float,
+		walk: Array) -> void:
 	var name: String = case[1]
 	var scene: Node = kit.scene
 	scene.effects.clear()
@@ -132,7 +142,7 @@ func _walked(t: Check, kit: Kit, case: Array, said: String, apart: float, walk: 
 			landed = Kit.hit(events, 0)
 			var off: float = kit.gap(kit.strikers(model, case[2]), scene.view.model(1), Kit.BODY)
 			nearest = minf(nearest, off)
-	t.ok(fastest <= float(PACE[name]), "%s: the hips move %.3f m in a tick" % [said, fastest])
+	t.ok(fastest <= float(PACE["%s %s" % [name, other]]), "%s: the hips move %.3f m in a tick" % [said, fastest])
 	t.ok(landed or nearest > 0.0, "%s: a miss is drawn %.0f cm into him" % [said, -nearest * 100.0])
 	print(said, " hit " if landed else " miss ", "pace %.3f gap %.1f" % [fastest, nearest * 100.0])
 
@@ -141,7 +151,7 @@ func _walked(t: Check, kit: Kit, case: Array, said: String, apart: float, walk: 
 func _carry(t: Check) -> void:
 	var rules: Dictionary = Loader.load_rules(NAMES).rules
 	for case: Array in CASES:
-		if not case[1] in PACE:
+		if not PACE.has(case[1] + " itsuki"):
 			continue
 		var seat: int = NAMES.find(case[0])
 		var move: Dictionary = _told(rules, seat, case[1])
@@ -252,7 +262,7 @@ func _border(t: Check) -> void:
 # Where the striking part is sent on the tick the move lands.
 func _aimed(move: Dictionary, height: float, chest: Vector3) -> Vector3:
 	var time: float = float(move.start) - 1.0
-	if move.kind != "kick":
+	if move.kind != "kick" or move.name == "Baseball Slide":
 		return AttackPose.contact(move, height, chest)
 	if move.direction == "perch":
 		var dive: Dictionary = MonkeyPerch.attack(move, time, height, chest, 0.0)

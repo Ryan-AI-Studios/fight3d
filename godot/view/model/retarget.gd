@@ -91,7 +91,7 @@ func state(action: String, action_time: float, move: Dictionary, time: float,
 	# A kick steps into nothing, and neither does a throw.
 	lunge.at({} if move.has("cast") else move, attack_time,
 			Vector3.INF if move.is_empty() or move.has("cast") or move.kind == "kick" \
-			else AttackPose.contact(move, _height, chest), time)
+			else AttackPose.contact(move, _height, lunge.settled(move, attack_time, chest)), time)
 	_state = action
 	_kicking = not move.is_empty() and move.kind == "kick"
 	_attacking = not move.is_empty()

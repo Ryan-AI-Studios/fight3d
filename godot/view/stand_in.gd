@@ -165,7 +165,7 @@ func _shape_of(action: String, time: float, rules: Dictionary) -> Dictionary:
 func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
 	return AttackPose.at(move, time, _height, base, preload("res://view/reach_in.gd").chest(_held, move, time, chest)) if not move.has("close") else preload("res://view/close_pose.gd").at(
-			move, time, _height, AttackPose.guard(_height), AttackPose.contact(move, _height, preload("res://view/close_pose.gd").kept(_held, move, time, chest)))
+			move, time, _height, AttackPose.guard(_height), AttackPose.contact(move, _height, preload("res://view/reach_in.gd").chest(_held, move, time, preload("res://view/close_pose.gd").kept(_held, move, time, chest))))
 
 
 func _apply(shape: Dictionary, spin_side: float) -> void:

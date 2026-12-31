@@ -8,6 +8,9 @@ const ClosePose := preload("res://view/close_pose.gd")
 ## How far from his middle to the skin a blow meets, by how tall the struck is:
 ## [height, depth] in meters.
 const DEPTH: Array = [[1.55, 0.14], [1.75, 0.17]]
+## The same for a slide, which meets the legs: the slighter one's stand nearer
+## the front of her.
+const LOW_DEPTH: Array = [[1.55, 0.17], [1.75, 0.13]]
 ## The blow eases back to its usual aim over this far past where it can hit.
 const BAND: float = 0.15
 ## What straightening a kicking leg gives before the body has to go farther.
@@ -40,13 +43,13 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Di
 ## Where a kick that is carried to him takes the other to be: as he was when it
 ## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	if (leaps(move) or dives(move) or slides(move)) and seen != Vector3.INF:
+	if (leaps(move) or dives(move) or slides(move) or cuts(move)) and seen != Vector3.INF:
 		# How far off he was going to be as it lands, as it looked when the blow
 		# began. One who walks away after that does not drag it after him.
 		var start: float = float(move.start) - 1.0
 		if time <= 1.0 or not memory.has("lands_at"):
 			memory.lands_at = seen.x - _left(move, time, start)
-		move.lands_at = memory.lands_at
+		move.lands_at = minf(seen.x - _left(move, time, start), memory.lands_at)
 	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) else seen
 
 
@@ -91,19 +94,25 @@ static func soles(move: Dictionary, seen: Vector3, out: float, time: float,
 const CUTS: Array[String] = ["First Wind"]
 
 
+static func cuts(move: Dictionary) -> bool:
+	return move.has("struck") and move.name in CUTS
+
+
 ## How much farther than its reach a cut or a slide is aimed, for one it can
 ## still hit.
 static func cut(move: Dictionary, seen: Vector3) -> float:
-	if not move.has("struck") or not (move.name in CUTS or slides(move)) or seen == Vector3.INF:
+	if not (cuts(move) or slides(move)) or seen == Vector3.INF:
 		return 0.0
-	var skin: float = Vector2(minf(seen.x, float(move.get("lands_at", INF))), seen.z).length() \
-			- depth(move.struck.height)
-	return maxf(skin - float(move.reach) / Units.METER, 0.0) * on(move, seen)
+	# By where he will be as it lands: a slide is still on its way.
+	var there := Vector3(float(move.get("lands_at", seen.x)), seen.y, seen.z)
+	var skin: float = Vector2(there.x, there.z).length() \
+			- depth(move.struck.height, LOW_DEPTH if slides(move) else DEPTH)
+	return maxf(skin - float(move.reach) / Units.METER, 0.0) * on(move, there)
 
 
-static func depth(height: float) -> float:
-	var low: Array = DEPTH[0]
-	var high: Array = DEPTH[DEPTH.size() - 1]
+static func depth(height: float, table: Array = DEPTH) -> float:
+	var low: Array = table[0]
+	var high: Array = table[table.size() - 1]
 	return lerpf(low[1], high[1], clampf((height - float(low[0])) / (float(high[0]) - float(low[0])), 0.0, 1.0))
 
 
