@@ -1,6 +1,6 @@
 # Counts flashing around the Energy Attacks as flash_match.gd does, or times their
 # frames. Not a suite. It needs a window:
-#   --resolution 768x432 ... -- normal  (or reduced)
+#   --resolution 768x432 --fixed-fps 60 ... -- normal  (or reduced)
 #   --resolution 1920x1080 ... -- perf
 # A second word names the two fighters, such as shihou,itsuki, and a third one
 # case to run alone.
@@ -29,6 +29,8 @@ func _run(args: PackedStringArray) -> void:
 		quit(1)
 		return
 	await process_frame
+	if mode != "perf" and not await FlashCount.steady(self):
+		return
 	if mode == "perf":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -99,6 +101,6 @@ func _case(label: String, apart: float, one: int, two: int, ticks: int, mode: St
 	for n: int in AREAS.size():
 		for k: int in 3:
 			var meter: RefCounted = meters[n][k]
-			print("%s | %s | over %.1f%% | %s: %d changes, %.1f flashes/s, widest %.1f%%, at %s" % [mode, label,
+			print("%s | %s | over %.1f%% | %s: %d changes, %.1f flashes/s, widest %.1f%%, next %.2f%%, at %s" % [mode, label,
 					AREAS[n] * 100.0, signals[k], meter.changes.size(), meter.flashes_in_a_second(),
-					meter.widest * 100.0, meter.changes])
+					meter.widest * 100.0, meter.nearest() * 100.0, meter.changes])

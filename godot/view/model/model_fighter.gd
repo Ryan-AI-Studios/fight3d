@@ -147,6 +147,9 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 	retarget.wrist.plan.attack = "" if move.is_empty() else String(fighter.attack)
 	retarget.state(fighter.action, float(fighter.action_tick), move, time, attack_time, chest)
 	retarget.set("resting", toppled)
+	# The staff fighter's hand, at the moment of a light blow.
+	retarget.set("caught", fighter.action == "stagger" and fighter.get("reeled_by", "") == "" \
+			and int(fighter.get("parried", 0)) == 0 and int(fighter.action_tick) <= 1)
 	bouncing.off()
 	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
 	# The front of the trousers lies over a knee that strikes, not under it.

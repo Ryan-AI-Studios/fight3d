@@ -76,7 +76,9 @@ func _noted(t: Check) -> void:
 	t.equal(look.call(110, 1, "Pole Drop"), "low", "kept through a blow in the air")
 	t.equal(falls.told(1, f[1], 0.0, {}).get("was", {}).get("action_tick"), 1,
 			"with him as he was before it")
+	t.equal(look.call(90, 5, ""), "", "a time before this launch keeps nothing of it")
 	f[1].air_hits = 0
+	t.equal(look.call(100, 1, "Root and Branch"), "low", "noted afresh after that")
 	t.equal(look.call(100, 1, "Lazy Swing"), "high", "taken from a corrected state of the same tick")
 	t.equal(look.call(101, 1, "Pole Drop"), "high", "not from the move he has begun by the next tick")
 	f[1].action = "idle"
@@ -94,7 +96,7 @@ func _flight(s: RefCounted, pair: Array, after: String, again: int = 0) -> Dicti
 	var game: Node = s._game
 	var f: Array = game.session.state.fighters
 	Attacks.begin(f[0], f[1], pair[2], true)
-	var out: Dictionary = {"bones": [], "hips": [], "states": [], "perched": false}
+	var out: Dictionary = {"bones": [], "hips": [], "states": [], "perched": false, "struck": 0}
 	for i: int in 90:
 		if f[1].action == "launched" and after == "perch" and f[0].attack == pair[2]:
 			f[0].buffers[Attacks.KICK_BUTTON] = 2
@@ -103,8 +105,9 @@ func _flight(s: RefCounted, pair: Array, after: String, again: int = 0) -> Dicti
 			Attacks.clear(f[0])
 			f[0].action = "stagger"
 			f[0].action_tick = 1
-		if again > 0 and out.bones.size() == again and int(game.session.state.freeze) == 0:
+		if again > 0 and out.bones.size() >= again and int(game.session.state.freeze) == 0:
 			_strike(f, game.session.rules.combat, pair[3])
+			out.struck = out.bones.size()
 			again = 0
 		await s._tick()
 		f = game.session.state.fighters
@@ -202,9 +205,11 @@ func _launch(t: Check, pair: Array) -> void:
 		var hit: Dictionary = await _flight(third, pair, "", at)
 		var most: float = 0.0
 		var steps: Array[float] = _steps(hit.bones)
-		for k: int in range(at - 1, steps.size()):
+		for k: int in range(maxi(int(hit.struck) - 1, 0), steps.size()):
 			most = maxf(most, steps[k])
-		t.ok(hit.bones.size() > at + 10 and most <= STRUCK,
+		t.ok(hit.struck >= at and hit.bones.size() > int(hit.struck) + 10
+				and int(hit.states[-1].fighters[1].air_hits) == 1, "%s is struck again %d ticks up" % [name, at])
+		t.ok(most <= STRUCK,
 				"%s struck again %d ticks up goes on from his shape: %.3f m in a tick" % [name, at, most])
 		third._front.queue_free()
 

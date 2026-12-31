@@ -1,6 +1,6 @@
 # Counts flashing around the Final Stroke as flash_match.gd does, or times its
 # frames and counts the shaders built during it. Not a suite. It needs a window:
-#   --resolution 768x432 ... -- normal  (or reduced, low, moon, moonred, moonlow)
+#   --resolution 768x432 --fixed-fps 60 ... -- normal  (or reduced, low, moon, moonred, moonlow)
 #   --resolution 1920x1080 ... -- perf  (or moonperf)
 # The moon modes have the staff fighter win, the others the swordsman; a second
 # word names the two instead.
@@ -34,6 +34,8 @@ func _run(args: PackedStringArray) -> void:
 		quit(1)
 		return
 	await process_frame
+	if not _mode.ends_with("perf") and not await FlashCount.steady(self):
+		return
 	if _mode.ends_with("perf"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -161,6 +163,6 @@ func _report(label: String, built: int) -> void:
 		return
 	for n: int in AREAS.size():
 		var meter: RefCounted = _meters[n]
-		print("%s | %s | over %.1f%%: %d changes, %.1f flashes/s, widest %.1f%%, at %s" % [_mode, label,
+		print("%s | %s | over %.1f%%: %d changes, %.1f flashes/s, widest %.1f%%, next %.2f%%, at %s" % [_mode, label,
 				AREAS[n] * 100.0, meter.changes.size(), meter.flashes_in_a_second(), meter.widest * 100.0,
-				meter.changes])
+				meter.nearest() * 100.0, meter.changes])
