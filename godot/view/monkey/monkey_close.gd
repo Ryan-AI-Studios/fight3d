@@ -40,7 +40,8 @@ static func at(move: Dictionary, time: float, ready: Dictionary, target: Vector3
 static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3) -> Array:
 	var on: float = maxf(step, 0.0)
 	var over: float = target.y - MonkeyPose.TALL * 0.84
-	var low: float = target.y - MonkeyPose.TALL * 0.58
+	# Only so far: a jumper is high overhead, not farther off.
+	var low: float = clampf(target.y - MonkeyPose.TALL * 0.58, 0.0, 0.25)
 	var stepped: Array = [Vector3(0.3 + on, 0.031, -0.24), Vector3(-0.3 + on * 0.6, 0.031, 0.24)]
 	var wound: Dictionary
 	var struck: Dictionary

@@ -170,6 +170,11 @@ func tap(name: String, limit: int = 200) -> bool:
 		# The same move again counts only from its new first tick.
 		if f.queued == name or (f.attack == name and int(f.attack_tick) == 1):
 			return true
+		# A close strike asked for from too far gives the plain blow: tapped on,
+		# the button would go into that blow's string.
+		if moves[name].has("close") and f.attack != "" and int(f.attack_tick) == 1 and f.attack != name \
+				and moves[f.attack].button == moves[name].button and moves[f.attack].direction == "":
+			return false
 	return false
 
 
