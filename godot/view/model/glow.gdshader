@@ -43,6 +43,6 @@ void fragment() {
 	if (keep < 0.02 || texture(base_tex, UV).a < 0.4) {
 		discard;
 	}
-	ALBEDO = line.rgb * (1.15 + near);
+	ALBEDO = line.rgb * (1.35 + near);
 	ALPHA = clamp(amount * (1.0 + near), 0.0, 1.0);
 }

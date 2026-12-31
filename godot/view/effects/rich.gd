@@ -106,8 +106,8 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0,
 static func pierced(hits: RefCounted, s: Spec) -> void:
 	var seed: float = hits._next_seed()
 	var set_back: Dictionary = Behind.set_back(s, hits.forward)
-	_shape(hits, "back_rich", s, 4, Vector2.ONE * 2.2, 8.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0, set_back)
-	_shape(hits, "back_rich", s, 1, Vector2(1.7, 1.4), 7.0 * TICK, 0.0, hits.lean, seed + 1.0,
+	_shape(hits, "back_rich", s, 4, Vector2.ONE * 2.8, 8.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0, set_back)
+	_shape(hits, "back_rich", s, 1, Vector2(2.4, 2.1), 7.0 * TICK, 0.0, hits.lean, seed + 1.0,
 			1.0 if s.style == Look.Style.DONGHUA else 0.0, 0.5, set_back)
 
 
