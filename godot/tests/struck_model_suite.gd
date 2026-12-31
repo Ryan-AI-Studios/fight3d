@@ -36,6 +36,9 @@ const PAST_HAND: float = 0.55
 ## the staff, in degrees.
 const WRIST: float = 75.0
 const GRIP: float = 25.0
+## What he may be doing as the blow finds him: standing light on his feet, in
+## the stance behind Guard, and walking. The hand is looked at out of each.
+const MET: Array[String] = ["idle", "guard", "step"]
 
 
 # A body that strikes with whatever it is told to.
@@ -85,6 +88,14 @@ func _blow(t: Check, rules: Dictionary, who: int, blow: String, way: float, body
 		model: ModelFighter, striker: Striker, surfaces: Array) -> void:
 	var move: Dictionary = rules.fighters[1 - who].moves[blow]
 	Struck.still = true
+	if not surfaces.is_empty():
+		for met: String in MET:
+			var first: Array = _drawn(rules, who, blow, way, body, model, striker, [], met, 2)
+			var taken := Vector2.ZERO
+			for one: Dictionary in first:
+				taken = taken.max(one.hand)
+			t.ok(taken.x <= WRIST and taken.y <= GRIP, "%s on %s out of %s: the wrist %.0f, the grip %.0f at 0 and 1"
+					% [blow, rules.fighters[who].name, met, taken.x, taken.y])
 	var without: Array = _drawn(rules, who, blow, way, body, model, striker, [])
 	Struck.still = false
 	var with: Array = _drawn(rules, who, blow, way, body, model, striker, surfaces)
@@ -104,7 +115,7 @@ func _blow(t: Check, rules: Dictionary, who: int, blow: String, way: float, body
 		for tick: int in range(CLEAR.x, mini(CLEAR.y + 1, with.size())):
 			deep = deep.max(with[tick].surface)
 		var held := Vector2.ZERO
-		for tick: int in range(CLEAR.x, mini(CLEAR.y + 1, with.size())):
+		for tick: int in mini(CLEAR.y + 1, with.size()):
 			held = held.max(with[tick].hand)
 		t.ok(held.x <= WRIST and held.y <= GRIP,
 				"%s: the wrist %.0f, the grip %.0f off the staff" % [label, held.x, held.y])
@@ -120,12 +131,14 @@ func _blow(t: Check, rules: Dictionary, who: int, blow: String, way: float, body
 
 # What is drawn at every tick of the stagger, after standing a while.
 func _drawn(rules: Dictionary, who: int, blow: String, way: float, body: Node3D,
-		model: ModelFighter, striker: Striker, surfaces: Array) -> Array:
+		model: ModelFighter, striker: Striker, surfaces: Array, met: String = "idle",
+		ticks: int = -1) -> Array:
 	var fighter: Dictionary = Match.new_state(rules).fighters[who]
 	fighter.facing = 0
 	var other := {"who": 1 - who, "attack": "", "attack_tick": 0, "long": 0}
 	model.retarget.reset()
 	model.bouncing.bounce.reset()
+	fighter.action = met
 	for tick: int in STOOD:
 		fighter.action_tick = tick
 		_draw(rules, fighter, other, float(tick), float(tick), body, model, striker)
@@ -138,7 +151,7 @@ func _drawn(rules: Dictionary, who: int, blow: String, way: float, body: Node3D,
 	fighter.action = "stagger"
 	fighter.stun = int(rules.fighters[1 - who].moves[blow].hit_stun)
 	var out: Array = []
-	for tick: int in int(fighter.stun):
+	for tick: int in (int(fighter.stun) if ticks < 0 else ticks):
 		fighter.action_tick = tick
 		_draw(rules, fighter, other, float(tick), float(STOOD + tick), body, model, striker)
 		out.append(_measured(model, surfaces if tick >= CLEAR.x and tick <= CLEAR.y else []))
@@ -176,17 +189,18 @@ func _measured(model: ModelFighter, surfaces: Array) -> Dictionary:
 		var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
 				a, b, rod[1], rod[2])
 		parts[rod[0]] = float(rod[3]) - near[0].distance_to(near[1])
-	var surface := Vector2(-1.0, -1.0)
+	# The butt is the end the hand is nearer to the other side of.
+	var hand: Vector3 = at.call("WeaponR")
+	var butt: Vector3 = a if hand.distance_to(a) < hand.distance_to(b) else b
+	var tip: Vector3 = b if butt == a else a
 	var carried := Vector2.ZERO
-	if not surfaces.is_empty():
-		# The butt is the end the hand is nearer to the other side of.
-		var hand: Vector3 = at.call("WeaponR")
-		var butt: Vector3 = a if hand.distance_to(a) < hand.distance_to(b) else b
-		var tip: Vector3 = b if butt == a else a
+	if model.staff != null:
 		var across: Vector3 = at.call("RightIndexProximal") - at.call("RightLittleProximal")
 		var off: float = across.angle_to(tip - butt)
 		carried = Vector2(rad_to_deg((at.call("RightMiddleProximal") - at.call("RightHand")).angle_to(
 				at.call("RightHand") - at.call("RightLowerArm"))), rad_to_deg(minf(off, PI - off)))
+	var surface := Vector2(-1.0, -1.0)
+	if not surfaces.is_empty():
 		var radius: float = minf(box.size.x, box.size.z) * 0.5
 		surface = Vector2(surfaces[0].deepest(butt, tip, radius).x,
 				surfaces[1].deepest(butt, butt.lerp(tip, PAST_HAND / butt.distance_to(tip)), radius).x)

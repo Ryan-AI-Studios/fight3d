@@ -32,6 +32,8 @@ const LAIN_SIDE := Vector3(0.05, 0.96, 0.29)
 const SPINE: Array = [["Spine", 0.25], ["Chest", 0.55], ["UpperChest", 0.85], ["Neck", 1.0],
 		["Head", 1.1]]
 
+## True on the first ticks of a light blow.
+var caught: bool = false
 var _side := Vector3.ZERO
 var _dropped: float = 0.0
 
@@ -105,6 +107,11 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	if not plain.is_empty():
 		_carry(joints, plain, shift, floor_at)
 	_staff_from(joints)
+	# The blow gives him another grip on the staff, which a hand turning on from
+	# the stance's would be ticks in reaching: the fist would close beside it. It
+	# takes the new one at once, under cover of the blow.
+	if caught:
+		_gripped = false
 	_hands(joints, floor_at)
 
 
