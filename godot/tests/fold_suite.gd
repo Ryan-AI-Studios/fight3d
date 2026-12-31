@@ -23,7 +23,10 @@ const PAIRS: Array = [["shihou", "itsuki", "Root and Branch", "Lazy Swing"],
 const BONES: Array[String] = ["Spine", "Chest", "UpperChest", "LeftHand", "RightHand",
 		"LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot"]
 ## How long the launched body is watched: the whole unfold and some more.
-const WATCHED: int = 30
+const WATCHED: int = 45
+## Past the fold, the furthest a bone goes about the hips in a tick. Snapping
+## open, it went 0.17 to 0.19 m and the picture flashed.
+const OPENS: float = 0.13
 
 
 func run(t: Check) -> void:
@@ -140,6 +143,11 @@ func _launch(t: Check, pair: Array) -> void:
 			early = maxf(early, plain.hips[k])
 	t.ok(early >= 40.0, "%s folds at the hips as he is launched: %.0f degrees" % [name, early])
 	t.ok(least >= 12.0, "%s is never in one line from trunk to thigh: %.0f degrees" % [name, least])
+	var snap: float = 0.0
+	var opening: Array[float] = _steps(plain.bones)
+	for k: int in range(6, opening.size()):
+		snap = maxf(snap, opening[k])
+	t.ok(snap <= OPENS, "%s opens out of the fold slowly: %.3f m in a tick" % [name, snap])
 	# Drawn again once time has gone back, he is as he was.
 	var game: Node = s._game
 	game.view.draw_between(plain.states[8], plain.states[8], 1.0)

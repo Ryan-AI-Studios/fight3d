@@ -1,13 +1,14 @@
 # The blow that launches a fighter off the ground folds him round the place it
-# struck, and he opens out of the fold into his flight: the trunk first, from
-# the hips up, the legs after it with the knees still bent, the arms and what
-# they hold last.
+# struck, and he opens out of the fold into his flight in one slow movement: the
+# trunk first, from the hips up, the legs after it with the knees still bent, the
+# arms and what they hold last. Opening sooner, he turned enough of the picture
+# light and dark to count as flashing.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 
 ## Ticks until the last of him is out of the fold.
-const UNFOLD: float = 22.0
+const UNFOLD: float = 38.0
 ## The fold by the blow's height: bend forward and neck in degrees, then hips and
 ## feet in hip heights, x toward the one who struck. A blow to the belly drives
 ## the hips back and brings the chest over it, one to the head takes chest and
@@ -18,12 +19,10 @@ const FOLDS: Dictionary = {
 	"low": [24.0, 14.0, Vector3(-0.04, 0.98, 0.0), Vector3(0.46, 0.34, 0.0)],
 }
 ## When each part starts out of the fold and is out of it, in ticks.
-const HIPS := Vector2(1.0, 10.0)
-const TRUNK := Vector2(1.0, 9.0)
-const LEGS := Vector2(2.0, 18.0)
-const ARMS := Vector2(10.0, UNFOLD)
-## How much more the hips and knees bend while the legs trail, in degrees.
-const TUCK := Vector2(26.0, 62.0)
+const HIPS := Vector2(6.0, 24.0)
+const TRUNK := Vector2(6.0, 22.0)
+const LEGS := Vector2(8.0, 34.0)
+const ARMS := Vector2(18.0, UNFOLD)
 const TRUNK_BONES: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"]
 const LEG_BONES: Array[String] = ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
 		"RightUpperLeg", "RightLowerLeg", "RightFoot"]
@@ -46,11 +45,6 @@ static func key(blow: String, staff: bool) -> Dictionary:
 		key["knee" + short] = ((row[2] as Vector3) + foot) * 0.5 + Vector3(0.3, 0.0, 0.08 * out)
 		key["hand" + short] = Vector3(0.42, 0.92, 0.36 * out)
 	return key
-
-
-## The extra bend of hip and knee this many ticks after the blow.
-static func tuck(since: float) -> Vector2:
-	return TUCK * sin(PI * clampf((since - 1.0) / UNFOLD, 0.0, 1.0))
 
 
 ## How far the hips have left the fold's place.
