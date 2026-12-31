@@ -63,7 +63,8 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 	t.ok(short.is_empty(), "%s: a point 5 cm in reads 2.5 to 5.5; %s" % [who, short])
 	# A chest is some 18 cm through and a head less, so 10 cm in from one side is
 	# nearer the other: no point in them is much more than 10 cm from the skin.
-	t.ok(deepest <= -0.09, "%s: the deepest of the points 10 cm in reads %.1f" % [who, deepest * 100.0])
+	t.ok(deepest <= -0.09 and deepest >= -0.105,
+			"%s: the deepest of the points 10 cm in reads %.1f" % [who, deepest * 100.0])
 	for side: String in ["Left", "Right"]:
 		var arm: Vector3 = kit.bone(model, side + "UpperArm")
 		var elbow: Vector3 = kit.bone(model, side + "LowerArm")
