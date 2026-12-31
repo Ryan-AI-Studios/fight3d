@@ -72,6 +72,12 @@ func _behind(t: Check) -> void:
 			< float(_playing(near, "back_rich")[0].values.lift) - 0.7, "set back past a body that stands deeper")
 	near.free()
 	deep.free()
+	# Struck again in the same flight: with reduced flash nothing large and no
+	# dust, or the picture changes once more than it may. With full flash as ever.
+	for calm: bool in [true, false]:
+		var second: Effects = _hit("hit", {"again": true, "calm": calm, "target": Vector3(0.3, 0.6, 0.0)})
+		t.equal(_playing(second, "back_rich").is_empty(), calm, "a second blow's large shapes, calm %s" % calm)
+		second.free()
 	var light: Effects = _hit("hit", {"strength": 0.3})
 	t.equal(_playing(light, "back_rich").size(), 0, "a light hit has nothing large")
 	light.free()
