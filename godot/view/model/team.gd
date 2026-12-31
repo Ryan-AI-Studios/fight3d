@@ -8,6 +8,8 @@ const OUTLINE := preload("res://view/model/outline.gdshader")
 const GLOW := preload("res://view/model/glow.gdshader")
 ## The glow's copies, from the nearest out: [reach in pixels, how much color].
 const GLOWS: Array = [[2.5, 0.5], [5.0, 0.3], [8.5, 0.16], [13.0, 0.07]]
+## How much stronger the staff fighter's is: jade on the grey arena shows less.
+const JADE_GLOW: float = 1.35
 const MASK := preload("res://view/model/outline_mask.gdshader")
 ## Light of the player's color at glancing angles: on clothes, and on the sword.
 const EDGE: Dictionary = {"Cloth": 0.1, "Weapon": 0.03}
@@ -32,6 +34,7 @@ static var _made: Dictionary = {}
 ## is a material and the passes to hang on it.
 static func dress(materials: Dictionary, color: Color, number: int, tinted: bool) -> Array[Array]:
 	var lines: Array[Array] = []
+	var stronger: float = JADE_GLOW if materials.has("Staff") else 1.0
 	for name: String in materials:
 		var material: ShaderMaterial = materials[name]
 		if EDGE.has(name):
@@ -59,7 +62,7 @@ static func dress(materials: Dictionary, color: Color, number: int, tinted: bool
 				glow.render_priority = 2 + i
 				glow.set_shader_parameter("line", color)
 				glow.set_shader_parameter("width", GLOWS[i][0])
-				glow.set_shader_parameter("amount", GLOWS[i][1])
+				glow.set_shader_parameter("amount", GLOWS[i][1] * stronger)
 				last.next_pass = glow
 				last = glow
 		# Hair still marks its pixels, so no other part's line crosses it.

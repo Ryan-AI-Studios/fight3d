@@ -45,6 +45,11 @@ func _glow(t: RefCounted) -> void:
 	t.ok(outer != null and float(outer.get_shader_parameter("width")) > float(glow.get_shader_parameter("width")) \
 			and float(outer.get_shader_parameter("amount")) < float(glow.get_shader_parameter("amount")),
 			"a fighter's Energy fades outward")
+	var jade: Array[Array] = Team.dress({"Cloth": ShaderMaterial.new(), "Staff": ShaderMaterial.new()},
+			Color.GREEN, 0, false)
+	var his := (jade[0][1] as ShaderMaterial).next_pass as ShaderMaterial
+	t.ok(float(his.get_shader_parameter("amount")) > float(glow.get_shader_parameter("amount")) * 1.3,
+			"the staff fighter's jade glows about a third stronger")
 	Team.hand(lines, Vector3.ONE, true)
 	t.equal(glow.get_shader_parameter("held"), 1.0, "brighter at the hand that charges")
 	var stone := ShaderMaterial.new()
