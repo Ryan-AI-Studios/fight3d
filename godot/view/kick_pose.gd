@@ -94,7 +94,7 @@ static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest:
 	var off: float = Vector2(chest.x, chest.z).length()
 	var ticks: float = clampf(2.0 + (off - 0.9) * 10.0, 2.0, ReachIn.CARRY)
 	by += carry * clampf((time - start + ticks) / ticks, 0.0, 1.0)
-	var over: float = clampf((off - 1.0) / 0.2, 0.0, 1.0) * minf(carry / 0.1, 1.0) * ReachIn.LIFT * clampf(1.0 - absf(time - start + 2.0) / 2.0, 0.0, 1.0)
+	var over: float = clampf((off - 0.95) / 0.1, 0.0, 1.0) * minf(carry / 0.1, 1.0) * ReachIn.LIFT * clampf(1.0 - absf(time - start + 2.0) / 2.0, 0.0, 1.0)
 	var foot := Vector3(by, 0.0, 0.0)
 	var down: float = ReachIn.drop(move, chest) * (late - ReachIn.OVER * maxf(1.0 - absf(time - start + 1.0), 0.0))
 	pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + Vector3(leg, down + over, 0.0)]

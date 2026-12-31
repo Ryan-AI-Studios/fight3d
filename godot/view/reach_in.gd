@@ -30,10 +30,10 @@ const AIRED: float = 0.3
 ## The most ticks an air kick's carry is spread over, and how high its foot is
 ## lifted two ticks before, for one begun from farther off.
 const CARRY: float = 5.0
-const LIFT: float = 0.14
+const LIFT: float = 0.22
 ## How far the heel and sole stand out past the ankle that leads them, by how
 ## tall the kicker is.
-const FOOT: Array = [[1.55, 0.0], [1.75, 0.03]]
+const FOOT: Array = [[1.55, -0.016], [1.75, 0.03]]
 ## The depth for an air kick, which comes down past the slighter one's shoulder.
 const AIR_DEPTH: Array = [[1.55, 0.106], [1.75, 0.17]]
 ## How far short of the other a diving kick's soles keep until it lands, and the
