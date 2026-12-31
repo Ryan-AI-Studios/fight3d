@@ -57,15 +57,20 @@ func run(t: RefCounted) -> void:
 				t.ok(most.foot <= FOOT, "%s: the foot moves %.2f m in a tick" % [where, most.foot])
 			else:
 				t.ok(most.blade < BLADE, "%s: the blade turns %.0f degrees in a tick" % [where, most.blade])
-	_heights(t, measure)
+	_heights(t)
 	measure.free_bodies()
 
 
 # Fighters of different heights: each is measured with bodies of its own height,
-# whichever place it has in the rules.
-func _heights(t: RefCounted, alone: RefCounted) -> void:
+# whichever place it has in the rules. Both hit the other one in fact, as a
+# blow is aimed for the height of the fighter in the other place.
+func _heights(t: RefCounted) -> void:
+	var usual: Array[String] = ["itsuki", "shihou"]
 	var names: Array[String] = ["shihou", "itsuki"]
+	var alone := Measure.new(Loader.load_rules(usual).rules)
 	var mixed := Measure.new(Loader.load_rules(names).rules)
+	alone.cross = true
+	mixed.cross = true
 	for name: String in ["First Wind", "Heel", "Air Cut"]:
 		var same: Array = mixed.measure(1, name)
 		var expected: Array = alone.measure(0, name)
@@ -74,4 +79,5 @@ func _heights(t: RefCounted, alone: RefCounted) -> void:
 			off = maxf(off, absf(same[i].placed - expected[i].placed))
 		t.ok(same.size() == expected.size() and off < 0.001,
 				"%s: Itsuki measures the same beside a shorter fighter, %.3f m off" % [name, off])
+	alone.free_bodies()
 	mixed.free_bodies()
