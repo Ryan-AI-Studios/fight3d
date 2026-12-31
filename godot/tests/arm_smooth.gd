@@ -11,12 +11,11 @@ const TURN: float = PI / 12.0
 const PLACE: float = 0.02
 const BETWEEN: float = 0.6
 const MOST_PASSES: int = 200
-## Mountain Fall's front elbow crossed in one tick, out to the side and over.
-## [arm, ticks from the blow, way]: round below and clear of the chest, no tick
-## out of the range as the game applies it, live or in the suites.
-const ROUND_BELOW: Array = [[0, -6, Vector3(-0.827, -0.549, 0.117)],
-		[0, -5, Vector3(-0.652, -0.734, 0.193)], [0, -4, Vector3(-0.587, -0.793, 0.164)],
-		[0, -3, Vector3(-0.12, -0.75, 0.65)], [0, -2, Vector3(0.271, -0.776, 0.57)]]
+## Mountain Fall's front elbow crossed in one tick, behind to front.
+## [arm, ticks from the blow, way]: out to the side, up and forward past the ear.
+const OVER_TOP: Array = [
+		[0, -5, Vector3(-0.41, 0.15, -0.9)], [0, -4, Vector3(0.35, 0.65, -0.67)],
+		[0, -3, Vector3(0.6, 0.55, -0.58)], [0, -2, Vector3(0.301, -0.071, -0.951)]]
 
 
 ## rows are the flat rows of make_arm_turns, trunks the chest's turn at each and

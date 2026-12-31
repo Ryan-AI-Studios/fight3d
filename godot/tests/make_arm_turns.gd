@@ -37,7 +37,7 @@ const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]], "Double Drop": [[1, -12]
 ## blow]. The way is set midway between the ticks either side, or as given.
 const WAYS: Dictionary = {"Toe Crusher": [[0, -2]], "Air Swing": [[0, -2], [1, 8]],
 		"Grass Sweep": [[1, -3]], "Lazy Swing": [[1, -11], [1, -1], [1, 5]],
-		"Mountain Fall": ArmSmooth.ROUND_BELOW}
+		"Mountain Fall": ArmSmooth.OVER_TOP}
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
