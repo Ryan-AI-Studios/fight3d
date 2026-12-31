@@ -80,10 +80,10 @@ void fragment() {
 				: mix(1.0, 0.82, smoothstep(0.55, 1.0, age)));
 	}
 	float d = r - radius;
-	float soft = max(fwidth(r), 0.002) * 1.2;
+	// No border: every edge is soft about the shape's own size.
+	float soft = max(fwidth(r) * 1.2, radius * 0.14 + 0.01);
 	float body = 1.0 - smoothstep(-soft, soft, d);
 	float inner = smoothstep(hollow - 0.05, hollow + 0.05, r + (n2.g - 0.5) * 0.45);
-	float whole = body;
 	float opened = mix(1.0, inner, step(0.12, age));
 	body *= opened;
 	float core_r = min(radius * 0.62, 0.27 + (radius - 0.27) * 0.22) * heart
@@ -93,23 +93,16 @@ void fragment() {
 	vec4 out_color = vec4(0.0);
 	float heat = power * mix(1.0, 0.45, smoothstep(0.0, 0.5, age));
 	if (shape == 0) {
-		float ink = 1.0 - smoothstep(-soft, soft, d - 0.035 - 0.02 * (1.0 - r));
-		out_color = paint(out_color, vec3(0.005, 0.006, 0.02), // Ink round the outside only, so the emptied middle stays clear.
-				clamp(ink - whole, 0.0, 1.0) * opened * fade * (1.0 - smoothstep(0.3, 0.6, age)));
 		out_color = paint(out_color, color.rgb * (1.0 + 1.1 * heat), body * fade);
 		float band = 1.0 - smoothstep(-soft, soft, r - core_r * 1.45);
 		out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.55 * white) * 1.6 * heat, band * body * fade);
 	} else if (shape == 1) {
 		float dry = smoothstep(0.25, 0.5, n.g + (0.55 - age) * 0.55);
-		float ink = 1.0 - smoothstep(-soft, soft, d - 0.05 * n2.g);
-		out_color = paint(out_color, color.rgb * 0.07, ink * fade * dry * 0.92);
 		float wash = 1.0 - smoothstep(-soft, soft, d + 0.05 + (n.r - 0.5) * 0.08);
 		out_color = paint(out_color, color.rgb * (0.55 + 0.6 * heat), wash * fade * dry);
 		float silk = 1.0 - smoothstep(-soft, soft, d + 0.17);
 		out_color = paint(out_color, mix(color.rgb, vec3(0.95, 1.0, 0.82), 0.45) * (1.0 + 0.7 * heat), silk * fade * dry);
 	} else {
-		float ink = 1.0 - smoothstep(-soft, soft, d - 0.075 * (0.4 + n.b));
-		out_color = paint(out_color, vec3(0.004, 0.002, 0.008), ink * fade * opened);
 		float fill = 1.0 - smoothstep(-soft, soft, d + 0.035);
 		out_color = paint(out_color, color.rgb * (0.9 + heat), fill * fade * smoothstep(0.3, 0.5, n2.g + 0.2));
 	}

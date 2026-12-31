@@ -219,11 +219,8 @@ func _lane(i: int, from: Array[Vector3], length: float, width: float, color: Col
 		var low := Vector3(from[0].x, 0.025, from[0].z)
 		var far: Vector3 = low + way * out
 		lane.color = Color(color.r, color.g, color.b, lerpf(0.2, 0.5, fresh))
-		lane.quad(low - side, far - side, far + side, low + side)
-		# Inside the lane, so that nothing is drawn wider than what hits.
-		for edge: Vector3 in [side, -side]:
-			var inner: Vector3 = edge - edge.normalized() * 0.05
-			lane.quad(low + inner, far + inner, far + edge, low + edge)
+		# Nothing is drawn wider than what hits.
+		lane.lane(low, far, side, 0.09)
 	lane.flush()
 
 
@@ -263,8 +260,8 @@ func _slash(i: int, state: Dictionary, rules: Dictionary, view: Node3D, heat: fl
 		var to: float = -1.0 + (k + 1) / 8.0
 		var a: Vector3 = at + tipped * half * from + way * 0.34 * (1.0 - from * from)
 		var b: Vector3 = at + tipped * half * to + way * 0.34 * (1.0 - to * to)
-		shape.quad(a, b, b - way * (0.13 * (1.0 - to * to) + 0.01),
-				a - way * (0.13 * (1.0 - from * from) + 0.01))
+		shape.blade(a, b, way, 0.13 * (1.0 - from * from) + 0.01,
+				0.13 * (1.0 - to * to) + 0.01)
 	shape.flush()
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var turn: float = Energy.screen_turn(camera.global_basis, velocity) if camera != null else 0.0
