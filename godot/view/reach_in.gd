@@ -36,8 +36,9 @@ const LIFT: float = 0.22
 const FOOT: Array = [[1.55, -0.016], [1.75, 0.03]]
 ## The depth for an air kick, which comes down past the slighter one's shoulder.
 const AIR_DEPTH: Array = [[1.55, 0.106], [1.75, 0.17]]
-## How high the chest of one drawn low is, in meters, by how tall the struck is.
-const LOW_CHEST: Array = [[1.55, 0.67], [1.75, 0.71]]
+## What is aimed at on one drawn low, in place of his chest: this high in meters,
+## by how tall he is. His collarbone, so that a blow comes in level.
+const LOW_CHEST: Array = [[1.55, 0.87], [1.75, 0.91]]
 ## How far short of the other a diving kick's soles keep until it lands, and the
 ## nearest to him that folded legs hold them.
 const SHORT: float = 0.25
@@ -60,7 +61,7 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary,
 ## Where a kick that is carried to him takes the other to be: as he was when it
 ## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	# One drawn low is aimed at where his chest is, by a blow that can hit him
+	# One drawn low is aimed at where he is drawn, by a blow that can hit him
 	# there: a high one goes over him, and a low one is at his legs already.
 	if move.has("struck") and seen != Vector3.INF and move.height == "mid":
 		_recall(memory, move, time, float(move.start) - 1.0)
@@ -118,8 +119,7 @@ static func airs(move: Dictionary) -> bool:
 ## How much farther an air kick is carried, given how far ahead its ankle comes
 ## by the usual step, in meters. seen is the chest.
 static func carried(move: Dictionary, seen: Vector3, ankle: float) -> float:
-	# Over one who ducks under it, it is carried no farther.
-	if not airs(move) or seen == Vector3.INF or float(move.struck.get("low", 0.0)) > 0.5:
+	if not airs(move) or seen == Vector3.INF:
 		return 0.0
 	var there := Vector3(minf(seen.x, float(move.get("lands_at", INF))), seen.y, seen.z)
 	return clampf(there.x - depth(move.struck.height, AIR_DEPTH) - depth(move.struck.tall, FOOT) - ankle, 0.0, AIRED) \
