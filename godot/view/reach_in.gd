@@ -159,6 +159,22 @@ static func cut(move: Dictionary, seen: Vector3) -> float:
 	return maxf(skin - float(move.reach) / Units.METER, 0.0) * on(move, there)
 
 
+## How much farther than usual a close knee's hips go, for one it can still hit:
+## to his skin, up to a most. Depth and most by his build; less, by the kicker's.
+const KNEE_DEPTH: Array = [[1.55, 0.165], [1.75, 0.222]]
+const KNEE_MOST: Array = [[1.55, 0.09], [1.75, 0.045]]
+const KNEE_LESS: Array = [[1.55, 0.0], [1.75, 0.06]]
+const KNEE_OWN_MOST: Array = [[1.55, 0.09], [1.75, 0.032]]
+
+
+static func kneed(move: Dictionary, seen: Vector3, at: float) -> float:
+	if move.get("close", "") != "knee" or not move.has("struck") or seen == Vector3.INF:
+		return 0.0
+	var skin: float = Vector2(seen.x, seen.z).length() - depth(move.struck.height, KNEE_DEPTH)
+	return clampf(skin - at - depth(move.struck.tall, KNEE_LESS), 0.0,
+			minf(depth(move.struck.height, KNEE_MOST), depth(move.struck.tall, KNEE_OWN_MOST))) * on(move, seen)
+
+
 static func depth(height: float, table: Array = DEPTH) -> float:
 	var low: Array = table[0]
 	var high: Array = table[table.size() - 1]

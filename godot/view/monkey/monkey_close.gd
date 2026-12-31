@@ -8,13 +8,16 @@ const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 
 const SNAP: float = 5.0
 const MOST: float = 0.5
+const KNEE_MOST: float = 0.68
 const REACHED: Dictionary = {"elbow": 0.48, "butt": 0.62, "knee": 0.28}
 
 
 ## target is where the blow is to land, in the figures' own meters, and ready the
 ## guard with the hand on the staff.
 static func at(move: Dictionary, time: float, ready: Dictionary, target: Vector3) -> Dictionary:
-	var step: float = clampf(target.x - float(REACHED[move.close]), -0.05, MOST)
+	# A knee has no longer leg to give: its hips go farther.
+	var step: float = clampf(target.x - float(REACHED[move.close]), -0.05,
+			KNEE_MOST if move.close == "knee" else MOST)
 	# What a later pose turns must be here too, or it would snap back.
 	ready = ready.merged({"kneeup": 0.0, "elbow_low": 0.0})
 	# A low head leans in: the knee stops short of it.
@@ -31,7 +34,7 @@ static func at(move: Dictionary, time: float, ready: Dictionary, target: Vector3
 	if move.close == "knee":
 		# Down again at once: the leg is on the floor long before he is free.
 		var down: float = maxf(hit + 4.0, last)
-		track.append_array([[down, keys[2]], [down + 4.0, keys[3]]])
+		track.append_array([[down, keys[2]], [down + 5.0, keys[3]]])
 	else:
 		track.append([last + (total - last) * 0.15, keys[2]])
 	track.append([total - 1.0, ready])
@@ -64,7 +67,7 @@ static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3)
 					"lean": 0.2, "hip": 0.64, "feet": stepped})
 		_:
 			wound = _made(ready, {"hand": Vector3(0.22, 0.86, 0.3), "dir": Vector3(0.05, 0.2, -0.98),
-					"grip": -0.3, "grip2": 0.3, "hip": 0.64, "lean": 0.15, "drive": step * 0.4,
+					"grip": -0.3, "grip2": 0.3, "hip": 0.64, "lean": 0.15, "drive": step * 0.5,
 					"feet": [stepped[0] * Vector3(0.6, 1.0, 1.0), Vector3(-0.2, 0.14, 0.24)]})
 			struck = _made(wound, {"hand": Vector3(0.09 + step, 0.93, 0.34), "drive": step,
 					"lean": -0.28, "hip": 0.8,

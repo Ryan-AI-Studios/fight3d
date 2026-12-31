@@ -53,6 +53,8 @@ func _blow(t: RefCounted, case: Array, seat: int, walking: bool, worst: Array) -
 	# State, the one before it, input and hips of each tick of the blow.
 	var seen: Array = []
 	var ended: int = 0
+	# What the view calls the blow: it must not change while the blow lasts.
+	var names: Array = []
 	for i: int in Kit.TICKS:
 		var input: Array = played.words(case[3], i, seat)
 		var doing: bool = played.scene.session.state.fighters[seat].attack == name
@@ -70,6 +72,9 @@ func _blow(t: RefCounted, case: Array, seat: int, walking: bool, worst: Array) -
 			if ended >= 3:
 				break
 			continue
+		var called: Array = played.scene.view._clock.seen_of(played.scene.session.state, seat).blow
+		if not names.has(called):
+			names.append(called)
 		seen.append([played.scene.session.state.duplicate(true), played.scene._older.duplicate(true),
 				input, _hips(played, seat)])
 		for other: Kit in others:
@@ -80,6 +85,7 @@ func _blow(t: RefCounted, case: Array, seat: int, walking: bool, worst: Array) -
 			others.append(other)
 			_within(t, said, _apart(played, other, seat), name, walking, worst, 0)
 	t.ok(others.size() == FIRST_SEEN.size(), said + ": looked at every time")
+	t.ok(names.size() == 1, "%s: the view called it %d blows" % [said, names.size()])
 	_after(t, said, played, others, case, seat, apart, away)
 	_jumped(t, said, played, seen, name, seat, start, walking, worst)
 	for other: Kit in others:

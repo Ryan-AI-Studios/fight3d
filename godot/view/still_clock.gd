@@ -23,7 +23,8 @@ var _now: Array = []
 ## Call with every state, in order; time gone back takes its ticks with it.
 func see(state: Dictionary) -> void:
 	var tick: int = int(state.tick)
-	if _seen >= 0 and (tick < _seen or tick > _seen + 1):
+	# Each picture shows the state before the newest again: one back is no jump.
+	if _seen >= 0 and (tick < _seen - 1 or tick > _seen + 1):
 		_jumps += 1
 	while not _held.is_empty() and _held.back() > tick:
 		_held.pop_back()

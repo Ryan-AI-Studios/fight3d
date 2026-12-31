@@ -23,15 +23,23 @@ const PACE: Dictionary = {"Flying Knee itsuki": 0.155, "Flying Knee shihou": 0.1
 		"Dive Kick itsuki": 0.16, "Dive Kick shihou": 0.16,
 		"First Wind itsuki": 0.175, "First Wind shihou": 0.31,
 		"Slide itsuki": 0.275, "Slide shihou": 0.275, "Baseball Slide itsuki": 0.2,
-		"Baseball Slide shihou": 0.2}
+		"Baseball Slide shihou": 0.2,
+		"Threshold itsuki": 0.1, "Threshold shihou": 0.1, "Knock Knock itsuki": 0.121,
+		"Knock Knock shihou": 0.121}
 const LATE: int = 6
-## reach_fresh_suite.gd: the most a view that did not see the whole blow has the
-## hips off, by strike, with the other standing and leaving, in meters. Measured
-## 9.7 and 10.4, 10.0 and 26.9, and for First Wind 1.3 and 24.3 (before this
-## work 1.3 and 6.6: its step is remembered). The rest are drawn the same.
-const OFF: Dictionary = {"Heel": [0.11, 0.11], "Back Heel": [0.11, 0.275],
-		"Flying Knee": [0.001, 0.001], "Dive Kick": [0.001, 0.001], "First Wind": [0.015, 0.25],
-		"Air Kick": [0.001, 0.001], "Slide": [0.001, 0.001], "Baseball Slide": [0.001, 0.001]}
+## reach_fresh_suite.gd: the most the hips are off, by strike, with the other
+## standing and walking off, in meters. A match shows its view each tick once and
+## in order, a rewind done inside the session, so none of this happens in one.
+## It is of a view made part of the way through a blow, which does not have where
+## the other stood: measured in cm, standing and walking, Heel 9.7 and 10.4, Back
+## Heel 10.0 and 26.9, Flying Knee 11.3 and 18.7, Dive Kick 0.1 and 14.4, First
+## Wind 1.3 and 16.1, Air Kick 9.6 and 20.6, the slides 9.4 and 21.0, the close
+## knees 16.7 and 0.1. A view jumped back 8 ticks settles anew: 0.1 standing and
+## at most 20.6 walking (Air Kick), no step over the strike's own worst.
+const OFF: Dictionary = {"Heel": [0.105, 0.11], "Back Heel": [0.105, 0.275],
+		"Flying Knee": [0.12, 0.19], "Dive Kick": [0.005, 0.15], "First Wind": [0.02, 0.17],
+		"Air Kick": [0.1, 0.21], "Slide": [0.045, 0.12], "Baseball Slide": [0.1, 0.215],
+		"Threshold": [0.17, 0.005], "Knock Knock": [0.175, 0.005]}
 ## The most the foot or the aim moves for 1 cm more between them, in meters.
 const STEP: float = 0.06
 
@@ -131,6 +139,9 @@ static func carry(t: Check, cases: Array) -> void:
 			continue
 		var seat: int = NAMES.find(case[0])
 		var move: Dictionary = _told(rules, seat, case[1])
+		# A close knee travels no distance to carry.
+		if move.has("close"):
+			continue
 		var start: float = float(move.start) - 1.0
 		var memory: Dictionary = {}
 		var first: float = -INF

@@ -71,7 +71,9 @@ static func contact(move: Dictionary, height: float, chest: Vector3) -> Vector3:
 		var away: float = minf(Vector2(ahead, chest.z).length(), reach)
 		return Vector3(cos(round_to) * away, level, sin(round_to) * away)
 	var lane: float = float(move.cover) / Units.METER
-	return Vector3(minf(ahead, reach), level, clampf(chest.z, -lane, lane))
+	var at: float = minf(ahead, reach)
+	at += preload("res://view/reach_in.gd").kneed(move, chest, at)
+	return Vector3(at, level, clampf(chest.z, -lane, lane))
 
 
 ## How far above where the rules have it an up attack is drawn, so that the body

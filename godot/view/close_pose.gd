@@ -74,7 +74,7 @@ static func _keys(kind: String, ready: Dictionary, height: float, step: float,
 			wound = _made(ready, {"hand": Vector3(0.1, h * 0.56, 0.24), "blade": Vector3(0.1, -0.7, 0.7),
 					"off_hand": Vector3(0.42, h * 0.72, -0.14), "balance": 1.0, "hip": h * 0.47,
 					"lean": 0.05, "feet": [stepped[0] * Vector3(0.6, 1.0, 1.0),
-					Vector3(-0.15, 0.14, 0.14)], "drive": step * 0.4, "kneeup": 0.5})
+					Vector3(-0.15, 0.14, 0.14)], "drive": step * 0.5, "kneeup": 0.5})
 			struck = _made(wound, {"hand": Vector3(-0.12 + step, h * 0.52, 0.3),
 					"blade": Vector3(-0.7, -0.5, 0.5), "off_hand": Vector3(0.36 + step, h * 0.7, -0.08),
 					"drive": step + 0.06, "lean": -0.3, "hip": h * 0.515, "kneeup": 1.0,

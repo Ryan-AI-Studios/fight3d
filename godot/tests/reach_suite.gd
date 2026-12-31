@@ -33,6 +33,8 @@ const CASES: Array = [
 	["shihou", "Air Kick", FEET, AIR],
 	["itsuki", "Slide", SOLES, []],
 	["shihou", "Baseball Slide", SOLES, []],
+	["itsuki", "Threshold", ["knee"], []],
+	["shihou", "Knock Knock", ["knee"], []],
 ]
 ## At contact, in meters: the most short and inside near and at half reach, and
 ## short at the edge.
@@ -42,8 +44,10 @@ const AT_EDGE: float = 0.105
 ## Agreed exceptions at the edge, by move and the one struck.
 const FARTHER: Dictionary = {"Dive Kick itsuki": 0.115}
 ## Short near or at half reach, by move and the one struck: closing it takes the
-## foot deeper into her head on the way in than is agreed.
-const SHORTER: Dictionary = {"Back Heel shihou": 0.055}
+## foot deeper into her head on the way in than is agreed. The close knees up
+## close are as before this work.
+const SHORTER: Dictionary = {"Back Heel shihou": 0.055, "Threshold shihou": 0.05,
+		"Knock Knock itsuki": 0.07}
 ## Deeper in at contact than INSIDE, as before this work: the slide up close goes
 ## into the legs by 7.5 cm.
 const DEEP_IN: Dictionary = {"Slide itsuki": 0.08}
@@ -53,7 +57,8 @@ const EARLY: float = 0.035
 const LAST: float = 0.045
 ## Agreed exceptions, by move and the one struck: the deepest head or trunk.
 const DEEPER: Dictionary = {"Back Heel shihou": 0.075, "Flying Knee shihou": 0.135,
-		"First Wind shihou": 0.055, "Dive Kick shihou": 0.145}
+		"First Wind shihou": 0.055, "Dive Kick shihou": 0.145,
+		"Threshold shihou": 0.055}
 ## The most a knee is locked straight at contact, in degrees.
 const KNEE: float = 166.0
 ## Past this from the line of his hips and head, in meters, nothing is looked at.
