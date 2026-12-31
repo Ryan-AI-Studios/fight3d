@@ -93,7 +93,7 @@ func run(t: Check) -> void:
 	Checks.border(t, CASES)
 	Checks.carry(t, CASES)
 	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
-		t.ok(true, "no private art, nothing to draw")
+		t.skip("art", "nothing to draw")
 		return
 	var full: bool = OS.get_cmdline_user_args().has("--reach-full")
 	var models: bool = MatchView.models

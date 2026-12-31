@@ -126,6 +126,7 @@ static func _walked(t: Check, kit: Kit, case: Array, other: String, said: String
 			landed = Kit.hit(events, 0)
 			var off: float = kit.gap(kit.strikers(model, case[2]), scene.view.model(1), Kit.BODY)
 			nearest = minf(nearest, off)
+	t.ok(was != Vector3.INF and nearest < INF, said + ": the blow ran and was measured")
 	t.ok(fastest <= float(PACE["%s %s" % [name, other]]), "%s: the hips move %.3f m in a tick" % [said, fastest])
 	t.ok(landed or nearest > 0.0, "%s: a miss is drawn %.0f cm into him" % [said, -nearest * 100.0])
 	print(said, " hit " if landed else " miss ", "pace %.3f gap %.1f" % [fastest, nearest * 100.0])

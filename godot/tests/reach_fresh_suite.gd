@@ -31,7 +31,7 @@ const DRAWN: Array[float] = [0.2, 0.5, 0.8]
 
 func run(t: RefCounted) -> void:
 	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
-		t.ok(true, "no private art, nothing to draw")
+		t.skip("art", "nothing to draw")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true
@@ -152,7 +152,8 @@ func _blow(t: RefCounted, case: Array, seat: int, walking: bool, worst: Array) -
 			others.append(other)
 			_within(t, said, _apart(played, other, seat), name, walking, worst, 0)
 	t.ok(others.size() == FIRST_SEEN.size(), said + ": looked at every time")
-	t.ok(names.size() == 1, "%s: the view called it %d blows" % [said, names.size()])
+	t.ok(names.size() == 1 and not (names[0] as Array).is_empty(),
+			"%s: the view called it %s" % [said, names])
 	_after(t, said, played, others, case, seat, apart, away)
 	_jumped(t, said, played, seen, name, seat, start, walking, worst)
 	for other: Kit in others:

@@ -5,6 +5,7 @@ const Match := preload("res://sim/match.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const FlashScene := preload("res://tests/flash_scene.gd")
+const Inside := preload("res://tests/reach_inside.gd")
 
 ## What a blow may be aimed at: arms and hands are no target.
 const BODY: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
@@ -13,6 +14,10 @@ const BODY: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "He
 const HEAD: Array[String] = ["Head", "Neck"]
 const TRUNK: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "LeftShoulder",
 		"RightShoulder"]
+## Farther than this from the skin, in meters, no point is inside anyone.
+const DEEPEST: float = 0.3
+## Meshes with no inside: hair, the loose cards of cloth, lashes and the mouth.
+const LOOSE: Array[String] = ["Hair", "Strips", "Lashes", "Mouth"]
 ## The most striking points and the most ticks looked at.
 const POINTS: int = 150
 const TICKS: int = 130
@@ -24,6 +29,8 @@ var _tree: SceneTree
 ## Each mesh surface as read once: points, normals, bones, weights and the
 ## dominant bone of each vertex.
 var _read: Dictionary = {}
+## The whole posed figure of each model, and the pose it was made in.
+var _figures: Dictionary = {}
 
 
 func open(names: Array) -> void:
@@ -145,7 +152,9 @@ func strikers(model: Node3D, parts: Array) -> Array[Vector3]:
 
 
 ## How far the nearest of the points is from the skin of the named bones, in
-## meters; negative is inside. 9 when nothing is near.
+## meters; negative is inside, and then the farthest in of them. 9 when nothing
+## is near. A point is inside when the drawn figure holds it and the nearest
+## way out of the figure is through the skin of these bones.
 func gap(points: Array[Vector3], target: Node3D, parts: Array[String]) -> float:
 	var skin: Array = skinned(target, parts)
 	var middle := Vector3.ZERO
@@ -155,77 +164,116 @@ func gap(points: Array[Vector3], target: Node3D, parts: Array[String]) -> float:
 	for one: Array in skin:
 		nearest = minf(nearest, middle.distance_to(one[0]))
 	skin = skin.filter(func(one: Array) -> bool: return middle.distance_to(one[0]) < nearest + 0.6)
+	var whole: Inside.Figure = null
 	var best: float = 9.0
 	for i: int in range(0, points.size(), maxi(1, points.size() / POINTS)):
-		best = minf(best, _from(points[i], skin))
+		var p: Vector3 = points[i]
+		var away: float = INF
+		for one: Array in skin:
+			away = minf(away, p.distance_squared_to(one[0]))
+		var out: float = sqrt(away)
+		if out < DEEPEST:
+			if whole == null:
+				whole = figure(target)
+			if whole.inside.holds(p):
+				var through: int = whole.nearest(p)
+				if whole.bones[through] in parts:
+					out = -p.distance_to(whole.points[through])
+		best = minf(best, out)
 	return best
-
-
-# The five nearest of the skin say which side of it the point is on.
-func _from(p: Vector3, skin: Array) -> float:
-	var far := PackedFloat32Array()
-	var found: Array = []
-	for one: Array in skin:
-		var away: float = p.distance_squared_to(one[0])
-		if found.size() == 5 and away >= far[4]:
-			continue
-		var j: int = far.bsearch(away)
-		far.insert(j, away)
-		found.insert(j, one)
-		if found.size() > 5:
-			far.resize(5)
-			found.pop_back()
-	if found.is_empty():
-		return 9.0
-	var out: float = sqrt(far[0])
-	if out >= 0.08:
-		return out
-	var sides: Array = found.map(func(one: Array) -> float: return (p - (one[0] as Vector3)).dot(one[1]))
-	sides.sort()
-	return -out if sides[sides.size() / 2] < 0.0 else out
 
 
 ## [point, normal] of the drawn skin whose first bone is in parts, hair left out.
 func skinned(model: Node3D, parts: Array) -> Array:
-	var skeleton: Skeleton3D = model.get("skeleton")
 	var out: Array = []
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var skin: Skin = mesh.skin
-		if skin == null or not mesh.is_visible_in_tree() or str(mesh.name).contains("Hair"):
+		if mesh.skin == null or not mesh.is_visible_in_tree() or str(mesh.name).contains("Hair"):
 			continue
-		var poses: Array[Transform3D] = []
-		var names: Array[String] = []
-		for i: int in skin.get_bind_count():
-			var at: int = skin.get_bind_bone(i)
-			if at < 0:
-				at = skeleton.find_bone(skin.get_bind_name(i))
-			names.append(skeleton.get_bone_name(at))
-			poses.append(skeleton.global_transform * skeleton.get_bone_global_pose(at) * skin.get_bind_pose(i))
+		var bound: Array = _bound(model, mesh)
+		var names: Array[String] = bound[0]
+		var poses: Array[Transform3D] = bound[1]
 		for surface: int in mesh.mesh.get_surface_count():
-			var key: String = "%d %d" % [mesh.mesh.get_instance_id(), surface]
-			if not _read.has(key):
-				var arrays: Array = mesh.mesh.surface_get_arrays(surface)
-				var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-				var shares: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-				_read[key] = [arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], bones, shares,
-						_most(bones, shares, bones.size() / (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())]
-			var points: PackedVector3Array = _read[key][0]
-			var normals: PackedVector3Array = _read[key][1]
-			var index: PackedInt32Array = _read[key][2]
-			var weights: PackedFloat32Array = _read[key][3]
-			var most: PackedInt32Array = _read[key][4]
-			var per: int = index.size() / points.size()
-			for v: int in points.size():
-				if not names[most[v]] in parts:
-					continue
-				var at := Vector3.ZERO
-				var facing := Vector3.ZERO
-				for k: int in range(v * per, v * per + per):
-					if weights[k] > 0.0:
-						at += weights[k] * (poses[index[k]] * points[v])
-						facing += weights[k] * (poses[index[k]].basis * normals[v])
-				out.append([at, facing.normalized()])
+			var read: Array = _surface(mesh, surface)
+			var most: PackedInt32Array = read[4]
+			for v: int in most.size():
+				if names[most[v]] in parts:
+					out.append(_placed(read, poses, v))
 	return out
+
+
+## Every point and triangle of the figure as it is posed now.
+func figure(model: Node3D) -> Inside.Figure:
+	var skeleton: Skeleton3D = model.get("skeleton")
+	var stamp: Array = [skeleton.global_transform]
+	for i: int in skeleton.get_bone_count():
+		stamp.append(skeleton.get_bone_global_pose(i))
+	var made: Inside.Figure = _figures.get(model.get_instance_id())
+	if made != null and made.stamp == stamp:
+		return made
+	made = Inside.Figure.new()
+	made.stamp = stamp
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mesh.skin == null or not mesh.is_visible_in_tree() \
+				or LOOSE.any(func(word: String) -> bool: return str(mesh.name).contains(word)):
+			continue
+		var bound: Array = _bound(model, mesh)
+		var names: Array[String] = bound[0]
+		var poses: Array[Transform3D] = bound[1]
+		for surface: int in mesh.mesh.get_surface_count():
+			var read: Array = _surface(mesh, surface)
+			var from: int = made.points.size()
+			var most: PackedInt32Array = read[4]
+			for v: int in most.size():
+				made.points.append(_placed(read, poses, v)[0])
+				made.bones.append(Inside.part(skeleton, names[most[v]], BODY))
+				made.hangs.append(int(Inside.hung(names[most[v]])))
+			for corner: int in read[5] as PackedInt32Array:
+				made.faces.append(made.points[from + corner])
+	made.inside = Inside.new(made.faces)
+	_figures[model.get_instance_id()] = made
+	return made
+
+
+# The bone names of a mesh's skin, and where each bind takes a point now.
+func _bound(model: Node3D, mesh: MeshInstance3D) -> Array:
+	var skeleton: Skeleton3D = model.get("skeleton")
+	var names: Array[String] = []
+	var poses: Array[Transform3D] = []
+	for i: int in mesh.skin.get_bind_count():
+		var at: int = mesh.skin.get_bind_bone(i)
+		if at < 0:
+			at = skeleton.find_bone(mesh.skin.get_bind_name(i))
+		names.append(skeleton.get_bone_name(at))
+		poses.append(skeleton.global_transform * skeleton.get_bone_global_pose(at) * mesh.skin.get_bind_pose(i))
+	return [names, poses]
+
+
+# [points, normals, bone indices, weights, first bone of each point, corners].
+func _surface(mesh: MeshInstance3D, surface: int) -> Array:
+	var key: String = "%d %d" % [mesh.mesh.get_instance_id(), surface]
+	if not _read.has(key):
+		var arrays: Array = mesh.mesh.surface_get_arrays(surface)
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var shares: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		_read[key] = [arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], bones, shares,
+				_most(bones, shares, bones.size() / (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()),
+				arrays[Mesh.ARRAY_INDEX]]
+	return _read[key]
+
+
+# A point of the skin as [where, which way it faces].
+func _placed(read: Array, poses: Array[Transform3D], v: int) -> Array:
+	var points: PackedVector3Array = read[0]
+	var index: PackedInt32Array = read[2]
+	var weights: PackedFloat32Array = read[3]
+	var per: int = index.size() / points.size()
+	var at := Vector3.ZERO
+	var facing := Vector3.ZERO
+	for k: int in range(v * per, v * per + per):
+		if weights[k] > 0.0:
+			at += weights[k] * (poses[index[k]] * points[v])
+			facing += weights[k] * (poses[index[k]].basis * (read[1] as PackedVector3Array)[v])
+	return [at, facing.normalized()]
 
 
 static func _most(index: PackedInt32Array, weights: PackedFloat32Array, per: int) -> PackedInt32Array:
