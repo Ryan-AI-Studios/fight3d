@@ -87,7 +87,7 @@ func build(view: Node3D) -> void:
 
 ## Draws every effect once behind a plain cover, so that the first hit does not
 ## stutter. Without a screen there is nothing to prepare.
-func warm_up() -> void:
+func warm_up(uncover: Callable = Callable()) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	warming = true
@@ -109,6 +109,8 @@ func warm_up() -> void:
 	if is_inside_tree():
 		await _view.final.warm_up(WARM_AT)
 		await _view.arena.warm_up()
+		if uncover.is_valid():
+			uncover.call()
 	layer.queue_free()
 	warming = false
 

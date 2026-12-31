@@ -38,16 +38,12 @@ void fragment() {
 	// Kept small: a large number loses the noise its grain.
 	float own = mod(seed, 9.7);
 	float lumps = noise(UV * 3.0 + own * 2.3) * 0.65 + noise(UV * 6.5 - own) * 0.35;
-	// A soft round body with a lumpy rim, flatter underneath.
-	float edge = 1.0 - smoothstep(0.45, 1.0, length(p) + (0.5 - lumps) * 0.9);
-	// The lumps must not reach the quad's own straight sides.
-	edge *= 1.0 - smoothstep(0.7, 1.0, max(abs(p.x), abs(p.y)));
-	// Soft into the floor, where the quad meets it.
-	edge *= smoothstep(0.0, 0.3, 1.0 - UV.y);
-	// The side it came from goes first.
-	float from_behind = p.x * outward + (lumps - 0.5) * 0.9;
-	float kept = smoothstep(-0.25, 0.25, from_behind - mix(-1.6, 0.7, smoothstep(0.2, 1.0, age)));
+	float cover = 1.0 - smoothstep(0.15, 1.1, length(p) + (0.5 - lumps) * 0.7);
+	cover *= 1.0 - smoothstep(0.75, 1.0, max(abs(p.x), abs(p.y)));
+	cover *= 1.0 - smoothstep(0.3, 1.0, age);
+	// Thinning to the floor, which would otherwise cut it off along a line.
+	cover *= smoothstep(-0.02, 0.09, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y + (lumps - 0.5) * 0.06) * 1.25;
 	// Lit from above, shaded underneath and between the lumps.
 	ALBEDO = color.rgb * (0.72 + 0.45 * lumps + 0.14 * (-p.y));
-	ALPHA = edge * kept * (1.0 - smoothstep(0.55, 1.0, age)) * strength;
+	ALPHA = cover * (1.0 - smoothstep(0.55, 1.0, age)) * strength;
 }

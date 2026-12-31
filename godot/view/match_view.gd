@@ -126,6 +126,7 @@ func body(i: int) -> Node3D:
 func observe(state: Dictionary) -> void:
 	_throws.observe(state)
 	_clock.see(state)
+	_camera.call("follow", state)
 	_falls.see(state, _rules)
 	for i: int in 2:
 		_gaits[i].observe(state.fighters[i], _rules, state.tick)
@@ -134,7 +135,6 @@ func observe(state: Dictionary) -> void:
 ## blend runs from 0 at the older state to 1 at the newer one.
 func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 	var points: Array[Vector3] = []
-	# Both are back at their places for a new round: nothing is drawn between.
 	if _clock.went_back(newer) or newer.phase == "opening" and older.phase != "opening":
 		older = newer
 		_lofted = 0.0
@@ -239,7 +239,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			_models[i].look(there, clock)
 	var view: float = lerp_angle(Units.radians(older.view), Units.radians(newer.view), blend)
 	var room := Vector3.UP * _loft(float(older.tick) + blend)
-	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU, room.y)
+	_camera.call("frame", drawn[0].at + room, drawn[1].at + room, view * Units.TURN / TAU, room.y, float(older.tick) + blend)
 	SceneView.aim(_camera, scene, newer, _rules, blend)
 	arena.face(_camera.transform)
 	final.draw(self, newer, blend)

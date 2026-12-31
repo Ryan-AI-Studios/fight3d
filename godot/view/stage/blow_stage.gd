@@ -116,6 +116,7 @@ static func blow_cloth(cloth: RefCounted, from: Vector3) -> void:
 func frame(camera: Camera3D, state: Dictionary, old_shake: Vector2, mid: Vector3,
 		reduced: bool) -> void:
 	_forget(int(state.tick))
+	marks.calm = reduced
 	marks.draw(int(state.tick))
 	if camera == null or int(state.scene_left) > 0:
 		return

@@ -19,6 +19,9 @@ uniform bool flat_ground = false;
 // A strong blow: it arrives whole and then only fades, so that it counts as one
 // flash. Every other contact opens as it always has.
 uniform bool once = false;
+// A wave of haze on the floor: how far its color is paled, and how dense it is.
+uniform float pale = 0.6;
+uniform float dense = 0.5;
 
 void vertex() {
 	if (flat_ground) {
@@ -43,28 +46,46 @@ void fragment() {
 	float wide = thickness * (once && style < 3 ? 0.8 : mix(1.0, 0.18, age));
 	float soft = max(fwidth(r), 0.002);
 	vec4 out_color = vec4(0.0);
-	if (style == 3) {
-		vec4 puff = texture(noise, p * 0.9 + vec2(seed, -age * 0.25));
-		float band = smoothstep(radius - 0.42 * (1.0 - age * 0.3), radius - 0.05, r)
-				* (1.0 - smoothstep(radius - 0.05, max(radius + 0.08 + (puff.r - 0.5) * 0.3, radius - 0.03), r));
-		float cloud = smoothstep(0.34, 0.66, puff.r + (puff.b - 0.5) * 0.35 - age * 0.2);
+	if (style < 2 && flat_ground) {
+		// A wave of haze over the floor with gaps in it, never a drawn circle.
+		// Read from a small mip of the noise: its grain would speckle the edge.
+		float torn = textureLod(noise, p * 0.7 + vec2(seed, age * 0.2), 2.0).r;
+		float d = (r - radius - (torn - 0.5) * 0.2) / (0.1 + 0.08 * age);
+		// Paled less, it keeps the fighter's color, and is never the brighter for it.
+		vec3 light_of = vec3(0.2126, 0.7152, 0.0722);
+		vec3 pale_color = mix(color.rgb, vec3(0.75, 0.72, 0.68), 0.6);
+		vec3 tint = mix(color.rgb, vec3(0.75, 0.72, 0.68), pale);
+		tint *= min(1.0, dot(pale_color, light_of) / max(dot(tint, light_of), 0.001));
+		out_color = paint(out_color, tint, exp(-d * d) * smoothstep(0.2, 0.75, torn + 0.1) * fade * dense
+				* (1.0 - smoothstep(0.88, 1.0, r)));
+	} else if (style == 3) {
+		vec4 puff = textureLod(noise, p * 0.7 + vec2(seed, -age * 0.25), 3.0);
+		float band = smoothstep(radius - 0.55, radius - 0.1, r) * (1.0 - smoothstep(radius - 0.15, radius + 0.25, r));
+		float cloud = smoothstep(0.05, 0.85, puff.r - age * 0.2);
 		vec3 dust = mix(color.rgb * 0.45, color.rgb, smoothstep(radius - 0.2, radius, r));
 		out_color = paint(out_color, dust, band * cloud * fade * 0.85);
 	} else if (style == 4) {
-		// Billows heaped along the floor, rolling outward and breaking up.
+		// A low row of round puffs rolling outward and breaking up.
 		vec2 q = vec2(p.x, 1.0 - UV.y);
-		vec4 puff = texture(noise, vec2(q.x * 0.9 - clamp(q.x * 4.0, -1.0, 1.0) * age * 0.18 + seed, q.y * 0.45 - age * 0.3));
-		float away = abs(q.x);
-		float crest = (0.25 + 0.75 * abs(sin(q.x * 7.0 + seed * 4.0))) * (0.35 + 0.65 * grow)
-				* (1.0 - smoothstep(grow * 0.55, grow * 0.55 + 0.45, away));
-		float top = crest * 0.8 + (puff.r - 0.5) * 0.45;
-		// Where the bank has not broken up; the rim follows the same holes.
-		float kept = smoothstep(age * 0.75 - 0.12, age * 0.75 + 0.02, puff.r) * step(0.001, crest);
-		float body = (1.0 - smoothstep(top - 0.02, top + 0.02, q.y)) * kept;
-		vec3 dust = mix(color.rgb * 0.45, color.rgb * 1.15, smoothstep(top - 0.3, top, q.y));
-		out_color = paint(out_color, color.rgb * 0.12, (1.0 - smoothstep(top + 0.02, top + 0.06, q.y)) * (1.0 - body)
-				* kept * fade * smoothstep(0.0, 0.08, q.y));
-		out_color = paint(out_color, dust, body * fade * 0.9 * smoothstep(0.0, 0.08, q.y));
+		vec4 puff = textureLod(noise, q * vec2(0.9, 0.6) + vec2(seed, -age * 0.3), 2.5);
+		float body = 0.0;
+		float lit = 0.0;
+		for (int i = 0; i < 7; i++) {
+			float id = float(i) * 5.7 + seed;
+			// Every second one sits higher, so that the top is scalloped.
+			vec2 centre = vec2((float(i) / 6.0 * 2.0 - 1.0) * (0.2 + 0.52 * grow),
+					0.26 + 0.14 * float(i % 2) + 0.12 * hash(id));
+			vec2 reach = vec2(0.23, 0.34) * (0.7 + 0.55 * hash(id + 1.0)) * (0.7 + 0.3 * grow);
+			float far = length((q - centre) / reach) + (puff.r - 0.5) * 0.55;
+			float here = 1.0 - smoothstep(0.6, 1.25, far);
+			// Each is lighter on its own top, which keeps the round shapes apart.
+			lit = mix(lit, smoothstep(-0.8, 0.9, (q.y - centre.y) / reach.y), here);
+			body += here * (1.0 - body);
+		}
+		body *= smoothstep(age * 0.6 - 0.4, age * 0.6 + 0.2, puff.r)
+				* (1.0 - smoothstep(0.85, 1.0, abs(q.x))) * (1.0 - smoothstep(0.85, 1.0, q.y));
+		vec3 dust = mix(color.rgb * 0.6, color.rgb * 1.15, lit);
+		out_color = paint(out_color, dust, body * fade * 0.85);
 	} else {
 		float wobble = style == 1 ? (texture(noise, vec2(angle / PI2 + seed, seed)).r - 0.5) * 0.07 : 0.0;
 		float d = abs(r - radius - wobble);
@@ -113,6 +134,10 @@ void fragment() {
 		float line = (1.0 - smoothstep(w * 0.25 - soft, w * 0.25 + soft, d)) * breaks * (style == 2 ? 0.0 : 1.0);
 		out_color = paint(out_color, vec3(1.0) * (1.0 + power), line * fade * (1.0 - age) * step(0.01, power));
 		out_color = light_add(out_color, color.rgb * power, exp(-d * 16.0) * fade * breaks * 0.18);
+	}
+	if (style == 4) {
+		// The feet of the puffs fade into the floor, never a straight line.
+		out_color *= smoothstep(0.0, 0.13, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y);
 	}
 	out_color *= open_mask(VERTEX, VIEW_MATRIX);
 	ALBEDO = out_color.rgb;
