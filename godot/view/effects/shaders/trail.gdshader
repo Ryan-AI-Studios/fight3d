@@ -51,26 +51,21 @@ void fragment() {
 	float alive = fade * solid * (1.0 - smoothstep(0.8, 1.0, u));
 	if (style < 2) {
 		// Hot at the cutting edge, torn and thinning toward the tail, and at the
-		// end it thins away to the edge. Itsuki's is straight, with an ink line;
-		// Shihou's waves.
+		// end it thins away to the edge. Itsuki's is straight; Shihou's waves.
 		float wave = style == 1 ? sin(u * 11.0 + seed * 6.0) * 0.07 * u : 0.0;
 		// Below the strip's edge even at a wave's crest, or it is cut flat there.
 		float edge = top - (style == 0 ? 0.03 : 0.07 * u + 0.01) + wave;
 		float inner_edge = edge - max(edge - cut - wave, 0.0) * pow(fade, 4.0)
 				* mix(1.0, stub * stub, clamp((1.0 - fade) * 5.0, 0.0, 1.0));
 		float ragged = (n.r - 0.5) * (style == 1 ? 0.3 : 0.14) * (0.3 + u);
-		float body = smoothstep(inner_edge - soft, inner_edge + soft, v + ragged)
-				* (1.0 - smoothstep(edge - soft, edge + soft, v)) * step(0.001, fade);
+		float body = smoothstep(inner_edge - 0.2, inner_edge + 0.2, v + ragged * 0.6)
+				* (1.0 - smoothstep(edge - 0.07, edge + 0.02, v)) * step(0.001, fade);
 		float height = clamp((v - inner_edge) / max(edge - inner_edge, 0.001), 0.0, 1.0);
 		float streak = texture(noise, vec2(u * 0.3 + seed, v * 3.0)).g;
-		float kept = smoothstep(-0.04, 0.04, streak + height * 0.5 - u * 0.95 + 0.12);
-		float heat = clamp(height * 0.62 + 0.04 - u * 0.3 + (streak - 0.5) * 0.3, 0.02, 1.0);
+		float kept = smoothstep(-0.3, 0.3, streak + height * 0.5 - u * 0.95 + 0.12);
+		float heat = clamp(height * 0.62 + 0.04 - u * 0.3 + (streak - 0.5) * 0.3, 0.12, 1.0);
 		out_color = paint(out_color, heat_ramp(color.rgb, heat, power, clamp(power, 0.0, 1.0)),
 				body * kept * (1.0 - smoothstep(0.85, 1.0, u)));
-		if (style == 0) {
-			float line = smoothstep(edge - 0.006, edge, v) * (1.0 - smoothstep(edge + 0.02, edge + 0.035, v));
-			out_color = paint(out_color, vec3(0.004, 0.006, 0.02), line * (1.0 - u) * fade);
-		}
 		out_color *= solid;
 	} else {
 		// A torn black stroke with a thin hard edge of light on the cutting side.
@@ -87,10 +82,10 @@ void fragment() {
 	}
 	if (eaten > 0.0) {
 		float torn = texture(noise, vec2(u * 0.7 + seed, v * 2.2)).g - 0.5;
-		float gone = smoothstep(-0.03, 0.03, u - (1.0 - eaten * 1.15) + torn * 0.35);
+		float gone = smoothstep(-0.2, 0.2, u - (1.0 - eaten * 1.15) + torn * 0.35);
 		// The blade's end breaks into strands as well, never one straight edge.
 		float tooth = texture(noise, vec2(u * 0.4 - seed, v * 6.0)).r;
-		float broken = smoothstep(-0.02, 0.02, 0.42 * smoothstep(0.25, 0.75, tooth) - u);
+		float broken = smoothstep(-0.14, 0.14, 0.42 * smoothstep(0.25, 0.75, tooth) - u);
 		out_color *= (1.0 - gone) * (1.0 - broken);
 	}
 	ALBEDO = out_color.rgb;

@@ -43,11 +43,16 @@ void fragment() {
 	float wide = thickness * (once && style < 3 ? 0.8 : mix(1.0, 0.18, age));
 	float soft = max(fwidth(r), 0.002);
 	vec4 out_color = vec4(0.0);
-	if (style == 3) {
+	if (style == 0 && flat_ground) {
+		// A wave of haze over the floor with gaps in it, never a drawn circle.
+		float torn = texture(noise, p * 1.1 + vec2(seed, age * 0.2)).r;
+		float d = (r - radius - (torn - 0.5) * 0.2) / (0.1 + 0.08 * age);
+		out_color = paint(out_color, mix(color.rgb, vec3(0.75, 0.72, 0.68), 0.6),
+				exp(-d * d) * smoothstep(0.35, 0.6, torn + 0.1) * fade * 0.5);
+	} else if (style == 3) {
 		vec4 puff = texture(noise, p * 0.9 + vec2(seed, -age * 0.25));
-		float band = smoothstep(radius - 0.42 * (1.0 - age * 0.3), radius - 0.05, r)
-				* (1.0 - smoothstep(radius - 0.05, max(radius + 0.08 + (puff.r - 0.5) * 0.3, radius - 0.03), r));
-		float cloud = smoothstep(0.34, 0.66, puff.r + (puff.b - 0.5) * 0.35 - age * 0.2);
+		float band = smoothstep(radius - 0.55, radius - 0.1, r) * (1.0 - smoothstep(radius - 0.15, radius + 0.25, r));
+		float cloud = smoothstep(0.2, 0.8, puff.r - age * 0.2);
 		vec3 dust = mix(color.rgb * 0.45, color.rgb, smoothstep(radius - 0.2, radius, r));
 		out_color = paint(out_color, dust, band * cloud * fade * 0.85);
 	} else if (style == 4) {
@@ -58,12 +63,10 @@ void fragment() {
 		float crest = (0.25 + 0.75 * abs(sin(q.x * 7.0 + seed * 4.0))) * (0.35 + 0.65 * grow)
 				* (1.0 - smoothstep(grow * 0.55, grow * 0.55 + 0.45, away));
 		float top = crest * 0.8 + (puff.r - 0.5) * 0.45;
-		// Where the bank has not broken up; the rim follows the same holes.
-		float kept = smoothstep(age * 0.75 - 0.12, age * 0.75 + 0.02, puff.r) * step(0.001, crest);
-		float body = (1.0 - smoothstep(top - 0.02, top + 0.02, q.y)) * kept;
+		// Thinning at the top and where it breaks up, with no line round it.
+		float body = (1.0 - smoothstep(top - 0.3, top + 0.15, q.y)) * 1.1
+				* smoothstep(age * 0.75 - 0.3, age * 0.75 + 0.2, puff.r) * step(0.001, crest);
 		vec3 dust = mix(color.rgb * 0.45, color.rgb * 1.15, smoothstep(top - 0.3, top, q.y));
-		out_color = paint(out_color, color.rgb * 0.12, (1.0 - smoothstep(top + 0.02, top + 0.06, q.y)) * (1.0 - body)
-				* kept * fade * smoothstep(0.0, 0.08, q.y));
 		out_color = paint(out_color, dust, body * fade * 0.9 * smoothstep(0.0, 0.08, q.y));
 	} else {
 		float wobble = style == 1 ? (texture(noise, vec2(angle / PI2 + seed, seed)).r - 0.5) * 0.07 : 0.0;
@@ -113,6 +116,9 @@ void fragment() {
 		float line = (1.0 - smoothstep(w * 0.25 - soft, w * 0.25 + soft, d)) * breaks * (style == 2 ? 0.0 : 1.0);
 		out_color = paint(out_color, vec3(1.0) * (1.0 + power), line * fade * (1.0 - age) * step(0.01, power));
 		out_color = light_add(out_color, color.rgb * power, exp(-d * 16.0) * fade * breaks * 0.18);
+	}
+	if (style == 4) {
+		out_color *= smoothstep(-0.02, 0.09, (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y);
 	}
 	out_color *= open_mask(VERTEX, VIEW_MATRIX);
 	ALBEDO = out_color.rgb;

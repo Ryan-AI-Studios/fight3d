@@ -57,7 +57,7 @@ void fragment() {
 		float d = length(rel) + rough * mix(0.8, 1.35, stretch) + fine * mix(0.22, 0.5, stretch);
 		// Gone from the edges inward.
 		float edge = mix(1.1, 0.25, smoothstep(0.25, 1.0, age));
-		float here = 1.0 - smoothstep(edge - 0.65, edge + 0.05, d);
+		float here = 1.0 - smoothstep(edge - 0.95, edge + 0.2, d);
 		if (here > 0.001) {
 			vec3 normal = normalize(vec3(rel * 0.75 - slope * 1.6, sqrt(max(1.0 - dot(rel, rel) * 0.55, 0.05))));
 			float light = dot(normal, normalize(vec3(-away * 0.8 + vec2(0.0, 0.45), 0.55))) * 0.5 + 0.5;
@@ -65,12 +65,13 @@ void fragment() {
 			cover = cover + here * (1.0 - cover);
 		}
 	}
-	// Hard-edged enough to read as clumps, soft enough never to be a cartoon cloud.
+	// Clumps by their shading, with soft edges.
 	vec3 body = color.rgb * mix(0.36, 0.98, smoothstep(0.2, 0.85, shade));
 	body += glow.rgb * lit * smoothstep(0.45, 0.9, shade) * (1.0 - smoothstep(0.0, 0.45, age));
-	// Eaten away in holes by a rising threshold, not faded.
-	float eat = smoothstep(0.4, 1.0, age) * 1.1 - 0.1;
-	cover *= smoothstep(eat - 0.07, eat + 0.07, texture(noise, rough_at * 1.6).b * 0.45 + rough + 0.5);
+	// No holes cut in it: it thins unevenly and is gone.
+	cover *= 0.85;
+	cover = mix(cover, cover * smoothstep(0.2, 0.75, texture(noise, rough_at * 1.1).r + 0.1),
+			smoothstep(0.15, 0.8, age)) * (1.0 - smoothstep(0.45, 1.0, age));
 	float alpha = cover * 0.93
 			* (1.0 - smoothstep(0.82, 1.0, max(abs(p.x), abs(p.y))));
 	alpha *= above_floor(VERTEX, INV_VIEW_MATRIX);
