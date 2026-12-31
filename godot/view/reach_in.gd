@@ -75,6 +75,18 @@ static func soles(move: Dictionary, seen: Vector3, out: float, time: float,
 	return lerpf(early, out, clampf(time - start + 1.0, 0.0, 1.0))
 
 
+## The cuts that are sent past their reach, to the skin.
+const CUTS: Array[String] = ["First Wind"]
+
+
+## How much farther than its reach a cut is aimed, for one it can still hit.
+static func cut(move: Dictionary, seen: Vector3) -> float:
+	if not move.has("struck") or not move.name in CUTS or seen == Vector3.INF:
+		return 0.0
+	var skin: float = Vector2(seen.x, seen.z).length() - depth(move.struck.height)
+	return maxf(skin - float(move.reach) / Units.METER, 0.0) * on(move, seen)
+
+
 static func depth(height: float) -> float:
 	var low: Array = DEPTH[0]
 	var high: Array = DEPTH[DEPTH.size() - 1]

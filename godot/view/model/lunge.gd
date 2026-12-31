@@ -7,6 +7,8 @@ extends RefCounted
 const ChaseStep := preload("res://view/model/chase_step.gd")
 const Reel := preload("res://view/model/reel.gd")
 const Struck := preload("res://view/model/struck.gd")
+const ReachIn := preload("res://view/reach_in.gd")
+const Units := preload("res://view/units.gd")
 
 ## A blow this far ahead or farther is stepped into.
 const FROM: float = 1.7
@@ -51,6 +53,9 @@ var struck := Struck.new()
 var _turn: float = 0.0
 ## The step the move asks for, set in the wind-up and kept from then on.
 var _asked: float = 0.0
+## How fast the hips take it.
+var _rate: float = PER_TICK
+var _past: float = 0.0
 var _contact: Vector3 = Vector3.INF
 var _clock: float = -1.0
 ## Which of the stand-in's feet leads, or -1 before a step.
@@ -68,6 +73,8 @@ func reset() -> void:
 	_asked = 0.0
 	stretch = 0.0
 	_contact = Vector3.INF
+	_rate = PER_TICK
+	_past = 0.0
 	one_handed = false
 	_clock = -1.0
 	_front = -1
@@ -102,12 +109,18 @@ func at(move: Dictionary, time: float, contact: Vector3, clock: float) -> void:
 			_asked = clampf(ahead - FROM, 0.0, MOST)
 			if LUNGES.has(String(move.name)):
 				_asked = maxf(_asked, clampf(ahead - ROOM, 0.0, DEEP))
-		var lead: float = maxf(ceilf(_asked / PER_TICK) + 3.0, 8.0)
+			# A cut sent past its reach steps that much more again, over the
+			# whole wind-up, so that no tick carries the body faster for it.
+			_past = maxf(ahead - float(move.reach) / Units.METER, 0.0) \
+					if ReachIn.CUTS.has(String(move.name)) else 0.0
+			_asked = minf(_asked + _past, MOST)
+			_rate = minf(PER_TICK, _asked / maxf(start - 3.0, 1.0)) if _past > 0.0 else PER_TICK
+		var lead: float = start if _past > 0.0 else maxf(ceilf(_asked / PER_TICK) + 3.0, 8.0)
 		if time >= start - lead and time <= start + float(move.live) + 2.0:
 			wanted = _asked
 		one_handed = ONE_HANDED.has(String(move.name)) and time >= start - lead \
 				and time <= float(move.total) - 6.0
-	hips = move_toward(hips, wanted, PER_TICK * passed)
+	hips = move_toward(hips, wanted, _rate * passed)
 	_turn = move_toward(_turn, TURN if one_handed else 0.0, TURN_PER_TICK * passed)
 	for i: int in 2:
 		var goal: float = wanted if i == 0 else maxf(wanted - SPREAD, 0.0)

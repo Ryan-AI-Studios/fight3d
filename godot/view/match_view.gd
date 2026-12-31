@@ -218,7 +218,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 			ModelFighter.Noto.carry(_models[i].retarget.arms, scene if i == scene.get("who", -1) else {})
 			if not _clock.holds(i, not scene.is_empty() or final.after.became != ""):
 				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
-						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
+						else preload("res://view/reach_in.gd").told(ViewMoves.for_body(move), to, _rules), clock, float(to.attack_tick) + into,
 						shape.get("chest", Vector3.INF))
 			Shiver.shake(_models[i], newer, i, _rules,
 					CHEST * float(_rules.fighters[i].height) / Units.METER)
