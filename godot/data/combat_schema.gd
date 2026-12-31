@@ -21,6 +21,7 @@ const WHOLE: Array[String] = [
 	"energy_segment", "energy_segments", "energy_start", "energy_hit", "energy_hurt",
 	"energy_deflect", "energy_chip_percent", "beam_lock_ticks", "combo_damage_limit_energy",
 	"final_offer_ticks", "final_reach", "final_down_ticks", "final_skip_ticks",
+	"close_range", "close_push",
 ]
 ## Used as a divisor or as the length of an action, so never zero.
 const AT_LEAST_ONE: Array[String] = [

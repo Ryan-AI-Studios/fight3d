@@ -8,6 +8,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Perch := preload("res://sim/perch.gd")
 const FalseStep := preload("res://sim/false_step.gd")
 const EchoCast := preload("res://sim/echo_cast.gd")
+const Close := preload("res://sim/close.gd")
 
 const ACTION: String = "attack"
 ## Buffer positions in the order of priority: Energy, Vertical, Horizontal, Kick.
@@ -37,8 +38,9 @@ static func clear(fighter: Dictionary) -> void:
 
 ## Starts the attack a buffered button asks for. Returns true if one began.
 ## air is true during a jump, which has one attack per button and one per jump.
+## near says Close.near() held before either fighter did anything this tick.
 static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictionary,
-		air: bool) -> bool:
+		air: bool, near: bool = false) -> bool:
 	var buffers: Array = fighter.buffers
 	for button: int in PRIORITY:
 		# Offered the Final Stroke, the match is over: nothing is paid for a move
@@ -72,6 +74,10 @@ static func try_start(fighter: Dictionary, opponent: Dictionary, rules: Dictiona
 			clear(fighter)
 			EchoCast.begin(fighter, opponent, rules)
 			return true
+		# With no direction only: a press that aims somewhere stays the ordinary one.
+		if near and not air and direction == "" and Close.named(rules, fighter.who, plain) != "":
+			consume(buffers, button)
+			return _pay(fighter, opponent, rules, Close.named(rules, fighter.who, plain), true)
 		if not book.has(key):
 			# A direction with no move of its own gives the plain attack.
 			if air or not book.has(plain):

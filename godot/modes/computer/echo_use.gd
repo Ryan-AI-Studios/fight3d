@@ -150,7 +150,7 @@ func follow() -> int:
 # The copy does not travel.
 func _strike(far: int) -> Dictionary:
 	var best: Dictionary = {}
-	for move: Dictionary in _mind.mine.opening:
+	for move: Dictionary in _mind.mine.from(_mind.distance):
 		if not move.kind in StoneEcho.STRIKES or int(move.cost) != 0 or move.direction == "run" \
 				or int(move.reach) + int(_mind.rules.movement.body_radius) < far + MARGIN:
 			continue

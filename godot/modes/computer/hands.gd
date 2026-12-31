@@ -9,7 +9,7 @@ const Relative := preload("res://modes/relative_words.gd")
 
 const HOLDS: Dictionary = {"": 0, "toward": Relative.TOWARD, "away": Relative.AWAY,
 	"up": InputWord.UP, "down": InputWord.DOWN, "run": Relative.TOWARD,
-	"down_toward": Relative.TOWARD}
+	"down_toward": Relative.TOWARD, "close": 0}
 ## Ticks after which a press that could not be made is given up.
 const PATIENCE: int = 24
 
@@ -60,7 +60,7 @@ func next(fighter: Dictionary, rules: Dictionary, tick: int) -> int:
 		_downed = true
 		return InputWord.DOWN
 	# A plain attack would take a direction pressed a moment ago.
-	if direction == "" and (running or History.recent_direction(fighter, rules, tick + 1) != 0):
+	if direction in ["", "close"] and (running or History.recent_direction(fighter, rules, tick + 1) != 0):
 		return 0
 	drop()
 	return held | button

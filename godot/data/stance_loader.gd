@@ -59,7 +59,7 @@ static func count(data: Dictionary) -> int:
 ## stay, so a long move is left as much worse as it takes longer to recover.
 static func grow(moves: Dictionary, block: Dictionary) -> void:
 	for move: Dictionary in moves.values():
-		if int(move.grows) == 0 or move.direction in ["air", "perch"] \
+		if int(move.grows) == 0 or move.direction in ["air", "perch", "close"] \
 				or not (move.kind == "horizontal" and int(move.button) == 0
 				or move.kind == "vertical" and int(move.button) == 1):
 			continue

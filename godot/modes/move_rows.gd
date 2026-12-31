@@ -11,7 +11,8 @@ const GROUPS: Array = [["standing", "Standing"], ["sides", "Toward and away"], [
 ## Which group a move's direction puts it in. A move of another direction is in
 ## none, and the suite fails for it.
 const BY_DIRECTION: Dictionary = {"": "standing", "toward": "sides", "away": "sides", "down": "down",
-	"up": "up", "run": "running", "air": "air", "down_toward": "stances", "perch": "stances"}
+	"up": "up", "run": "running", "air": "air", "down_toward": "stances", "perch": "stances",
+	"close": "standing"}
 ## The names of the blocks of a move file that are not moves.
 const SPECIAL: Dictionary = {"perch": "Perch", "false_step": "False Step",
 	"long_staff": "Long Staff", "stone_echo": "Stone Echo"}
@@ -45,7 +46,7 @@ const OTHERS: Array = [
 
 ## The groups a fighter has, in order: {"id", "title", "rows"}. A row is {"name",
 ## "state", "dirs", "presses", "either", "timed", "height", "hit", "indent"}:
-## state is "", "run", "air", "perch", "lying", "grabbed", "offered", "held",
+## state is "", "run", "air", "perch", "close", "lying", "grabbed", "offered", "held",
 ## "incoming", "tap" or "walk", dirs are held or tapped in order (for "tap" and
 ## "walk" either one of them), presses are buttons one after another, and either are
 ## buttons of which one is held.
@@ -80,7 +81,7 @@ static func _add(rows: Dictionary, moves: Dictionary, move: Dictionary, indent: 
 		var direction: String = move.direction
 		if direction != "":
 			words.remove_at(0)
-		var state: String = direction if direction in ["run", "air", "perch"] else ""
+		var state: String = direction if direction in ["run", "air", "perch", "close"] else ""
 		var dirs: Array = [] if state != "" or direction == "" \
 				else Array(direction.split("_"))
 		var presses: Array = Array(words).map(func(word: String) -> String: return BUTTONS[word])
