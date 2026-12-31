@@ -75,7 +75,9 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 	# down across the legs of the one struck.
 	var out: float = along if rises else atan2(maxf(sin(along), 0.4), cos(along))
 	var jets: float = 3.0 + float(int(seed * 11.0) % 3)
-	_jets(hits, s, out, 0.62 if down else 0.9, 2.5 * scale, 16.0 * TICK, _late(seed * 7.3) * TICK, 0.22,
+	# Gone by the eleventh tick: longer, they and the torn burst going out under
+	# them counted as one flash more, twice over with his copy close.
+	_jets(hits, s, out, 0.62 if down else 0.9, 2.5 * scale, 11.0 * TICK, _late(seed * 7.3) * TICK, 0.22,
 			jets, 0.8 if rises else 1.8, set_back)
 	if down:
 		# A chop also throws two jets down and on along its cut.
@@ -86,7 +88,7 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 		_jets(hits, s, up, 0.1, 2.6 * scale, 14.0 * TICK, TICK, 0.07, 7.0, 0.1, set_back)
 	_embers(hits, s, along, scale)
 	_chips(hits, s)
-	_flare(hits, s, 3.4 if hits.glare else (0.5 if second else 1.6), 11.0 * TICK)
+	_flare(hits, s, 3.4, 11.0 * TICK)
 
 
 ## Counter Hit: the heavy burst at the blow's own size, so that a countered tap
@@ -192,5 +194,8 @@ static func _embers(hits: RefCounted, s: Spec, aim: float, scale: float) -> void
 
 
 static func _flare(hits: RefCounted, s: Spec, energy: float, life: float) -> void:
+	# None in reduced flash: the shape on the body carries the blow.
+	if not hits.glare:
+		return
 	# Well off the body: at point-blank it left a round bright patch on the chest.
 	hits.layers.flare(s.at - hits.forward * 0.9 + Vector3.UP * 0.45, s.color.lerp(Color.WHITE, 0.25), energy, life)
