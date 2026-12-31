@@ -125,18 +125,18 @@ func _shiver(t: Check) -> void:
 	var place := Transform3D(Basis(Vector3.UP, 0.7), Vector3(1.0, 0.0, 2.0))
 	var ankles: Array = [Vector3(-0.35, 0.08, 0.1), Vector3(0.35, 0.08, -0.1)]
 	var by := Vector3(Shiver.HEAVY, 0.0, 0.0)
-	var motion: Transform3D = Shiver.motion(by, place, ankles, 1.15)
+	var motion: Transform3D = Shiver.motion(by, place, 1.15)
 	var chest: Vector3 = place.origin + Vector3.UP * 1.15
 	t.ok((motion * chest - chest).distance_to(by) < 0.012, "the chest goes the 4 cm along the blow")
 	for ankle: Vector3 in ankles:
 		var foot: Vector3 = place * ankle
-		t.ok((motion * foot).distance_to(foot) < 0.025, "his feet all but stay")
-		var toe: Vector3 = foot + Vector3(signf((foot - place.origin).x) * Shiver.FOOT, -0.08, 0.0)
-		t.ok((motion * toe).y >= -Shiver.DIP - 0.001, "and do not go under the floor")
+		t.ok((motion * foot).distance_to(foot) < 0.005, "his feet all but stay")
+		var toe: Vector3 = foot + Vector3(signf((foot - place.origin).x) * 0.12, -0.08, 0.0)
+		t.ok((motion * toe).is_equal_approx(toe), "and what is on the floor does not move at all")
 	place.origin.y = 0.5
-	t.ok(Shiver.motion(by, place, ankles, 1.15).is_equal_approx(Transform3D(Basis(), by)),
+	t.ok(Shiver.motion(by, place, 1.15).is_equal_approx(Transform3D(Basis(), by)),
 			"in the air he shifts")
-	t.ok(Shiver.motion(Vector3.ZERO, place, ankles, 1.15) == Transform3D.IDENTITY, "and then stands")
+	t.ok(Shiver.motion(Vector3.ZERO, place, 1.15) == Transform3D.IDENTITY, "and then stands")
 	state.freeze = int(rules.combat.freeze_heavy)
 	t.ok(Shiver.offset(state, 1, rules) != Vector3.ZERO, "the one struck shivers in this freeze")
 	t.ok(Shiver.offset(state, 0, rules) == Vector3.ZERO, "the striker does not move")
@@ -150,6 +150,12 @@ func _shiver(t: Check) -> void:
 	struck.action = "stagger"
 	state.freeze = int(rules.combat.freeze_light)
 	t.ok(is_equal_approx(Shiver.offset(state, 1, rules).length(), Shiver.LIGHT), "1.5 cm for a light one")
+	# The balance table may set a freeze this short.
+	for whole: int in [1, 0]:
+		rules.combat.freeze_light = whole
+		state.freeze = 1
+		var short: Vector3 = Shiver.offset(state, 1, rules)
+		t.ok(short.is_finite() and short == Vector3.ZERO, "a freeze of %d: %s" % [whole, short])
 
 
 func _calm_launch(t: Check) -> void:

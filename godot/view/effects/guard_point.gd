@@ -2,7 +2,8 @@
 # striker's, so that the flash never sits on the face or chest behind it.
 extends RefCounted
 
-## Meters from the weapon toward the striker.
+## Meters from the weapon toward the striker, for a blow by a weapon. A foot's
+## flash sits on the weapon itself: any nearer the striker reads as on his body.
 const OUT: float = 0.08
 
 
@@ -27,7 +28,7 @@ static func place(event: Dictionary, blades: Array, feet: Array) -> Dictionary:
 		on = Geometry3D.get_closest_point_to_segment(event.position + back * 0.3, guard[0], guard[1])
 	else:
 		on = Geometry3D.get_closest_points_between_segments(guard[0], guard[1], strike[0], strike[1])[0]
-	event.position = on + back * OUT
+	event.position = on if by == 2 else on + back * OUT
 	return event
 
 
