@@ -70,6 +70,7 @@ func reset() -> void:
 func apply(joints: Dictionary, floor_at: float) -> void:
 	# A heavy blow's bend, and the steps of a chase or a stagger.
 	lunge.reel.into(joints)
+	lunge.struck.into(joints)
 	lunge.chase.into(joints)
 	var shift := Vector3.ZERO
 	_body(joints, shift)
