@@ -13,11 +13,16 @@ const DUST_TICKS: int = 24
 const DUST_HIGH: float = 0.34
 const DUST_WIDE: float = 0.62
 const PUFFS: int = 22
+## The dust's share of its strength with reduced flash: at full its pale ring
+## over the dark floor counts as a flash.
+const CALM: float = 0.3
 
 ## [node, tick] for each, oldest first.
 var cracked: Array = []
 ## [node, tick, size] for each still rolling.
 var rolling: Array = []
+## True with reduced flash.
+var calm: bool = false
 
 
 func crack(at: Vector3, seed: float, tick: int) -> void:
@@ -44,7 +49,7 @@ func dust(at: Vector3, seed: float, tick: int, size: float, strength: float = 0.
 		puff.set_meta("way", Vector3(cos(way), 0.0, sin(way)))
 		puff.set_meta("far", 0.75 + 0.5 * _mix(seed, i + 31))
 		puff.set_meta("bulk", 0.8 + 0.4 * _mix(seed, i + 67))
-		(puff.material_override as ShaderMaterial).set_shader_parameter("strength", strength)
+		puff.set_meta("strength", strength)
 	rolling.append([ring, tick, size])
 
 
@@ -74,6 +79,8 @@ func draw(tick: int) -> void:
 			puff.scale = Vector3(DUST_WIDE * full, high, 1.0)
 			puff.position = way * out + Vector3.UP * high * 0.5
 			var material := puff.material_override as ShaderMaterial
+			material.set_shader_parameter("strength",
+					float(puff.get_meta("strength")) * (CALM if calm else 1.0))
 			material.set_shader_parameter("age", part)
 			material.set_shader_parameter("outward", across)
 
