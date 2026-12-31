@@ -12,6 +12,13 @@ const GUARD: float = 22.0
 
 
 ## Lays the moment over the stagger's shape. time is in ticks since the blow.
+## The staff, held in one hand through the stagger, is turned this far round, in
+## radians, so that its other end goes by his ribs and outside the elbow instead
+## of into his chest; and the ticks over which it comes back.
+const PAST_ROUND: float = 1.1
+const PAST_END := Vector2(14.0, 20.0)
+
+
 static func into(shape: Dictionary, fighter: Dictionary, time: float, height: float) -> void:
 	if fighter.action != "stagger" or fighter.reeled_by != "" or int(fighter.parried) != 0:
 		return
@@ -32,6 +39,9 @@ static func into(shape: Dictionary, fighter: Dictionary, time: float, height: fl
 	shape.hand = (shape.hand as Vector3).lerp(at, caught).lerp(guard.hand, home)
 	shape.blade = (shape.blade as Vector3).normalized().slerp(low, caught).slerp(
 			(guard.blade as Vector3).normalized(), home)
+	if staff:
+		var past: float = 1.0 - smoothstep(PAST_END.x, PAST_END.y, time)
+		shape.blade = Basis(Vector3.UP, PAST_ROUND * past) * (shape.blade as Vector3).normalized()
 	var lean: float = lerpf(lerpf(float(shape.lean), -0.5, back), 0.16, caught)
 	shape.lean = lerpf(lean, 0.2 if staff else 0.08, home)
 	# He gives at the knees as he catches himself.

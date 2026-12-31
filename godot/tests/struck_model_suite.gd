@@ -11,6 +11,7 @@ const Art := preload("res://view/model/art.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
 const Struck := preload("res://view/model/struck.gd")
 const Units := preload("res://view/units.gd")
+const Surface := preload("res://tests/struck_surface.gd")
 
 ## Neck and trunk as rods between two bones, and how thick.
 const PARTS: Array = [["Hips", "Spine", 0.11], ["Spine", "Chest", 0.11],
@@ -24,6 +25,17 @@ const INSIDE: float = 0.01
 const SPARE: float = 0.005
 ## Ticks standing first, long enough for the bounce to be going.
 const STOOD: int = 40
+## The ticks at which no part of the staff may be in him at all, by the model's
+## own surface: before them the hand is still coming to it, after them it is the
+## stance's own hold.
+const CLEAR := Vector2i(2, 14)
+const ARM: Array[String] = ["RightUpperArm", "RightLowerArm"]
+## How far from the butt the arm is looked for: nearer the hand it is in the fist.
+const PAST_HAND: float = 0.55
+## The most the wrist of the carrying hand bends, and its fist's grip lies off
+## the staff, in degrees.
+const WRIST: float = 75.0
+const GRIP: float = 25.0
 
 
 # A body that strikes with whatever it is told to.
@@ -52,6 +64,9 @@ func run(t: Check) -> void:
 		model.set_process(false)
 		await tree.process_frame
 		model.build(Art.manifest(name.to_lower()), height, Bodies.shade(name, who), who)
+		var surfaces: Array = []
+		if model.staff != null:
+			surfaces = [Surface.new(model), Surface.new(model, ARM)]
 		var moves: Dictionary = rules.fighters[1 - who].moves
 		for blow: String in moves:
 			var move: Dictionary = moves[blow]
@@ -59,7 +74,7 @@ func run(t: Check) -> void:
 					or int(move.get("scene", 0)) > 0:
 				continue
 			for way: float in [1.0, -1.0]:
-				_blow(t, rules, who, blow, way, body, model, striker)
+				_blow(t, rules, who, blow, way, body, model, striker, surfaces)
 		body.queue_free()
 		model.queue_free()
 		striker.free()
@@ -67,12 +82,12 @@ func run(t: Check) -> void:
 
 
 func _blow(t: Check, rules: Dictionary, who: int, blow: String, way: float, body: Node3D,
-		model: ModelFighter, striker: Striker) -> void:
+		model: ModelFighter, striker: Striker, surfaces: Array) -> void:
 	var move: Dictionary = rules.fighters[1 - who].moves[blow]
 	Struck.still = true
-	var without: Array = _drawn(rules, who, blow, way, body, model, striker)
+	var without: Array = _drawn(rules, who, blow, way, body, model, striker, [])
 	Struck.still = false
-	var with: Array = _drawn(rules, who, blow, way, body, model, striker)
+	var with: Array = _drawn(rules, who, blow, way, body, model, striker, surfaces)
 	var label: String = "%s on %s, way %d" % [blow, rules.fighters[who].name, way]
 	var most: float = 0.0
 	var where: String = ""
@@ -84,6 +99,17 @@ func _blow(t: Check, rules: Dictionary, who: int, blow: String, way: float, body
 				most = over
 				where = "%s at %d" % [part, tick]
 	t.ok(most <= SPARE, "%s: the weapon %.1f cm further in, %s" % [label, most * 100.0, where])
+	if not surfaces.is_empty():
+		var deep := Vector2(-1.0, -1.0)
+		for tick: int in range(CLEAR.x, mini(CLEAR.y + 1, with.size())):
+			deep = deep.max(with[tick].surface)
+		var held := Vector2.ZERO
+		for tick: int in range(CLEAR.x, mini(CLEAR.y + 1, with.size())):
+			held = held.max(with[tick].hand)
+		t.ok(held.x <= WRIST and held.y <= GRIP,
+				"%s: the wrist %.0f, the grip %.0f off the staff" % [label, held.x, held.y])
+		t.ok(deep.x <= INSIDE and deep.y <= INSIDE,
+				"%s: the staff %.1f cm into him, %.1f into his arm" % [label, deep.x * 100.0, deep.y * 100.0])
 	t.ok(with[0].bouncing, label + ": the bounce is going as it lands")
 	if move.height != "high" or Struck.RISING.has(blow):
 		return
@@ -94,7 +120,7 @@ func _blow(t: Check, rules: Dictionary, who: int, blow: String, way: float, body
 
 # What is drawn at every tick of the stagger, after standing a while.
 func _drawn(rules: Dictionary, who: int, blow: String, way: float, body: Node3D,
-		model: ModelFighter, striker: Striker) -> Array:
+		model: ModelFighter, striker: Striker, surfaces: Array) -> Array:
 	var fighter: Dictionary = Match.new_state(rules).fighters[who]
 	fighter.facing = 0
 	var other := {"who": 1 - who, "attack": "", "attack_tick": 0, "long": 0}
@@ -115,7 +141,7 @@ func _drawn(rules: Dictionary, who: int, blow: String, way: float, body: Node3D,
 	for tick: int in int(fighter.stun):
 		fighter.action_tick = tick
 		_draw(rules, fighter, other, float(tick), float(STOOD + tick), body, model, striker)
-		out.append(_measured(model))
+		out.append(_measured(model, surfaces if tick >= CLEAR.x and tick <= CLEAR.y else []))
 	return out
 
 
@@ -126,7 +152,7 @@ func _draw(rules: Dictionary, fighter: Dictionary, other: Dictionary, time: floa
 	model.follow(body.call("joints"), fighter, {}, clock, 0.0)
 
 
-func _measured(model: ModelFighter) -> Dictionary:
+func _measured(model: ModelFighter, surfaces: Array) -> Dictionary:
 	var sk: Skeleton3D = model.skeleton
 	var at := func(bone: String) -> Vector3:
 		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin
@@ -150,4 +176,19 @@ func _measured(model: ModelFighter) -> Dictionary:
 		var near: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
 				a, b, rod[1], rod[2])
 		parts[rod[0]] = float(rod[3]) - near[0].distance_to(near[1])
-	return {"parts": parts, "head": head, "bouncing": model.bouncing.moved != Transform3D.IDENTITY}
+	var surface := Vector2(-1.0, -1.0)
+	var carried := Vector2.ZERO
+	if not surfaces.is_empty():
+		# The butt is the end the hand is nearer to the other side of.
+		var hand: Vector3 = at.call("WeaponR")
+		var butt: Vector3 = a if hand.distance_to(a) < hand.distance_to(b) else b
+		var tip: Vector3 = b if butt == a else a
+		var across: Vector3 = at.call("RightIndexProximal") - at.call("RightLittleProximal")
+		var off: float = across.angle_to(tip - butt)
+		carried = Vector2(rad_to_deg((at.call("RightMiddleProximal") - at.call("RightHand")).angle_to(
+				at.call("RightHand") - at.call("RightLowerArm"))), rad_to_deg(minf(off, PI - off)))
+		var radius: float = minf(box.size.x, box.size.z) * 0.5
+		surface = Vector2(surfaces[0].deepest(butt, tip, radius).x,
+				surfaces[1].deepest(butt, butt.lerp(tip, PAST_HAND / butt.distance_to(tip)), radius).x)
+	return {"parts": parts, "head": head, "surface": surface, "hand": carried,
+			"bouncing": model.bouncing.moved != Transform3D.IDENTITY}
