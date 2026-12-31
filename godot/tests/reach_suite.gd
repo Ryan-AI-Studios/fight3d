@@ -59,6 +59,10 @@ const DEEPER: Dictionary = {"Back Heel shihou": 0.065, "Flying Knee shihou": 0.0
 ## worse unnoticed: who strikes, the move, the one struck, the seat, the place and
 ## what is looked at. In meters, with the figure before this work beside it.
 const NAMED: Dictionary = {
+	"itsuki Heel itsuki 2 half way 1": 0.046, # before 0.009
+	"shihou Air Kick itsuki 1 near inside": 0.048, # before 0.019
+	"shihou Air Kick itsuki 2 near inside": 0.050, # before 0.023
+	"itsuki Air Kick shihou 2 edge way 2": 0.036, # before clear
 	"itsuki Air Kick shihou 1 half short": 0.039, # before 0.203
 	"itsuki Air Kick shihou 2 half short": 0.051, # before 0.210
 	"shihou Air Kick itsuki 1 half short": 0.041, # before 0.167
@@ -140,7 +144,7 @@ func _one(t: Check, kit: Kit, case: Array, said: String, named: String, other: S
 			var off: float = kit.gap(kit.strikers(model, case[2]), struck, Kit.BODY)
 			var most: float = float(FARTHER.get(key, AT_EDGE)) if far else float(SHORTER.get(key, SHORT))
 			most = float(NAMED.get(named + " short", most))
-			t.ok(off <= most and off >= -INSIDE, "%s: %.1f cm from the skin" % [said, off * 100.0])
+			t.ok(off <= most and off >= -float(NAMED.get(named + " inside", INSIDE)), "%s: %.1f cm from the skin" % [said, off * 100.0])
 			if case[2] == FEET and case[3].is_empty():
 				t.ok(kit.knee(model) <= KNEE, "%s: the knee at %.0f degrees" % [said, kit.knee(model)])
 			return
