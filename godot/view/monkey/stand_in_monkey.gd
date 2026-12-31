@@ -149,7 +149,7 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 	# His hands aim from where the flight will have the body.
 	if Travel.FLIGHTS.has(move.name) and chest != Vector3.INF:
 		chest.y -= Travel.offset(move, _rules, time)
-	chest = preload("res://view/close_pose.gd").kept(_held, move, time, chest) if move.has("close") else preload("res://view/reach_in.gd").chest(_held, move, time, chest)
+	chest = preload("res://view/reach_in.gd").chest(_held, move, time, preload("res://view/close_pose.gd").kept(_held, move, time, chest) if move.has("close") else chest)
 	return MonkeyEnergy.at(move, time, _height, base, chest)
 
 

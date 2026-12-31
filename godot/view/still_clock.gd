@@ -3,6 +3,8 @@
 # moves in a freeze, and whether a model is to keep the pose it was given.
 extends RefCounted
 
+const StruckLow := preload("res://view/struck_low.gd")
+
 ## What of a fighter only tells of buttons, which are read in a freeze too.
 const PRESSED: Array[String] = ["presses", "buffers", "throw_press"]
 
@@ -46,8 +48,8 @@ func now(newer: Dictionary, into: float) -> float:
 	return last
 
 
-## What a model is told of the blow fighter i is making and of the other: whether
-## he ducks, and which blow it is (who, the move, the tick it began counted
+## What a model is told of the blow fighter i is making and of the other: how
+## far he is drawn low, and which blow it is (who, the move, the tick it began counted
 ## without the freezes, and the jumps in time so far). No blow is named to a
 ## view that was not shown the states in order.
 func seen_of(newer: Dictionary, i: int) -> Dictionary:
@@ -55,7 +57,9 @@ func seen_of(newer: Dictionary, i: int) -> Dictionary:
 	var blow: Array = []
 	if _seen == int(newer.tick):
 		blow = [i, fighter.attack, _seen - _held.size() - int(fighter.attack_tick), _jumps]
-	return {"low": newer.fighters[1 - i].action == "duck", "blow": blow}
+	var other: Dictionary = newer.fighters[1 - i]
+	var low: float = 1.0 if other.action == "duck" else StruckLow.share(other, float(other.action_tick))
+	return {"low": low, "blow": blow}
 
 
 ## True when the state to draw is earlier than the last one drawn: what the
