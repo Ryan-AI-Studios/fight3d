@@ -83,8 +83,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 				staff, rest, 0.0, 0.0, floor_at)
 		posed = rest.read(rig)
 		hips = rig.at("Hips")
-	var key: Dictionary = _key(fighter, flying, since, staff,
-			Fold.tuck(since) if folded else Vector2.ZERO)
+	var key: Dictionary = _key(fighter, flying, since, staff)
 	var carried: Transform3D = Crumple._pose(rig, key, rig.rest("Hips").y, 0.0, weapon,
 			staff, rest, 0.0, 0.0, floor_at)
 	var taken: float = 1.0 if landed or int(fighter.air_hits) > 0 \
@@ -171,8 +170,8 @@ static func _twist(fighter: Dictionary, since: float) -> float:
 
 
 # The shape at this tick, turned over about his middle, as crumple.gd poses one.
-static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool,
-		trail: Vector2) -> Dictionary:
+static func _key(fighter: Dictionary, flying: bool, since: float,
+		staff: bool) -> Dictionary:
 	var turns: Array = [_turn(fighter, flying, since), _turn(fighter, flying, since - ARMS_LATE),
 			_turn(fighter, flying, since - LEFT_LATE), _turn(fighter, flying, since - RIGHT_LATE)]
 	var turn: float = turns[0]
@@ -211,8 +210,8 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool,
 		var short: String = "L" if side == 0 else "R"
 		var out: float = -1.0 if side == 0 else 1.0
 		var leg: Vector2 = shape["leg" + str(side)]
-		var hip: float = lerpf(leg.x, 68.0 if side == 0 else 44.0, low) + trail.x
-		var knee: float = lerpf(leg.y, 62.0 if side == 0 else 40.0, low) + trail.y
+		var hip: float = lerpf(leg.x, 68.0 if side == 0 else 44.0, low)
+		var knee: float = lerpf(leg.y, 62.0 if side == 0 else 40.0, low)
 		var joint := Vector3(0.0, 0.96, lerpf(shape.wide, 0.13, low) * out)
 		var aside := Vector3(0.0, 0.0, float(shape.aside) * (1.0 - low))
 		var bent: Vector3 = joint + _down(hip)
