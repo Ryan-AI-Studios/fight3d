@@ -62,12 +62,15 @@ static func _ways() -> Array[Vector3]:
 
 
 # Which part of the body skin on this bone belongs to: cloth, cords, the jaw,
-# half bones and twists go to the body bone they hang from. A tail stays itself.
+# half bones and twists go to the body bone they hang from. A tail stays itself,
+# and so does all of an arm and hand: in an arm is not in the trunk.
 static func part(skeleton: Skeleton3D, name: String, body: Array[String]) -> String:
 	if name.begins_with("Tail"):
 		return name
 	var at: int = skeleton.find_bone(name)
 	while at >= 0 and not skeleton.get_bone_name(at) in body:
+		if skeleton.get_bone_name(at).ends_with("UpperArm"):
+			return name
 		at = skeleton.get_bone_parent(at)
 	return name if at < 0 else skeleton.get_bone_name(at)
 

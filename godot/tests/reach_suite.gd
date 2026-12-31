@@ -54,7 +54,7 @@ const LAST: float = 0.045
 ## Agreed exceptions, by move and the one struck: the deepest head or trunk.
 const DEEPER: Dictionary = {"Back Heel shihou": 0.065, "Flying Knee shihou": 0.072,
 		"First Wind shihou": 0.052, "Dive Kick shihou": 0.087,
-		"Threshold shihou": 0.058}
+		"Threshold shihou": 0.055}
 ## Single cases of the full set, each held at its own figure so that it cannot get
 ## worse unnoticed: who strikes, the move, the one struck, the seat, the place and
 ## what is looked at. In meters, with the figure before this work beside it.

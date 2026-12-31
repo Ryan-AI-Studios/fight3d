@@ -53,8 +53,10 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 							["%s %s reads %.1f" % [bone, way[0], got * 100.0]])
 				if held and k == -10:
 					deepest = minf(deepest, got)
-				# Right at the skin of a fold too little is left to judge.
-				if absf(got) > 0.015 and (got < 0.0) != held:
+				# Right at the skin of a fold too little is left to judge. Held
+				# from the far side of the skin, it is in another part: an arm
+				# or a tail, which these parts read as outside.
+				if absf(got) > 0.015 and (got < 0.0) != held and not (held and k > 0):
 					wrong.append("%s %s %+d reads %.1f" % [bone, way[0], k, got * 100.0])
 		t.ok(found >= 3, "%s: the skin of the %s is found %d ways" % [who, bone, found])
 	t.ok(wrong.is_empty(), "%s: inside and outside are told apart; %s" % [who, wrong])
@@ -75,6 +77,14 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 		t.ok(got > 0.0, "%s: in the %s thigh the head and trunk read %.1f" % [who, side, got * 100.0])
 		var over: float = kit.gap([kit.bone(model, "Head") + Vector3(0.0, 0.4, 0.0)], model, parts)
 		t.ok(over > 0.05, "%s: well over the head reads %.1f" % [who, over * 100.0])
+	# In an arm is not in the trunk that it hangs from.
+	for side: String in ["Left", "Right"]:
+		var bone: Vector3 = kit.bone(model, side + "LowerArm").lerp(kit.bone(model, side + "Hand"), 0.5)
+		var got: float = kit.gap([bone], model, Kit.TRUNK)
+		t.ok(got > 0.0, "%s: in the %s forearm the trunk reads %.1f" % [who, side, got * 100.0])
+		bone = kit.bone(model, side + "UpperArm").lerp(kit.bone(model, side + "LowerArm"), 0.6)
+		got = kit.gap([bone], model, Kit.TRUNK)
+		t.ok(got > 0.0, "%s: in the %s upper arm the trunk reads %.1f" % [who, side, got * 100.0])
 	# Round the head and shoulders, clear of the skin: beside, before, behind.
 	var held: Array[String] = []
 	for dx: int in [-15, 0, 15]:
