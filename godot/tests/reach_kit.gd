@@ -16,11 +16,14 @@ const TRUNK: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "LeftShoul
 ## The most striking points and the most ticks looked at.
 const POINTS: int = 150
 const TICKS: int = 130
+## Ticks stood before a blow, for what hangs from them to come to rest.
+const SETTLE: int = 30
 
 var scene: Node
 var _tree: SceneTree
-## The dominant bone of each vertex, by mesh and surface.
-var _dominant: Dictionary = {}
+## Each mesh surface as read once: points, normals, bones, weights and the
+## dominant bone of each vertex.
+var _read: Dictionary = {}
 
 
 func open(names: Array) -> void:
@@ -37,6 +40,17 @@ func open(names: Array) -> void:
 		var model: Node3D = scene.view.model(i)
 		model.set_process(false)
 		model.call("reset")
+
+
+## Both this far apart again, as if the fight had just begun, and stood a little.
+func reset(gap: float) -> void:
+	scene.effects.clear()
+	scene.session.state = placed(gap)
+	scene._older = scene.session.state.duplicate(true)
+	for i: int in 2:
+		scene.view.model(i).call("reset")
+	for i: int in SETTLE:
+		tick()
 
 
 func close() -> void:
@@ -65,17 +79,26 @@ func words(own: Array, tick: int, seat: int) -> Array:
 	return out
 
 
-## The farthest it lands from, by the rules alone, in steps of 5 cm; -1 if never.
+## The farthest it lands from, by the rules alone, to 5 cm; -1 if never.
 func edge(seat: int, name: String, own: Array) -> float:
 	var gap: float = 4.0
-	while gap > 0.8:
-		var state: Dictionary = placed(gap)
-		begin(state, seat, name, own)
-		for i: int in TICKS:
-			if hit(Match.advance(state, scene.session.rules, words(own, i, seat)), seat):
-				return gap
-		gap -= 0.05
-	return -1.0
+	while gap > 0.8 and not _lands(gap, seat, name, own):
+		gap -= 0.25
+	if gap <= 0.8:
+		return -1.0
+	for more: float in [0.2, 0.15, 0.1, 0.05]:
+		if gap + more <= 4.0 and _lands(gap + more, seat, name, own):
+			return gap + more
+	return gap
+
+
+func _lands(gap: float, seat: int, name: String, own: Array) -> bool:
+	var state: Dictionary = placed(gap)
+	begin(state, seat, name, own)
+	for i: int in TICKS:
+		if hit(Match.advance(state, scene.session.rules, words(own, i, seat)), seat):
+			return true
+	return false
 
 
 static func hit(events: Array, seat: int) -> bool:
@@ -83,12 +106,11 @@ static func hit(events: Array, seat: int) -> bool:
 			return event.kind in ["hit", "counter", "launch"] and int(event.who) == seat)
 
 
+# A tick of the match as it is drawn, with no picture made and none waited for.
 func tick(input: Array = [0, 0]) -> Array:
 	var events: Array = Match.advance(scene.session.state.duplicate(true), scene.session.rules, input)
 	scene.step(input)
 	scene.view.draw_between(scene._older, scene.session.state, 1.0)
-	scene.effects.frame(1.0 / 60.0, false, scene.session.state, scene.session.rules)
-	await _tree.process_frame
 	for i: int in 2:
 		scene.view.model(i).call("settle", 1.0 / 60.0)
 	return events
@@ -180,16 +202,19 @@ func skinned(model: Node3D, parts: Array) -> Array:
 			names.append(skeleton.get_bone_name(at))
 			poses.append(skeleton.global_transform * skeleton.get_bone_global_pose(at) * skin.get_bind_pose(i))
 		for surface: int in mesh.mesh.get_surface_count():
-			var arrays: Array = mesh.mesh.surface_get_arrays(surface)
-			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var index: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-			var per: int = index.size() / points.size()
 			var key: String = "%d %d" % [mesh.mesh.get_instance_id(), surface]
-			if not _dominant.has(key):
-				_dominant[key] = _most(index, weights, per)
-			var most: PackedInt32Array = _dominant[key]
+			if not _read.has(key):
+				var arrays: Array = mesh.mesh.surface_get_arrays(surface)
+				var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+				var shares: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+				_read[key] = [arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], bones, shares,
+						_most(bones, shares, bones.size() / (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())]
+			var points: PackedVector3Array = _read[key][0]
+			var normals: PackedVector3Array = _read[key][1]
+			var index: PackedInt32Array = _read[key][2]
+			var weights: PackedFloat32Array = _read[key][3]
+			var most: PackedInt32Array = _read[key][4]
+			var per: int = index.size() / points.size()
 			for v: int in points.size():
 				if not names[most[v]] in parts:
 					continue

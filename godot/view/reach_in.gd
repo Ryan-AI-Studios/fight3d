@@ -27,12 +27,11 @@ const DROP: float = 0.14
 const OVER: float = 0.7
 ## The farthest an air kick is carried past where its leg alone reaches.
 const AIRED: float = 0.3
-## How far the heel and sole stand out past the ankle that leads them.
-const FOOT: float = 0.03
+## How far the heel and sole stand out past the ankle that leads them, by how
+## tall the kicker is.
+const FOOT: Array = [[1.55, 0.0], [1.75, 0.03]]
 ## The depth for an air kick, which comes down past the slighter one's shoulder.
-const AIR_DEPTH: Array = [[1.55, 0.1], [1.75, 0.17]]
-## How much nearer an air kick's foot the hips come than would lock the leg.
-const BENT: float = 0.015
+const AIR_DEPTH: Array = [[1.55, 0.106], [1.75, 0.17]]
 ## How far short of the other a diving kick's soles keep until it lands, and the
 ## nearest to him that folded legs hold them.
 const SHORT: float = 0.25
@@ -55,8 +54,11 @@ static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vecto
 		# How far off he was going to be as it lands, as it looked when the blow
 		# began. One who walks away after that does not drag it after him.
 		var start: float = float(move.start) - 1.0
-		if time <= 1.0 or not memory.has("lands_at"):
+		# A blow begun anew has another name or an earlier time than the last seen.
+		if memory.get("lands_for") != move.name or time < float(memory.lands_time):
+			memory.lands_for = move.name
 			memory.lands_at = seen.x - _left(move, time, start)
+		memory.lands_time = time
 		move.lands_at = minf(seen.x - _left(move, time, start), memory.lands_at)
 	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) or airs(move) else seen
 
@@ -81,7 +83,7 @@ static func carried(move: Dictionary, seen: Vector3, ankle: float) -> float:
 	if not airs(move) or seen == Vector3.INF:
 		return 0.0
 	var there := Vector3(minf(seen.x, float(move.get("lands_at", INF))), seen.y, seen.z)
-	return clampf(there.x - depth(move.struck.height, AIR_DEPTH) - FOOT - ankle, 0.0, AIRED) \
+	return clampf(there.x - depth(move.struck.height, AIR_DEPTH) - depth(move.struck.tall, FOOT) - ankle, 0.0, AIRED) \
 			* on(move, there)
 
 
