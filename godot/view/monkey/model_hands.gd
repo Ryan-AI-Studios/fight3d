@@ -125,7 +125,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			palm = placed.origin + along * on
 			got = arms.place(i, palm, hand, trunk, 0.0, bent) if under > 0.0 \
 					else _place(i, palm, hand, trunk, bent)
-		if under <= 0.0 and not resting and not _planned and not (i == 0 and free > 0.0):
+		if under <= 0.0 and not resting and (not _planned or arm_plan.kept) and not (i == 0 and free > 0.0):
 			hand = _slant(i, palm, hand, trunk)
 			got = rig.at(side + "Hand") + rig.turned(side + "Hand") * (rig.rest("Weapon" + side.left(1))
 					- rig.rest(side + "Hand"))
@@ -138,8 +138,6 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 					hand = _slant(0, palm, upright, trunk)
 				got = palm
 			got = _spare(i, palm, hand, trunk, got)
-		elif _planned and arm_plan.kept and i == 0 and free <= 0.0 and _blow.x > 0.0:
-			got = _straighten(placed.origin, along, on, hand, trunk, bent, grips.x + 0.2, half - INSIDE)
 		grip = got if i == 1 else grip
 		arm_plan.chest = trunk.get_rotation_quaternion()
 		arm_plan.shown[i] = [trunk.get_rotation_quaternion().inverse() * hand.get_rotation_quaternion(),

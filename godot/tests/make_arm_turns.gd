@@ -31,7 +31,7 @@ const WAY_TICK: float = PI / 6.0
 const HAND_TICK: float = PI / 4.0
 ## Hands that turn too far in one tick as played: [hand, ticks from the blow],
 ## set midway between the ticks either side.
-const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]]}
+const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]], "Double Drop": [[1, -12]]}
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
