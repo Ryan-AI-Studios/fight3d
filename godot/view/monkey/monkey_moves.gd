@@ -68,17 +68,6 @@ const FEINTED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.
 	"done": {"hand": Vector3(0.35, 0.75, 0.22), "dir": Vector3(0.1, -0.15, -0.995), "yaw": 0.25,
 		"twist": 0.2, "lean": 0.35}}
 
-# Hands come down with it: the rear one to the hip, the front one forward, hips
-# sunk and the chest over the front knee.
-const DROPPED: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16), "over": -0.24,
-	"aim": -0.08, "apart": 0.46, "sink": 0.08,
-	"wound": {"hand": Vector3(-0.02, 1.42, 0.12), "dir": Vector3(-0.8, 0.6, 0.0), "grip": -0.45,
-		"grip2": -0.15, "hip": 0.68, "lean": -0.15, "yaw": -0.1, "glance": -0.8,
-		"tail": Vector3(-0.6, 0.0, 0.7),
-		"feet": [Vector3(0.16, 0.031, -0.22), Vector3(-0.26, 0.031, 0.22)]},
-	"hit": {"lean": 0.75, "yaw": -0.2, "tail": Vector3(0.6, 0.0, 1.0)},
-	"done": {"dir": Vector3(0.9, -0.42, 0.0), "lean": 0.95}}
-
 # The heaviest drops carry the staff high behind the crown, the chest
 # lifted over hips gone forward, so that the face shows under the arms.
 const OVERHEAD: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16), "over": -0.24,
@@ -91,9 +80,9 @@ const OVERHEAD: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"hit": {"lean": 0.75, "yaw": -0.2, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": {"dir": Vector3(0.9, -0.42, 0.0), "lean": 0.95}}
 
-# DROPPED on the long staff's grip. After the blow he sinks on into the lean,
-# the rear hand to the hip and the front one down toward the front knee, so
-# that the staff stays below his face.
+# Hands come down with it: after the blow he sinks on into the lean, the rear
+# hand to the hip and the front one down toward the front knee, so that the
+# staff stays below his face.
 const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.12, 0.0, 0.3),
 	"was": Vector3(0.22, 0.0, 0.16),
 	"over": -0.24, "aim": -0.08, "apart": 0.44, "sink": 0.08,
@@ -104,6 +93,17 @@ const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": {"hand": Vector3(0.4, 0.65, 0.28), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.75,
 		"yaw": -0.3, "twist": -0.2}}
+
+# Stone Rhythm, straight out of Stone Poke: the hands go up on his right, so
+# that the staff passes beside the head, and the hips go forward under it.
+const DRUMMED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.2, 0.0, 0.4),
+	"was": Vector3(0.22, 0.0, 0.16), "over": -0.24, "aim": -0.08, "apart": 0.44, "sink": 0.08,
+	"wound": {"hand": Vector3(0.0, 1.5, 0.3), "dir": Vector3(-0.7, 0.7, 0.0), "grip": -0.45,
+		"grip2": -0.15, "hip": 0.68, "lean": -0.28, "drive": 0.08, "yaw": -0.1, "glance": -0.8,
+		"tail": Vector3(-0.6, 0.0, 0.7),
+		"feet": [Vector3(0.16, 0.031, -0.22), Vector3(-0.26, 0.031, 0.22)]},
+	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
+	"done": DROPPED_LONG["done"]}
 
 # OVERHEAD on the long staff's grip, up to the blow and on to the floor: each
 # drop has the hands where its own reach leaves both arms room.
@@ -219,7 +219,7 @@ const TUCK: Array = [Vector3(0.18, 0.34, -0.2), Vector3(-0.2, 0.26, 0.22)]
 
 const NAMED: Dictionary = {
 	"Lazy Swing": SWEPT, "Monkey Leap": LEAPT, "Air Swing": AIRED, "Tumbling Swing": TUMBLED,
-	"Other Way": BACKHAND, "Pole Drop": DROPPED_LONG, "Stone Rhythm": DROPPED,
+	"Other Way": BACKHAND, "Pole Drop": DROPPED_LONG, "Stone Rhythm": DRUMMED,
 	"Double Drop": DROPPED_AGAIN, "Scratch": CLAWED, "Scratch Scratch": RAKED,
 	"Mountain Fall": FELLED_HIGH, "Five Finger Mountain": PEAKED,
 	"Root and Branch": ROOTED, "Felled Tree": DROPPED_PERCHED,
