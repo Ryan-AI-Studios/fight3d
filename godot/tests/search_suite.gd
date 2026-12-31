@@ -215,13 +215,21 @@ func _children(node: Dictionary) -> Array:
 			# A link that fails must not have swung anything else either.
 			for event: Dictionary in k.events:
 				if event.kind == "swing" and event.who == 0 and event.move != _real(name) \
-						and not event.get("echo", false):
+						and not event.get("echo", false) and not _same_press(event.move, name):
 					_strays.append("%s after %s, trying %s" % [event.move, node.route[-1], name])
 			if not child.is_empty():
 				_tally(child)
 				found.append(child)
 				break
 	return found
+
+
+# A plain blow and the close strike on its button are one press, and the distance
+# says which comes out. Each is tried under its own name.
+func _same_press(swung: String, asked: String) -> bool:
+	var one: Dictionary = k.rules.fighters[0].moves[swung]
+	return one.button == _move(asked).button and one.string == 1 and _move(asked).string == 1 \
+			and [one.direction, _move(asked).direction] in [["", "close"], ["close", ""]]
 
 
 # With no delay the button is tapped from the moment of the hit, so the buffer
