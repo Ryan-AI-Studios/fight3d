@@ -39,6 +39,9 @@ var slow: float = INF
 var kept: bool = false
 ## Where the rear upper arm is rolled to, as ArmRoll.at gives it.
 var roll := Vector2.ZERO
+## The strike being made, and the rear upper arm's roll as last drawn: [it, radians].
+var _name: String = ""
+var _rolled: Array = []
 ## What the last posing did, per hand: [turn, way, place].
 var shown: Array = [[], []]
 ## The chest's turn they were recorded against.
@@ -59,6 +62,7 @@ static func key(name: String, move: Dictionary, height: float) -> String:
 ## Finds the row for the attack's time, or none.
 func at(name: String, attack_time: float, move: Dictionary, height: float) -> void:
 	_row = []
+	_name = name
 	roll = Vector2.ZERO if move.is_empty() else ArmRoll.at(name, attack_time, int(move.start))
 	# Held until a row is found: rows that no longer fit leave the strike as
 	# if it had none.
@@ -96,6 +100,15 @@ static func between(first: Array, next: Array, share: float) -> Array:
 				lerpf(first[from + 7], next[from + 7], share)])
 	row.append(lerpf(first[16], next[16], share))
 	return row
+
+
+## Rolls the rear upper arm after the arms are placed. passed is in ticks since
+## the last draw, or below zero where there was none.
+func roll_arm(rig: RefCounted, planned: bool, passed: float) -> void:
+	ArmRoll.apply(rig, roll if planned else Vector2.ZERO)
+	var last: float = _rolled[1] if passed >= 0.0 and not _rolled.is_empty() and _rolled[0] == _name \
+			else INF
+	_rolled = [_name, ArmRoll.held(rig, _name, last, passed)]
 
 
 func holds() -> bool:

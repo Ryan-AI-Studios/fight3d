@@ -145,7 +145,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 	for side: String in ["Left", "Right"]:
 		_unrolled(side + "UpperArm", side + "LowerArm", [side + "LowerArm", side + "Hand"])
 		_unrolled(side + "LowerArm", side + "Hand", [side + "Hand"])
-	ArmPlan.ArmRoll.apply(rig, arm_plan.roll if _planned else Vector2.ZERO)
+	arm_plan.roll_arm(rig, _planned, _passed if _gripped else -1.0)
 	_gripped = true
 	_went.assign(_goes)
 	point = placed.origin + along * half
