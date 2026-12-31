@@ -36,6 +36,9 @@ const INSIDE: float = 0.045
 const AT_EDGE: float = 0.105
 ## Agreed exceptions at the edge, by move and the one struck.
 const FARTHER: Dictionary = {"Dive Kick itsuki": 0.115}
+## Short near or at half reach, by move and the one struck: closing it takes the
+## foot deeper into her head on the way in than is agreed.
+const SHORTER: Dictionary = {"Back Heel shihou": 0.055}
 ## The most inside the head or trunk before the hit: from 6 to 2 ticks before,
 ## and the tick before.
 const EARLY: float = 0.035
@@ -100,7 +103,7 @@ func _one(t: Check, kit: Kit, case: Array, said: String, other: String, seat: in
 		var before: int = int(fighter.attack_tick) - start
 		if Kit.hit(events, seat):
 			var off: float = kit.gap(kit.strikers(model, case[2]), struck, Kit.BODY)
-			var most: float = float(FARTHER.get(key, AT_EDGE)) if far else SHORT
+			var most: float = float(FARTHER.get(key, AT_EDGE)) if far else float(SHORTER.get(key, SHORT))
 			t.ok(off <= most and off >= -INSIDE, "%s: %.0f cm from the skin" % [said, off * 100.0])
 			if case[2] == FEET:
 				t.ok(kit.knee(model) <= KNEE, "%s: the knee at %.0f degrees" % [said, kit.knee(model)])
