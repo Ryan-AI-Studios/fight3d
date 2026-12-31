@@ -44,8 +44,9 @@ const FEINTED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.
 		"grip2": 0.15, "hip": 0.62, "lean": 0.35, "yaw": -0.3, "twist": -2.2, "look": 0.25,
 		"glance": 0.5, "tail": Vector3(0.9, 0.0, 1.9)},
 	"hit": {"yaw": 0.25, "twist": 0.5, "lean": 0.35, "tail": Vector3(-0.2, 0.8, 0.8)},
-	"done": {"hand": Vector3(0.42, 0.9, 0.06), "dir": Vector3(0.1, -0.1, -0.95), "yaw": -0.1,
-		"twist": 0.2, "lean": 0.2}}
+	"carried": true,
+	"done": {"hand": Vector3(0.35, 0.75, 0.22), "dir": Vector3(0.1, -0.15, -0.995), "yaw": 0.25,
+		"twist": 0.2, "lean": 0.35}}
 
 # Hands come down with it: the rear one to the hip, the front one forward, hips
 # sunk and the chest over the front knee.
@@ -107,8 +108,8 @@ const HOOKED: Dictionary = {"swing": "round", "swung": 0.15, "from": Vector3(0.1
 		"grip2": -0.17, "hip": 0.36, "lean": 0.65, "yaw": -0.5, "twist": -0.3, "glance": -0.8,
 		"tail": Vector3(0.6, -0.5, 0.9)},
 	"hit": {"hip": 0.55, "lean": 0.15, "yaw": 0.0},
-	"done": {"hand": Vector3(0.3, 1.3, 0.1), "dir": Vector3(0.2, 0.98, 0.0), "hip": 0.7,
-		"lean": -0.15, "tail": Vector3(-0.6, 0.0, 0.8)}}
+	"done": {"hand": Vector3(0.42, 0.92, 0.26), "dir": Vector3(0.2, 0.98, 0.0), "hip": 0.7,
+		"lean": -0.15, "yaw": -0.25, "tail": Vector3(-0.6, 0.0, 0.8)}}
 
 const SWEPT_LOW: Dictionary = {"swing": "round", "apart": 0.34, "over": 0.14,
 	"wound": {"hand": Vector3(-0.15, 0.52, 0.4), "dir": Vector3(-0.8, -0.02, 0.6), "grip": -0.35,

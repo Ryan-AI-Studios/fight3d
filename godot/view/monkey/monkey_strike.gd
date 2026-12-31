@@ -101,6 +101,10 @@ static func _swing_at(move: Dictionary, row: Dictionary, time: float,
 				(time - start) / maxf(end - 1.0 - start, 1.0))
 	var last: Dictionary = _landed(move, row, target, 1.0)
 	var done: Dictionary = last.merged(row.get("done", {}), true)
+	# The hand goes with the hips where the blow stepped far in, not back to
+	# where the body no longer is.
+	if row.has("carried"):
+		done.hand = (done.hand as Vector3) + Vector3(float(last.get("drive", 0.0)), 0.0, 0.0)
 	var after: float = maxf(float(move.total) - end, 1.0)
 	var carried: float = clampf(after * 0.6, 1.0, THROUGH)
 	var through: float = clampf((time - end + 1.0) / carried, 0.0, 1.0)
