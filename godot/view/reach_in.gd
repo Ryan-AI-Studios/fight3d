@@ -33,14 +33,19 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Di
 	return out
 
 
-## Where a high kick takes the other to be: as he was when it hit, so that one
-## knocked away does not pull the leg after him or let go of it.
+## Where a kick that is carried to him takes the other to be: as he was when it
+## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	return ClosePose.kept(memory, move, time, seen) if aims(move) else seen
+	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) else seen
 
 
 static func aims(move: Dictionary) -> bool:
 	return move.has("struck") and move.kind == "kick" and move.height == "high"
+
+
+static func leaps(move: Dictionary) -> bool:
+	return move.has("struck") and move.kind == "kick" and move.height == "mid" \
+			and move.direction == "up"
 
 
 static func depth(height: float) -> float:
@@ -73,3 +78,17 @@ static func drop(move: Dictionary, seen: Vector3) -> float:
 static func on(move: Dictionary, seen: Vector3) -> float:
 	var hit: float = float(move.reach) / Units.METER + float(move.struck.radius)
 	return clampf((hit + BAND - Vector2(seen.x, seen.z).length()) / BAND, 0.0, 1.0)
+
+
+## Where his chest will be as a blow that travels lands, or INF for none.
+static func then(move: Dictionary, seen: Vector3, time: float, start: float) -> Vector3:
+	if not move.has("struck") or seen == Vector3.INF:
+		return Vector3.INF
+	var left: float = float(move.travel) / Units.METER * clampf(1.0 - time / maxf(start, 1.0), 0.0, 1.0)
+	var there := Vector3(seen.x - left, seen.y, seen.z)
+	return there
+
+
+static func can(move: Dictionary, there: Vector3) -> float:
+	return 0.0 if there == Vector3.INF else on(move, there)
+

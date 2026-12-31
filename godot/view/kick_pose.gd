@@ -41,7 +41,8 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 		track = KickSweep.track(ready, swing, start, end, rest)
 	elif move.height == "mid" and move.direction == "up":
 		track = KickAir.flying_knee(ready, chest / scale if chest != Vector3.INF else chest,
-				start, end, rest)
+				start, end, rest, ReachIn.then(move, chest, time, start) / scale,
+				ReachIn.can(move, ReachIn.then(move, chest, time, start)))
 	elif move.height == "mid" and move.direction == "air":
 		var aim: Vector3 = chest if chest != Vector3.INF else Vector3(1.2, 1.22, 0.0)
 		track = KickAir.air_kick(ready, aim / scale, start, end, rest)
