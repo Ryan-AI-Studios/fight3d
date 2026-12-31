@@ -19,6 +19,9 @@ uniform bool flat_ground = false;
 // A strong blow: it arrives whole and then only fades, so that it counts as one
 // flash. Every other contact opens as it always has.
 uniform bool once = false;
+// A wave of haze on the floor: how far its color is paled, and how dense it is.
+uniform float pale = 0.6;
+uniform float dense = 0.5;
 
 void vertex() {
 	if (flat_ground) {
@@ -48,8 +51,12 @@ void fragment() {
 		// Read from a small mip of the noise: its grain would speckle the edge.
 		float torn = textureLod(noise, p * 0.7 + vec2(seed, age * 0.2), 2.0).r;
 		float d = (r - radius - (torn - 0.5) * 0.2) / (0.1 + 0.08 * age);
-		out_color = paint(out_color, mix(color.rgb, vec3(0.75, 0.72, 0.68), 0.6),
-				exp(-d * d) * smoothstep(0.2, 0.75, torn + 0.1) * fade * 0.5
+		// Paled less, it keeps the fighter's color, and is never the brighter for it.
+		vec3 light_of = vec3(0.2126, 0.7152, 0.0722);
+		vec3 pale_color = mix(color.rgb, vec3(0.75, 0.72, 0.68), 0.6);
+		vec3 tint = mix(color.rgb, vec3(0.75, 0.72, 0.68), pale);
+		tint *= min(1.0, dot(pale_color, light_of) / max(dot(tint, light_of), 0.001));
+		out_color = paint(out_color, tint, exp(-d * d) * smoothstep(0.2, 0.75, torn + 0.1) * fade * dense
 				* (1.0 - smoothstep(0.88, 1.0, r)));
 	} else if (style == 3) {
 		vec4 puff = textureLod(noise, p * 0.7 + vec2(seed, -age * 0.25), 3.0);
