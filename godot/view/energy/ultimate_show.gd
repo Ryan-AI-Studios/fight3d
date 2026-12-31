@@ -98,9 +98,9 @@ func _cuts(t: float, chest: Vector3, way: Vector3, color: Color, calm: bool) -> 
 		# Never nothing at all: a transform cannot be flat.
 		var half: float = maxf(lerpf(0.85, 1.25, wave) * grown, 0.001)
 		_glows[i].color = glow
-		_glows[i].place(_stretch(middle, along * half, lerpf(0.035, 0.18, thick), facing))
+		_glows[i].place(_stretch(middle, along * half, lerpf(0.035, 0.23, thick), facing))
 		_cores[i].color = core
-		_cores[i].place(_stretch(middle, along * half * 0.8, lerpf(0.012, 0.06, thick), facing))
+		_cores[i].place(_stretch(middle, along * half * 0.92, lerpf(0.012, 0.11, thick), facing))
 
 
 # A cut built one long each way and one wide, laid along reach.
