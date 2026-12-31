@@ -17,7 +17,7 @@ const MOST: Dictionary = {"Felled Tree": 100.0, "Mountain Fall": 38.0,
 
 func run(t: RefCounted) -> void:
 	if Art.manifest("shihou").is_empty():
-		t.ok(true, "no art here, so no hand to watch")
+		t.skip("art", "no art here, so no hand to watch")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

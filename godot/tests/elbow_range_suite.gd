@@ -186,7 +186,7 @@ func _bone(skeleton: Skeleton3D, name: String) -> Transform3D:
 
 func _model(t: Check) -> void:
 	if not MatchView.models or Art.manifest("shihou").is_empty():
-		print("elbow_range: SKIPPED on the finished model, without the private art")
+		t.skip("art", "no finished model, so its elbows are not checked")
 		return
 	var view := MatchView.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(view)
