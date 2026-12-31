@@ -18,10 +18,12 @@ static func is_thrust(move: Dictionary) -> bool:
 ## at is where the blow lands. A running thrust is held by the shoulder, a
 ## standing one by the hip.
 static func wind_up(pose: Dictionary, move: Dictionary, height: float, at: Vector3) -> Dictionary:
-	pose.hand = Vector3(-0.01, height * 0.73, 0.3) if move.direction == "run" \
+	pose.hand = Vector3(0.08, height * 0.73, 0.24) if move.direction == "run" \
 			else Vector3(-0.01, float(pose.hip) + 0.3, 0.18)
 	pose.blade = _toward(pose.hand, at)
-	pose.yaw = -0.6
+	# The running one turns further, so that the second arm has less to reach
+	# across the chest.
+	pose.yaw = -0.85 if move.direction == "run" else -0.6
 	return pose
 
 

@@ -243,6 +243,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 					clampf((tick - SPRING_FREED.x) / (SPRING_FREED.y - SPRING_FREED.x), 0.0, 1.0)),
 					rig.at("LeftLowerArm") - rig.at("LeftUpperArm"), Vector3.LEFT)
 			rig.turn("LeftHand", turned)
+	if staff:
 		Hold.elbows(rig)
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
