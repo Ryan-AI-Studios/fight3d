@@ -8,6 +8,7 @@ const InputWord := preload("res://sim/input_word.gd")
 const Reactions := preload("res://sim/reactions.gd")
 const Actions := preload("res://sim/actions.gd")
 const Rounds := preload("res://sim/rounds.gd")
+const Perch := preload("res://sim/perch.gd")
 const Repertoire := preload("res://modes/computer/repertoire.gd")
 
 const BUTTONS: Array[int] = [InputWord.HORIZONTAL, InputWord.VERTICAL, InputWord.KICK]
@@ -72,11 +73,19 @@ func _distance(t: Check, who: String) -> void:
 			var want: String = _close(LETTERS[i]) if case[1] else _plain(LETTERS[i])
 			t.equal(s.fighter(0).attack, want, "%s: %s from %d" % [who, LETTERS[i], case[0]])
 		# A press that aims somewhere is the ordinary one, move of its own or not.
-		for way: int in [InputWord.LEFT, InputWord.RIGHT, InputWord.UP, InputWord.DOWN]:
+		for way: Array in [[InputWord.LEFT, "away"], [InputWord.RIGHT, "toward"],
+				[InputWord.UP, "up"], [InputWord.DOWN, "down"]]:
 			_apart(9000)
-			s.hold(way | BUTTONS[i])
-			t.ok(s.fighter(0).attack != _close(LETTERS[i]),
-					"%s: %s with a direction stays ordinary" % [who, LETTERS[i]])
+			s.hold(int(way[0]) | BUTTONS[i])
+			# The direction's own move, or the plain one where it has none.
+			var by_input: Dictionary = s.rules.fighters[0].by_input
+			var ordinary: String = by_input.get("%s %s" % [way[1], LETTERS[i]], _plain(LETTERS[i]))
+			var said: String = "%s: %s with %s held" % [who, LETTERS[i], way[1]]
+			# Shihou's away Kick is no attack: it takes him up his staff.
+			if s.rules.fighters[0].get("perch", {}).get("input", "") == "%s %s" % [way[1], LETTERS[i]]:
+				t.equal([s.fighter(0).attack, s.fighter(0).action], ["", Perch.ACTION], said + " goes up the staff")
+			else:
+				t.equal(s.fighter(0).attack, ordinary, said + " is the ordinary move")
 	# Both at once, so neither turn comes first.
 	_apart(9000)
 	s.hold(BUTTONS[0], BUTTONS[0])

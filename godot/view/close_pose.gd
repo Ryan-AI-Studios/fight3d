@@ -9,7 +9,7 @@ const AttackPose := preload("res://view/attack_pose.gd")
 ## The ticks before the hit that the strike itself takes.
 const SNAP: float = 5.0
 ## The most the hips go forward to reach, in meters.
-const MOST: float = 0.5
+const MOST: float = 0.65
 ## How far ahead of him each strikes with his hips at home, in meters.
 const REACHED: Dictionary = {"elbow": 0.29, "pommel": 0.48, "knee": 0.445}
 

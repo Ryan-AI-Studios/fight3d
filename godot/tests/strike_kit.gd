@@ -174,8 +174,11 @@ func tap(name: String, limit: int = 200) -> bool:
 
 
 # Whether a swing of another name is no stray: a plain blow and its close strike
-# are one press, and a close strike asked for from too far gives what the button
-# does.
+# are one press. A close strike asked for from too far gives the plain move of
+# its button, and a plain move asked for from close gives the close strike.
 func same_press(swung: String, asked: Dictionary) -> bool:
-	return asked.has("close") or k.rules.fighters[0].moves[swung].has("close") \
-			and k.rules.fighters[0].moves[swung].button == asked.button and asked.string == 1
+	var got: Dictionary = k.rules.fighters[0].moves[swung]
+	var plain: Dictionary = got if asked.has("close") else asked
+	var near: Dictionary = asked if asked.has("close") else got
+	return near.has("close") and not plain.has("close") and plain.direction == "" \
+			and plain.string == 1 and got.button == asked.button
