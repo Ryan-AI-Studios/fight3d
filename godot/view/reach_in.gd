@@ -27,6 +27,10 @@ const DROP: float = 0.14
 const OVER: float = 0.7
 ## The farthest an air kick is carried past where its leg alone reaches.
 const AIRED: float = 0.3
+## The most ticks an air kick's carry is spread over, and how high its foot is
+## lifted two ticks before, for one begun from farther off.
+const CARRY: float = 5.0
+const LIFT: float = 0.14
 ## How far the heel and sole stand out past the ankle that leads them, by how
 ## tall the kicker is.
 const FOOT: Array = [[1.55, 0.0], [1.75, 0.03]]
@@ -38,12 +42,15 @@ const SHORT: float = 0.25
 const FOLDED: float = 0.15
 
 
-## The move as a stand-in draws it, with who it is drawn against.
-static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Dictionary:
+## The move as a stand-in draws it, with who it is drawn against. seen may say
+## that the other is ducking ("low") and which blow this is ("blow").
+static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary,
+		seen: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = move.duplicate()
 	out.struck = {"height": float(rules.fighters[1 - int(fighter.who)].height) / Units.METER,
 			"tall": float(rules.fighters[int(fighter.who)].height) / Units.METER,
-			"radius": float(rules.movement.body_radius) / Units.METER}
+			"radius": float(rules.movement.body_radius) / Units.METER,
+			"low": seen.get("low", false), "blow": seen.get("blow", [])}
 	return out
 
 
@@ -54,13 +61,29 @@ static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vecto
 		# How far off he was going to be as it lands, as it looked when the blow
 		# began. One who walks away after that does not drag it after him.
 		var start: float = float(move.start) - 1.0
-		# A blow begun anew has another name or an earlier time than the last seen.
-		if memory.get("lands_for") != move.name or time < float(memory.lands_time):
-			memory.lands_for = move.name
+		_recall(memory, move, time, start)
+		if not memory.has("lands_at"):
 			memory.lands_at = seen.x - _left(move, time, start)
-		memory.lands_time = time
 		move.lands_at = minf(seen.x - _left(move, time, start), memory.lands_at)
 	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) or airs(move) else seen
+
+
+# What is remembered of one blow. Look only: who wins comes from sim/, which
+# never sees it, so a view that has jumped in time may draw a blow a few cm off
+# for a moment. Another blow, or a jump, settles it anew from what is seen.
+static func _recall(memory: Dictionary, move: Dictionary, time: float, start: float) -> void:
+	var blow: Array = move.struck.blow
+	if blow.is_empty():
+		blow = [move.name]
+	if memory.get("blow") != blow or time < float(memory.time):
+		memory.blow = blow
+		for key: String in ["lands_at", "close_chest", "low"]:
+			memory.erase(key)
+	memory.time = time
+	# Whether he was ducking as it came in: hit, he stands up at once.
+	if time <= start or not memory.has("low"):
+		memory.low = move.struck.low
+	move.struck.low = memory.low
 
 
 static func aims(move: Dictionary) -> bool:
@@ -80,7 +103,8 @@ static func airs(move: Dictionary) -> bool:
 ## How much farther an air kick is carried, given how far ahead its ankle comes
 ## by the usual step, in meters. seen is the chest.
 static func carried(move: Dictionary, seen: Vector3, ankle: float) -> float:
-	if not airs(move) or seen == Vector3.INF:
+	# Over one who ducks under it, it is carried no farther.
+	if not airs(move) or seen == Vector3.INF or move.struck.get("low", false):
 		return 0.0
 	var there := Vector3(minf(seen.x, float(move.get("lands_at", INF))), seen.y, seen.z)
 	return clampf(there.x - depth(move.struck.height, AIR_DEPTH) - depth(move.struck.tall, FOOT) - ankle, 0.0, AIRED) \

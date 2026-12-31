@@ -88,11 +88,16 @@ static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest:
 	# full already.
 	var soon: float = weight if time > end - 1.0 else clampf(time / maxf(start - 3.0, 1.0), 0.0, 1.0)
 	by += clampf(want - longest, 0.0, ReachIn.cut(move, chest)) * soon
-	# The air kick's carry comes late, so that its foot is not in him on the way.
-	by += ReachIn.carried(move, chest, (struck.feet[1] as Vector3).x + usual) * late
+	# The carry of an air kick begun farther off starts earlier, and lifts the foot
+	# on the way so that it goes over his head and not through it. Near, it is late.
+	var carry: float = ReachIn.carried(move, chest, (struck.feet[1] as Vector3).x + usual) * weight
+	var off: float = Vector2(chest.x, chest.z).length()
+	var ticks: float = clampf(2.0 + (off - 0.9) * 10.0, 2.0, ReachIn.CARRY)
+	by += carry * clampf((time - start + ticks) / ticks, 0.0, 1.0)
+	var over: float = clampf((off - 1.0) / 0.2, 0.0, 1.0) * minf(carry / 0.1, 1.0) * ReachIn.LIFT * clampf(1.0 - absf(time - start + 2.0) / 2.0, 0.0, 1.0)
 	var foot := Vector3(by, 0.0, 0.0)
 	var down: float = ReachIn.drop(move, chest) * (late - ReachIn.OVER * maxf(1.0 - absf(time - start + 1.0), 0.0))
-	pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + Vector3(leg, down, 0.0)]
+	pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + Vector3(leg, down + over, 0.0)]
 	if by < 0.0:
 		pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + foot]
 		pose.drive = float(pose.drive) + by * 0.35

@@ -75,7 +75,7 @@ func pose(fighter: Dictionary, rules: Dictionary, action_time: float, attack_tim
 	walking = _stance(walking)
 	var move: Dictionary = {}
 	if fighter.attack != "":
-		move = preload("res://view/reach_in.gd").told(ViewMoves.for_body(Attacks.move_of(fighter, rules)), fighter, rules)
+		move = preload("res://view/reach_in.gd").told(ViewMoves.for_body(Attacks.move_of(fighter, rules)), fighter, rules, walking)
 	var shape: Dictionary = _shape_of(fighter.action, action_time, rules)
 	if walking.has("feet"):
 		shape.merge(walking, true)

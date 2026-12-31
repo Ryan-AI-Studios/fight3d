@@ -12,6 +12,7 @@ var _held: Array[int] = []
 var last: float = -INF
 var _seen: int = -1
 var _frozen: bool = false
+var _jumps: int = 0
 var _drawn: int = 0
 # Per fighter, both fighters as they were when its model was posed, or [].
 var _posed: Array[Array] = [[], []]
@@ -22,6 +23,8 @@ var _now: Array = []
 ## Call with every state, in order; time gone back takes its ticks with it.
 func see(state: Dictionary) -> void:
 	var tick: int = int(state.tick)
+	if _seen >= 0 and (tick < _seen or tick > _seen + 1):
+		_jumps += 1
 	while not _held.is_empty() and _held.back() > tick:
 		_held.pop_back()
 	if _frozen and tick == _seen + 1 and (_held.is_empty() or _held.back() < tick):
@@ -39,6 +42,18 @@ func now(newer: Dictionary, into: float) -> float:
 	_now = _told(newer) if int(newer.freeze) > 0 else []
 	last = maxf(last, float(_seen - _held.size()) + (0.0 if _frozen else into))
 	return last
+
+
+## What a model is told of the blow fighter i is making and of the other: whether
+## he ducks, and which blow it is (who, the move, the tick it began counted
+## without the freezes, and the jumps in time so far). No blow is named to a
+## view that was not shown the states in order.
+func seen_of(newer: Dictionary, i: int) -> Dictionary:
+	var fighter: Dictionary = newer.fighters[i]
+	var blow: Array = []
+	if _seen == int(newer.tick):
+		blow = [i, fighter.attack, _seen - _held.size() - int(fighter.attack_tick), _jumps]
+	return {"low": newer.fighters[1 - i].action == "duck", "blow": blow}
 
 
 ## True when the state to draw is earlier than the last one drawn: what the

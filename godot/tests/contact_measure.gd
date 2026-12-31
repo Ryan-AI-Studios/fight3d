@@ -248,7 +248,7 @@ func _case(who: int, move: Dictionary, target: String, distance: int, tick: int,
 				+ Vector3.UP * MatchView.CHEST * _height(other))
 		# As drawn in a hit's freeze: one tick back and no blend.
 		body.call("pose", fighter, rules, float(fighter.action_tick) - 1.0,
-				float(fighter.attack_tick) - 1.0, {"chest": chest})
+				float(fighter.attack_tick) - 1.0, {"chest": chest, "low": other.action == "duck"})
 	var seen: Vector3 = _bodies[who][0].transform.affine_inverse() * (Units.point(
 			state.fighters[1].x, state.fighters[1].y, state.fighters[1].z)
 			+ Vector3.UP * MatchView.CHEST * _height(state.fighters[1]))
