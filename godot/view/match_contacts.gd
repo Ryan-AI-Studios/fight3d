@@ -195,6 +195,7 @@ static func _blow(event: Dictionary, state: Dictionary, rules: Dictionary,
 	result.strength = strength(int(move.get("damage", rules.combat.throw_damage)), rules)
 	result.direction = travel(move, forward)
 	result.target = stands
+	result.again = int(target.air_hits) > 0 and target.action == "launched"
 	result.stone = String(rules.fighters[target.who].name) == "Shihou"
 	# A copy's blow follows its owner's within the same second.
 	if result.echo and event.kind != "swing":
