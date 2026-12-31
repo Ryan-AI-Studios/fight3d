@@ -7,12 +7,14 @@
 # picture is from that state in ticks. Either fighter of a throw that is drawn
 # from tables has "throw" too: see throw_view.gd. One just launched has "blow",
 # the height of what struck him: the state loses it when the other moves on, so
-# match_view's instance keeps it until he is out of that flight.
+# match_view's instance keeps it until he is out of that flight. Struck again in
+# the air he has "was" too, the fighter as the states last had him before that.
 extends RefCounted
 
 const Reactions := preload("res://sim/reactions.gd")
 const Attacks := preload("res://sim/attacks.gd")
-## Per fighter: [the tick his launch was first seen, the blow's height], or [].
+## Per fighter: [the tick his launch was first seen, the blow's height, the
+## fighter before any blow in the air], or [].
 var _launches: Array[Array] = [[], []]
 
 
@@ -22,17 +24,25 @@ var _launches: Array[Array] = [[], []]
 func see(state: Dictionary, rules: Dictionary) -> void:
 	for i: int in 2:
 		var fighter: Dictionary = state.fighters[i]
-		if fighter.action != Reactions.LAUNCHED or int(fighter.air_hits) != 0:
+		if fighter.action != Reactions.LAUNCHED:
 			_launches[i] = []
-		elif _launches[i].is_empty() or int(state.tick) < int(_launches[i][0]):
+			continue
+		if int(fighter.air_hits) != 0:
+			continue
+		if _launches[i].is_empty() or int(state.tick) < int(_launches[i][0]):
 			var other: Dictionary = state.fighters[1 - i]
 			var landed: bool = int(fighter.action_tick) <= 1 and other.attack != ""
-			_launches[i] = [state.tick, Attacks.move_of(other, rules).height if landed else "mid"]
+			_launches[i] = [state.tick, Attacks.move_of(other, rules).height if landed else "mid", {}]
+		_launches[i][2] = fighter.duplicate(true)
 
 
 ## Fighter i's record, with the blow that launched him if he is in that flight.
 func told(i: int, fighter: Dictionary, into: float, throw: Dictionary) -> Dictionary:
-	return of(fighter, into, throw, "" if _launches[i].is_empty() else String(_launches[i][1]))
+	var kept: Array = _launches[i]
+	var record: Dictionary = of(fighter, into, throw, "" if kept.is_empty() else String(kept[1]))
+	if record.has("blow") and int(fighter.air_hits) > 0:
+		record.was = kept[2]
+	return record
 
 
 static func of(fighter: Dictionary, into: float = 0.0, throw: Dictionary = {},
