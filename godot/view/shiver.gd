@@ -1,6 +1,6 @@
 # The one struck shivers through a hit's freeze: his pose stays held and the
-# whole model tips to and fro along the blow about the floor between his feet,
-# dying out, so that the chest goes a few centimeters and the feet all but stay.
+# whole model leans to and fro along the blow, sheared so that the floor under it
+# stays, dying out: the chest goes a few centimeters and the feet all but stay.
 # In the air, with no feet to plant, it shifts instead. Read from the state
 # alone, so that a replayed tick draws the same.
 extends RefCounted
@@ -12,9 +12,6 @@ const Units := preload("res://view/units.gd")
 ## Meters the chest goes to the side on the first tick.
 const HEAVY: float = 0.04
 const LIGHT: float = 0.015
-## Meters a foot reaches past its ankle, and the most it may be tipped under the floor.
-const FOOT: float = 0.12
-const DIP: float = 0.01
 ## Height of the feet's place above which he counts as in the air.
 const ALOFT: float = 0.02
 
@@ -34,31 +31,23 @@ static func offset(state: Dictionary, i: int, rules: Dictionary) -> Vector3:
 	var along: Vector3 = Units.point(struck.x, 0, struck.z) - Units.point(other.x, 0, other.z)
 	var side: float = 1.0 if left % 2 == 1 else -1.0
 	# Nothing on the freeze's last picture.
-	var dying: float = clampf(float(left - 1) / (whole - 1), 0.0, 1.0)
+	var dying: float = clampf(float(left - 1) / maxi(whole - 1, 1), 0.0, 1.0)
 	return along.normalized() * side * (HEAVY if heavy else LIGHT) * dying
 
 
 ## The shiver as a motion in the world over where he stands. place is that, and
-## ankles are in its space. chest is its height.
-static func motion(by: Vector3, place: Transform3D, ankles: Array, chest: float) -> Transform3D:
+## chest is his chest's height.
+static func motion(by: Vector3, place: Transform3D, chest: float) -> Transform3D:
 	if by == Vector3.ZERO:
 		return Transform3D.IDENTITY
 	if place.origin.y > ALOFT:
 		return Transform3D(Basis(), by)
-	var feet: Array = ankles.map(func(ankle: Vector3) -> Vector3: return place * ankle)
-	var between: Vector3 = ((feet[0] as Vector3) + (feet[1] as Vector3)) * 0.5
-	between.y = 0.0
-	var way: Vector3 = by.normalized()
-	var turn := Basis(Vector3.UP.cross(way), by.length() / chest)
-	# The foot the tip goes toward goes down: lifted so that it hardly does.
-	var out: float = maxf(((feet[0] as Vector3) - between).dot(way),
-			((feet[1] as Vector3) - between).dot(way)) + FOOT
-	var lift := Vector3.UP * maxf(out * sin(by.length() / chest) - DIP, 0.0)
-	return Transform3D(turn, between - turn * between + lift)
+	# Sideways in proportion to height, so that nothing on the floor moves.
+	var lean: Vector3 = by / chest
+	return Transform3D(Basis(Vector3.RIGHT, Vector3(lean.x, 1.0, lean.z), Vector3.BACK), Vector3.ZERO)
 
 
 ## Sets the model, which stands where it should, shivering as fighter i does now.
-static func shake(model: Node3D, state: Dictionary, i: int, rules: Dictionary,
-		joints: Dictionary, chest: float) -> void:
-	model.shaken = motion(offset(state, i, rules), model.transform, joints.ankles, chest)
+static func shake(model: Node3D, state: Dictionary, i: int, rules: Dictionary, chest: float) -> void:
+	model.shaken = motion(offset(state, i, rules), model.transform, chest)
 	model.transform = model.shaken * model.transform

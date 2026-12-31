@@ -41,7 +41,8 @@ func _run(args: PackedStringArray) -> void:
 		printerr("Usage: ... -- <ticks, more than 0> [reduced]")
 		quit(1)
 		return
-	await process_frame
+	if not await FlashCount.steady(self):
+		return
 	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	if args.size() > 2:
 		scene.fighters.assign(args[2].split(","))
@@ -90,7 +91,7 @@ func _run(args: PackedStringArray) -> void:
 	for n: int in AREAS.size():
 		for i: int in SIGNALS.size():
 			var meter: RefCounted = meters[n][i]
-			print("over %.1f%% of the picture, %s: %d opposing changes, most flashes in a second %.1f, widest change %.1f%%" % [
+			print("over %.1f%% of the picture, %s: %d opposing changes, most flashes in a second %.1f, widest change %.1f%%, next %.2f%%" % [
 					AREAS[n] * 100.0, SIGNALS[i], meter.changes.size(), meter.flashes_in_a_second(),
-					meter.widest * 100.0])
+					meter.widest * 100.0, meter.nearest() * 100.0])
 	quit(0)

@@ -1,13 +1,14 @@
 # The blow that launches a fighter off the ground folds him round the place it
-# struck, and he opens out of the fold into his flight: the trunk first, from
-# the hips up, the legs after it with the knees still bent, the arms and what
-# they hold last.
+# struck, and he opens out of the fold into his flight in one slow movement: the
+# trunk first, from the hips up, the legs after it with the knees still bent, the
+# arms and what they hold last. Opening sooner, he turned enough of the picture
+# light and dark to count as flashing.
 extends RefCounted
 
 const Rig := preload("res://view/model/rig.gd")
 
 ## Ticks until the last of him is out of the fold.
-const UNFOLD: float = 22.0
+const UNFOLD: float = 38.0
 ## The fold by the blow's height: bend forward and neck in degrees, then hips and
 ## feet in hip heights, x toward the one who struck. A blow to the belly drives
 ## the hips back and brings the chest over it, one to the head takes chest and
@@ -18,12 +19,10 @@ const FOLDS: Dictionary = {
 	"low": [24.0, 14.0, Vector3(-0.04, 0.98, 0.0), Vector3(0.46, 0.34, 0.0)],
 }
 ## When each part starts out of the fold and is out of it, in ticks.
-const HIPS := Vector2(1.0, 10.0)
-const TRUNK := Vector2(1.0, 9.0)
-const LEGS := Vector2(2.0, 18.0)
-const ARMS := Vector2(10.0, UNFOLD)
-## How much more the hips and knees bend while the legs trail, in degrees.
-const TUCK := Vector2(26.0, 62.0)
+const HIPS := Vector2(6.0, 24.0)
+const TRUNK := Vector2(6.0, 22.0)
+const LEGS := Vector2(8.0, 34.0)
+const ARMS := Vector2(18.0, UNFOLD)
 const TRUNK_BONES: Array[String] = ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"]
 const LEG_BONES: Array[String] = ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
 		"RightUpperLeg", "RightLowerLeg", "RightFoot"]
@@ -48,9 +47,11 @@ static func key(blow: String, staff: bool) -> Dictionary:
 	return key
 
 
-## The extra bend of hip and knee this many ticks after the blow.
-static func tuck(since: float) -> Vector2:
-	return TUCK * sin(PI * clampf((since - 1.0) / UNFOLD, 0.0, 1.0))
+## The same after a blow in the air, which finds him still opening: from the
+## shape he was in to the one that blow gives him, in ticks since it.
+const AGAIN_TRUNK := Vector2(0.0, 9.0)
+const AGAIN_LEGS := Vector2(1.0, 14.0)
+const AGAIN_ARMS := Vector2(3.0, 18.0)
 
 
 ## How far the hips have left the fold's place.
@@ -62,11 +63,21 @@ static func gone(since: float) -> float:
 ## Both poses are as rest.read() gives them.
 static func unfold(rig: Rig, rest: RefCounted, fold: Array[Quaternion], flight: Array[Quaternion],
 		since: float) -> void:
-	var parts: Array = [[ARMS, []], [TRUNK, TRUNK_BONES], [LEGS, LEG_BONES]]
+	_part_by_part(rig, rest, fold, flight, since, [ARMS, TRUNK, LEGS])
+
+
+static func again(rig: Rig, rest: RefCounted, was: Array[Quaternion], now: Array[Quaternion],
+		since: float) -> void:
+	_part_by_part(rig, rest, was, now, since, [AGAIN_ARMS, AGAIN_TRUNK, AGAIN_LEGS])
+
+
+static func _part_by_part(rig: Rig, rest: RefCounted, from: Array[Quaternion],
+		to: Array[Quaternion], since: float, spans: Array) -> void:
+	var parts: Array = [[spans[0], []], [spans[1], TRUNK_BONES], [spans[2], LEG_BONES]]
 	var made: Array[Quaternion] = []
 	for part: Array in parts:
 		var span: Vector2 = part[0]
-		rest.blend(rig, fold, flight, clampf((since - span.x) / (span.y - span.x), 0.0, 1.0))
+		rest.blend(rig, from, to, clampf((since - span.x) / (span.y - span.x), 0.0, 1.0))
 		var turned: Array[Quaternion] = rest.read(rig)
 		# The first is for every bone no later part names.
 		if made.is_empty():

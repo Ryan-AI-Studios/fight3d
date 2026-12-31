@@ -78,21 +78,25 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var hips: Vector3 = rig.at("Hips")
 	var blow: String = record.get("blow", "")
 	var folded: bool = flying and Fold.FOLDS.has(blow) and int(fighter.air_hits) == 0
-	if folded:
-		Crumple._pose(rig, Fold.key(blow, staff), rig.rest("Hips").y, 0.0, weapon,
-				staff, rest, 0.0, 0.0, floor_at)
-		posed = rest.read(rig)
-		hips = rig.at("Hips")
-	var key: Dictionary = _key(fighter, flying, since, staff,
-			Fold.tuck(since) if folded else Vector2.ZERO)
-	var carried: Transform3D = Crumple._pose(rig, key, rig.rest("Hips").y, 0.0, weapon,
-			staff, rest, 0.0, 0.0, floor_at)
-	var taken: float = 1.0 if landed or int(fighter.air_hits) > 0 \
+	var taken: float = 1.0 if folded or landed or int(fighter.air_hits) > 0 \
 			else clampf(since / TAKE, 0.0, 1.0)
 	if folded:
-		taken = 1.0
-		Fold.unfold(rig, rest, posed, rest.read(rig), since)
-		rig.place("Hips", hips.lerp(rig.at("Hips"), Fold.gone(since)))
+		_opening(rig, rest, fighter, since, staff, blow, weapon, floor_at)
+	else:
+		Crumple._pose(rig, _key(fighter, flying, since, staff), rig.rest("Hips").y, 0.0,
+				weapon, staff, rest, 0.0, 0.0, floor_at)
+	# Struck again while still opening, he goes on from the shape that blow found.
+	# A third blow cannot come while this lasts: only perch blows reach him so
+	# early, and after one the attacker needs 27 ticks or more to land another.
+	var was: Dictionary = record.get("was", {})
+	if flying and int(fighter.air_hits) == 1 and not was.is_empty() \
+			and float(was.action_tick) < Fold.UNFOLD and since < Fold.AGAIN_ARMS.y:
+		var bent: Array[Quaternion] = rest.read(rig)
+		var at: Vector3 = rig.at("Hips")
+		_opening(rig, rest, was, float(was.action_tick), staff, blow, weapon, floor_at)
+		var from: Vector3 = rig.at("Hips")
+		Fold.again(rig, rest, rest.read(rig), bent, since)
+		rig.place("Hips", from.lerp(at, smoothstep(Fold.AGAIN_TRUNK.x, Fold.AGAIN_TRUNK.y, since)))
 	if landed and early:
 		taken = 1.0 - (float(fighter.action_tick) + 1.0) / (LEFT + 1.0)
 	if taken < 1.0:
@@ -113,7 +117,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	if not flying:
 		rig.place("Hips", Vector3(hips.x, rig.at("Hips").y, hips.z))
 	# The weapon goes with the hand, so only once nothing moves the body again.
-	carried = Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
+	var carried := Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
 	HeldWeapon.carry(retarget, carried)
 	var before: Variant = joints.get("tail")
 	Crumple._wag(rig, joints, taken, 1.0)
@@ -124,6 +128,19 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var shape := Vector3(-0.9 + behind, 0.35 + 0.4 * sin(since * 0.12), 1.7 - behind * 0.6)
 		joints.tail = (before as Vector3).lerp(shape, taken)
 	return flying
+
+
+# Poses the rig as he opens out of the fold, this long after the launch.
+static func _opening(rig: Rig, rest: RefCounted, fighter: Dictionary, since: float, staff: bool,
+		blow: String, weapon: Transform3D, floor_at: float) -> void:
+	Crumple._pose(rig, Fold.key(blow, staff), rig.rest("Hips").y, 0.0, weapon,
+			staff, rest, 0.0, 0.0, floor_at)
+	var folded: Array[Quaternion] = rest.read(rig)
+	var hips: Vector3 = rig.at("Hips")
+	Crumple._pose(rig, _key(fighter, true, since, staff), rig.rest("Hips").y, 0.0, weapon,
+			staff, rest, 0.0, 0.0, floor_at)
+	Fold.unfold(rig, rest, folded, rest.read(rig), since)
+	rig.place("Hips", hips.lerp(rig.at("Hips"), Fold.gone(since)))
 
 
 ## Lays the touchdown over the posed model: coming down he draws out to where a
@@ -171,8 +188,8 @@ static func _twist(fighter: Dictionary, since: float) -> float:
 
 
 # The shape at this tick, turned over about his middle, as crumple.gd poses one.
-static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool,
-		trail: Vector2) -> Dictionary:
+static func _key(fighter: Dictionary, flying: bool, since: float,
+		staff: bool) -> Dictionary:
 	var turns: Array = [_turn(fighter, flying, since), _turn(fighter, flying, since - ARMS_LATE),
 			_turn(fighter, flying, since - LEFT_LATE), _turn(fighter, flying, since - RIGHT_LATE)]
 	var turn: float = turns[0]
@@ -211,8 +228,8 @@ static func _key(fighter: Dictionary, flying: bool, since: float, staff: bool,
 		var short: String = "L" if side == 0 else "R"
 		var out: float = -1.0 if side == 0 else 1.0
 		var leg: Vector2 = shape["leg" + str(side)]
-		var hip: float = lerpf(leg.x, 68.0 if side == 0 else 44.0, low) + trail.x
-		var knee: float = lerpf(leg.y, 62.0 if side == 0 else 40.0, low) + trail.y
+		var hip: float = lerpf(leg.x, 68.0 if side == 0 else 44.0, low)
+		var knee: float = lerpf(leg.y, 62.0 if side == 0 else 40.0, low)
 		var joint := Vector3(0.0, 0.96, lerpf(shape.wide, 0.13, low) * out)
 		var aside := Vector3(0.0, 0.0, float(shape.aside) * (1.0 - low))
 		var bent: Vector3 = joint + _down(hip)

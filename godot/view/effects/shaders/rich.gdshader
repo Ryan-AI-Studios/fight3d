@@ -23,6 +23,8 @@ uniform int kind = 1;
 uniform float curl = 0.0;
 // How strong the soft dark behind the bright shape is.
 uniform float dark = 0.6;
+// How much heat the star and the torn burst lose over their life.
+uniform float cool = 0.5;
 
 // The dark reaches a little past the shape.
 const float MARGIN = 1.35;
@@ -170,7 +172,7 @@ void fragment() {
 		float halo = (1.0 - smoothstep(radius * 0.55, radius * 1.3 + 0.12, r + warp.y * 0.25));
 		out_color = paint(out_color, color.rgb * 0.02, halo * dark * (1.0 - smoothstep(0.3, 0.85, age)));
 		float near = 1.0 - clamp(r / max(radius, 0.01), 0.0, 1.0);
-		float heat = clamp(near * 0.85 + 0.2 + (fine - 0.5) * 0.35 - age * 0.5, 0.04, 1.0);
+		float heat = clamp(near * 0.85 + 0.2 + (fine - 0.5) * 0.35 - age * cool, 0.04, 1.0);
 		float ink = 1.0 - smoothstep(-soft, soft, d - 0.022);
 		out_color = paint(out_color, heat_ramp(color.rgb, 0.02, power, white), clamp(ink - body, 0.0, 1.0) * kept * (1.0 - age));
 		out_color = paint(out_color, heat_ramp(color.rgb, heat, power, white), body * kept);
