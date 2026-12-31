@@ -11,6 +11,11 @@ const TURN: float = PI / 12.0
 const PLACE: float = 0.02
 const BETWEEN: float = 0.6
 const MOST_PASSES: int = 200
+## Mountain Fall's front elbow crossed in one tick, out to the side and over.
+## [arm, ticks from the blow, way]: round below, in range and clear of the chest.
+const ROUND_BELOW: Array = [[0, -6, Vector3(-0.702, -0.497, 0.51)],
+		[0, -5, Vector3(-0.313, -0.553, 0.772)], [0, -4, Vector3(-0.2, -0.55, 0.81)],
+		[0, -3, Vector3(0.4, -0.55, 0.73)], [0, -2, Vector3(0.351, -0.724, 0.593)]]
 
 
 ## rows are the flat rows of make_arm_turns, trunks the chest's turn at each and
@@ -67,8 +72,10 @@ static func halfway(rows: Array, chests: Array, arm: int, time: int) -> void:
 
 
 # One elbow's way on one tick, halfway round from the tick before to the tick
-# after, as halfway does the hand's turn.
-static func halfway_way(rows: Array, chests: Array, arm: int, time: int) -> void:
+# after, as halfway does the hand's turn. Or the way given, in the chest's space,
+# where halfway will not do: a path picked over several ticks.
+static func halfway_way(rows: Array, chests: Array, arm: int, time: int,
+		toward := Vector3.ZERO) -> void:
 	for row: int in range(1, chests.size() - 1):
 		if int(rows[row * ArmPlan.WIDE]) != time:
 			continue
@@ -78,6 +85,8 @@ static func halfway_way(rows: Array, chests: Array, arm: int, time: int) -> void
 			ways.append((chests[i] as Quaternion)
 					* Vector3(rows[from], rows[from + 1], rows[from + 2]).normalized())
 		var half: Vector3 = (chests[row] as Quaternion).inverse() * _round(ways[0], ways[1], 0.5)
+		if toward != Vector3.ZERO:
+			half = toward.normalized()
 		for k: int in 3:
 			rows[row * ArmPlan.WIDE + 5 + arm * 8 + k] = half[k]
 		return

@@ -34,9 +34,10 @@ const HAND_TICK: float = PI / 4.0
 const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]], "Double Drop": [[1, -12]],
 		"Air Smash": [[0, -13], [0, -12], [0, -11], [0, -12]]}
 ## Elbows that snap for one tick as played, the same way: [arm, ticks from the
-## blow]. The way is set midway between the ticks either side.
+## blow]. The way is set midway between the ticks either side, or as given.
 const WAYS: Dictionary = {"Toe Crusher": [[0, -2]], "Air Swing": [[0, -2], [1, 8]],
-		"Grass Sweep": [[1, -3]], "Lazy Swing": [[1, -11], [1, -1], [1, 5]]}
+		"Grass Sweep": [[1, -3]], "Lazy Swing": [[1, -11], [1, -1], [1, 5]],
+		"Mountain Fall": ArmSmooth.ROUND_BELOW}
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
@@ -169,7 +170,8 @@ static func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow
 		for spot: Array in SPREAD.get(ticks[0][4], []):
 			ArmSmooth.halfway(rows, chests, spot[0], spot[1] + int(_moves[ticks[0][4]].start))
 		for spot: Array in WAYS.get(ticks[0][4], []):
-			ArmSmooth.halfway_way(rows, chests, spot[0], spot[1] + int(_moves[ticks[0][4]].start))
+			ArmSmooth.halfway_way(rows, chests, spot[0], spot[1] + int(_moves[ticks[0][4]].start),
+					spot[2] if spot.size() > 2 else Vector3.ZERO)
 		return rows
 	# A strike that gives its elbows a way is left as it was solved.
 	if not StrikeRoll.ELBOWS.has(ticks[0][4]):
