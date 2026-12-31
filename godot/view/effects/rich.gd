@@ -7,6 +7,12 @@ const Look := preload("res://view/effects/look.gd")
 const Behind := preload("res://view/effects/behind.gd")
 
 const TICK: float = 1.0 / 60.0
+## Meters across the small star that marks the spot, and how much larger it is
+## where it is all there is of the burst.
+const STAR: float = 0.38
+const ALONE: float = 1.2
+## How fast it cools toward the fighter's color.
+const COOL: float = 0.5
 ## Dust knocked out of Itsuki's coat, and the paler stone dust of Shihou.
 const GREY_DUST := Color(0.56, 0.51, 0.46)
 const STONE_DUST := Color(0.72, 0.69, 0.63)
@@ -16,14 +22,12 @@ const STONE_DUST := Color(0.72, 0.69, 0.63)
 static func light(hits: RefCounted, s: Spec) -> void:
 	var seed: float = hits._next_seed()
 	var curl: float = 1.0 if s.style == Look.Style.DONGHUA else 0.0
-	# The burst is on the far side of the head, so that the face is seen; only a
-	# glint is at the contact.
-	var past: Vector3 = s.at + Vector3(s.direction.x, 0.0, s.direction.z).normalized() * 0.44 \
-			+ Vector3.UP * 0.05
+	# The star opens on the contact, white and then thinning, so that a face is
+	# readable again by the fifth tick.
 	if hits.glare:
 		_shape(hits, "rich", s, 2, Vector2.ONE * 0.42, 3.0 * TICK, 0.0, seed, seed, 0.0, 0.0)
-	_shape(hits, "rich", s, 0, Vector2.ONE * 0.6, 9.0 * TICK, 0.0, hits.lean + seed, seed, curl, 0.45,
-			{}, past)
+	_shape(hits, "rich", s, 0, Vector2.ONE * STAR * ALONE, 9.0 * TICK, 0.0, hits.lean + seed, seed, curl,
+			0.0, {"cool": COOL, "clean": 1.0, "core": 5.0 / 9.0})
 	_puff(hits, s, 1.05, _late(seed) * TICK, 16.0 * TICK, 2 + int(seed * 7.0) % 2, 0.08)
 	_jets(hits, s, hits.lean, 0.16, 0.8, 10.0 * TICK, _late(seed * 7.3) * TICK, 0.18, 3.0)
 	_flare(hits, s, 1.1, 8.0 * TICK)
@@ -38,24 +42,27 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 	var scale: float = (1.0 if hits.glare else hits.CALM) * size
 	# Cut off behind the struck body, so that he reads against it.
 	var set_back: Dictionary = Behind.set_back(s, hits.forward)
-	# Its middle is away from the head: on past the blow and a little low.
-	var burst: Vector3 = s.at + Vector3(s.direction.x, 0.0, s.direction.z).normalized() * 0.22 \
-			- Vector3.UP * (0.0 if rises else 0.18)
 	if hits.glare:
 		_shape(hits, "rich", s, 2, Vector2.ONE * 0.5, 3.0 * TICK, 0.0, seed, seed, 0.0, 0.0)
 	# In reduced flash a second heavy blow in one flight comes among the changes
-	# of the first and of the flight: sparks and a weak light only, with no large
-	# shape and no dust, or it is one more.
+	# of the first and of the flight: sparks and chips only, with no large shape,
+	# no dust and no light, or it is one more.
 	var second: bool = s.again and not hits.glare
 	if not second:
+		# The large shapes stand behind him with their middle on the contact as the
+		# camera sees it; this small one in front shows the spot.
+		# Gone by the second tick: longer, it lay on a face beside the burst, and
+		# his copy close counted it once more on a countered Mountain Fall.
+		_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 2.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
+				0.0, {"cool": COOL, "clean": 1.0, "core": 1.0})
 		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
-				set_back, burst)
+				set_back)
 		_shape(hits, "back_rich", s, 1, Vector2(2.2, 1.8) * scale, 13.0 * TICK, TICK, along, seed + 1.0, curl,
-				0.72, set_back.merged({"power": hits.heat * 0.3}), burst)
+				0.72, set_back.merged({"power": hits.heat * 0.3}))
 	# The ring is kept for the hardest blows.
 	if hits.glare and (rises or s.strength >= 0.85):
 		_shape(hits, "back_rich", s, 3, Vector2.ONE * 2.6, 13.0 * TICK, 2.0 * TICK, along, seed + 2.0, 0.0, 0.0,
-				set_back, burst)
+				set_back)
 	var down: bool = not rises and s.direction.y < -0.3
 	if second:
 		pass
@@ -65,14 +72,17 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 				Vector2(0.15, 1.0))
 	else:
 		# Stretched along the blow with gaps in it, and low after a downward cut.
+		# Longer, it counted as one flash more after a second blow in a flight.
 		var way := Vector2(cos(hits.lean), 0.04 if down else maxf(sin(hits.lean) * 0.5, 0.0) + 0.12)
-		_puff(hits, s, 1.5 * scale, (2.0 + _late(seed)) * TICK, 24.0 * TICK, 4, 0.55, -0.35, way,
+		_puff(hits, s, 1.5 * scale, (2.0 + _late(seed)) * TICK, 18.0 * TICK, 4, 0.55, -0.35, way,
 				1.0, 0.4 if down else 0.1)
 	# Fine curved sparks in three to five jets, out along the blow and never
 	# down across the legs of the one struck.
 	var out: float = along if rises else atan2(maxf(sin(along), 0.4), cos(along))
 	var jets: float = 3.0 + float(int(seed * 11.0) % 3)
-	_jets(hits, s, out, 0.62 if down else 0.9, 2.5 * scale, 16.0 * TICK, _late(seed * 7.3) * TICK, 0.22,
+	# Gone by the eleventh tick: longer, they and the torn burst going out under
+	# them counted as one flash more, twice over with his copy close.
+	_jets(hits, s, out, 0.62 if down else 0.9, 2.5 * scale, 11.0 * TICK, _late(seed * 7.3) * TICK, 0.22,
 			jets, 0.8 if rises else 1.8, set_back)
 	if down:
 		# A chop also throws two jets down and on along its cut.
@@ -83,7 +93,7 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 		_jets(hits, s, up, 0.1, 2.6 * scale, 14.0 * TICK, TICK, 0.07, 7.0, 0.1, set_back)
 	_embers(hits, s, along, scale)
 	_chips(hits, s)
-	_flare(hits, s, 3.4 if hits.glare else (0.5 if second else 1.6), 11.0 * TICK)
+	_flare(hits, s, 3.4, 11.0 * TICK)
 
 
 ## Counter Hit: the heavy burst at the blow's own size, so that a countered tap
@@ -94,15 +104,13 @@ static func counter(hits: RefCounted, s: Spec) -> void:
 	heavy(hits, s, INF, scale)
 	var pale: Color = s.color.lerp(Color.WHITE, 0.6)
 	var size: Vector2 = Vector2(2.0, 0.4) * scale * (1.0 if hits.glare else hits.CALM)
-	# A little on past the contact, so that the near points stop short of the striker.
-	var centre: Vector3 = s.at + Vector3(s.direction.x, 0.0, s.direction.z).normalized() * 0.25
 	var set_back: Dictionary = Behind.set_back(s, hits.forward)
 	var seed: float = hits._next_seed()
 	_shape(hits, "back_rich", s, 6, size, 14.0 * TICK, 0.0, 0.75, seed, 0.0, 0.0,
-			set_back.merged({"color": pale}), centre)
+			set_back.merged({"color": pale}))
 	if hits.glare:
 		_shape(hits, "back_rich", s, 6, size, 14.0 * TICK, 0.0, -0.75, seed + 3.0, 0.0, 0.0,
-				set_back.merged({"color": pale}), centre)
+				set_back.merged({"color": pale}))
 
 
 ## A blow that was stopped: it goes back the way it came, flat and dull. Two
@@ -191,5 +199,8 @@ static func _embers(hits: RefCounted, s: Spec, aim: float, scale: float) -> void
 
 
 static func _flare(hits: RefCounted, s: Spec, energy: float, life: float) -> void:
+	# None in reduced flash: the shape on the body carries the blow.
+	if not hits.glare:
+		return
 	# Well off the body: at point-blank it left a round bright patch on the chest.
 	hits.layers.flare(s.at - hits.forward * 0.9 + Vector3.UP * 0.45, s.color.lerp(Color.WHITE, 0.25), energy, life)

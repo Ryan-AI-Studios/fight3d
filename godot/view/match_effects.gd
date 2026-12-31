@@ -7,7 +7,7 @@ const Effects := preload("res://view/effects/effects.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const GuardPoint := preload("res://view/effects/guard_point.gd")
-const ContactPoint := preload("res://view/contact_point.gd")
+const ModelContact := preload("res://view/model_contact.gd")
 const Units := preload("res://view/units.gd")
 const Parts := preload("res://view/effect_parts.gd")
 const Reactions := preload("res://sim/reactions.gd")
@@ -209,10 +209,7 @@ func _land_blows(on_bodies: bool = true) -> void:
 		# One struck down in the same tick no longer has its blade out.
 		# A blow on the staff stays there: the body is high above it.
 		if on_bodies and not (blow[1] as Dictionary).is_empty() and not event.get("on_staff", false):
-			var who: int = event.who
-			event.position = ContactPoint.place(event.position,
-					ContactPoint.weapon(_view.body(who), blow[1]),
-					ContactPoint.skeleton(_view.body(1 - who)))
+			event.position = ModelContact.place(_view, event, blow[1], _blades)
 		_show(event)
 	_landing.clear()
 
