@@ -50,7 +50,7 @@ func run(t: Check) -> void:
 	var was: bool = MatchView.models
 	for models: bool in [false, true]:
 		if models and Art.manifest("itsuki").is_empty():
-			print("recover_suite: no art, stand-ins only")
+			t.skip("art", "no art, stand-ins only")
 			continue
 		MatchView.models = models
 		_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()

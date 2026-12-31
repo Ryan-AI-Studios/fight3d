@@ -21,6 +21,8 @@ const BACK: float = -1.0
 
 
 func run(t: Check) -> void:
+	if Art.manifest("shihou").is_empty():
+		t.skip("art", "no art, so the copy of the finished model is not checked")
 	for place: int in 2:
 		var s := Echoes.new("itsuki", place)
 		var show := EchoShow.new()

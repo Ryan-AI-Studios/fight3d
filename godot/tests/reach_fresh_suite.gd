@@ -31,7 +31,7 @@ const DRAWN: Array[float] = [0.2, 0.5, 0.8]
 
 func run(t: RefCounted) -> void:
 	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
-		t.ok(true, "no private art, nothing to draw")
+		t.skip("art", "nothing to draw")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true
@@ -152,9 +152,11 @@ func _blow(t: RefCounted, case: Array, seat: int, walking: bool, worst: Array) -
 			others.append(other)
 			_within(t, said, _apart(played, other, seat), name, walking, worst, 0)
 	t.ok(others.size() == FIRST_SEEN.size(), said + ": looked at every time")
-	t.ok(names.size() == 1, "%s: the view called it %d blows" % [said, names.size()])
+	t.ok(names.size() == 1 and not (names[0] as Array).is_empty(),
+			"%s: the view called it %s" % [said, names])
+	# Back into the blow first: after the next one it is forgotten.
+	_jumped(t, said, played, seen, names[0], name, seat, start, walking, worst)
 	_after(t, said, played, others, case, seat, apart, away)
-	_jumped(t, said, played, seen, name, seat, start, walking, worst)
 	for other: Kit in others:
 		await other.close()
 	await played.close()
@@ -165,9 +167,13 @@ func _after(t: RefCounted, said: String, played: Kit, others: Array[Kit], case: 
 		apart: float, away: int) -> void:
 	var all: Array[Kit] = [played]
 	all.append_array(others)
+	# The one that jumped back is a few ticks behind: all go on from one count.
+	var tick: int = 0
+	for kit: Kit in all:
+		tick = maxi(tick, int(kit.scene.session.state.tick))
 	for kit: Kit in all:
 		var state: Dictionary = kit.placed(apart)
-		state.tick = int(kit.scene.session.state.tick)
+		state.tick = tick
 		kit.scene.session.state = state
 		kit.scene._older = state.duplicate(true)
 		for i: int in 30:
@@ -187,8 +193,8 @@ func _after(t: RefCounted, said: String, played: Kit, others: Array[Kit], case: 
 
 # Back and forward again in the bodies that saw it: the same bound, and no step
 # faster than the blow's own, but for the picture that jumps.
-func _jumped(t: RefCounted, said: String, played: Kit, seen: Array, name: String, seat: int,
-		start: int, walking: bool, worst: Array) -> void:
+func _jumped(t: RefCounted, said: String, played: Kit, seen: Array, called: Array, name: String,
+		seat: int, start: int, walking: bool, worst: Array) -> void:
 	var from: int = -1
 	for i: int in seen.size():
 		if from < 0 and int(seen[i][0].fighters[seat].attack_tick) >= start + AFTER:
@@ -206,6 +212,10 @@ func _jumped(t: RefCounted, said: String, played: Kit, seen: Array, name: String
 	var fastest: float = 0.0
 	for i: int in range(from - BACK + 1, seen.size()):
 		played.tick(seen[i][2])
+		if i == from - BACK + 1:
+			# Another blow to the view: what the one before the jump left is not its own.
+			var again: Array = played.scene.view._clock.seen_of(played.scene.session.state, seat).blow
+			t.ok(not again.is_empty() and again != called, "%s, jumped back: still called %s" % [said, again])
 		var hips: Vector3 = _hips(played, seat)
 		_within(t, said + ", jumped back", hips.distance_to(seen[i][3]), name, walking, worst, 2)
 		if was != Vector3.INF:

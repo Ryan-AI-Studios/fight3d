@@ -62,9 +62,12 @@ static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vecto
 		# began. One who walks away after that does not drag it after him.
 		var start: float = float(move.start) - 1.0
 		_recall(memory, move, time, start)
-		if not memory.has("lands_at"):
-			memory.lands_at = seen.x - _left(move, time, start)
-		move.lands_at = minf(seen.x - _left(move, time, start), memory.lands_at)
+		var now: float = seen.x - _left(move, time, start)
+		# One who walks in before it can hit is taken where he has come to: hit
+		# and knocked away from there, he does not draw it out after him.
+		if time <= float(move.start) or not memory.has("lands_at"):
+			memory.lands_at = minf(now, float(memory.get("lands_at", INF)))
+		move.lands_at = minf(now, memory.lands_at)
 	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) or airs(move) else seen
 
 

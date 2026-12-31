@@ -35,7 +35,7 @@ const AFTER: int = 6
 
 func run(t: Check) -> void:
 	if not Art.manifest("itsuki").has("lie") or not Art.manifest("shihou").has("lie"):
-		t.ok(true, "no private art, nothing to draw")
+		t.skip("art", "no private art, nothing to draw")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

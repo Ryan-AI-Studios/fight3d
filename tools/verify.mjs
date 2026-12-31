@@ -1,9 +1,9 @@
 // Runs every check, locally and in CI: node tools/verify.mjs [--setup]
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findGodot, VERSION } from './godot.mjs';
-import { missedSuites, problems, run } from './process.mjs';
+import { missedSuites, problems, run, skipped } from './process.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const local = join(root, '.local');
@@ -20,6 +20,14 @@ function privateFolders(user) {
   return env;
 }
 const env = privateFolders('user');
+
+// Looked for here rather than asked of Godot, where art that does not load reads
+// as no art.
+const fighters = join(root, 'godot', 'art', 'fighters');
+const artHere = existsSync(fighters)
+  && readdirSync(fighters).some(name => existsSync(join(fighters, name, 'fighter.json')));
+// What the suites say they did not check, filled in by the test run.
+let skips = null;
 
 // The simulation tests run in shares: together on a build machine, one after
 // another on a desk, where memory is short. A desk takes one share more, so that
@@ -63,6 +71,8 @@ async function simulationTests(godot) {
     // A failure does not hide what the later shares would have found.
     for (const part of parts) await share(part).catch(error => failed.push(error.message));
   }
+  skips = skipped(outputs, artHere);
+  failed.push(...skips.failures);
   if (failed.length) throw Error(failed.join('\n'));
   const missed = missedSuites(outputs);
   if (missed) throw Error(missed);
@@ -98,6 +108,10 @@ try {
   passed = true;
 } catch (error) {
   console.error('\n' + error.message);
+}
+if (skips) {
+  console.log(`\nSkipped: ${skips.report.length} (${artHere ? 'the art is here' : 'no art here'})`);
+  for (const line of skips.report) console.log('  ' + line);
 }
 console.log('\nPhase timings (the first three overlap, as do the tests on a build machine):');
 for (const [name, seconds] of timings) console.log(`  ${name.padEnd(18)} ${seconds.toFixed(1)}s`);
