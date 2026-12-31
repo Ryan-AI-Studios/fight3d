@@ -58,6 +58,8 @@ class Chain:
 
 ## The coat's torn strip behind the second arm is held behind that arm's elbow.
 var tucked: bool = false
+## A knee is up to strike: the front of the trousers lies over its thigh.
+var knee_over: bool = false
 var skeleton: Skeleton3D
 var chains: Array[Chain] = []
 var _owed: float = 0.0
@@ -235,6 +237,8 @@ func _move(chain: Chain, to_world: Transform3D, floor_y: float) -> void:
 		if chain.side != 0 and chain.knee >= 0:
 			next = Turns.kept(skeleton, chain.side, chain.knee, k, k == chain.seg.size() - 1,
 					to_world, from, next, length, floor_y)
+		if knee_over and chain.side > 0 and chain.knee >= 0:
+			next = Turns.over(skeleton, chain.knee, to_world, from, next, length)
 		for limb: Array in chain.limbs:
 			var ends: Array = _capsules.get(limb[0], [])
 			if ends.is_empty():

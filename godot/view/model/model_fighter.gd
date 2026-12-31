@@ -152,6 +152,8 @@ func follow(joints: Dictionary, fighter: Dictionary, move: Dictionary, time: flo
 			and int(fighter.get("parried", 0)) == 0 and int(fighter.action_tick) <= 1)
 	bouncing.off()
 	retarget.apply(StrikeRoll.into(retarget, joints, fighter.get("attack", ""), move, attack_time), -position.y)
+	# The front of the trousers lies over a knee that strikes, not under it.
+	cloth.knee_over = move.get("close", "") == "knee"
 	for paint: ShaderMaterial in _jade:
 		var lit: float = joints.get("jade", 0.0)
 		# A full bar shows the paint as it is; an empty one all but dark.

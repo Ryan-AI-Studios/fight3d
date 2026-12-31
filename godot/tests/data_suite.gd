@@ -36,7 +36,7 @@ func run(t: Check) -> void:
 	var other: Dictionary = Loader.load_rules(["itsuki", "shihou"])
 	t.equal(other.error, "", "both fighters load")
 	t.equal([other.rules.fighters[1].name, other.rules.fighters[1].moves.size(),
-			other.rules.fighters[1].height], ["Shihou", 31, 15500], "Shihou has his moves, stances and Energy")
+			other.rules.fighters[1].height], ["Shihou", 34, 15500], "Shihou has his moves, stances and Energy")
 	_impossible(t, rules)
 	_strict(t)
 

@@ -3,6 +3,7 @@
 # they strike.
 extends RefCounted
 
+const CloseKnees := preload("res://tests/kick_close_checks.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const Check := preload("res://tests/check.gd")
 const Kit := preload("res://tests/sim_kit.gd")
@@ -25,8 +26,9 @@ var _body := StandIn.new()
 func run(t: Check) -> void:
 	_body.build(float(k.rules.fighters[0].height) / Units.METER, Color.BLUE)
 	var kicks: Array = k.rules.fighters[0].moves.values().filter(
-			func(move: Dictionary) -> bool: return move.kind == "kick")
-	t.equal(kicks.size(), 7, "every kick is measured")
+			func(move: Dictionary) -> bool: return move.kind == "kick" and not move.has("close"))
+	t.equal(kicks.size(), 7, "every kick from afar is measured")
+	CloseKnees.run(t, KNEE)
 	for move: Dictionary in kicks:
 		_heights(t, move)
 	_ducks(t)

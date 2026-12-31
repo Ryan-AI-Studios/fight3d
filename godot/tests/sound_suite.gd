@@ -71,6 +71,9 @@ func _names(t: Check, rules: Dictionary) -> void:
 	var moves: Dictionary = rules.fighters[state.fighters[0].who].moves
 	var seen: Array[String] = []
 	for move: Dictionary in moves.values():
+		# A close strike sounds by what strikes: staff_sound_suite.gd has each.
+		if move.has("close"):
+			continue
 		var weight: String = "kick" if move.kind == "kick" else (
 				"heavy" if int(move.damage) >= int(rules.combat.heavy_damage) else "light")
 		for kind: String in ["swing", "hit"]:

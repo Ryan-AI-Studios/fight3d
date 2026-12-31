@@ -46,8 +46,9 @@ static func arms(t: Check, strike: Strike, stand: StandIn, model: Retarget, rig:
 			model.apply(stand.joints(), -100.0)
 			var move: Dictionary = strike.moves[name]
 			var on: int = int(fighter.attack_tick)
-			# A two-handed cut holds on with both wherever it can hit.
-			if move.kind != "kick" and not model.lunge.one_handed and on >= int(move.start) \
+			# A two-handed cut holds on with both wherever it can hit. An elbow strike
+			# has let go to strike.
+			if move.kind != "kick" and move.get("close", "") != "elbow" and not model.lunge.one_handed and on >= int(move.start) \
 					and on < int(move.start) + int(move.live) and model.off_hand.free:
 				let_go.append("%s %d" % [name, on])
 			var chest: Basis = rig.turned("UpperChest")

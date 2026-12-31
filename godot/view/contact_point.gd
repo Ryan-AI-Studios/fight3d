@@ -13,6 +13,17 @@ const SAMPLES: int = 40
 
 ## The part that strikes, as pairs of points in the match view's space.
 static func weapon(body: Node3D, move: Dictionary) -> Array:
+	# A close strike does not strike with what its kind says. The staff's end does.
+	var close: String = move.get("close", "")
+	# A body with strikers of its own says where its elbow strike is: its whole
+	# free arm, which the finished model leads with the elbow.
+	if body.has_method("joints") \
+			and (close in ["pommel", "knee"] or close == "elbow" and not body.has_method("strikers")):
+		var point: Vector3 = _short(body, close)
+		# The finished model's thigh is longer than the plain figure's: its knee
+		# is drawn this much higher.
+		var up := Vector3.UP * (0.17 if close == "knee" and body.has_method("strikers") else 0.0)
+		return [[point, point + up]]
 	# A body that strikes with more than a blade or a foot says so itself.
 	if body.has_method("strikers"):
 		return body.call("strikers", move)
@@ -27,6 +38,19 @@ static func weapon(body: Node3D, move: Dictionary) -> Array:
 	if move.direction == "up":
 		parts.append([body.transform * (body.call("knee", 1) as Vector3), ankle])
 	return parts
+
+
+# The point of a close strike: the left elbow, the sword's pommel or the right
+# knee.
+static func _short(body: Node3D, part: String) -> Vector3:
+	if part == "knee":
+		return body.transform * (body.call("knee", 1) as Vector3)
+	var joints: Dictionary = body.call("joints")
+	if part == "pommel":
+		var sword: Transform3D = joints.sword
+		return body.transform * (sword.origin - sword.basis.x.normalized() * 0.22)
+	# The sword fighter's plain figure has no elbows: a little past its free hand.
+	return body.transform * ((joints.off_hand as Vector3) + Vector3(0.18, -0.03, -0.05))
 
 
 ## The drawn body as [from, to, how far out counts] parts.

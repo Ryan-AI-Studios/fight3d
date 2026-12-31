@@ -180,6 +180,8 @@ func _waking(t: Check) -> void:
 
 func _what_beats_what(t: Check) -> void:
 	# A strike landing as the throw would grab wins, and so does an earlier one.
+	# This is about Heel: from this near the button would give the knee.
+	k.rules.fighters[1].close = {}
 	_start()
 	k.hold(T)
 	k.hold(0, InputWord.KICK)

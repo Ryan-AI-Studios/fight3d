@@ -179,6 +179,8 @@ func _punished(start: int) -> Array:
 	var heel: Dictionary = strike.k.rules.fighters[1].moves["Heel"]
 	heel.total = int(heel.total) + start - int(heel.start)
 	heel.start = start
+	# This is about Heel: from this near the button would give the knee.
+	strike.k.rules.fighters[1].close = {}
 	var began: int = strike.begin("Storm Lunge", 9000, Kit.G)
 	strike.contact(began, Kit.G)
 	var taps: int = 0
