@@ -33,6 +33,9 @@ var finding: bool = false
 var guard_hands: Array = []
 ## The front hand's most in a tick of the strike being solved.
 var slow: float = INF
+## A strike on the long staff's grip: the fists stay along the staff, the thumbs
+## as they were, and a hand turns only about it.
+var kept: bool = false
 ## What the last posing did, per hand: [turn, way, place].
 var shown: Array = [[], []]
 ## The chest's turn they were recorded against.
@@ -57,6 +60,7 @@ func at(name: String, attack_time: float, move: Dictionary, height: float) -> vo
 	# if it had none.
 	guard_hands = GUARD_GRIP.get(name, [])
 	slow = SLOW_HAND.get(name, INF)
+	kept = not move.is_empty() and Moves.of(move).has("swung")
 	if finding or move.is_empty() or not TURNS.has(name):
 		return
 	var named: Array = [name, height, move.hash(), TURNS[name][0]]

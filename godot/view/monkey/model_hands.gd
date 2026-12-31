@@ -160,6 +160,10 @@ func _led(i: int, way: Vector3) -> Vector3:
 	return way.normalized().slerp(_guide[i], _guided)
 
 
+func arm_plan_kept() -> bool:
+	return arm_plan.kept
+
+
 func _most_round() -> float:
 	return _round
 
@@ -220,10 +224,12 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 	# the others be dropped unworked, as no part of a cost is below nothing. Ties
 	# go as they would in the order thumb, turn, swing.
 	# A hand arm_plan.gd holds to the guard's grip keeps its thumb that way.
-	for thumb: float in ([1.0] if i in arm_plan.guard_hands else [_thumb[i], -_thumb[i]]):
+	var both: Array = [_thumb[i]] if arm_plan.kept and _gripped else [_thumb[i], -_thumb[i]]
+	for thumb: float in ([1.0] if i in arm_plan.guard_hands else both):
 		var thumbed: float = 0.0 if thumb > 0.0 else 12.0
 		if thumbed > least:
 			continue
+		# Carried on from the last turn, so that it follows a spinning staff.
 		var base := staff.basis * (Basis.IDENTITY if thumb > 0.0 else Basis(Vector3.RIGHT, PI)) \
 				* held_by.inverse()
 		# Carried on from the last turn, so that it follows a spinning staff.
@@ -270,15 +276,17 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 		var from: Quaternion = was.get_rotation_quaternion()
 		var to: Quaternion = best.get_rotation_quaternion()
 		var turn: float = from.angle_to(to)
-		var most: float = HAND_TICK * _passed
-		if i == 0 and arm_plan.slow < INF:
+		var most: float = (arm_plan.slow if i == 0 and arm_plan.slow < INF else HAND_TICK) * _passed
+		if arm_plan.kept or (i == 0 and arm_plan.slow < INF):
 			# Measured from the hand carried round with the staff, so the swing is free.
 			var carried: Basis = Basis(Quaternion((was * held_by.y).normalized(), axis * way)) * was
 			var past: float = carried.get_rotation_quaternion().angle_to(best.get_rotation_quaternion())
-			if past > arm_plan.slow * _passed:
-				best = carried.slerp(best.orthonormalized(), arm_plan.slow * _passed / past)
+			if i == 0 and arm_plan.slow < INF:
+				most = arm_plan.slow * _passed
+			if past > most:
+				best = carried.slerp(best.orthonormalized(), most / past)
 		else:
-			best = Basis(from.slerp(to, 1.0 if turn <= most else most / turn))
+			best = Basis(from.slerp(best.get_rotation_quaternion(), 1.0 if turn <= most else most / turn))
 	_turned[i] = best.orthonormalized()
 	_thumb[i] = way
 	_swung[i] = swung if not _gripped else move_toward(_swung[i], swung, 0.35 * _passed)

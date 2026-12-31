@@ -104,3 +104,24 @@ static func face(model: Node3D) -> float:
 		near = minf(near, Geometry3D.get_closest_point_to_segment(head * flat,
 				(line[0] as Vector3) * flat, (line[1] as Vector3) * flat).distance_to(head * flat))
 	return near
+
+
+## The way each hand's fist closes round a shaft, in the hand's own space, front
+## one first: taken from a picture of him at the ready, both hands closed on it.
+static func fists(model: Node3D) -> Array:
+	var staff: Transform3D = model.retarget.staff
+	var way: Vector3 = staff.basis.y.normalized()
+	var rig: RefCounted = model.retarget.rig
+	return ["Left", "Right"].map(func(side: String) -> Vector3:
+		return (rig.turned(side + "Hand") as Basis).inverse() * way)
+
+
+## Per hand, how far its fist's way is from the staff's, in degrees.
+static func twisted(model: Node3D, closed: Array) -> Array:
+	var way: Vector3 = (model.retarget.staff as Transform3D).basis.y.normalized()
+	var rig: RefCounted = model.retarget.rig
+	var out: Array = []
+	for i: int in 2:
+		var now: Vector3 = (rig.turned(["Left", "Right"][i] + "Hand") as Basis) * (closed[i] as Vector3)
+		out.append(rad_to_deg(acos(minf(absf(now.normalized().dot(way)), 1.0))))
+	return out

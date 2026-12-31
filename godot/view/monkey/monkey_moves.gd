@@ -77,8 +77,8 @@ const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector
 		"tail": Vector3(-0.6, 0.0, 0.7),
 		"feet": [Vector3(0.16, 0.031, -0.22), Vector3(-0.26, 0.031, 0.22)]},
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
-	"done": {"hand": Vector3(0.4, 0.55, 0.28), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.75,
-		"yaw": -0.3}}
+	"done": {"hand": Vector3(0.4, 0.65, 0.28), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.75,
+		"yaw": -0.3, "twist": -0.2}}
 
 const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"over": -0.22, "aim": -0.05, "apart": 0.46, "sink": 0.1,

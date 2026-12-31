@@ -12,6 +12,7 @@ const FRONT_BEND: float = PI / 9.0
 const GIVE: float = 0.073
 ## How far the staff may lie slantwise in a fist, and the wrist that brings it to.
 const TILT: float = PI * 28.0 / 180.0
+const TILT_KEPT: float = PI * 20.0 / 180.0
 const EASY: float = PI * 68.0 / 180.0
 const WRIST: float = PI * 75.0 / 180.0
 ## The most an elbow turns about its arm in a tick, in radians.
@@ -146,6 +147,11 @@ func _straighten(middle: Vector3, along: Vector3, on: float, hand: Basis, trunk:
 	return got
 
 
+# Whether the strike holds its fists to the staff.
+func arm_plan_kept() -> bool:
+	return false
+
+
 # A wrist bent far is first eased by the staff lying a little slantwise in the
 # fist, the palm where it was.
 func _slant(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Basis:
@@ -157,7 +163,8 @@ func _slant(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Basis:
 	for attempt: int in 3:
 		var forearm: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
 		var axis: Vector3 = (turned * knuckles).cross(forearm)
-		var more: float = minf((turned * knuckles).angle_to(forearm) - EASY, TILT - by)
+		var more: float = minf((turned * knuckles).angle_to(forearm) - EASY,
+				(TILT_KEPT if arm_plan_kept() else TILT) - by)
 		if more <= 0.001 or axis.length_squared() < 1e-8:
 			break
 		turned = Basis(axis.normalized(), more) * turned
