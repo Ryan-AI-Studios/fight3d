@@ -234,6 +234,8 @@ func _step_edges(t: Check) -> void:
 
 func _rewinds(t: Check) -> void:
 	var s := Stance.new()
+	# The roll ends close in, where Vertical would give the Stub.
+	s.k.rules.fighters[0].close = {}
 	s.apart(20000)
 	var words: Array = []
 	var add: Callable = func(word: int, count: int) -> void:

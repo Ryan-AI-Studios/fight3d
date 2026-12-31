@@ -19,6 +19,7 @@ const ITSUKI: Dictionary = {
 	"Leaping Arc": "blade light", "Heaven Splitter": "blade heavy", "Flying Knee": "kick",
 	"Passing Cut": "blade heavy", "Storm Lunge": "blade heavy", "Slide": "kick",
 	"Air Cut": "blade light", "Air Drop": "blade light", "Air Kick": "kick",
+	"Lee Side": "blade light", "Short Answer": "blade light", "Threshold": "kick",
 	"Loose Wind": "blade light", "Horizon": "blade heavy", "Drawn Breath": "breath",
 	"Eye of the Storm": "blade heavy",
 }
@@ -34,6 +35,7 @@ const SHIHOU: Dictionary = {
 	"Jade Pillar": "sent heavy", "Five Finger Mountain": "staff heavy",
 	"Stone Rhythm": "staff light", "Root and Branch": "staff heavy", "Circling Kick": "kick",
 	"Felled Tree": "staff heavy", "Dive Kick": "kick",
+	"Elbow Room": "staff light", "Stub": "staff light", "Knock Knock": "claw",
 }
 
 

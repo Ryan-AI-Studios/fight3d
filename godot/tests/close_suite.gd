@@ -12,6 +12,15 @@ const Repertoire := preload("res://modes/computer/repertoire.gd")
 
 const BUTTONS: Array[int] = [InputWord.HORIZONTAL, InputWord.VERTICAL, InputWord.KICK]
 const LETTERS: Array[String] = ["H", "V", "K"]
+## Name, start, live, rest, height, reach in cm, damage, block and hit advantage.
+const TABLE: Dictionary = {
+	"itsuki": [["Lee Side", 12, 3, 16, "high", 95, 35, -3, 6],
+			["Short Answer", 13, 3, 18, "mid", 95, 40, -6, 4],
+			["Threshold", 14, 3, 18, "mid", 90, 40, -7, 5]],
+	"shihou": [["Elbow Room", 12, 3, 17, "high", 90, 25, -4, 5],
+			["Stub", 15, 3, 19, "mid", 100, 35, -7, 4],
+			["Knock Knock", 14, 3, 18, "mid", 85, 30, -7, 4]],
+}
 
 var s: Kit
 
@@ -20,6 +29,7 @@ func run(t: Check) -> void:
 	for who: String in ["itsuki", "shihou"]:
 		var names: Array[String] = [who, who]
 		s = Kit.new(names)
+		_numbers(t, who)
 		_distance(t, who)
 		_opponent(t, who)
 		_decided_at_the_start(t, who)
@@ -43,6 +53,15 @@ func _close(letter: String) -> String:
 
 func _plain(letter: String) -> String:
 	return s.rules.fighters[0].by_input[letter]
+
+
+func _numbers(t: Check, who: String) -> void:
+	for row: Array in TABLE[who]:
+		var move: Dictionary = s.rules.fighters[0].moves[row[0]]
+		var extra: int = int(move.live) - 1 + int(move.rest)
+		t.equal([move.start, move.live, move.rest, move.height, int(move.reach) / 100, move.damage,
+				int(move.block_stun) - extra, int(move.hit_stun) - extra, int(move.travel)],
+				row.slice(1) + [1000], "%s matches the table" % row[0])
 
 
 func _distance(t: Check, who: String) -> void:

@@ -214,7 +214,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 	}
 	# Only a close strike has one, so that has("close") says which a move is.
 	if part != "":
-		move.close = part
+		move["close"] = part
 	return {"error": "", "move": move}
 
 
