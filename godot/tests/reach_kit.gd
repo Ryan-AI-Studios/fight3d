@@ -154,7 +154,7 @@ func strikers(model: Node3D, parts: Array) -> Array[Vector3]:
 ## How far the nearest of the points is from the skin of the named bones, in
 ## meters; negative is inside, and then the farthest in of them. 9 when nothing
 ## is near. A point is inside when the drawn figure holds it and its shortest
-## way out of the figure is through the skin of these bones.
+## way out of the figure is through the outer skin of these bones.
 func gap(points: Array[Vector3], target: Node3D, parts: Array[String]) -> float:
 	var skin: Array = skinned(target, parts)
 	var middle := Vector3.ZERO
@@ -176,9 +176,9 @@ func gap(points: Array[Vector3], target: Node3D, parts: Array[String]) -> float:
 			if whole == null:
 				whole = figure(target)
 			if whole.inside.holds(p):
-				var exit: Array = whole.inside.way_out(p)
-				if int(exit[1]) >= 0 and whole.parts[exit[1]] in parts:
-					out = -float(exit[0])
+				var through: int = whole.way_out(p)
+				if through >= 0 and whole.parts[through] in parts:
+					out = -p.distance_to(whole.points[through])
 		best = minf(best, out)
 	return best
 
@@ -221,15 +221,15 @@ func figure(model: Node3D) -> Inside.Figure:
 		var poses: Array[Transform3D] = bound[1]
 		for surface: int in mesh.mesh.get_surface_count():
 			var read: Array = _surface(mesh, surface)
-			var placed := PackedVector3Array()
+			var from: int = made.points.size()
 			var most: PackedInt32Array = read[4]
 			for v: int in most.size():
-				placed.append(_placed(read, poses, v)[0])
-			var corners: PackedInt32Array = read[5]
-			for t: int in corners.size() / 3:
-				for k: int in 3:
-					made.faces.append(placed[corners[3 * t + k]])
-				made.parts.append(Inside.part(skeleton, names[most[corners[3 * t]]], BODY))
+				var at: Array = _placed(read, poses, v)
+				made.points.append(at[0])
+				made.facings.append(at[1])
+				made.parts.append(Inside.part(skeleton, names[most[v]], BODY))
+			for corner: int in read[5] as PackedInt32Array:
+				made.faces.append(made.points[from + corner])
 	made.inside = Inside.new(made.faces)
 	_figures[model.get_instance_id()] = made
 	return made

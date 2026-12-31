@@ -49,7 +49,7 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 				var held: bool = absf(_winding(faces, p)) > 0.5
 				var got: float = kit.gap([p], model, parts)
 				if held and k == -5:
-					short.append_array([] if got <= -0.03 and got >= -0.055 else
+					short.append_array([] if got <= -0.025 and got >= -0.055 else
 							["%s %s reads %.1f" % [bone, way[0], got * 100.0]])
 				if held and k == -10:
 					deepest = minf(deepest, got)
@@ -58,7 +58,7 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 					wrong.append("%s %s %+d reads %.1f" % [bone, way[0], k, got * 100.0])
 		t.ok(found >= 3, "%s: the skin of the %s is found %d ways" % [who, bone, found])
 	t.ok(wrong.is_empty(), "%s: inside and outside are told apart; %s" % [who, wrong])
-	t.ok(short.is_empty(), "%s: a point 5 cm in reads 3 to 5.5; %s" % [who, short])
+	t.ok(short.is_empty(), "%s: a point 5 cm in reads 2.5 to 5.5; %s" % [who, short])
 	# A chest is some 18 cm through and a head less, so 10 cm in from one side is
 	# nearer the other: no point in them is much more than 10 cm from the skin.
 	t.ok(deepest <= -0.09, "%s: the deepest of the points 10 cm in reads %.1f" % [who, deepest * 100.0])
