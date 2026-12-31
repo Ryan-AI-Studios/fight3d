@@ -7,6 +7,8 @@ const TickClock := preload("res://tests/tick_clock.gd")
 const Strike := preload("res://tests/strike_kit.gd")
 const MatchView := preload("res://view/match_view.gd")
 const SwordPlan := preload("res://view/model/sword_plan.gd")
+const TurnPlan := preload("res://view/model/turn_plan.gd")
+const Units := preload("res://view/units.gd")
 
 const INTO: String = "res://view/model/sword_arms.gd"
 ## The strikes that twitch without one.
@@ -81,7 +83,8 @@ func _run() -> void:
 					sum += float(most[clampi(tick + by, 0, most.size() - 1)][k])
 				line += "%.3f," % (sum / (2 * EVEN + 1)) + (" " if k < SwordPlan.WIDE - 1 else "")
 			text += line + "\n"
-		text += "\t]],\n"
+		text += "\t], \"%s\"],\n" % TurnPlan.key(move,
+				float(strike.k.rules.fighters[0].height) / Units.METER)
 		print(name)
 	FileAccess.open(INTO, FileAccess.WRITE).store_string(text + "}\n")
 	SwordPlan.finding = false
