@@ -41,6 +41,7 @@ const STRUCK: float = 0.25
 func run(t: Check) -> void:
 	_noted(t)
 	if not Art.manifest("itsuki").has("lie") or not Art.manifest("shihou").has("lie"):
+		t.skip("art", "no art with a lying pose to draw")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

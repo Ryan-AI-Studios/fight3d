@@ -40,6 +40,7 @@ func run(t: Check) -> void:
 			and Daze.falling(Daze.LANDS, rules, 1.75).down, "down only once the fall has landed")
 	for names: Array in [["shihou", "itsuki"], ["itsuki", "shihou"]]:
 		if not Art.manifest(names[1]).has("lie"):
+			t.skip("art", "no art with a lying pose to rest in")
 			return
 	var models: bool = MatchView.models
 	MatchView.models = true
