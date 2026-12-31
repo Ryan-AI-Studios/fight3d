@@ -128,7 +128,8 @@ static func _block(attacker: Dictionary, target: Dictionary, combat: Dictionary,
 		move: Dictionary) -> void:
 	_react(target, Reactions.BLOCKSTUN)
 	target.stun = move.block_stun
-	_push(target, attacker, combat.block_push, combat.push_ticks)
+	_push(target, attacker, combat.close_push if move.direction == "close" else combat.block_push,
+			combat.push_ticks)
 
 
 static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, contact: Dictionary,
@@ -216,7 +217,8 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		elif move.on_hit == "push_back":
 			_push(target, attacker, combat.far_push, combat.far_push_ticks)
 		else:
-			_push(target, attacker, combat.stagger_push, combat.push_ticks)
+			_push(target, attacker, combat.close_push if move.direction == "close" \
+					else combat.stagger_push, combat.push_ticks)
 
 
 static func _fall(attacker: Dictionary, target: Dictionary, combat: Dictionary) -> void:

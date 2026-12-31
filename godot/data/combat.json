@@ -85,5 +85,7 @@
   "final_offer_ticks": 180,
   "final_reach": 25000,
   "final_down_ticks": 30,
-  "final_skip_ticks": 60
+  "final_skip_ticks": 60,
+  "close_range": 11000,
+  "close_push": 4500
 }

@@ -2,8 +2,7 @@
 # strikes named, arrived where they are going when the blow lands. Run it again
 # after a change to a strike's pose or to how his arms are solved, then freeze
 # (node tools/balance.mjs freeze). Needs the private art:
-# godot --headless --path godot --script res://tests/make_arm_turns.gd
-# Only some strikes, keeping the others' rows: -- --moves=A,B
+# godot --headless --path godot --script res://tests/make_arm_turns.gd [-- --moves=A,B]
 extends SceneTree
 
 const Strike := preload("res://tests/strike_kit.gd")
@@ -16,6 +15,7 @@ const ArmTurns := preload("res://view/model/arm_turns.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 const Attacks := preload("res://sim/attacks.gd")
+const TickClock := preload("res://tests/tick_clock.gd")
 
 ## The index, and beside it a folder with a file for each strike.
 const INTO: String = "res://view/model/arm_turns.gd"
@@ -32,8 +32,7 @@ const HAND_TICK: float = PI / 4.0
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
 
-
-var _moves: Dictionary
+static var _moves: Dictionary
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -45,6 +44,7 @@ func _run() -> void:
 	var view := MatchView.new()
 	root.add_child(view)
 	view.build(strike.k.rules)
+	view._clock = TickClock.new()
 	var model: Node3D = view.model(0)
 	if model == null:
 		print("SKIPPED: the private art is not here, so no arms were planned")
@@ -84,7 +84,7 @@ func _strikes(moves: Dictionary) -> PackedStringArray:
 	return found
 
 
-func _begin(strike: RefCounted, name: String) -> void:
+static func _begin(strike: RefCounted, name: String) -> void:
 	if strike.moves.has(name):
 		strike.begin(name, 16000)
 		return
@@ -96,7 +96,7 @@ func _begin(strike: RefCounted, name: String) -> void:
 
 # Every draw of the move as the game makes it, the hold's too: the states on
 # either side, the attack tick, and whether it is the first to show that tick.
-func _ticks(strike: RefCounted, name: String) -> Array:
+static func _ticks(strike: RefCounted, name: String) -> Array:
 	var found: Array = []
 	var last: int = 0
 	_begin(strike, name)
@@ -115,7 +115,7 @@ func _ticks(strike: RefCounted, name: String) -> Array:
 
 # Plays the draws from the guard and returns the row of each tick's first one,
 # and for the last tick wanted the row the game holds: the hold's last draw.
-func _play(view: Node, draws: Array, ticks: int) -> Array:
+static func _play(view: Node, draws: Array, ticks: int) -> Array:
 	var rows: Array = []
 	view.model(0).reset()
 	view.draw_between(draws[0][0], draws[0][0], 1.0)
@@ -130,7 +130,7 @@ func _play(view: Node, draws: Array, ticks: int) -> Array:
 	return rows
 
 
-func _rows(strike: RefCounted, view: Node, name: String) -> Array:
+static func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	var draws: Array = _ticks(strike, name)
 	var ticks: Array = draws.filter(func(draw: Array) -> bool: return draw[3])
 	# The blow arrives on the tick before the first live one.
@@ -164,7 +164,7 @@ func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 
 
 # The rows as one flat list, eased, smoothed and held to where today's arms go.
-func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow: int) -> Array:
+static func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow: int) -> Array:
 	var ticks: Array = draws.filter(func(draw: Array) -> bool: return draw[3])
 	var rows: Array = []
 	var chests: Array = []
@@ -184,7 +184,7 @@ func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow: int) 
 
 # A tick of the wind-up: the elbows come over from the guard's way to the blow's,
 # and the hands stay as they are played, which solving them again would spin.
-func _wound(played: Array, back: Array, share: float) -> Array:
+static func _wound(played: Array, back: Array, share: float) -> Array:
 	var row: Array = ArmPlan.between(played, back, share)
 	for arm: int in 2:
 		for k: int in [0, 1, 2, 3, 7]:
@@ -195,7 +195,7 @@ func _wound(played: Array, back: Array, share: float) -> Array:
 
 # Out from the blow both ways, which stays as it was solved: each row no further
 # from the one nearer the blow than an arm goes in a tick.
-func _smooth(rows: Array, blow: int) -> void:
+static func _smooth(rows: Array, blow: int) -> void:
 	var count: int = rows.size() / ArmPlan.WIDE
 	for i: int in range(blow - 1, -1, -1):
 		_near(rows, i, i + 1)
@@ -208,7 +208,7 @@ func _smooth(rows: Array, blow: int) -> void:
 
 # Before the blow only, a hand turns into the blow's turn over several ticks:
 # the game lets it settle in the hold. After the blow the hands are as played.
-func _turned(rows: Array, row: int, to: int) -> void:
+static func _turned(rows: Array, row: int, to: int) -> void:
 	var ticks: float = absf(float(rows[row * ArmPlan.WIDE]) - float(rows[to * ArmPlan.WIDE]))
 	for arm: int in 2:
 		var here: int = row * ArmPlan.WIDE + 1 + arm * 8
@@ -228,7 +228,7 @@ func _turned(rows: Array, row: int, to: int) -> void:
 
 # The tick the hold lets go on: an arm whose hand has not moved keeps the elbow
 # the blow held it with.
-func _kept(rows: Array, row: int, held: int) -> void:
+static func _kept(rows: Array, row: int, held: int) -> void:
 	for arm: int in 2:
 		var here: int = row * ArmPlan.WIDE + 1 + arm * 8
 		var there: int = held * ArmPlan.WIDE + 1 + arm * 8
@@ -240,7 +240,7 @@ func _kept(rows: Array, row: int, held: int) -> void:
 			rows[here + 4 + k] = rows[there + 4 + k]
 
 
-func _near(rows: Array, row: int, to: int) -> void:
+static func _near(rows: Array, row: int, to: int) -> void:
 	var ticks: float = absf(float(rows[row * ArmPlan.WIDE]) - float(rows[to * ArmPlan.WIDE]))
 	for arm: int in 2:
 		var here: int = row * ArmPlan.WIDE + 1 + arm * 8
@@ -256,7 +256,7 @@ func _near(rows: Array, row: int, to: int) -> void:
 
 # Draws a tick and returns what the arms did, as a row without its time. near
 # poses it as the tick next to the last one drawn, whichever side it is.
-func _draw(view: Node, tick: Array, near: bool) -> Array:
+static func _draw(view: Node, tick: Array, near: bool) -> Array:
 	var retarget: RefCounted = view.model(0).retarget
 	if near:
 		retarget.set("_time", float(tick[1].fighters[0].action_tick) - 1.0)

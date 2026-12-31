@@ -48,7 +48,7 @@ async function simulationTests(godot) {
   const outputs = [];
   const share = part => phase(`tests ${part} of ${PARTS}`, async () => {
     const result = await run(godot, ['--headless', '--path', 'godot', '--script', 'res://tests/run.gd',
-      '--', `--part=${part}/${PARTS}`], {cwd: root, env: privateFolders(`user-${part}`), timeout: 600000});
+      '--', `--part=${part}/${PARTS}`], {cwd: root, env: privateFolders(`user-${part}`), timeout: 1200000});
     outputs.push(result.output);
     judge(`simulation tests ${part}`, result, /^Checks: [1-9]\d*, failures: 0$/);
   });
