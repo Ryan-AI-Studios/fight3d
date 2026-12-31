@@ -56,6 +56,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 	far = far.lerp(joints.off_hand, free)
 	var trunk: Basis = _turn_to_reach(joints, far, rig.turned("UpperChest"))
 	_planned = arm_plan.holds() and free <= 0.0 and not resting
+	_ranged = _planned and arm_plan.ranged()
 	if _planned:
 		# Its shoulders rise as far as they are asked, at once.
 		arms._may = INF

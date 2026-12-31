@@ -30,6 +30,8 @@ var _gripped: bool = false
 var _passed: float = 1.0
 ## The arms are where a plan has them: no rule holds them to the pose before.
 var _planned: bool = false
+## A planned strike whose elbows the range still has a say in.
+var _ranged: bool = false
 ## What the attack asks of the arms, as MonkeyStaff.phase has it.
 var _blow := Vector2.ZERO
 ## Per arm: the way its elbow went last and this time, as the chest has it.
@@ -91,12 +93,15 @@ func _place(i: int, palm: Vector3, hand: Basis, trunk: Basis, toward: Vector3) -
 	if resting:
 		return arms.place(i, palm, hand, trunk, 0.0, toward)
 	# A plan's way is where the elbow came to after every rule: taken as it is.
-	if _planned:
+	if _planned and not _ranged:
 		_goes[i] = trunk.inverse() * toward
 		return arms.place(i, palm, hand, trunk, 0.0, toward)
 	arms.place(i, palm, hand, trunk, 0.0, toward)
 	var kept: Vector3 = ElbowRange.pole(rig.at(side + "UpperArm"), rig.at(side + "Hand"), trunk,
 			-1.0 if i == 0 else 1.0, toward, _upper(side), _lower(side))
+	if _planned:
+		_goes[i] = trunk.inverse() * kept
+		return arms.place(i, palm, hand, trunk, 0.0, kept)
 	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, _led(i, kept), trunk))
 
 

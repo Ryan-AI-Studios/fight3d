@@ -22,6 +22,11 @@ const WIDE: int = 18
 const GUARD_GRIP: Dictionary = {"Felled Tree": [0], "Mountain Fall": [0, 1], "Root and Branch": [0],
 		"Air Smash": [0], "Double Drop": [0], "Five Finger Mountain": [0]}
 
+## Strikes whose planned elbow is still held to the range, over these attack ticks
+## round the blow. The plan is made from the blow landing: missed, the hands end up
+## a little elsewhere. Nowhere else, where the rule would move elbows that are right.
+const RANGED: Dictionary = {"Other Way": Vector2(14.0, 18.0)}
+
 ## The most the front hand turns in a tick, beyond the staff's own swing, in
 ## radians, where the guard's grip would have it snap round.
 const SLOW_HAND: Dictionary = {"Five Finger Mountain": 0.48, "Mountain Fall": 0.5}
@@ -43,6 +48,7 @@ var roll := Vector2.ZERO
 ## The strike being made, and the rear upper arm's roll as last drawn: [it, radians].
 var _name: String = ""
 var _rolled: Array = []
+var _time: float = 0.0
 ## What the last posing did, per hand: [turn, way, place].
 var shown: Array = [[], []]
 ## The chest's turn they were recorded against.
@@ -64,6 +70,7 @@ static func key(name: String, move: Dictionary, height: float) -> String:
 func at(name: String, attack_time: float, move: Dictionary, height: float) -> void:
 	_row = []
 	_name = name
+	_time = attack_time
 	roll = Vector2.ZERO if move.is_empty() else ArmRoll.at(name, attack_time, int(move.start))
 	# Held until a row is found: rows that no longer fit leave the strike as
 	# if it had none.
@@ -101,6 +108,12 @@ static func between(first: Array, next: Array, share: float) -> Array:
 				lerpf(first[from + 7], next[from + 7], share)])
 	row.append(lerpf(first[16], next[16], share))
 	return row
+
+
+## True where the plan's elbow has the range laid over it.
+func ranged() -> bool:
+	var span: Vector2 = RANGED.get(_name, Vector2(1.0, 0.0))
+	return _time >= span.x and _time <= span.y
 
 
 ## Rolls the rear upper arm after the arms are placed. passed is in ticks since
