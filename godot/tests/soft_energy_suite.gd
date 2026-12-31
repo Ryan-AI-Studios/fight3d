@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Flat := preload("res://view/energy/flat.gd")
+const Team := preload("res://view/model/team.gd")
 
 const SHADERS: Array[String] = ["beam", "orb", "flash"]
 
@@ -31,3 +32,21 @@ func run(t: RefCounted) -> void:
 	for name: String in SHADERS:
 		var code: String = (load("res://view/effects/shaders/%s.gdshader" % name) as Shader).code
 		t.ok(not code.contains("vec3(0.00"), "%s draws no dark line" % name)
+	_glow(t)
+
+
+# A fighter using Energy glows softly, brighter at the hand that charges; the
+# stone copy keeps its line.
+func _glow(t: RefCounted) -> void:
+	var body := ShaderMaterial.new()
+	var lines: Array[Array] = Team.dress({"Cloth": body}, Color.BLUE, 0, false)
+	var glow := (lines[0][1] as ShaderMaterial).next_pass as ShaderMaterial
+	var outer := glow.next_pass as ShaderMaterial
+	t.ok(outer != null and float(outer.get_shader_parameter("width")) > float(glow.get_shader_parameter("width")) \
+			and float(outer.get_shader_parameter("amount")) < float(glow.get_shader_parameter("amount")),
+			"a fighter's Energy fades outward")
+	Team.hand(lines, Vector3.ONE, true)
+	t.equal(glow.get_shader_parameter("held"), 1.0, "brighter at the hand that charges")
+	var stone := ShaderMaterial.new()
+	var ring: Array[ShaderMaterial] = Team.ring({"Cloth": stone}, 2, Color.GREEN)
+	t.ok(ring[0].next_pass == null, "the stone copy keeps its one line")

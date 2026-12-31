@@ -3,7 +3,11 @@
 # The settings are the model shader's own; one a shader lacks does nothing.
 extends RefCounted
 
+## The stone copy's line, and the soft glow a fighter using Energy wears.
 const OUTLINE := preload("res://view/model/outline.gdshader")
+const GLOW := preload("res://view/model/glow.gdshader")
+## The glow's copies, from the nearest out: [reach in pixels, how much color].
+const GLOWS: Array = [[2.5, 0.5], [5.0, 0.3], [8.5, 0.16], [13.0, 0.07]]
 const MASK := preload("res://view/model/outline_mask.gdshader")
 ## Light of the player's color at glancing angles: on clothes, and on the sword.
 const EDGE: Dictionary = {"Cloth": 0.1, "Weapon": 0.03}
@@ -49,10 +53,15 @@ static func dress(materials: Dictionary, color: Color, number: int, tinted: bool
 		# Hair is made of cards, which a swollen copy would outline one by one, and
 		# the eyes' normals carry the height of the lid, not a way to swell.
 		if name != "Hair" and name != "Eyes":
-			var line: ShaderMaterial = _pass(OUTLINE, number, material)
-			line.render_priority = 2
-			line.set_shader_parameter("line", color)
-			mask.next_pass = line
+			var last: ShaderMaterial = mask
+			for i: int in GLOWS.size():
+				var glow: ShaderMaterial = _pass(GLOW, number, material)
+				glow.render_priority = 2 + i
+				glow.set_shader_parameter("line", color)
+				glow.set_shader_parameter("width", GLOWS[i][0])
+				glow.set_shader_parameter("amount", GLOWS[i][1])
+				last.next_pass = glow
+				last = glow
 		# Hair still marks its pixels, so no other part's line crosses it.
 		lines.append([material, mask])
 	return lines
@@ -104,6 +113,16 @@ static func ring(materials: Dictionary, number: int, color: Color) -> Array[Shad
 			lines.append(line)
 		material.next_pass = mask
 	return lines
+
+
+## Where the fighter's charging hand is, in the world, for a brighter glow there.
+static func hand(lines: Array[Array], at: Vector3, held: bool) -> void:
+	for pair: Array in lines:
+		var glow := (pair[1] as ShaderMaterial).next_pass as ShaderMaterial
+		while glow != null:
+			glow.set_shader_parameter("hand", at)
+			glow.set_shader_parameter("held", 1.0 if held else 0.0)
+			glow = glow.next_pass as ShaderMaterial
 
 
 ## The outline is off in play; a fighter using Energy gets it.

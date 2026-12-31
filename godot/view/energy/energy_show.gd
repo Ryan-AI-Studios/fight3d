@@ -12,6 +12,7 @@ const Textures := preload("res://view/effects/textures.gd")
 const Contacts := preload("res://view/match_contacts.gd")
 const Flat := preload("res://view/energy/flat.gd")
 const PalmGlow := preload("res://view/energy/palm_glow.gd")
+const ChargeMist := preload("res://view/energy/charge_mist.gd")
 const ViewMoves := preload("res://view/view_moves.gd")
 const Units := preload("res://view/units.gd")
 const Cast := preload("res://view/cast_pose.gd")
@@ -29,7 +30,7 @@ const STONE_FURTHER: float = 0.2
 
 var beams := Beams.new()
 var _lanes: Array[Flat] = []
-var _glows: Array[Flat] = []
+var _mists: Array[ChargeMist] = []
 var _cores: Array[Flat] = []
 var _palms: Array[PalmGlow] = []
 var _winds: Array[Flat] = []
@@ -49,12 +50,14 @@ func _init() -> void:
 	beams.true_width = true
 	add_child(beams)
 	for i: int in 2:
-		for list: Array[Flat] in [_lanes, _glows, _winds, _cores, _slashes]:
+		for list: Array[Flat] in [_lanes, _winds, _cores, _slashes]:
 			var shape := Flat.new()
 			list.append(shape)
 			add_child(shape)
 		_palms.append(PalmGlow.new())
 		add_child(_palms[i])
+		_mists.append(ChargeMist.new())
+		add_child(_mists[i])
 		var orb: MeshInstance3D = Meshes.node(Meshes.quad(), ORB, 3)
 		(orb.material_override as ShaderMaterial).set_shader_parameter("noise", Textures.noise())
 		_orbs.append(orb)
@@ -104,7 +107,7 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, heat: flo
 	if charging:
 		_charge(i, view.palm(i), color, tick, start, locked if move.kind == "beam" else INF, facing,
 				heat)
-	_glows[i].flush()
+	_mists[i].visible = _charges[i]
 	_winds[i].flush()
 	_palms[i].visible = false
 	if move.is_empty() or move.kind != "beam":
@@ -146,8 +149,8 @@ func _beam(i: int, state: Dictionary, rules: Dictionary, view: Node3D, heat: flo
 	_cores[i].flush()
 
 
-# Wind drawn in close round the open hand, and light gathering in it. As a
-# beam's aim locks the palm flashes once.
+# A few slivers of wind drawn in close round the open hand, and mist gathering in
+# it. As a beam's aim locks the palm flashes once.
 func _charge(i: int, palm: Vector3, color: Color, tick: float, start: float, locked: float,
 		facing: Vector3, heat: float) -> void:
 	_charges[i] = true
@@ -155,23 +158,16 @@ func _charge(i: int, palm: Vector3, color: Color, tick: float, start: float, loc
 	var beam: bool = locked != INF
 	var at: Vector3 = palm + facing * 0.05
 	var side: Vector3 = facing.cross(Vector3.UP).normalized()
-	_winds[i].color = Color(0.75, 0.86, 1.3, 0.35 + 0.45 * part)
-	for k: int in 6 + int(10.0 * part):
+	_winds[i].color = Color(0.75, 0.86, 1.3, 0.2 + 0.3 * part)
+	for k: int in 4 + int(5.0 * part):
 		var phase: float = fposmod(tick / (10.0 + k % 5) + k * 0.618, 1.0)
 		var angle: float = k * 2.4 + phase * 2.2
 		var out: Vector3 = side * cos(angle) + Vector3.UP * sin(angle)
 		var head: Vector3 = at + out * (0.05 + 0.3 * (1.0 - phase))
 		_winds[i].stroke(head, head + out.rotated(facing.normalized(), 0.9) * (0.12 - 0.06 * phase), 0.018,
 				facing)
-	var size: float = 0.05 + (0.11 if beam else 0.05) * part
-	_glows[i].color = Color(color.r * 1.5, color.g * 1.5, color.b * 1.8, 0.35 + 0.4 * part)
-	_cores[i].color = Color(0.9, 1.0, 1.25) * (1.0 + 0.3 * part * heat)
-	_cores[i].color.a = 0.4 + 0.6 * part
-	for k: int in 4:
-		var angle: float = PI * 0.25 * k + tick * 0.05
-		var out: Vector3 = side * cos(angle) + Vector3.UP * sin(angle)
-		_glows[i].stroke(at - out * size * 1.4, at + out * size * 1.4, size * 0.9, facing)
-		_cores[i].stroke(at - out * size * 0.6, at + out * size * 0.6, size * 0.35, facing)
+	_mists[i].show_at(at, color, part, beam, tick, heat)
+	_cores[i].color = Color(0.9, 1.0, 1.25)
 	var since: float = tick - locked
 	if since >= 0.0 and since < 7.0:
 		var left: float = 1.0 - since / 7.0
@@ -286,8 +282,9 @@ static func _shot(state: Dictionary, who: int) -> Dictionary:
 func clear() -> void:
 	beams.clear()
 	for i: int in 2:
-		for shape: Flat in [_lanes[i], _glows[i], _winds[i], _cores[i], _slashes[i]]:
+		for shape: Flat in [_lanes[i], _winds[i], _cores[i], _slashes[i]]:
 			shape.flush()
+		_mists[i].visible = false
 		_orbs[i].visible = false
 		_palms[i].visible = false
 		_fired[i] = -1

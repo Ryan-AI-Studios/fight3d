@@ -235,6 +235,8 @@ func energy(amount: float, blade: bool = true) -> void:
 			# The sword is the second; the cloth is first, and any copies of it last.
 			_lit[i].set_shader_parameter("energy", amount if blade or i != 1 else 0.0)
 	outline(amount > 0.0)
+	if amount > 0.0:
+		Team.hand(_outlines, palm(), not blade)
 
 
 ## The middle of the left palm in the world.
