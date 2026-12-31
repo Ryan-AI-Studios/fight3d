@@ -3,6 +3,7 @@
 # way and elbows hang down and out. The sword is one length, so a longer reach comes from the body.
 extends RefCounted
 
+const SwordPlan := preload("res://view/model/sword_plan.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
 const Arms := preload("res://view/model/arms.gd")
@@ -99,6 +100,7 @@ func state(action: String, action_time: float, move: Dictionary, time: float,
 	_step = OffHand.LET_GO if _time < 0.0 or time < _time - 1.0 else clampf(time - _time, 0.0, OffHand.LET_GO)
 	_time = time
 	arms.mind(action, action_time, move, _step)
+	arms.planned = SwordPlan.at(wrist.plan.attack, attack_time, move, wrist.plan.arms)
 	lying = Lying.amount(action, action_time)
 	_give = 0.0
 	if _attacking:
