@@ -25,7 +25,7 @@ const GUARD_GRIP: Dictionary = {"Felled Tree": [0], "Mountain Fall": [0, 1], "Ro
 ## Strikes whose planned elbow is still held to the range, over these attack ticks
 ## round the blow. The plan is made from the blow landing: missed, the hands end up
 ## a little elsewhere. Nowhere else, where the rule would move elbows that are right.
-const RANGED: Dictionary = {"Other Way": Vector2(14.0, 18.0)}
+const RANGED: Dictionary = {"Other Way": Vector2(14.0, 18.0), "Mountain Fall": Vector2(26.0, 28.0)}
 
 ## The most the front hand turns in a tick, beyond the staff's own swing, in
 ## radians, where the guard's grip would have it snap round.
