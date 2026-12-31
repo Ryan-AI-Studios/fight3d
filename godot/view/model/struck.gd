@@ -193,6 +193,11 @@ func turns() -> Dictionary:
 	return out
 
 
+## Whether into() has anything to turn.
+func on() -> bool:
+	return kind != NONE or not _from.is_empty()
+
+
 ## Turns a stand-in's joints.
 func into(joints: Dictionary) -> void:
 	var turned: Dictionary = turns() if kind != NONE else {}
