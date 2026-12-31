@@ -1,57 +1,88 @@
 // Holds the flash counts taken with reduced flash against the normal ones:
 //   node tools/flash-compare.mjs normal.log reduced.log [normal.log reduced.log ...]
 // The logs are what the counting tools under godot/tests print. No case may
-// count more with reduced flash, nor either side more than its own limit.
+// count more with reduced flash, nor either side more than its own limit. A case
+// looked at and accepted is listed below, by name.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const LIMITS = {normal: 3, reduced: 2.5};
 
-// flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
-const ROW = /^\w+ \| (.+?) \| over 2\.5%(?: \| as shown)?: \d+ changes, ([\d.]+) flashes\/s/;
-// flash_match.gd.
-const MATCH = /^over 2\.5% of the picture, (.+?): \d+ opposing changes, most flashes in a second ([\d.]+)/;
+export const ACCEPTED = [{
+  // Up You Go, the Final Stroke: Shihou as player 2 against Itsuki as player 1.
+  normal: 'moon', reduced: 'moonred', name: 'stroke, player 2', fighters: 'itsuki,shihou', ceiling: 2,
+  // Holds only while reduced flash has no more changes in the whole scene.
+  why: 'reduced flash leaves out the white of the opening cut, which only shifts the spacing of later changes',
+}];
 
-// Each case of one log and its flashes in the busiest second.
+// flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
+const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d.]+) flashes\/s/;
+// flash_match.gd.
+const MATCH = /^over 2\.5% of the picture, (.+?): (\d+) opposing changes, most flashes in a second ([\d.]+)/;
+
+// Each case of one log: its flashes in the busiest second, and, where the tool
+// prints them, its number of changes, its mode and who is player 1 and 2.
 export function counts(text) {
   const found = new Map();
+  const fighters = new Map();
   const missed = [];
   const add = (name, value) => {
     if (found.has(name)) missed.push(`${name} is counted twice in one log`);
-    found.set(name, Number(value));
+    found.set(name, value);
   };
   for (const line of text.split(/\r?\n/)) {
-    const row = ROW.exec(line) ?? MATCH.exec(line);
-    if (row) add(row[1], row[2]);
+    const row = ROW.exec(line);
+    const match = MATCH.exec(line);
+    if (row) add(row[2], {mode: row[1], changes: Number(row[3]), rate: Number(row[4])});
+    else if (match) add(match[1], {changes: Number(match[2]), rate: Number(match[3])});
     else if (line.startsWith('BLOW|')) {
       // flash_blows.gd and flash_echo.gd: move, place, player, distance, count.
       const part = line.split('|');
-      add(part.slice(2, 6).join(' '), part[6]);
+      add(part.slice(2, 6).join(' '), {rate: Number(part[6])});
+    } else if (line.startsWith('FIGHTERS|')) {
+      const [, name, who] = line.split('|');
+      fighters.set(name, who);
     } else if (/^(MISSED |WRONG\|)/.test(line)) missed.push(line);
   }
-  return {found, missed};
+  return {found, fighters, missed};
 }
 
 export function compare(normalText, reducedText) {
   const sides = {normal: counts(normalText), reduced: counts(reducedText)};
   const problems = [];
+  const accepted = [];
   for (const [side, {found, missed}] of Object.entries(sides)) {
     problems.push(...missed.map(line => `${side}: ${line}`));
     if (!found.size) problems.push(`${side}: no counts in the log`);
-    for (const [name, value] of found) {
-      if (value > LIMITS[side]) problems.push(`${side}: ${name} counts ${value}, over ${LIMITS[side]}`);
+    for (const [name, {rate}] of found) {
+      if (rate > LIMITS[side]) problems.push(`${side}: ${name} counts ${rate}, over ${LIMITS[side]}`);
     }
   }
   const {normal, reduced} = sides;
   for (const [name, value] of reduced.found) {
     const plain = normal.found.get(name);
-    if (plain === undefined) problems.push(`${name} is counted with reduced flash only`);
-    else if (value > plain) problems.push(`${name} counts ${value} with reduced flash, ${plain} without`);
+    if (plain === undefined) {
+      problems.push(`${name} is counted with reduced flash only`);
+      continue;
+    }
+    const listed = ACCEPTED.find(one => one.name === name && one.normal === plain.mode
+      && one.reduced === value.mode && one.fighters === normal.fighters.get(name)
+      && one.fighters === reduced.fighters.get(name));
+    const said = `${name} counts ${value.rate} with reduced flash, ${plain.rate} without`;
+    if (listed && value.rate <= plain.rate) {
+      problems.push(`${said}: its exception is no longer needed, take it out of ACCEPTED`);
+    } else if (listed && value.rate <= listed.ceiling && value.changes <= plain.changes) {
+      accepted.push(`${said}: accepted, ${listed.why}`);
+    } else if (value.rate > plain.rate) {
+      problems.push(listed
+        ? `${said}, ${value.changes} changes against ${plain.changes}: beyond its exception`
+        : said);
+    }
   }
   for (const name of normal.found.keys()) {
     if (!reduced.found.has(name)) problems.push(`${name} is not counted with reduced flash`);
   }
-  return {cases: normal.found.size, problems};
+  return {cases: normal.found.size, problems, accepted};
 }
 
 function main(paths) {
@@ -61,8 +92,9 @@ function main(paths) {
   }
   let failures = 0;
   for (let i = 0; i < paths.length; i += 2) {
-    const {cases, problems} = compare(readFileSync(paths[i], 'utf8'), readFileSync(paths[i + 1], 'utf8'));
+    const {cases, problems, accepted} = compare(readFileSync(paths[i], 'utf8'), readFileSync(paths[i + 1], 'utf8'));
     console.log(`${paths[i]} against ${paths[i + 1]}: ${cases} cases, ${problems.length} problems`);
+    for (const line of accepted) console.log(`  ${line}`);
     for (const problem of problems) console.log(`  ${problem}`);
     failures += problems.length;
   }
