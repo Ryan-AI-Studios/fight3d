@@ -74,15 +74,18 @@ func _strikes(t: Check) -> void:
 		var gone: float = minf(4.0, floorf(start * 0.5))
 		var first: float = 0.0
 		var left: float = 0.0
+		var off: float = 0.0
 		for into: int in range(1, 12):
 			var by: PackedFloat32Array = _laid(bounce, _fighter("attack", {"attack": "a"}), true,
 					100 + into, into, start)
 			if into == 1:
 				first = absf(by[Bounce.FORE] - was)
+			off = maxf(off, absf(by[Bounce.FORE] - was * maxf(1.0 - into / gone, 0.0)))
 			if into >= gone:
 				left = maxf(left, _most(by))
 		t.ok(first <= absf(was) / gone + 0.0001,
 				"not all at once: %.4f of %.3f" % [first, was])
+		t.ok(off < 0.0001, "an even part of it at every tick, off by %.4f" % off)
 		t.ok(left == 0.0, "gone %d ticks into a strike that touches at %d" % [int(gone), int(start)])
 		# The next strike of a chain starts from nothing.
 		t.ok(_most(_laid(bounce, _fighter("attack", {"attack": "b"}), true, 112, 0.0, start)) == 0.0,
@@ -109,6 +112,7 @@ func _states(t: Check) -> void:
 		for tick: int in 40:
 			most = maxf(most, _most(_laid(bounce, _fighter(action), true, tick)))
 		t.ok(most == 0.0, "none in " + action)
+	_leaves(t)
 	t.ok(_most(_laid(Bounce.new(), _fighter("idle", {"scene": true}), true, 5)) == 0.0,
 			"none in a scene")
 	var ways: Array[float] = []
@@ -118,7 +122,8 @@ func _states(t: Check) -> void:
 		for tick: int in 600:
 			most = maxf(most, absf(_laid(bounce, _fighter(action), true, tick)[Bounce.FORE]))
 		ways.append(most)
-	t.ok(ways[1] < 0.25 * ways[0], "guarding it all but stops: %.3f" % ways[1])
+	t.ok(ways[1] < 0.25 * ways[0] and ways[1] > 0.02 * ways[0],
+			"guarding it all but stops: %.4f of %.4f" % [ways[1], ways[0]])
 	var one := Bounce.new()
 	var two := Bounce.new()
 	var same := Bounce.new()
@@ -130,3 +135,24 @@ func _states(t: Check) -> void:
 		apart = apart or first != _laid(two, _fighter("idle", {"who": 1}), true, tick)
 	t.ok(alike, "the same ticks give the same bounce")
 	t.ok(apart, "two of one fighter are not in step")
+
+
+# From a bounce that is going: what he does next is rid of it in time, and on
+# the very first tick if it takes him off his feet.
+func _leaves(t: Check) -> void:
+	var ways: Array = [["duck", 0, Bounce.OUT], ["run", 0, Bounce.OUT], ["stagger", 0, Bounce.OUT],
+			["lie", 0, 0.0], ["air", 0, 0.0], ["launched", 0, 0.0], ["fall", 0, 0.0],
+			["held", 0, 0.0], ["stagger", 4000, 0.0]]
+	for way: Array in ways:
+		var bounce := Bounce.new()
+		var going: float = 0.0
+		for tick: int in 100:
+			going = maxf(going, _most(_laid(bounce, _fighter("idle"), true, tick)))
+		var most: float = 0.0
+		for tick: int in range(100, 140):
+			var by: PackedFloat32Array = _laid(bounce, _fighter(way[0], {"y": way[1]}), true, tick)
+			if tick - 100 >= way[2]:
+				most = maxf(most, _most(by))
+		t.ok(going > 0.0 and most == 0.0, "from a bounce into %s at %d: %.4f left after %d ticks"
+				% [way[0], way[1], most, int(way[2])])
+

@@ -4,6 +4,14 @@
 # the pose once it is solved. For looks only.
 extends RefCounted
 
+const Reactions := preload("res://sim/reactions.gd")
+const Throws := preload("res://sim/throws.gd")
+const Actions := preload("res://sim/actions.gd")
+
+## What has him off his feet, or in the other's hands.
+const OFF_FEET: Array[String] = [Reactions.LAUNCHED, Reactions.FALL, Reactions.LIE,
+		Reactions.ROLL, Reactions.RISE, Reactions.SPRING, Throws.HELD, Actions.AIR]
+
 ## What lay() gives: meters forward and up of the hips, the chest's extra lean,
 ## turn and roll in radians, how far the leading and the back heel are turned up,
 ## and meters both feet are forward and off the floor.
@@ -103,6 +111,17 @@ func lay(fighter: Dictionary, springy: bool, clock: float, attack_time: float,
 		_best = best
 		ticks = -1.0
 	_time = clock
+	# Off his feet or thrown it is gone on that very tick: easing out under it
+	# would leave the hair swinging on from how he happened to stand.
+	if int(fighter.get("y", 0)) != 0 or action in OFF_FEET:
+		_share = 0.0
+		_heels = 0.0
+		_at = clock
+		_moved = clock
+		_hit = false
+		_struck = INF
+		_last = _none()
+		return _last
 	if fighter.attack != "":
 		# A strike is solved from the plain stance. What was drawn over it goes
 		# before it can touch, evenly but for those two.
@@ -142,6 +161,9 @@ func lay(fighter: Dictionary, springy: bool, clock: float, attack_time: float,
 	var come: float = IN_HIT if _hit else IN
 	_share = move_toward(_share, wanted, ticks / (come if wanted > _share else OUT))
 	_heels = move_toward(_heels, light, ticks / (come if light > _heels else OUT))
+	# Back in full, the blow he took is behind him.
+	if _share >= 1.0:
+		_hit = false
 	_tired = move_toward(_tired, tired, ticks / IN)
 	_last = _none()
 	if _share <= 0.0 and _heels <= 0.0:
