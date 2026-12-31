@@ -27,7 +27,7 @@ static func light(hits: RefCounted, s: Spec) -> void:
 	if hits.glare:
 		_shape(hits, "rich", s, 2, Vector2.ONE * 0.42, 3.0 * TICK, 0.0, seed, seed, 0.0, 0.0)
 	_shape(hits, "rich", s, 0, Vector2.ONE * STAR * ALONE, 9.0 * TICK, 0.0, hits.lean + seed, seed, curl,
-			0.0, {"cool": COOL, "clean": 1.0, "core": 4.0 / 9.0})
+			0.0, {"cool": COOL, "clean": 1.0, "core": 5.0 / 9.0})
 	_puff(hits, s, 1.05, _late(seed) * TICK, 16.0 * TICK, 2 + int(seed * 7.0) % 2, 0.08)
 	_jets(hits, s, hits.lean, 0.16, 0.8, 10.0 * TICK, _late(seed * 7.3) * TICK, 0.18, 3.0)
 	_flare(hits, s, 1.1, 8.0 * TICK)
