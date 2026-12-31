@@ -119,12 +119,13 @@ static func ring(materials: Dictionary, number: int, color: Color) -> Array[Shad
 
 
 ## Where the fighter's charging hand is, in the world, for a brighter glow there.
-static func hand(lines: Array[Array], at: Vector3, held: bool) -> void:
+static func hand(lines: Array[Array], at: Vector3, held: bool, show: float = 1.0) -> void:
 	for pair: Array in lines:
 		var glow := (pair[1] as ShaderMaterial).next_pass as ShaderMaterial
 		while glow != null:
 			glow.set_shader_parameter("hand", at)
 			glow.set_shader_parameter("held", 1.0 if held else 0.0)
+			glow.set_shader_parameter("show", show)
 			glow = glow.next_pass as ShaderMaterial
 
 

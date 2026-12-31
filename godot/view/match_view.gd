@@ -222,7 +222,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 						shape.get("chest", Vector3.INF))
 			Shiver.shake(_models[i], newer, i, _rules,
 					CHEST * float(_rules.fighters[i].height) / Units.METER)
-			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move), scene.is_empty())
+			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move), 1.0 if scene.is_empty() else ModelFighter.SCENE_GLOW)
 			if not scene.is_empty() and i == scene.who:
 				_models[i].sheathe(scene.get("sheathed", -1000.0), scene.get("click", 54.0))
 			elif final.after.at_ease(i):

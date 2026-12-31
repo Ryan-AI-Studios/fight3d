@@ -15,6 +15,8 @@ uniform float amount = 0.3;
 // The charging hand in the world, and 1 while one charges, else 0.
 uniform vec3 hand;
 uniform float held = 0.0;
+// Below 1 in an Ultimate's scene.
+uniform float show = 1.0;
 // The least drawn width of the blade in pixels, on the sword only: as its own
 // shader widens it.
 uniform float blade_px = 0.0;
@@ -44,5 +46,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = line.rgb * (1.35 + near);
-	ALPHA = clamp(amount * (1.0 + near), 0.0, 1.0);
+	ALPHA = clamp(amount * (1.0 + near) * show, 0.0, 1.0);
 }
