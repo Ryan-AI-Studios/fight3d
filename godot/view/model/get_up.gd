@@ -244,7 +244,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 					rig.at("LeftLowerArm") - rig.at("LeftUpperArm"), Vector3.LEFT)
 			rig.turn("LeftHand", turned)
 	if staff:
-		Hold.elbows(rig)
+		Hold.elbows(rig, 0.0 if spring else tick)
 	var socket: Vector3 = rig.at("WeaponR")
 	var carried: Transform3D = Transform3D(rig.turned("RightHand"), socket) * weapon
 	if staff:

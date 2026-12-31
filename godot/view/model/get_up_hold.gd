@@ -83,9 +83,19 @@ static func press(rig: Rig, rest: RefCounted, part: float,
 					* rig.turned(bone).orthonormalized())
 
 
+## The ticks of the get-up over which the range lets the right arm go, and how
+## far, in degrees, it has it swung on the first of them. At once, the upper arm
+## turned 50 degrees in a tick.
+const LETS_GO := Vector2(11.0, 14.0)
+const SWUNG: float = 34.0
+
+
 ## Swings each elbow round its arm's line until it is where an elbow can be; the
-## hands stay as they are.
-static func elbows(rig: Rig) -> void:
+## hands stay as they are. rising is the get-up's tick, where it is one.
+static func elbows(rig: Rig, rising: float = 0.0) -> void:
+	var lingers: float = 0.0
+	if rising > LETS_GO.x:
+		lingers = deg_to_rad(SWUNG) * clampf((LETS_GO.y - rising) / (LETS_GO.y - LETS_GO.x), 0.0, 1.0)
 	var chest: Basis = rig.turned("UpperChest").orthonormalized()
 	for side: float in [-1.0, 1.0]:
 		var arm: String = "Left" if side < 0.0 else "Right"
@@ -94,6 +104,11 @@ static func elbows(rig: Rig) -> void:
 		var hand: Vector3 = rig.at(arm + "Hand")
 		var out: Vector3 = ElbowRange.outside(shoulder, elbow, hand, chest, side)
 		if maxf(out.x, maxf(out.y, out.z)) <= 0.0:
+			if side > 0.0 and lingers != 0.0:
+				var kept: Basis = rig.turned(arm + "Hand")
+				rig.turn(arm + "UpperArm", Basis((hand - shoulder).normalized(), lingers)
+						* rig.turned(arm + "UpperArm"))
+				rig.turn(arm + "Hand", kept)
 			continue
 		var turned: Basis = rig.turned(arm + "Hand")
 		rig.reach(arm + "UpperArm", arm + "LowerArm", arm + "Hand", hand, ElbowRange.pole(shoulder,

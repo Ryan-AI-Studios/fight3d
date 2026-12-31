@@ -9,6 +9,8 @@ const Match := preload("res://sim/match.gd")
 const Bodies := preload("res://view/bodies.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Units := preload("res://view/units.gd")
+const ArmDraws := preload("res://tests/arm_draws.gd")
+const Strike := preload("res://tests/strike_kit.gd")
 const Art := preload("res://view/model/art.gd")
 const ElbowRange := preload("res://view/model/elbow_range.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
@@ -18,10 +20,7 @@ const GIVE: float = 0.073
 ## Elbows the model still has out of the range, by name, in centimeters.
 const NAMED: Dictionary = {"Pole Drop Right": 7.0, "long Pole Drop Left": 4.0,
 		"long Pole Drop Right": 8.0, "Skyhook Right": 6.0, "Grass Sweep Right": 4.0,
-		"Air Smash Right": 3.0, "Felled Tree Right": 7.0, "toss Right": 4.0,
-		# Only as this suite makes it, straight from the guard. In a match it comes
-		# only out of a Stone Poke that met, and there it is in the range.
-		"Stone Rhythm Right": 12.0}
+		"Air Smash Right": 3.0, "Felled Tree Right": 7.0, "toss Right": 4.0}
 ## Half of the stand-in's arm, one bone.
 const BONE: float = 0.33
 ## An elbow this far outside the range, in meters, is at fault.
@@ -191,6 +190,24 @@ func _bone(skeleton: Skeleton3D, name: String) -> Transform3D:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(name))
 
 
+# A case's draws: [the state before, the state, its tick, whether to measure]. A
+# strike that only comes out of another one that met is played out of it, as in a
+# match; the rest are made by hand, straight from the guard.
+func _draws(base: Dictionary, case: Array) -> Array:
+	var moves: Dictionary = _rules.fighters[0].moves
+	for other: String in moves:
+		if String(moves[other].get("rhythm", "")) == case[0]:
+			var strike := Strike.new(["shihou", "itsuki"])
+			return ArmDraws.of(strike, case[0])
+	var out: Array = []
+	var older: Dictionary = _state(base, case, 1)
+	for tick: int in range(1, int(case[2]) + 1):
+		var state: Dictionary = _state(base, case, tick)
+		out.append([older, state, tick, true])
+		older = state
+	return out
+
+
 func _model(t: Check) -> void:
 	if Art.manifest("shihou").is_empty():
 		print("elbow_range: SKIPPED on the finished model, without the private art")
@@ -219,13 +236,13 @@ func _model(t: Check) -> void:
 		var move: Dictionary = _rules.fighters[0].moves.get(case[0], {})
 		if case[1] == 1:
 			move = move.long
-		var older: Dictionary = _state(base, case, 1)
-		for tick: int in range(1, int(case[2]) + 1):
-			var state: Dictionary = _state(base, case, tick)
-			view.observe(state)
-			view.draw_between(older, state, 1.0)
+		for draw: Array in _draws(base, case):
+			view.observe(draw[1])
+			view.draw_between(draw[0], draw[1], 1.0)
 			model.settle(1.0 / 60.0)
-			older = state
+			if not draw[3]:
+				continue
+			var tick: int = draw[2]
 			var chest: Basis = (_bone(skeleton, "UpperChest").basis * rest.inverse()).orthonormalized() \
 					* Basis(Vector3.UP, model.rotation.y)
 			for side: String in ["Left", "Right"]:
