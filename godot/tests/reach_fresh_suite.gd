@@ -2,6 +2,10 @@
 # match has jumped back, is near what the ones that saw all of it draw: a few cm
 # off while it lasts at most, and as before this work once it is over.
 # With the private art only.
+#
+# Always the game's own loop and the blows that carry furthest. Every strike
+# before a pull request that touches reach or a carried blow:
+#   godot --headless --path godot -s res://tests/run.gd -- --reach-full
 extends RefCounted
 
 const Kit := preload("res://tests/reach_kit.gd")
@@ -17,6 +21,7 @@ const FIRST_SEEN: Array[int] = [-4, 0, 3]
 ## The match jumps back this many ticks, this far after the hit, and plays on.
 const BACK: int = 8
 const AFTER: int = 3
+const ALWAYS: Array = [["itsuki", "Back Heel"], ["itsuki", "First Wind"], ["itsuki", "Air Kick"]]
 ## Once a blow is over and in the one after it. Not nothing: today's own code is
 ## this far off there too.
 const SAME: float = 0.031
@@ -31,7 +36,10 @@ func run(t: RefCounted) -> void:
 	var models: bool = MatchView.models
 	MatchView.models = true
 	await _looped(t)
+	var full: bool = OS.get_cmdline_user_args().has("--reach-full")
 	for case: Array in Reach.CASES:
+		if not full and not ALWAYS.has([case[0], case[1]]):
+			continue
 		var seat: int = NAMES.find(case[0])
 		var worst: Array = [0.0, 0.0, 0.0, 0.0]
 		for walking: bool in [false, true]:
