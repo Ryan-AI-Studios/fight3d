@@ -11,12 +11,6 @@ const TICK: float = 1.0 / 60.0
 const STAR: float = 0.38
 ## How fast its bright middle cools, so that it is dim by the third tick.
 const COOL: float = 1.6
-## The light a blow throws: this share of its strength, over this many times as
-## long, this far and coming up in this long.
-const LIGHT: float = 0.4
-const LINGER: float = 2.5
-const LIGHT_REACH: float = 2.6
-const LIGHT_RISE: float = 5.0 / 60.0
 ## Dust knocked out of Itsuki's coat, and the paler stone dust of Shihou.
 const GREY_DUST := Color(0.56, 0.51, 0.46)
 const STONE_DUST := Color(0.72, 0.69, 0.63)
@@ -92,7 +86,7 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 		_jets(hits, s, up, 0.1, 2.6 * scale, 14.0 * TICK, TICK, 0.07, 7.0, 0.1, set_back)
 	_embers(hits, s, along, scale)
 	_chips(hits, s)
-	_flare(hits, s, 3.4, 11.0 * TICK)
+	_flare(hits, s, 3.4 if hits.glare else (0.5 if second else 1.6), 11.0 * TICK)
 
 
 ## Counter Hit: the heavy burst at the blow's own size, so that a countered tap
@@ -198,10 +192,5 @@ static func _embers(hits: RefCounted, s: Spec, aim: float, scale: float) -> void
 
 
 static func _flare(hits: RefCounted, s: Spec, energy: float, life: float) -> void:
-	# The light on the floor is what flashes, not the shape on the body: weak,
-	# narrow, up and out again slowly, and none in reduced flash.
-	if not hits.glare:
-		return
 	# Well off the body: at point-blank it left a round bright patch on the chest.
-	hits.layers.flare(s.at - hits.forward * 0.9 + Vector3.UP * 0.45, s.color.lerp(Color.WHITE, 0.25),
-			energy * LIGHT, life * LINGER, LIGHT_REACH, LIGHT_RISE)
+	hits.layers.flare(s.at - hits.forward * 0.9 + Vector3.UP * 0.45, s.color.lerp(Color.WHITE, 0.25), energy, life)
