@@ -13,6 +13,11 @@ const HIPS_AT: Array[float] = [-9.0, 0.0, 4.0]
 const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
 const EARLIER: Dictionary = Table.EARLIER
 const BODY: Dictionary = Table.BODY
+## Where the left elbow leads in an elbow strike, forward, up and to his right:
+## as it arrives from its own side and as it leaves across; the middle one is how
+## the right one hangs.
+const LEADS: Array[Vector3] = [Vector3(1.0, 0.3, -0.25), Vector3(-0.3, -0.7, 0.65),
+		Vector3(0.8, 0.5, 0.7)]
 ## From this far ahead, in meters, a body begins to give way to the reach, and
 ## by the second it has given it all.
 const STRETCHED := Vector2(1.3, 1.6)
@@ -134,6 +139,22 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		out.elbow_much = smoothstep(hit - 10.0, hit - 7.0, attack_time) \
 				* (1.0 - smoothstep(hit + ELBOWS_LEAVE[attack], hit + ELBOWS_LEAVE[attack] + 5.0,
 				attack_time))
+	if move.get("close", "") == "elbow":
+		# The elbow comes from its own side and travels across, so that a jaw can
+		# be turned by it. The staff fighter's head sits low: his comes in under
+		# his mouth.
+		# The sword fighter's elbow has less far to go: it sets off across later.
+		var late: float = 1.5 if attack == "Lee Side" else 0.0
+		var across: Vector3 = LEADS[0].lerp(LEADS[2],
+				smoothstep(hit - 1.0 + late, hit + 2.0 + late, attack_time))
+		# A tall one's shoulder is what the raised free hand is after: up with it.
+		var raised: float = clampf((float(joints.off_hand.y) - 1.0) / 0.3, 0.0, 1.0)
+		var up: float = lerpf(0.5, 1.5, raised) if attack == "Elbow Room" else 1.0
+		var lead: Vector3 = across * Vector3(1.0, up, 1.0)
+		out.elbow_ways = [lead.normalized(), LEADS[1].normalized()]
+		out.elbow_free = true
+		out.elbow_much = smoothstep(hit - 6.0, hit - 1.0, attack_time) \
+				* (1.0 - smoothstep(hit + 4.0, hit + 10.0, attack_time))
 	if down and out.has("tail"):
 		out.tail += Vector3.LEFT * TAIL_SINK * smoothstep(hit + 7.0, hit + 18.0, attack_time) * home
 	var ankles: Array = joints.ankles

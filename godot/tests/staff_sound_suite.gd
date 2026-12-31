@@ -19,6 +19,7 @@ const ITSUKI: Dictionary = {
 	"Leaping Arc": "blade light", "Heaven Splitter": "blade heavy", "Flying Knee": "kick",
 	"Passing Cut": "blade heavy", "Storm Lunge": "blade heavy", "Slide": "kick",
 	"Air Cut": "blade light", "Air Drop": "blade light", "Air Kick": "kick",
+	"Lee Side": "kick", "Short Answer": "knock light", "Threshold": "kick",
 	"Loose Wind": "blade light", "Horizon": "blade heavy", "Drawn Breath": "breath",
 	"Eye of the Storm": "blade heavy",
 }
@@ -34,6 +35,7 @@ const SHIHOU: Dictionary = {
 	"Jade Pillar": "sent heavy", "Five Finger Mountain": "staff heavy",
 	"Stone Rhythm": "staff light", "Root and Branch": "staff heavy", "Circling Kick": "kick",
 	"Felled Tree": "staff heavy", "Dive Kick": "kick",
+	"Elbow Room": "kick", "Stub": "staff light", "Knock Knock": "kick",
 }
 
 
@@ -60,9 +62,10 @@ func _moves(t: Check, rules: Dictionary) -> void:
 		var by: String = said[0]
 		var weight: String = "_" + said[1] if said.size() > 1 else ""
 		var swing: String = {"blade": "swing" + weight, "staff": "staff_swing" + weight,
-				"kick": "swing_kick", "claw": "swing_kick", "breath": "drawn_breath"}.get(by, "")
+				"kick": "swing_kick", "claw": "swing_kick", "knock": "swing_kick", "breath": "drawn_breath"}.get(by, "")
 		var hit: String = {"blade": "hit" + weight, "staff": "staff_hit" + weight,
-				"sent": "staff_hit" + weight, "kick": "hit_kick", "claw": "claw_hit",
+				"sent": "staff_hit" + weight, "knock": "staff_hit" + weight,
+				"kick": "hit_kick", "claw": "claw_hit",
 				"breath": "hit_heavy"}.get(by, "?")
 		var block: String = "staff_block" if guarded or (staffed and by == "staff") else "block"
 		var who: String = "%s's %s against %s" % [mine.name, move.name, rules.fighters[1].name]

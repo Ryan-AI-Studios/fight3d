@@ -186,6 +186,9 @@ static func name_of(event: Dictionary, state: Dictionary, rules: Dictionary) -> 
 		return "staff_" + kind + weight
 	if by == "claw" and kind == "hit":
 		return "claw_hit"
+	# The pommel knocks: wood on the body, not an edge.
+	if by == "knock":
+		return "swing_kick" if kind == "swing" else "staff_hit" + weight
 	if by == "claw" or by == "kick":
 		return "swing_kick" if kind == "swing" else "hit_kick"
 	return kind + weight
@@ -194,6 +197,9 @@ static func name_of(event: Dictionary, state: Dictionary, rules: Dictionary) -> 
 # The part that strikes: "blade", "staff", "claw" or "kick" (a foot, both feet or
 # the whole body). Of one with a staff the drawing says, not the move's kind.
 static func _struck_by(name: String, move: Dictionary) -> String:
+	# An elbow and a knee are body blows.
+	if move.has("close"):
+		return {"pommel": "knock", "butt": "staff"}.get(move.close, "kick")
 	if not Bodies.staffed(name):
 		return "kick" if move.kind == "kick" else "blade"
 	# What the staff sends out lands as wood and stone too.

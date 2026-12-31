@@ -48,7 +48,8 @@ static func run(t: Check) -> void:
 	var moves: Dictionary = strike.k.rules.fighters[0].moves
 	for name: String in moves:
 		var move: Dictionary = moves[name]
-		if move.kind in ["horizontal", "vertical"] and not move.has("cast") \
+		# The close strikes hold the staff short and have no turns to plan.
+		if move.kind in ["horizontal", "vertical"] and not move.has("cast") and not move.has("close") \
 				and int(move.get("scene", 0)) == 0 and MonkeyStrike.by(move) == "staff" \
 				and not ArmPlan.TURNS.has(name):
 			unplanned.append(name)

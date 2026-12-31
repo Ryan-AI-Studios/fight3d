@@ -9,6 +9,8 @@ const MatchView := preload("res://view/match_view.gd")
 
 ## The two stand this far apart, in units.
 const NEAR: int = 16000
+## And this far for a close strike.
+const CLOSE: int = 9000
 ## Meters an elbow or a knee may move in a tick, and a hand or a foot that counts
 ## as standing still.
 const WANDER: float = 0.03
@@ -47,7 +49,7 @@ static func run(t: Check) -> void:
 static func _move(strike: Strike, view: MatchView, name: String, wander: Dictionary) -> int:
 	var model: Node3D = view.model(0)
 	if strike.moves.has(name):
-		strike.begin(name, NEAR)
+		strike.begin(name, CLOSE if strike.moves[name].has("close") else NEAR)
 	else:
 		strike.k.reset()
 		strike.apart(NEAR)

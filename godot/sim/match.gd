@@ -10,6 +10,7 @@ const Throws := preload("res://sim/throws.gd")
 const Deflect := preload("res://sim/deflect.gd")
 const History := preload("res://sim/history.gd")
 const Actions := preload("res://sim/actions.gd")
+const Close := preload("res://sim/close.gd")
 const Movement := preload("res://sim/movement.gd")
 const Bodies := preload("res://sim/bodies.gd")
 const ViewAngle := preload("res://sim/view_angle.gd")
@@ -126,6 +127,9 @@ static func advance(state: Dictionary, rules: Dictionary, inputs: Array) -> Arra
 			Attacks.eat_early(fighter, rules, state.freeze)
 	else:
 		# 2. Turn intents into actions.
+		# Seen before either acts, so that neither fighter's turn comes first.
+		for i: int in 2:
+			reads[i].near = Close.near(fighters[i], fighters[1 - i], rules)
 		for i: int in 2:
 			var began: String = Actions.choose(fighters[i], fighters[1 - i], rules, reads[i])
 			if began != "":

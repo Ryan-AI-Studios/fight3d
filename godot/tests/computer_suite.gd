@@ -58,6 +58,7 @@ func _seeded(t: Check) -> void:
 	for fighter: Dictionary in bare.rules.fighters:
 		fighter.moves = {}
 		fighter.by_input = {}
+		fighter.close = {}
 	var log: Array = []
 	var end: Dictionary = bare.play(bare.computer("hard", 11, 0), bare.computer("normal", 12, 1), log)
 	var empty: Dictionary = {"state": end, "log": log, "kit": bare, "rules": bare.rules}
@@ -208,6 +209,8 @@ func _no_names(t: Check) -> void:
 		fighter.moves = moves
 		for input: String in fighter.by_input:
 			fighter.by_input[input] = names[fighter.by_input[input]]
+		for letter: String in fighter.close:
+			fighter.close[letter] = names[fighter.close[letter]]
 	var renamed: Array = states.duplicate(true)
 	for state: Dictionary in renamed:
 		for fighter: Dictionary in state.fighters:

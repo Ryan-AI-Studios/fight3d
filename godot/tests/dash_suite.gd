@@ -17,6 +17,13 @@ const FULL: int = -500
 var k := Kit.new()
 
 
+## Ticks the longest wait for a follow-up to begin may take.
+const LONGEST_WAIT: int = 120
+
+## Moves waited for that never began.
+var _never: Array[String] = []
+
+
 func run(t: Check) -> void:
 	_tap(t)
 	_hold(t)
@@ -26,6 +33,7 @@ func run(t: Check) -> void:
 	_verticals(t)
 	_horizontals(t)
 	_again_and_again(t)
+	t.equal(_never, [], "every move waited for begins")
 
 
 # Distance really moved on each tick after holding up for some ticks.
@@ -163,15 +171,29 @@ func _verticals(t: Check) -> void:
 	t.ok(tried >= 24, "vertical attacks tried")
 
 
+# The closest the move can start from: nearer than the close range a plain button
+# gives its close strike instead.
+func _near(strike: Strike, name: String) -> int:
+	var move: Dictionary = strike.moves[name]
+	if move.direction == "" and move.string == 1 and not move.has("close"):
+		return int(strike.k.rules.combat.close_range)
+	return 9000
+
+
 # Whether an attack lands on a fighter who dashes this many ticks into it.
 func _dashing(name: String, range_name: String, side: int, after: int) -> bool:
 	var strike := Strike.new()
 	var full: int = strike.edge(name, FULL)
-	var distance: int = {"close": 9000, "middle": (9000 + full) >> 1, "full": full}[range_name]
+	var near: int = _near(strike, name)
+	var distance: int = {"close": near, "middle": (near + full) >> 1, "full": full}[range_name]
 	var began: int = strike.begin(name, distance)
 	# A follow-up waits for its parent to let it.
-	while strike.k.fighter(0).attack != name:
+	for i: int in LONGEST_WAIT:
+		if strike.k.fighter(0).attack == name:
+			break
 		strike.k.hold(0)
+	if strike.k.fighter(0).attack != name and not _never.has(name):
+		_never.append(name)
 	for i: int in maxi(after, 0):
 		strike.k.hold(0)
 	strike.k.hold(0, side)
@@ -236,7 +258,8 @@ func _again_and_again(t: Check) -> void:
 func _repeat(name: String, range_name: String, turns: bool, held_range: bool) -> Array:
 	var strike := Strike.new()
 	var full: int = strike.edge(name, FULL)
-	var distance: int = {"close": 9000, "middle": (9000 + full) >> 1, "full": full}[range_name]
+	var near: int = _near(strike, name)
+	var distance: int = {"close": near, "middle": (near + full) >> 1, "full": full}[range_name]
 	var side: int = Kit.U
 	var landed: int = 0
 	var begun: int = 0
