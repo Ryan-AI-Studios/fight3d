@@ -22,6 +22,8 @@ const MARKS: int = 16
 const COURT_LIGHT: float = 0.8
 ## The mist's color as light, for the sky and for what fades into it.
 const MIST := Vector3(0.105, 0.113, 0.124) * COURT_LIGHT
+## How much of the sun a shadow takes away: not all, for the same reason.
+const SHADOW: float = 0.76
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -83,6 +85,7 @@ func build(radius: float = 9.0) -> void:
 	sun.light_energy = 1.15
 	sun.shadow_blur = 2.0
 	sun.shadow_enabled = true
+	sun.shadow_opacity = SHADOW
 	sun.directional_shadow_max_distance = 30.0
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.6
