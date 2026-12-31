@@ -17,6 +17,13 @@ const FULL: int = -500
 var k := Kit.new()
 
 
+## Ticks the longest wait for a follow-up to begin may take.
+const LONGEST_WAIT: int = 120
+
+## Moves waited for that never began.
+var _never: Array[String] = []
+
+
 func run(t: Check) -> void:
 	_tap(t)
 	_hold(t)
@@ -26,6 +33,7 @@ func run(t: Check) -> void:
 	_verticals(t)
 	_horizontals(t)
 	_again_and_again(t)
+	t.equal(_never, [], "every move waited for begins")
 
 
 # Distance really moved on each tick after holding up for some ticks.
@@ -180,8 +188,12 @@ func _dashing(name: String, range_name: String, side: int, after: int) -> bool:
 	var distance: int = {"close": near, "middle": (near + full) >> 1, "full": full}[range_name]
 	var began: int = strike.begin(name, distance)
 	# A follow-up waits for its parent to let it.
-	while strike.k.fighter(0).attack != name:
+	for i: int in LONGEST_WAIT:
+		if strike.k.fighter(0).attack == name:
+			break
 		strike.k.hold(0)
+	if strike.k.fighter(0).attack != name and not _never.has(name):
+		_never.append(name)
 	for i: int in maxi(after, 0):
 		strike.k.hold(0)
 	strike.k.hold(0, side)
