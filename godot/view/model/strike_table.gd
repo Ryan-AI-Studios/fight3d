@@ -117,13 +117,13 @@ const BODY: Dictionary = {
 	# leap and shuts on the swing.
 	"Monkey Leap": {"staff": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0.2, 0.0, 0.0)],
 			[-3.0, Vector3(0.3, 0.0, -0.15)], [-1.0, Vector3(0.3, 0.0, -0.15)], [0.0, Vector3.ZERO],
-			[3.0, Vector3.ZERO], [6.0, Vector3(0.2, -0.01, 0.0)], [9.0, Vector3(0.2, -0.05, 0.0)],
-			[13.0, Vector3(0.0, -0.05, 0.0)], [15.0, Vector3(0.0, -0.05, 0.0)], [19.0, Vector3.ZERO]],
+			[3.0, Vector3.ZERO], [6.0, Vector3(0.12, -0.1, 0.0)], [9.0, Vector3(0.12, -0.05, 0.0)],
+			[12.0, Vector3(0.15, -0.1, 0.0)], [16.0, Vector3(0.15, -0.1, 0.0)], [19.0, Vector3.ZERO]],
 			"aloft": true, "after": [-18.0, -13.0], "rise": [[-1.0, 0.0], [0.0, 0.0]], "drive": [[-1.0, 0.0], [0.0, 0.0]],
 			"arch": [[-10.0, 0.0], [-5.0, 0.15], [0.0, -0.05], [4.0, -0.08], [8.0, 0.0]],
 			"head": [[-4.0, 0.0], [0.0, 0.1], [8.0, 0.0]]},
 	# Out of the somersault: down on to the legs and the hips go on into it.
-	"Tumbling Swing": {"staff": [[-5.0, Vector3.ZERO], [-3.0, Vector3(0.0, -0.06, 0.03)], [1.0, Vector3(0.0, -0.06, 0.03)],
+	"Tumbling Swing": {"staff": [[-5.0, Vector3.ZERO], [-3.0, Vector3(0.0, 0.0, 0.03)], [1.0, Vector3(0.0, 0.0, 0.03)],
 				[6.0, Vector3(0.0, -0.06, 0.0)], [16.0, Vector3(0.0, -0.06, 0.0)], [22.0, Vector3.ZERO]],
 			"after": [-6.0, -2.0], "on_ball": 0.031, "rise": [[-5.0, 0.0], [0.0, -0.05], [5.0, -0.03]],
 			"drive": [[-6.0, 0.0], [0.0, 0.06]], "arch": [[-6.0, 0.0], [-2.0, 0.12], [0.0, 0.15]],

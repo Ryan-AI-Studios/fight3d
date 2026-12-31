@@ -28,6 +28,14 @@ const AIRED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.12
 	"hit": {"yaw": 1.1, "twist": 0.0, "lean": 0.65, "tail": Vector3(-0.2, 0.3, 1.2)},
 	"done": SWEPT["done"]}
 
+# The first swing at the end of a run: the hips carry the hands on after it.
+const TUMBLED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.34, 0.0, 0.3),
+	"apart": 0.46, "wound": SWEPT["wound"],
+	"hit": {"yaw": 0.3, "twist": 0.0, "lean": 0.12, "tail": Vector3(-0.2, 0.3, 1.2)},
+	"carried": true,
+	"done": {"hand": Vector3(0.42, 0.6, 0.1), "dir": Vector3(0.1, -0.1, -0.95), "yaw": 0.2,
+		"twist": 0.5, "tail": Vector3(-0.2, 0.9, 1.2)}}
+
 # Back the way the first swing went, from the crossed arms it ended in.
 const BACKHAND: Dictionary = {"swing": "round", "swung": 0.12, "from": Vector3(0.18, 0.0, 0.25),
 	"apart": 0.45,
@@ -177,7 +185,7 @@ const SLID: Dictionary = {"by": "foot", "stunt": "slide"}
 const TUCK: Array = [Vector3(0.18, 0.34, -0.2), Vector3(-0.2, 0.26, 0.22)]
 
 const NAMED: Dictionary = {
-	"Lazy Swing": SWEPT, "Monkey Leap": LEAPT, "Air Swing": AIRED,
+	"Lazy Swing": SWEPT, "Monkey Leap": LEAPT, "Air Swing": AIRED, "Tumbling Swing": TUMBLED,
 	"Other Way": BACKHAND, "Pole Drop": DROPPED_LONG, "Stone Rhythm": DROPPED,
 	"Double Drop": DROPPED_AGAIN, "Scratch": CLAWED, "Scratch Scratch": RAKED,
 	"Millwheel": WHEELED, "Stone Poke": POKED, "Shoulder Roll": ROLLED, "Tail Feint": FEINTED,
