@@ -3,9 +3,10 @@
 # flash_count.gd. Not a suite. Run Godot in a window with --resolution 768x432
 # and pass: -- <ticks> [full|reduced] [fighters, such as itsuki,shihou] [1|2] [seed]
 # The last is the match played: a limit holds when it holds for each of
-# busy_match.gd's three seeds. Before it is how many frames are drawn for each tick, as a 60 or a 120 Hz screen
-# does; the last of them is counted. Hair and cloth move a little differently
-# between the two, so the higher figure is the one that must hold.
+# busy_match.gd's three seeds. Before it is how many frames are drawn for each
+# tick, as a 60 or a 120 Hz screen does; the last of them is counted. Hair and
+# cloth move a little differently between the two, so the higher figure is the
+# one that must hold.
 extends SceneTree
 
 const Busy := preload("res://tests/busy_match.gd")
