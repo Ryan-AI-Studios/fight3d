@@ -27,9 +27,12 @@ func see(state: Dictionary, rules: Dictionary) -> void:
 		if fighter.action != Reactions.LAUNCHED:
 			_launches[i] = []
 			continue
+		# Time gone back to before this launch: what is noted is a later one.
+		if not _launches[i].is_empty() and int(state.tick) < int(_launches[i][0]):
+			_launches[i] = []
 		if int(fighter.air_hits) != 0:
 			continue
-		if _launches[i].is_empty() or int(state.tick) < int(_launches[i][0]):
+		if _launches[i].is_empty():
 			var other: Dictionary = state.fighters[1 - i]
 			var landed: bool = int(fighter.action_tick) <= 1 and other.attack != ""
 			_launches[i] = [state.tick, Attacks.move_of(other, rules).height if landed else "mid", {}]
