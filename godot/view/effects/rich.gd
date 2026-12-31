@@ -68,8 +68,9 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 				Vector2(0.15, 1.0))
 	else:
 		# Stretched along the blow with gaps in it, and low after a downward cut.
+		# Longer, it counted as one flash more after a second blow in a flight.
 		var way := Vector2(cos(hits.lean), 0.04 if down else maxf(sin(hits.lean) * 0.5, 0.0) + 0.12)
-		_puff(hits, s, 1.5 * scale, (2.0 + _late(seed)) * TICK, 24.0 * TICK, 4, 0.55, -0.35, way,
+		_puff(hits, s, 1.5 * scale, (2.0 + _late(seed)) * TICK, 18.0 * TICK, 4, 0.55, -0.35, way,
 				1.0, 0.4 if down else 0.1)
 	# Fine curved sparks in three to five jets, out along the blow and never
 	# down across the legs of the one struck.

@@ -7,6 +7,8 @@ const ContactPoint := preload("res://view/contact_point.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 
 const SIDES: Array[String] = ["Left", "Right"]
+## Meters from the near end of the sword's marked blade back to its pommel.
+const POMMEL: float = 0.28
 ## The drawn figure as bone to bone, and how thick it is there.
 const FIGURE: Array = [["Hips", "Spine", 0.15], ["Spine", "UpperChest", 0.15], ["UpperChest", "Neck", 0.12],
 	["Neck", "Head", 0.09], ["Head", "Head", 0.13],
@@ -58,6 +60,9 @@ static func _striking(view: Node3D, model: Node3D, body: Node3D, move: Dictionar
 	var by: String = "foot" if move.kind == "kick" else "blade"
 	if body.has_method("strikers"):
 		by = MonkeyStrike.by(move)
+	# A close strike lands with the elbow, the knee or the end of the weapon.
+	if move.has("close") and move.close != "butt":
+		by = move.close
 	var found: Array = []
 	match by:
 		"blade":
@@ -72,10 +77,28 @@ static func _striking(view: Node3D, model: Node3D, body: Node3D, move: Dictionar
 		"claw":
 			var side: String = _side(view, model, "Hand", parts[0][1])
 			_join(view, model, found, side + "LowerArm", side + "Hand")
+		"elbow":
+			var hand: Vector3 = body.transform * (body.call("joints").off_hand as Vector3)
+			var side: String = _side(view, model, "Hand", hand)
+			_point(view, model, found, side + "LowerArm")
+		"knee":
+			var knee: Vector3 = body.transform * (body.call("knee", 1) as Vector3)
+			_point(view, model, found, _side(view, model, "LowerLeg", knee) + "LowerLeg")
+		"pommel":
+			# Behind the hand, as far again as the sword's grip is long.
+			var line: Array = _line(view, blade)
+			var end: Vector3 = line[0] + (line[0] - line[1]).normalized() * POMMEL
+			found.append([line[0], end])
 		"body":
 			_join(view, model, found, "Hips", "Spine")
 			_join(view, model, found, "Spine", "UpperChest")
 	return parts if found.is_empty() else found
+
+
+static func _point(view: Node3D, model: Node3D, parts: Array, bone: String) -> void:
+	var at: Vector3 = _bone(view, model, bone)
+	if at.is_finite():
+		parts.append([at, at + Vector3.UP * 0.01])
 
 
 # On the guarding weapon, where the kicking leg comes nearest it.
