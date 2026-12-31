@@ -281,4 +281,7 @@ func grow(s: Spec) -> void:
 
 func land(s: Spec) -> void:
 	_open_over(s, false)
-	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45, not s.dash)
+	# A launched body comes down among the changes its flight already makes: its
+	# dust is faint, so as not to be one more.
+	_dust(Vector3(s.at.x, 0.0, s.at.z), lerpf(1.3, 2.2, s.strength), 0.45, not s.dash,
+			FAINT if s.strength >= 0.5 else SOLID)

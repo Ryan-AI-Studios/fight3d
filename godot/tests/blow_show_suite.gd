@@ -92,6 +92,14 @@ func _dust(t: Check) -> void:
 	var launch: Effects = _hit("launch")
 	t.equal(_playing(launch, "dust").size(), 0, "a launcher's feet have the landing dust and no other")
 	launch.free()
+	# A launched body's landing comes among the changes its flight makes.
+	var solid: Array[float] = []
+	for strength: float in [0.2, 0.7]:
+		var landing: Effects = Effects.new()
+		landing.hits.puffs = func(_at: Vector3, _seed: float, much: float) -> void: solid.append(much)
+		landing.play({"kind": "land", "position": Vector3.ZERO, "strength": strength})
+		landing.free()
+	t.ok(solid.size() == 2 and solid[1] < solid[0], "a launched body lands in fainter dust: %s" % [solid])
 	var low: Effects = Effects.new()
 	low.set_quality(0)
 	low.play({"kind": "hit", "position": Vector3.UP, "direction": Vector3.RIGHT, "strength": 0.9,
@@ -153,7 +161,7 @@ func _shiver(t: Check) -> void:
 	# The balance table may set a freeze this short.
 	for whole: int in [1, 0]:
 		rules.combat.freeze_light = whole
-		state.freeze = 1
+		state.freeze = whole
 		var short: Vector3 = Shiver.offset(state, 1, rules)
 		t.ok(short.is_finite() and short == Vector3.ZERO, "a freeze of %d: %s" % [whole, short])
 
