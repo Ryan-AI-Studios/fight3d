@@ -33,7 +33,8 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 	var track: Array = [[0.0, ready], [maxf(hit - SNAP, 1.0), keys[0]], [hit, keys[1]], [last, keys[2]]]
 	if move.close == "knee":
 		# Down again at once: the leg is on the floor long before he is free.
-		track.append_array([[hit + 4.0, keys[2]], [hit + 8.0, keys[3]]])
+		var down: float = maxf(hit + 4.0, last)
+		track.append_array([[down, keys[2]], [down + 4.0, keys[3]]])
 	else:
 		track.append([last + (total - last) * 0.15, keys[2]])
 	track.append([total - 1.0, ready])

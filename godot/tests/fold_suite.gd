@@ -80,6 +80,8 @@ func _noted(t: Check) -> void:
 	f[1].air_hits = 0
 	t.equal(look.call(100, 1, "Root and Branch"), "low", "noted afresh after that")
 	t.equal(look.call(100, 1, "Lazy Swing"), "high", "taken from a corrected state of the same tick")
+	t.equal(look.call(100, 1, ""), "mid", "and mid where that state has no attacker")
+	look.call(100, 1, "Lazy Swing")
 	t.equal(look.call(101, 1, "Pole Drop"), "high", "not from the move he has begun by the next tick")
 	f[1].action = "idle"
 	look.call(120, 1, "")
