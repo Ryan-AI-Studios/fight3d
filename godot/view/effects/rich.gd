@@ -51,10 +51,10 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 	if not second:
 		# The large shapes stand behind him with their middle on the contact as the
 		# camera sees it; this small one in front shows the spot.
-		# White to the end: cooled to the fighter's color it lay on a face as a
-		# flat patch beside the burst.
-		_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 6.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
-				0.0, {"cool": COOL, "clean": 1.0, "core": 5.0 / 6.0})
+		# Gone by the second tick: longer, it lay on a face beside the burst, and
+		# his copy close counted it once more on a countered Mountain Fall.
+		_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 2.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
+				0.0, {"cool": COOL, "clean": 1.0, "core": 1.0})
 		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
 				set_back)
 		_shape(hits, "back_rich", s, 1, Vector2(2.2, 1.8) * scale, 13.0 * TICK, TICK, along, seed + 1.0, curl,
