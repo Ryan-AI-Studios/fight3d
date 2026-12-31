@@ -11,8 +11,9 @@ const MatchView := preload("res://view/match_view.gd")
 const Art := preload("res://view/model/art.gd")
 
 ## The most the left elbow may stand out of the range, in centimeters: what is
-## left of the fault, held to its measured figure.
-const MOST: float = 6.2
+## left of the fault, held to its measured figure. A hand further forward
+## would give 6 cm, and take the thrust's draw back away.
+const MOST: float = 9.5
 ## Below this it is not out at all, and the figure above is to be taken off.
 const FAULT: float = 3.0
 

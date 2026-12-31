@@ -31,7 +31,7 @@ const HAND_TICK: float = PI / 4.0
 ## Hands that turn too far in one tick as played: [hand, ticks from the blow],
 ## set midway between the ticks either side.
 const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]], "Double Drop": [[1, -12]],
-		"Air Smash": [[0, -13], [0, -12], [0, -11], [0, -12]], "Tail Feint": [[0, -22]]}
+		"Air Smash": [[0, -13], [0, -12], [0, -11], [0, -12]], "Tail Feint": [[0, -22]], "Toe Crusher": [[0, -13]]}
 ## Elbows that snap a tick as played: [arm, ticks from the blow], set midway or as given.
 const WAYS: Dictionary = {"Toe Crusher": ArmSmooth.FORWARD, "Air Swing": [[0, -2], [1, 8]],
 		"Grass Sweep": [[1, -3]], "Lazy Swing": [[1, -11], [1, -1], [1, 5]],
