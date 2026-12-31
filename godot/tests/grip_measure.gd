@@ -125,3 +125,25 @@ static func twisted(model: Node3D, closed: Array) -> Array:
 		var now: Vector3 = (rig.turned(["Left", "Right"][i] + "Hand") as Basis) * (closed[i] as Vector3)
 		out.append(rad_to_deg(acos(minf(absf(now.normalized().dot(way)), 1.0))))
 	return out
+
+
+## The seats that lose his near arm behind his trunk: 1 sees his right side, 2
+## his left. In the stand-in's space, +z his right.
+static func hidden(model: Node3D) -> Array:
+	var rig: RefCounted = model.retarget.rig
+	var low: Vector3 = rig.at("Hips")
+	var high: Vector3 = rig.at("Neck")
+	var out: Array = []
+	for seat: int in 2:
+		var side: String = ["Right", "Left"][seat]
+		var toward: float = [1.0, -1.0][seat]
+		var lost: bool = true
+		for point: Vector3 in [rig.at(side + "Hand"), rig.at(side + "Hand").lerp(rig.at(side + "LowerArm"), 0.5)]:
+			var on := Geometry2D.get_closest_point_to_segment(Vector2(point.x, point.y),
+					Vector2(low.x, low.y), Vector2(high.x, high.y))
+			var far: float = Vector2(point.x, point.y).distance_to(on)
+			var share: float = Vector2(low.x, low.y).distance_to(on) / Vector2(low.x, low.y).distance_to(Vector2(high.x, high.y))
+			if far > 0.15 or (point.z - low.lerp(high, share).z) * toward > 0.08:
+				lost = false
+		out.append(int(lost))
+	return out
