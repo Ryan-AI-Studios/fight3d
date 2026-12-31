@@ -48,12 +48,17 @@ const DEEPER: Dictionary = {"Back Heel shihou": 0.075, "Flying Knee shihou": 0.1
 		"First Wind shihou": 0.055, "Dive Kick shihou": 0.145}
 ## The most a knee is locked straight at contact, in degrees.
 const KNEE: float = 166.0
+## For the strikes that are carried: the most the hips may move in a tick, each
+## its own worst, and how late the other sets off.
+const PACE: Dictionary = {"Flying Knee": 0.13, "Dive Kick": 0.158, "First Wind": 0.066}
+const LATE: int = 6
 ## The most the foot or the aim moves for 1 cm more between them, in meters.
 const STEP: float = 0.06
 
 
 func run(t: Check) -> void:
 	_border(t)
+	_carry(t)
 	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
 		t.ok(true, "no private art, nothing to draw")
 		return
@@ -64,7 +69,105 @@ func run(t: Check) -> void:
 		for other: String in NAMES:
 			for seat: int in 2:
 				await _strike(t, kit, case, other, seat)
+	await _moving(t, kit)
 	MatchView.models = models
+
+
+# The other standing, walking away or walking in, from the start of the blow or
+# late in it: the body keeps within its own pace, and a miss is not drawn touching.
+func _moving(t: Check, kit: Kit) -> void:
+	for case: Array in CASES:
+		if not case[1] in PACE:
+			continue
+		for other: String in NAMES:
+			var names: Array = [case[0], other]
+			await kit.open(names)
+			var edge: float = kit.edge(0, case[1], case[3])
+			await kit.close()
+			for apart: float in [(0.8 + edge) * 0.5, edge]:
+				for walk: Array in [[0, 0], [InputWord.RIGHT, 0], [InputWord.RIGHT, LATE],
+						[InputWord.LEFT, 0], [InputWord.LEFT, LATE]]:
+					await kit.open(names)
+					await _walked(t, kit, case, "%s on %s at %.2f, %s from %d" % [case[1], other,
+							apart, {0: "standing", InputWord.RIGHT: "leaving",
+							InputWord.LEFT: "nearing"}[walk[0]], walk[1]], apart, walk)
+					await kit.close()
+
+
+# walk is the word the other holds, and how many ticks before the hit it starts;
+# 0 for the whole blow.
+func _walked(t: Check, kit: Kit, case: Array, said: String, apart: float, walk: Array) -> void:
+	var name: String = case[1]
+	var scene: Node = kit.scene
+	scene.effects.clear()
+	scene.session.state = kit.placed(apart)
+	scene._older = scene.session.state.duplicate(true)
+	for i: int in 30:
+		await kit.tick()
+	kit.begin(scene.session.state, 0, name, case[3])
+	var move: Dictionary = scene.session.rules.fighters[0].moves[name]
+	var from: int = 0 if walk[1] == 0 else int(move.start) - int(walk[1])
+	var was: Vector3 = Vector3.INF
+	var fastest: float = 0.0
+	var nearest: float = INF
+	var landed: bool = false
+	for i: int in Kit.TICKS:
+		var fighter: Dictionary = scene.session.state.fighters[0]
+		var input: Array = kit.words(case[3], i, 0)
+		if fighter.attack == name and int(fighter.attack_tick) >= from:
+			input[1] = walk[0]
+		var events: Array = await kit.tick(input)
+		fighter = scene.session.state.fighters[0]
+		if fighter.attack != name:
+			if was != Vector3.INF:
+				break
+			continue
+		var model: Node3D = scene.view.model(0)
+		var hips: Vector3 = kit.bone(model, "Hips")
+		if was != Vector3.INF:
+			fastest = maxf(fastest, hips.distance_to(was))
+		was = hips
+		var past: int = int(fighter.attack_tick) - int(move.start)
+		if not landed and (Kit.hit(events, 0) or past >= 0 and past < int(move.live)):
+			landed = Kit.hit(events, 0)
+			var off: float = kit.gap(kit.strikers(model, case[2]), scene.view.model(1), Kit.BODY)
+			nearest = minf(nearest, off)
+	t.ok(fastest <= float(PACE[name]), "%s: the hips move %.3f m in a tick" % [said, fastest])
+	t.ok(landed or nearest > 0.0, "%s: a miss is drawn %.0f cm into him" % [said, -nearest * 100.0])
+	print(said, " hit " if landed else " miss ", "pace %.3f gap %.1f" % [fastest, nearest * 100.0])
+
+
+# What a blow is carried never grows because the other walks off after it began.
+func _carry(t: Check) -> void:
+	var rules: Dictionary = Loader.load_rules(NAMES).rules
+	for case: Array in CASES:
+		if not case[1] in PACE:
+			continue
+		var seat: int = NAMES.find(case[0])
+		var move: Dictionary = _told(rules, seat, case[1])
+		var start: float = float(move.start) - 1.0
+		var memory: Dictionary = {}
+		var first: float = -INF
+		var most: float = -INF
+		for i: int in int(start):
+			# Walking off at the pace of a run, a tick at a time.
+			var seen := Vector3(1.5 + float(move.travel) / Units.METER * (1.0 - i / start)
+					+ 0.05 * i, 1.2, 0.0)
+			var told: Dictionary = move.duplicate()
+			var chest: Vector3 = ReachIn.chest(memory, told, float(i), seen)
+			var aimed: float = ReachIn.cut(told, chest) if move.kind != "kick" \
+					else ReachIn.then(told, chest, float(i), start).x
+			if i <= 1:
+				first = maxf(first, aimed)
+			most = maxf(most, aimed)
+		t.ok(most <= first + 0.001, "%s: carried %.2f m at first, %.2f m later" % [case[1], first, most])
+
+
+func _told(rules: Dictionary, seat: int, name: String) -> Dictionary:
+	var state: Dictionary = Match.new_state(rules)
+	var fighter: Dictionary = state.fighters[seat]
+	Attacks.begin(fighter, state.fighters[1 - seat], name, true)
+	return ReachIn.told(ViewMoves.for_body(Attacks.move_of(fighter, rules)), fighter, rules)
 
 
 func _strike(t: Check, kit: Kit, case: Array, other: String, seat: int) -> void:
@@ -131,11 +234,7 @@ func _border(t: Check) -> void:
 	var rules: Dictionary = Loader.load_rules(NAMES).rules
 	for case: Array in CASES:
 		var seat: int = NAMES.find(case[0])
-		var state: Dictionary = Match.new_state(rules)
-		var fighter: Dictionary = state.fighters[seat]
-		Attacks.begin(fighter, state.fighters[1 - seat], case[1], true)
-		var move: Dictionary = ReachIn.told(ViewMoves.for_body(Attacks.move_of(fighter, rules)),
-				fighter, rules)
+		var move: Dictionary = _told(rules, seat, case[1])
 		var height: float = float(rules.fighters[seat].height) / Units.METER
 		var high: float = float(rules.fighters[1 - seat].height) / Units.METER * 0.72
 		var was: Vector3 = Vector3.INF

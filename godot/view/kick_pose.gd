@@ -80,9 +80,13 @@ static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest:
 	# until then it goes by its usual way, clear of his head.
 	var late: float = weight * clampf((time - start + 2.0) / 2.0, 0.0, 1.0)
 	var leg: float = minf(more, ReachIn.LEG) * late
-	var usual: float = clampf(at.x - 0.1 - (struck.feet[1] as Vector3).x, -0.55,
-			0.65 if move.direction == "air" else 0.82)
+	var longest: float = 0.65 if move.direction == "air" else 0.82
+	var want: float = at.x - 0.1 - (struck.feet[1] as Vector3).x
+	var usual: float = clampf(want, -0.55, longest)
 	var by: float = ReachIn.step(usual, more - minf(more, ReachIn.LEG), start - from) * weight
+	# A slide sent farther is there before its last ticks, which are full already.
+	var soon: float = weight if time > end - 1.0 else clampf(time / maxf(start - 3.0, 1.0), 0.0, 1.0)
+	by += clampf(want - longest, 0.0, ReachIn.cut(move, chest)) * soon
 	var foot := Vector3(by, 0.0, 0.0)
 	var down: float = ReachIn.drop(move, chest) * (late - ReachIn.OVER * maxf(1.0 - absf(time - start + 1.0), 0.0))
 	pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + Vector3(leg, down, 0.0)]

@@ -40,14 +40,14 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Di
 ## Where a kick that is carried to him takes the other to be: as he was when it
 ## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	if (leaps(move) or dives(move)) and seen != Vector3.INF:
+	if (leaps(move) or dives(move) or slides(move)) and seen != Vector3.INF:
 		# How far off he was going to be as it lands, as it looked when the blow
 		# began. One who walks away after that does not drag it after him.
 		var start: float = float(move.start) - 1.0
 		if time <= 1.0 or not memory.has("lands_at"):
 			memory.lands_at = seen.x - _left(move, time, start)
 		move.lands_at = memory.lands_at
-	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) else seen
+	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) else seen
 
 
 static func aims(move: Dictionary) -> bool:
@@ -57,6 +57,11 @@ static func aims(move: Dictionary) -> bool:
 static func leaps(move: Dictionary) -> bool:
 	return move.has("struck") and move.kind == "kick" and move.height == "mid" \
 			and move.direction == "up"
+
+
+static func slides(move: Dictionary) -> bool:
+	return move.has("struck") and move.kind == "kick" and move.height == "low" \
+			and move.direction == "run"
 
 
 static func dives(move: Dictionary) -> bool:
@@ -86,11 +91,13 @@ static func soles(move: Dictionary, seen: Vector3, out: float, time: float,
 const CUTS: Array[String] = ["First Wind"]
 
 
-## How much farther than its reach a cut is aimed, for one it can still hit.
+## How much farther than its reach a cut or a slide is aimed, for one it can
+## still hit.
 static func cut(move: Dictionary, seen: Vector3) -> float:
-	if not move.has("struck") or not move.name in CUTS or seen == Vector3.INF:
+	if not move.has("struck") or not (move.name in CUTS or slides(move)) or seen == Vector3.INF:
 		return 0.0
-	var skin: float = Vector2(seen.x, seen.z).length() - depth(move.struck.height)
+	var skin: float = Vector2(minf(seen.x, float(move.get("lands_at", INF))), seen.z).length() \
+			- depth(move.struck.height)
 	return maxf(skin - float(move.reach) / Units.METER, 0.0) * on(move, seen)
 
 
