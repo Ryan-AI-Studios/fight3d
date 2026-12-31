@@ -28,6 +28,8 @@ var flash: bool = true
 var calm: bool = false
 ## The dust of a dash, which is no landing.
 var dash: bool = false
+## True for a blow on one who was already struck in this flight.
+var again: bool = false
 
 
 static func read(event: Dictionary) -> RefCounted:
@@ -52,6 +54,7 @@ static func read(event: Dictionary) -> RefCounted:
 	spec.flash = event.get("flash") != false
 	spec.calm = event.get("calm") == true
 	spec.dash = event.get("dash") == true
+	spec.again = event.get("again") == true
 	spec.stone = event.get("stone") == true
 	spec.width = clampf(_number(event.get("width"), 0.3), 0.05, 2.0)
 	return spec

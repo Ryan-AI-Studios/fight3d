@@ -59,10 +59,14 @@ func _init() -> void:
 	_shown_outer.resize(Meshes.TRAIL_POINTS)
 
 
-## From a blow on, the attacker's ribbon is drawn behind the one struck.
-static func set_behind(trails: Array, attacker: int, s: Spec, heavy: bool = true) -> void:
+## From a blow on, the attacker's ribbon is drawn behind the one struck. With
+## calm, a second heavy blow in one flight leaves none: it would be one change more.
+static func set_behind(trails: Array, attacker: int, s: Spec, heavy: bool = true,
+		calm: bool = false) -> void:
 	for trail: RefCounted in trails:
-		if trail.active and trail.who == attacker:
+		if trail.active and trail.who == attacker and calm and heavy and s.again:
+			trail.stop()
+		elif trail.active and trail.who == attacker:
 			trail._heavy = heavy
 			var body: Vector3 = Behind.body(s)
 			(trail.node.material_override as ShaderMaterial).set_shader_parameter("behind",
