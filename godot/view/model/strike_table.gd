@@ -59,8 +59,11 @@ const BODY: Dictionary = {
 	# The weight crosses to the front foot with the swing.
 	"Other Way": {"staff": [[-9.0, Vector3.ZERO], [-5.0, Vector3(0.08, -0.12, -0.08)],
 				[-3.0, Vector3(0.08, -0.12, -0.08)], [0.0, Vector3(0.0, -0.06, 0.02)],
-				[2.0, Vector3(0.0, -0.06, 0.02)], [4.0, Vector3(0.18, -0.02, 0.0)],
-				[7.0, Vector3.ZERO]],
+				[2.0, Vector3(0.0, -0.06, 0.02)], [4.0, Vector3(0.3, -0.14, 0.18)],
+				[5.0, Vector3(0.4, -0.06, 0.3)], [7.0, Vector3(0.1, 0.0, 0.0)],
+				[10.0, Vector3(0.05, -0.05, 0.05)], [11.0, Vector3.ZERO],
+				[14.0, Vector3(0.28, -0.12, 0.0)], [16.0, Vector3(0.28, -0.12, 0.0)],
+				[20.0, Vector3.ZERO]],
 			"rise": [[-4.0, 0.0], [0.0, -0.05], [5.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
 			"arch": [[-6.0, 0.0], [-2.0, 0.13], [0.0, 0.15]], "head": [[-5.0, 0.0], [0.0, 0.28], [8.0, 0.15], [14.0, 0.0]]},
 	# Tall with the staff up, then everything behind it down on to the front knee.
@@ -82,10 +85,13 @@ const BODY: Dictionary = {
 			"arch": [[-6.0, 0.0], [0.0, 0.2]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
 	# Down with the hook drawn back, then up out of the legs: tall on the ball of
 	# the back foot.
-	"Skyhook": {"staff": [[-16.0, Vector3.ZERO], [-11.0, Vector3(0.0, -0.12, 0.05)],
-				[-7.0, Vector3(0.0, -0.12, 0.05)], [-4.0, Vector3(0.1, 0.0, 0.0)],
-				[-2.0, Vector3(0.05, 0.0, 0.0)], [0.0, Vector3.ZERO], [18.0, Vector3.ZERO],
-				[22.0, Vector3(0.14, 0.0, 0.0)], [28.0, Vector3.ZERO]],
+	"Skyhook": {"staff": [[-20.0, Vector3.ZERO], [-16.0, Vector3(0.2, -0.1, 0.1)],
+				[-15.0, Vector3(0.2, -0.1, 0.1)], [-11.0, Vector3(0.0, -0.12, 0.05)],
+				[-7.0, Vector3(0.0, -0.12, 0.05)], [-4.0, Vector3(0.24, -0.08, 0.0)],
+				[-2.0, Vector3(0.26, -0.18, -0.05)], [0.0, Vector3.ZERO], [18.0, Vector3.ZERO],
+				[20.0, Vector3(0.08, -0.08, 0.2)], [22.0, Vector3(0.14, 0.0, 0.0)],
+				[26.0, Vector3(0.24, -0.1, 0.2)], [29.0, Vector3(0.24, -0.1, 0.2)],
+				[34.0, Vector3.ZERO]],
 			"on_ball": 0.031,
 			"rise": [[-14.0, 0.0], [-7.0, -0.05], [0.0, -0.035], [4.0, 0.1]],
 			"drive": [[-5.0, 0.0], [0.0, 0.07], [4.0, 0.02]],
