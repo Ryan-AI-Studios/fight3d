@@ -21,7 +21,9 @@ static func at(move: Dictionary, time: float, ready: Dictionary, target: Vector3
 	# What a later pose turns must be here too, or it would snap back.
 	ready = ready.merged({"kneeup": 0.0, "elbow_low": 0.0})
 	# A low head leans in: the knee stops short of it.
-	if move.close == "knee":
+	# One lower than any who stands is ducking, his face out in front: no stopping
+	# short of that.
+	if move.close == "knee" and target.y > MonkeyPose.TALL * 0.56:
 		step -= maxf(MonkeyPose.TALL * 0.67 - target.y, 0.0) * 0.6
 	# A tall one's shoulder is higher and further: up and in to it, past the hands.
 	var tall: float = maxf(target.y - MonkeyPose.TALL * 0.84, 0.0) if move.close == "elbow" else 0.0
@@ -60,8 +62,18 @@ static func _keys(kind: String, ready: Dictionary, step: float, target: Vector3)
 			wound = _made(ready, {"hand": Vector3(0.14, 0.7, 0.26), "dir": Vector3(0.8, 0.5, -0.2),
 					"grip": 0.34, "grip2": -0.26, "hip": 0.5, "lean": 0.35})
 			# The end under the chin in the middle line, whichever way the staff runs.
-			var end := Vector3(target.x - 0.2 + low * 1.5, target.y + 0.33 + low, 0.045)
+			# A low jaw is reached down to, not stepped back from.
+			var end := Vector3(target.x - 0.2 + maxf(low, 0.0) * 1.5, target.y + 0.33 + low, 0.045)
 			var way := Vector3(0.46, 0.89, -0.34).normalized()
+			# Into the jaw of one who ducks it comes up flatter: as steep as this
+			# its other end would be under the floor, which tips the whole staff
+			# and drops the near end to his hands.
+			if target.y < MonkeyPose.TALL * 0.56:
+				var rise: float = minf(way.y, (end.y - 0.08) / (MonkeyPose.HALF * 2.0))
+				var flat: Vector2 = Vector2(way.x, way.z).normalized() * sqrt(1.0 - rise * rise)
+				way = Vector3(flat.x, rise, flat.y)
+				# His face is out in front of him.
+				end.x += 0.25
 			struck = _made(wound, {"hand": end - way * (MonkeyPose.HALF - 0.42), "dir": way,
 					"grip": 0.42, "grip2": -0.18, "drive": step, "elbow_low": 1.0,
 					"lean": 0.2, "hip": 0.64, "feet": stepped})
