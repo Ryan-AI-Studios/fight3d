@@ -57,10 +57,22 @@ func _behind(t: Check) -> void:
 		t.ok(_glints(effects) == 1 and front.size() == 2 and front.all(func(layer: Layers.Layer) -> bool:
 				return int(layer.values.kind) in [0, 2] and (layer.values.size as Vector2).x <= 0.5),
 				kind + ": only a glint and a star in front, both small")
-		for tick: int in 4:
+		for tick: int in 2:
 			effects.advance(TICK)
-		t.equal(_playing(effects, "rich").size(), 0, kind + ": and both are gone by tick 4")
+		t.equal(_playing(effects, "rich").size(), _glints(effects), kind + ": the star is gone by tick 2")
+		for tick: int in 2:
+			effects.advance(TICK)
+		t.equal(_playing(effects, "rich").size(), 0, kind + ": and the glint by tick 4")
 		effects.free()
+	# A light hit's star is all there is of it: white through the third tick, and
+	# with no ink or dark round it to lie on a face.
+	var poke: Effects = _hit("hit", {"strength": 0.3})
+	var star: Array = _playing(poke, "rich").filter(
+			func(layer: Layers.Layer) -> bool: return int(layer.values.kind) == 0)
+	t.ok(star.size() == 1 and float(star[0].values.get("clean", 0.0)) == 1.0
+			and float(star[0].values.get("core", 0.0)) * float(star[0].life) >= 3.0 * TICK,
+			"a light hit's star is clean and white through tick 3")
+	poke.free()
 	var heavy: Effects = _hit("hit")
 	var burst: Array = _playing(heavy, "back_rich").filter(
 			func(layer: Layers.Layer) -> bool: return int(layer.values.kind) == 1)
