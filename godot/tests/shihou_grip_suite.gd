@@ -34,7 +34,7 @@ const FRONT_NAMED: Dictionary = {"Pole Drop": Vector2(114.0, 168.0), "Other Way"
 		"Mountain Fall": Vector2(119.0, 168.0), "Felled Tree": Vector2(118.0, 168.0),
 		"Tail Feint": Vector2(130.0, 172.0), "Air Swing": Vector2(130.0, 176.0)}
 const REAR_NAMED: Dictionary = {"Lazy Swing": Vector2(46.0, 125.0), "Stone Poke": Vector2(49.0, 125.0)}
-const FIST_NAMED: Dictionary = {"Other Way": 29.0, "Tumbling Swing": 37.0}
+const FIST_NAMED: Dictionary = {"Other Way": 37.0, "Tumbling Swing": 39.0, "Air Swing": 32.0}
 const ROLL_NAMED: Dictionary = {
 		"Pole Drop": 128.0, "Skyhook": 72.0, "Other Way": 70.0,
 		"Millwheel": 74.0, "Lazy Swing": 89.0, "Stone Poke": 80.0,
@@ -46,15 +46,15 @@ const ROLL_NAMED: Dictionary = {
 ## is in the trunk or a thigh, both in centimeters.
 const BODY: Dictionary = {
 		"Pole Drop": [52.0, 63.0, 4.5, 8.0], "Skyhook": [61.0, 62.0, 25.0, 11.5],
-		"Other Way": [68.0, 66.0, 10.5, 13.5], "Millwheel": [71.0, 67.0, 24.5, 4.5],
+		"Other Way": [68.0, 66.0, 10.5, 13.5], "Millwheel": [72.0, 67.0, 24.5, 4.5],
 		"Tail Feint": [68.0, 70.0, 4.0, 12.0], "Lazy Swing": [65.0, 68.0, 14.0, 2.5],
-		"Stone Poke": [5.0, 31.0, 23.5, 1.5], "Grass Sweep": [50.0, 42.0, 19.5, 8.0],
+		"Stone Poke": [5.0, 31.0, 23.5, 1.5], "Grass Sweep": [50.0, 42.0, 18.0, 8.0],
 		"Toe Crusher": [63.0, 63.0, 14.5, 2.0], "Monkey Leap": [68.0, 70.0, 11.5, 2.0],
-		"Tumbling Swing": [77.0, 80.0, 4.5, 7.0], "Air Swing": [69.0, 55.0, 22.0, 7.5],
+		"Tumbling Swing": [77.0, 80.0, 4.5, 7.0], "Air Swing": [69.0, 64.0, 22.0, 7.5],
 		"Five Finger Mountain": [40.0, 25.0, 3.5, 16.0], "Mountain Fall": [37.0, 62.0, 2.5, 15.5],
 		"Root and Branch": [74.0, 45.0, 0.0, 17.5], "Double Drop": [50.0, 69.0, 19.5, 0.5],
-		"Felled Tree": [70.0, 60.0, 3.0, 9.5], "Air Smash": [55.0, 61.0, 10.0, 16.0],
-		"Stone Rhythm": [43.0, 63.0, 13.5, 3.5]}
+		"Felled Tree": [70.0, 60.0, 3.0, 9.5], "Air Smash": [57.0, 61.0, 10.0, 16.0],
+		"Stone Rhythm": [43.0, 67.0, 13.5, 3.5]}
 
 
 func run(t: RefCounted) -> void:

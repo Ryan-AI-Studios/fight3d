@@ -24,7 +24,7 @@ const LEAPT: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.12
 	"done": SWEPT["done"]}
 
 # The same blow off a jump: Monkey Leap's trunk, and the hands low after it.
-const AIRED: Dictionary = {"swing": "round", "swung": 0.18, "from": LEAPT["from"],
+const AIRED: Dictionary = {"pull": [[5, 7, Vector3(-0.08, 0.06, 0.0)]], "swing": "round", "swung": 0.18, "from": LEAPT["from"],
 	"apart": 0.38, "wound": SWEPT["wound"], "hit": LEAPT["hit"], "carried": true,
 	"done": {"hand": Vector3(0.35, 0.5, 0.0), "dir": Vector3(0.1, -0.05, -0.995), "yaw": 0.2,
 		"twist": 0.8, "lean": 0.3, "tail": Vector3(-0.2, 0.9, 1.2)}}
@@ -139,7 +139,7 @@ const DROPPED_PERCHED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vec
 	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": FELLED_HIGH["done"]}
-const SMASHED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.05, 0.0, 0.3),
+const SMASHED: Dictionary = {"pull": [[6, 7, Vector3(-0.05, 0.08, 0.0)]], "swing": "over", "swung": 0.02, "from": Vector3(0.05, 0.0, 0.3),
 	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.36, "sink": 0.08,
 	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
 	"hit": {"lean": 0.8, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
@@ -164,7 +164,7 @@ const HOOKED: Dictionary = {"swing": "round", "swung": 0.15, "from": Vector3(0.1
 	"done": {"hand": Vector3(0.42, 0.92, 0.26), "dir": Vector3(0.2, 0.98, 0.0), "hip": 0.7,
 		"lean": -0.15, "yaw": -0.25, "tail": Vector3(-0.6, 0.0, 0.8)}}
 
-const SWEPT_LOW: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.24),
+const SWEPT_LOW: Dictionary = {"pull": [[-2, -2, Vector3(0.0, 0.07, 0.0)]], "swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.24),
 	"apart": 0.4, "over": 0.14,
 	"wound": {"hand": Vector3(-0.15, 0.52, 0.4), "dir": Vector3(-0.8, -0.02, 0.6), "grip": -0.35,
 		"grip2": 0.0, "hip": 0.36, "lean": 0.6, "yaw": -0.3, "twist": -0.8, "glance": -0.7,

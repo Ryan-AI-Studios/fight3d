@@ -72,6 +72,12 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 		swung = Travel.wheel(time, swung)
 	if row.has("tumble"):
 		swung = Travel.tumble(time, _ready_pose(), swung, true)
+	# Where the staff would be out of a hand's reach, both hands come in to him:
+	# [from, to, by how much], in ticks from the blow, eased over three each side.
+	for pull: Array in row.get("pull", []):
+		var since: float = time + 1.0 - float(move.start)
+		var much: float = clampf(minf(since - pull[0] + 3.0, pull[1] + 3.0 - since) / 3.0, 0.0, 1.0)
+		swung.hand = (swung.hand as Vector3) + (pull[2] as Vector3) * much
 	return _out(swung, height)
 
 

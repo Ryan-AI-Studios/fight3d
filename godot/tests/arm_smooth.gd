@@ -66,6 +66,23 @@ static func halfway(rows: Array, chests: Array, arm: int, time: int) -> void:
 		return
 
 
+# One elbow's way on one tick, halfway round from the tick before to the tick
+# after, as halfway does the hand's turn.
+static func halfway_way(rows: Array, chests: Array, arm: int, time: int) -> void:
+	for row: int in range(1, chests.size() - 1):
+		if int(rows[row * ArmPlan.WIDE]) != time:
+			continue
+		var ways: Array[Vector3] = []
+		for i: int in [row - 1, row + 1]:
+			var from: int = i * ArmPlan.WIDE + 5 + arm * 8
+			ways.append((chests[i] as Quaternion)
+					* Vector3(rows[from], rows[from + 1], rows[from + 2]).normalized())
+		var half: Vector3 = (chests[row] as Quaternion).inverse() * _round(ways[0], ways[1], 0.5)
+		for k: int in 3:
+			rows[row * ArmPlan.WIDE + 5 + arm * 8 + k] = half[k]
+		return
+
+
 # Puts each tick that lies far off its neighbours' way onto it, until none is left.
 static func _level(values: Array, times: Array, held: int, least: float, apart: Callable,
 		toward: Callable) -> void:

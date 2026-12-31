@@ -14,11 +14,13 @@ const RUNS: Dictionary = {
 			[-1, 0]]],
 	"Stone Rhythm": [[[-7, 0], [-6, 84], [-5, 51], [-4, 18], [-3, -15], [-2, 0]]],
 	"Grass Sweep": [[[-3, 0], [-2, 2], [-1, 0]]],
+	# The short way from one side to the other, not over the shoulder's back.
+	"Felled Tree": [[[3, 0], [4, -60], [5, -30], [6, -10], [7, 10], [8, 0]]],
 }
 
 ## Strikes where the roll is also held to this much a tick: their shoulder turns
 ## over at one distance and not at another, which no run above can say.
-const HELD: Array[String] = ["Monkey Leap", "Millwheel", "Felled Tree", "Air Swing"]
+const HELD: Array[String] = ["Monkey Leap", "Millwheel", "Air Swing"]
 const TICK: float = PI * 0.25
 
 
