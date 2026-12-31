@@ -7,10 +7,12 @@ const Look := preload("res://view/effects/look.gd")
 const Behind := preload("res://view/effects/behind.gd")
 
 const TICK: float = 1.0 / 60.0
-## Meters across the small star that marks the spot.
+## Meters across the small star that marks the spot, and how much larger it is
+## where it is all there is of the burst.
 const STAR: float = 0.38
-## How fast its bright middle cools, so that it is dim by the third tick.
-const COOL: float = 1.6
+const ALONE: float = 1.2
+## How fast it cools toward the fighter's color.
+const COOL: float = 0.5
 ## Dust knocked out of Itsuki's coat, and the paler stone dust of Shihou.
 const GREY_DUST := Color(0.56, 0.51, 0.46)
 const STONE_DUST := Color(0.72, 0.69, 0.63)
@@ -20,12 +22,12 @@ const STONE_DUST := Color(0.72, 0.69, 0.63)
 static func light(hits: RefCounted, s: Spec) -> void:
 	var seed: float = hits._next_seed()
 	var curl: float = 1.0 if s.style == Look.Style.DONGHUA else 0.0
-	# The star opens on the contact, small and soon dim, so that a face stays
-	# readable round it.
+	# The star opens on the contact, white and then thinning, so that a face is
+	# readable again by the fifth tick.
 	if hits.glare:
 		_shape(hits, "rich", s, 2, Vector2.ONE * 0.42, 3.0 * TICK, 0.0, seed, seed, 0.0, 0.0)
-	_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 9.0 * TICK, 0.0, hits.lean + seed, seed, curl, 0.45,
-			{"white": 0.0, "cool": COOL})
+	_shape(hits, "rich", s, 0, Vector2.ONE * STAR * ALONE, 9.0 * TICK, 0.0, hits.lean + seed, seed, curl,
+			0.0, {"cool": COOL, "clean": 1.0, "core": 4.0 / 9.0})
 	_puff(hits, s, 1.05, _late(seed) * TICK, 16.0 * TICK, 2 + int(seed * 7.0) % 2, 0.08)
 	_jets(hits, s, hits.lean, 0.16, 0.8, 10.0 * TICK, _late(seed * 7.3) * TICK, 0.18, 3.0)
 	_flare(hits, s, 1.1, 8.0 * TICK)
@@ -50,7 +52,7 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 		# The large shapes stand behind him with their middle on the contact as the
 		# camera sees it; this small one in front shows the spot.
 		_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 6.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
-				0.45, {"white": 0.0, "cool": COOL})
+				0.0, {"white": 0.0, "cool": COOL, "clean": 1.0})
 		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
 				set_back)
 		_shape(hits, "back_rich", s, 1, Vector2(2.2, 1.8) * scale, 13.0 * TICK, TICK, along, seed + 1.0, curl,
