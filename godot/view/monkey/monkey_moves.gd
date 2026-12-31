@@ -148,8 +148,6 @@ const NAMED: Dictionary = {
 	"Skyhook": HOOKED, "Grass Sweep": SWEPT_LOW, "Toe Crusher": STABBED_LOW,
 	"Low Swipe": SWIPED_LOW, "Two-Foot Stamp": STAMPED, "Vaulting Kick": VAULTED,
 	"Baseball Slide": SLID, "Air Kick": KICKED,
-	# Drawn as Scratch until the close strikes have poses of their own.
-	"Knock Knock": CLAWED,
 }
 
 
