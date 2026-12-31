@@ -55,6 +55,17 @@ const FELLED_ROUND: Array = [
 		[0, -6, Vector3(0.337, 0.140, -0.931)], [0, -5, Vector3(0.577, 0.078, -0.813)],
 		[0, -4, Vector3(0.601, -0.370, -0.708)], [0, -3, Vector3(0.489, -0.721, -0.491)]]
 
+## Root and Branch's front elbow stood behind him as the staff came down: up and
+## round the front.
+const ROOT_ROUND: Array = [
+		[0, -6, Vector3(-0.421, -0.046, -0.906)], [0, -5, Vector3(-0.134, -0.003, -0.991)],
+		[0, -4, Vector3(-0.013, 0.006, -1.000)], [0, -3, Vector3(0.008, -0.607, -0.794)]]
+
+## Air Smash's, the same.
+const SMASH_ROUND: Array = [
+		[0, -6, Vector3(-0.482, -0.150, -0.863)], [0, -5, Vector3(-0.138, -0.500, -0.855)],
+		[0, -4, Vector3(-0.193, -0.083, -0.978)]]
+
 
 ## rows are the flat rows of make_arm_turns, trunks the chest's turn at each and
 ## held the row the hit-stop shows.

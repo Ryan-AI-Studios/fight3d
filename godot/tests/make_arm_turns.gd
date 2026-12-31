@@ -23,9 +23,8 @@ const INTO: String = "res://view/model/arm_turns.gd"
 const FOLDER: String = "res://view/model/arm_turns/"
 ## Poses it takes the arms to arrive from anywhere.
 const ARRIVING: int = 5
-## The most an elbow's way about its arm turns from one tick's row to the next,
-## in radians. The solver's choices can flip; the arm may not. A hand's turn is
-## left as solved: its place on the staff was found for it.
+## The most an elbow's way turns from one tick's row to the next, in radians: the
+## solver's choices can flip, the arm may not. A hand's turn is left as solved.
 const WAY_TICK: float = PI / 6.0
 ## The most a hand turns from one tick's row to the next before the blow.
 const HAND_TICK: float = PI / 4.0
@@ -34,11 +33,12 @@ const HAND_TICK: float = PI / 4.0
 const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]], "Double Drop": [[1, -12]],
 		"Air Smash": [[0, -13], [0, -12], [0, -11], [0, -12]], "Tail Feint": [[0, -22]]}
 ## Elbows that snap for one tick as played, the same way: [arm, ticks from the
-## blow]. The way is set midway between the ticks either side, or as given.
+## blow]. Set midway between the ticks either side, or to the way given.
 const WAYS: Dictionary = {"Toe Crusher": ArmSmooth.FORWARD, "Air Swing": [[0, -2], [1, 8]],
 		"Grass Sweep": [[1, -3]], "Lazy Swing": [[1, -11], [1, -1], [1, 5]],
 		"Mountain Fall": ArmSmooth.OVER_TOP, "Tail Feint": ArmSmooth.OUT_TO_SIDE,
-		"Monkey Leap": ArmSmooth.LEAP_FORWARD, "Felled Tree": ArmSmooth.FELLED_ROUND}
+		"Monkey Leap": ArmSmooth.LEAP_FORWARD, "Felled Tree": ArmSmooth.FELLED_ROUND,
+		"Root and Branch": ArmSmooth.ROOT_ROUND, "Air Smash": ArmSmooth.SMASH_ROUND}
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005

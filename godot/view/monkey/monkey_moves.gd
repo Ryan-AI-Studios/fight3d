@@ -124,8 +124,9 @@ const PEAKED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.2,
 	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": FELLED_HIGH["done"]}
-# Root and Branch: to the shin, the hands drawn in and the chest well over.
-const ROOTED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.12, 0.0, 0.26),
+# Root and Branch: to the shin, the hands drawn in and the chest well over. Coming
+# down they pass out in front of him, or the front one goes behind his back.
+const ROOTED: Dictionary = {"pull": [[-5, -3, Vector3(0.30, 0.00, -0.10)]], "swing": "over", "swung": 0.02, "from": Vector3(0.12, 0.0, 0.26),
 	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.36, "sink": 0.08,
 	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
 	"hit": {"lean": 0.6, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
@@ -144,7 +145,9 @@ const DROPPED_PERCHED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vec
 	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": FELLED_HIGH["done"]}
-const SMASHED: Dictionary = {"pull": [[6, 7, Vector3(-0.05, 0.08, 0.0)]], "swing": "over", "swung": 0.02, "from": Vector3(0.05, 0.0, 0.3),
+# The first pull keeps the front hand before him as the staff comes down.
+const SMASHED: Dictionary = {"pull": [[-5, -4, Vector3(0.30, 0.00, -0.10)],
+		[6, 7, Vector3(-0.05, 0.08, 0.0)]], "swing": "over", "swung": 0.02, "from": Vector3(0.05, 0.0, 0.3),
 	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.36, "sink": 0.08,
 	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
 	"hit": {"lean": 0.8, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
