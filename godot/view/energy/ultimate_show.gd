@@ -87,9 +87,8 @@ func _cuts(t: float, chest: Vector3, way: Vector3, color: Color, calm: bool) -> 
 		var along: Vector3 = way * cos(angle) + Vector3.UP * sin(angle)
 		var middle: Vector3 = chest + Vector3.UP * float(LINES[i][1]) + facing * (0.3 + 0.012 * i)
 		var half: float = lerpf(0.85, 1.25, wave) * grown
-		_glow.stroke(middle - along * half, middle + along * half, lerpf(0.035, 0.18, thick), facing)
-		_core.stroke(middle - along * half * 0.92, middle + along * half * 0.92,
-				lerpf(0.012, 0.06, thick), facing)
+		_glow.torn(middle, along, half, lerpf(0.035, 0.18, thick), facing, i)
+		_core.torn(middle, along, half * 0.8, lerpf(0.012, 0.06, thick), facing, i)
 
 
 # Dull dust thrown up under the one cut, and a light on the fighters that fades.

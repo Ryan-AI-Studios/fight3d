@@ -6,6 +6,10 @@ extends RefCounted
 const Flat := preload("res://view/energy/flat.gd")
 const Team := preload("res://view/model/team.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
+const MatchView := preload("res://view/match_view.gd")
+const Art := preload("res://view/model/art.gd")
+const Strike := preload("res://tests/strike_kit.gd")
+const TickClock := preload("res://tests/tick_clock.gd")
 
 const SHADERS: Array[String] = ["beam", "orb", "flash"]
 
@@ -30,10 +34,59 @@ func run(t: RefCounted) -> void:
 			at_edge = maxf(at_edge, shape._amounts[i])
 	t.ok(is_equal_approx(widest, 0.5) and at_edge == 0.0, "a lane ends soft at the width that hits")
 	shape.free()
+	_torn(t)
 	for name: String in SHADERS:
 		var code: String = (load("res://view/effects/shaders/%s.gdshader" % name) as Shader).code
 		t.ok(not code.contains("vec3(0.00"), "%s draws no dark line" % name)
 	_glow(t)
+	_in_a_scene(t)
+
+
+# The view itself asks for the quieter glow while an Ultimate's scene is held.
+func _in_a_scene(t: RefCounted) -> void:
+	if Art.manifest("shihou").is_empty():
+		t.skip("art", "no art here, so no fighter to draw in a scene")
+		return
+	var before: bool = MatchView.models
+	MatchView.models = true
+	var strike := Strike.new(["shihou", "itsuki"])
+	var view := MatchView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(view)
+	view.build(strike.k.rules)
+	view._clock = TickClock.new()
+	var state: Dictionary = strike.k.state.duplicate(true)
+	state.scene_left = 200
+	state.scene_by = [1, 0]
+	view.draw_between(state, state, 1.0)
+	var glow := (view.model(0)._outlines[0][1] as ShaderMaterial).next_pass as ShaderMaterial
+	t.equal(glow.get_shader_parameter("show"), ModelFighter.SCENE_GLOW,
+			"the view quietens the glow in an Ultimate's scene")
+	view.free()
+	MatchView.models = before
+
+
+# A cut of an Ultimate is light, not a shape: no point of it ends whole or sharp.
+func _torn(t: RefCounted) -> void:
+	var sharp: int = 0
+	var uneven: int = 0
+	for number: int in 7:
+		var shape := Flat.new()
+		shape.torn(Vector3.ZERO, Vector3.RIGHT, 1.0, 0.2, Vector3.BACK, number)
+		var reach: Array[float] = [0.0, 0.0]
+		var across: float = 0.0
+		for point: Vector3 in shape._points:
+			var end: int = int(point.x < 0.0)
+			reach[end] = maxf(reach[end], absf(point.x))
+			across = maxf(across, absf(point.y))
+		for i: int in shape._points.size():
+			var point: Vector3 = shape._points[i]
+			if shape._amounts[i] > 0.0 and (absf(point.x) > reach[int(point.x < 0.0)] - 0.001
+					or absf(point.y) > across - 0.001):
+				sharp += 1
+		uneven += int(absf(reach[0] - reach[1]) > 0.02)
+		shape.free()
+	t.equal(sharp, 0, "a torn cut is gone at its ends and sides")
+	t.ok(uneven >= 4, "most cuts' two ends are not the same length")
 
 
 # A fighter using Energy glows softly, brighter at the hand that charges; the
