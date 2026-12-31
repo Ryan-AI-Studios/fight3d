@@ -164,7 +164,7 @@ const HOOKED: Dictionary = {"swing": "round", "swung": 0.15, "from": Vector3(0.1
 	"done": {"hand": Vector3(0.42, 0.92, 0.26), "dir": Vector3(0.2, 0.98, 0.0), "hip": 0.7,
 		"lean": -0.15, "yaw": -0.25, "tail": Vector3(-0.6, 0.0, 0.8)}}
 
-const SWEPT_LOW: Dictionary = {"pull": [[-2, -2, Vector3(0.0, 0.07, 0.0)]], "swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.24),
+const SWEPT_LOW: Dictionary = {"pull": [[-2, -2, Vector3(0.0, 0.062, 0.0)]], "swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.24),
 	"apart": 0.4, "over": 0.14,
 	"wound": {"hand": Vector3(-0.15, 0.52, 0.4), "dir": Vector3(-0.8, -0.02, 0.6), "grip": -0.35,
 		"grip2": 0.0, "hip": 0.36, "lean": 0.6, "yaw": -0.3, "twist": -0.8, "glance": -0.7,

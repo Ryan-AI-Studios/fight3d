@@ -34,7 +34,7 @@ const FRONT_NAMED: Dictionary = {"Pole Drop": Vector2(114.0, 168.0), "Other Way"
 		"Mountain Fall": Vector2(119.0, 168.0), "Felled Tree": Vector2(118.0, 168.0),
 		"Tail Feint": Vector2(130.0, 172.0), "Air Swing": Vector2(130.0, 176.0)}
 const REAR_NAMED: Dictionary = {"Lazy Swing": Vector2(46.0, 125.0), "Stone Poke": Vector2(49.0, 125.0)}
-const FIST_NAMED: Dictionary = {"Other Way": 37.0, "Tumbling Swing": 39.0, "Air Swing": 32.0}
+const FIST_NAMED: Dictionary = {"Other Way": 38.0, "Tumbling Swing": 39.0, "Air Swing": 32.0}
 const ROLL_NAMED: Dictionary = {
 		"Pole Drop": 128.0, "Skyhook": 72.0, "Other Way": 70.0,
 		"Millwheel": 74.0, "Lazy Swing": 89.0, "Stone Poke": 80.0,
