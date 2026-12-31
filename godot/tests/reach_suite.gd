@@ -1,7 +1,6 @@
 # Blows that touch: on the tick it lands the striking part is on the other's skin,
 # on the way in it is not in the head or the trunk, and a step across the edge of
-# its range moves it no more than a little. And a view that first sees a carried
-# blow draws it as one that saw all of it. All but the step with the private art only.
+# its range moves it no more than a little. The first two with the private art only.
 #
 # Every strike at near and edge from seat 1, and at the edge from seat 2. Before a
 # pull request that touches reach, a carried blow or a striking pose, run the full
@@ -63,13 +62,13 @@ const FAR: float = 0.8
 
 func run(t: Check) -> void:
 	Checks.border(t, CASES)
+	Checks.carry(t, CASES)
 	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
 		t.ok(true, "no private art, nothing to draw")
 		return
 	var full: bool = OS.get_cmdline_user_args().has("--reach-full")
 	var models: bool = MatchView.models
 	MatchView.models = true
-	await Checks.fresh(t)
 	var kit := Kit.new()
 	# Each pair of bodies is made once and posed for all of its cases.
 	for first: String in NAMES:

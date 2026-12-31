@@ -24,14 +24,7 @@ const PACE: Dictionary = {"Flying Knee itsuki": 0.155, "Flying Knee shihou": 0.1
 		"First Wind itsuki": 0.175, "First Wind shihou": 0.31,
 		"Slide itsuki": 0.275, "Slide shihou": 0.275, "Baseball Slide itsuki": 0.2,
 		"Baseball Slide shihou": 0.2}
-## Against one walking away, where what is carried follows him: it is not
-## remembered, so that a fresh view draws it the same.
-const AWAY: Dictionary = {"Flying Knee": 0.17, "Dive Kick": 0.185}
 const LATE: int = 6
-## The blows looked at by fresh(): who, the move and what is pressed for it.
-## First Wind is left out: its step is remembered, as it was before this work.
-const FRESH: Array = [["itsuki", "Flying Knee", []], ["shihou", "Air Kick",
-		[[InputWord.JUMP, 1], [0, 2], [InputWord.KICK, 1]]]]
 ## The most the foot or the aim moves for 1 cm more between them, in meters.
 const STEP: float = 0.06
 
@@ -118,68 +111,40 @@ static func _walked(t: Check, kit: Kit, case: Array, other: String, said: String
 			landed = Kit.hit(events, 0)
 			var off: float = kit.gap(kit.strikers(model, case[2]), scene.view.model(1), Kit.BODY)
 			nearest = minf(nearest, off)
-	var allowed: float = float(PACE["%s %s" % [name, other]])
-	if walk[0] == InputWord.RIGHT:
-		allowed = float(AWAY.get(name, allowed))
-	t.ok(fastest <= allowed, "%s: the hips move %.3f m in a tick" % [said, fastest])
+	t.ok(fastest <= float(PACE["%s %s" % [name, other]]), "%s: the hips move %.3f m in a tick" % [said, fastest])
 	t.ok(landed or nearest > 0.0, "%s: a miss is drawn %.0f cm into him" % [said, -nearest * 100.0])
 	print(said, " hit " if landed else " miss ", "pace %.3f gap %.1f" % [fastest, nearest * 100.0])
 
 
-# Drawn at a tick by bodies that saw nothing before it, the hips are where the
-# ones that saw the whole blow have them; the blow after it too. The one struck
-# walks off, so that anything remembered of him would show.
-static func fresh(t: Check) -> void:
-	for blow: Array in FRESH:
-		var seat: int = NAMES.find(blow[0])
-		var played := Kit.new()
-		await played.open(NAMES)
-		var move: Dictionary = played.scene.session.rules.fighters[seat].moves[blow[1]]
-		var apart: float = (0.8 + played.edge(seat, blow[1], blow[2])) * 0.5
-		var away: int = InputWord.RIGHT if seat == 0 else InputWord.LEFT
-		for turn: int in 2:
-			if turn == 0:
-				played.reset(apart)
-			else:
-				# Stood apart again, the bodies not told.
-				var state: Dictionary = played.placed(apart)
-				state.tick = played.scene.session.state.tick
-				played.scene.session.state = state
-				played.scene._older = state.duplicate(true)
-				for i: int in 3:
-					played.tick()
-			played.begin(played.scene.session.state, seat, blow[1], blow[2])
-			var looks: Array = [int(move.start) - 4, int(move.start) - 1, int(move.start)]
-			for i: int in Kit.TICKS:
-				var input: Array = played.words(blow[2], i, seat)
-				if played.scene.session.state.fighters[seat].attack == blow[1]:
-					input[1 - seat] = away
-				played.tick(input)
-				var fighter: Dictionary = played.scene.session.state.fighters[seat]
-				if fighter.attack != blow[1] or int(fighter.attack_tick) < int(looks[0]):
-					continue
-				var before: int = int(move.start) - int(looks.pop_front())
-				var off: float = await _apart(played, seat)
-				t.ok(off <= 0.001, "%s, blow %d, %d ticks before: a fresh view's hips are %.0f mm off"
-						% [blow[1], turn + 1, before, off * 1000.0])
-				if looks.is_empty():
-					break
-			t.ok(looks.is_empty(), "%s, blow %d: looked at to the hit" % [blow[1], turn + 1])
-		await played.close()
-
-
-static func _apart(played: Kit, seat: int) -> float:
-	var other := Kit.new()
-	await other.open(NAMES)
-	other.scene.session.state = played.scene.session.state.duplicate(true)
-	other.scene._older = played.scene._older.duplicate(true)
-	other.scene.view.draw_between(other.scene._older, other.scene.session.state, 1.0)
-	for i: int in 2:
-		other.scene.view.model(i).call("settle", 1.0 / 60.0)
-	var off: float = played.bone(played.scene.view.model(seat), "Hips").distance_to(
-			other.bone(other.scene.view.model(seat), "Hips"))
-	await other.close()
-	return off
+# What a blow is carried never grows because the other walks off after it began.
+static func carry(t: Check, cases: Array) -> void:
+	var rules: Dictionary = Loader.load_rules(NAMES).rules
+	for case: Array in cases:
+		if not PACE.has(case[1] + " itsuki"):
+			continue
+		var seat: int = NAMES.find(case[0])
+		var move: Dictionary = _told(rules, seat, case[1])
+		var start: float = float(move.start) - 1.0
+		var memory: Dictionary = {}
+		var first: float = -INF
+		var most: float = -INF
+		for i: int in int(start):
+			# Walking off at the pace of a run, a tick at a time.
+			var seen := Vector3(1.5 + float(move.travel) / Units.METER * (1.0 - i / start)
+					+ 0.05 * i, 1.2, 0.0)
+			var told: Dictionary = move.duplicate()
+			var chest: Vector3 = ReachIn.chest(memory, told, float(i), seen)
+			var aimed: float = ReachIn.cut(told, chest) if move.kind != "kick" \
+					else ReachIn.then(told, chest, float(i), start).x
+			if i <= 1:
+				first = maxf(first, aimed)
+			most = maxf(most, aimed)
+		t.ok(most <= first + 0.001, "%s: carried %.2f m at first, %.2f m later" % [case[1], first, most])
+		# The same blow again, first seen a tick late, takes nothing from the last.
+		var again: Dictionary = move.duplicate()
+		ReachIn.chest(memory, again, 2.0, Vector3(3.0, 1.2, 0.0))
+		var far: float = 3.0 - float(move.travel) / Units.METER * (1.0 - 2.0 / start)
+		t.ok(absf(float(again.lands_at) - far) < 0.001, "%s: a new blow is judged anew" % case[1])
 
 
 static func _told(rules: Dictionary, seat: int, name: String) -> Dictionary:

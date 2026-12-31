@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Units := preload("res://view/units.gd")
+const ClosePose := preload("res://view/close_pose.gd")
 
 ## How far from his middle to the skin a blow meets, by how tall the struck is:
 ## [height, depth] in meters.
@@ -46,27 +47,20 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Di
 	return out
 
 
-## Where a blow that is carried to him takes the other to be. Until it hits this
-## comes from what is seen now and nothing else, so a view that first sees the
-## blow draws what one that saw all of it draws.
+## Where a kick that is carried to him takes the other to be: as he was when it
+## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	if not (aims(move) or leaps(move) or dives(move) or slides(move) or cuts(move) or airs(move)) \
-			or seen == Vector3.INF:
-		return seen
-	var held: Vector3 = _at_hit(memory, move, time, seen)
-	# How far off he will be as it lands: what is still to be travelled is taken off.
-	move.lands_at = held.x - _left(move, time, float(move.start) - 1.0)
-	return seen if cuts(move) else held
-
-
-# Where his chest was on the tick it hit. After that he is pushed off, and a body
-# still aimed at him would be pulled after him. The state does not keep where he
-# stood, so this one thing is remembered.
-static func _at_hit(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	if time <= float(move.start) or memory.get("hit_for") != move.name:
-		memory.hit_for = move.name
-		memory.hit_chest = seen
-	return memory.hit_chest
+	if (leaps(move) or dives(move) or slides(move) or cuts(move) or airs(move)) and seen != Vector3.INF:
+		# How far off he was going to be as it lands, as it looked when the blow
+		# began. One who walks away after that does not drag it after him.
+		var start: float = float(move.start) - 1.0
+		# A blow begun anew has another name or an earlier time than the last seen.
+		if memory.get("lands_for") != move.name or time < float(memory.lands_time):
+			memory.lands_for = move.name
+			memory.lands_at = seen.x - _left(move, time, start)
+		memory.lands_time = time
+		move.lands_at = minf(seen.x - _left(move, time, start), memory.lands_at)
+	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) or slides(move) or airs(move) else seen
 
 
 static func aims(move: Dictionary) -> bool:
