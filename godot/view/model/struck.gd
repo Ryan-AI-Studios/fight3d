@@ -7,7 +7,9 @@ extends RefCounted
 
 const Attacks := preload("res://sim/attacks.gd")
 const ContactPoint := preload("res://view/contact_point.gd")
+const EchoCast := preload("res://sim/echo_cast.gd")
 const Recoil := preload("res://view/recoil.gd")
+const StoneEcho := preload("res://sim/stone_echo.gd")
 const Units := preload("res://view/units.gd")
 
 enum { NONE, FACE, CHIN, BODY, LEG, GUARDED }
@@ -49,6 +51,8 @@ var _time: float = 0.0
 var _length: float = 1.0
 # The tick the blow landed by the attacker's count, to know a second one.
 var _blow: Array = []
+# Whether the striker's stone copy had landed its strike at the last look.
+var _copied: bool = false
 # What was still turned when this blow landed, and the last drawn.
 var _from: Dictionary = {}
 var _drawn: Dictionary = {}
@@ -60,6 +64,7 @@ var _tip_of: Array = []
 func reset() -> void:
 	kind = NONE
 	_blow = []
+	_copied = false
 	_from = {}
 	_drawn = {}
 	_tips = []
@@ -71,6 +76,11 @@ func reset() -> void:
 func see(fighter: Dictionary, time: float, other: Dictionary, body: Node3D,
 		rules: Dictionary) -> void:
 	_follow(other, body, rules)
+	# A blow that comes with the copy's mark is the copy's strike, whatever its
+	# owner is doing by then.
+	var marked: bool = int(other.get("echo_hit", 0)) != 0
+	var copy: bool = marked and not _copied
+	_copied = marked
 	var action: String = fighter.action
 	var taken: bool = action == "stagger" and fighter.get("reeled_by", "") == "" \
 			and int(fighter.get("parried", 0)) == 0
@@ -83,17 +93,23 @@ func see(fighter: Dictionary, time: float, other: Dictionary, body: Node3D,
 	_time = time
 	_length = maxf(float(fighter.stun), 1.0)
 	# A new blow starts the count of the stagger again.
-	var begun: bool = _blow.is_empty() or _blow[0] != action or time < float(_blow[1]) - 1.0
+	var begun: bool = _blow.is_empty() or _blow[0] != action or time < float(_blow[1]) - 0.5
 	_blow = [action, time]
-	if not begun or other.get("attack", "") == "":
+	if not begun or not copy and other.get("attack", "") == "":
 		if begun:
 			kind = NONE
 		return
-	var move: Dictionary = Attacks.move_of(other, rules)
+	var move: Dictionary = StoneEcho.move_of(other, rules) if copy \
+			else Attacks.move_of(other, rules)
+	var damage: float = float(move.damage)
+	if copy:
+		damage *= float(EchoCast.of(other, rules).damage_percent) / 100.0
+		# The tips followed are its owner's, not the copy's.
+		_tips = []
 	_from = _drawn
 	kind = _kind(move, action == "blockstun")
 	way = _way(fighter, move)
-	size = clampf(float(move.damage) / FULL * 0.8 + 0.2, LEAST, 1.0)
+	size = clampf(damage / FULL * 0.8 + 0.2, LEAST, 1.0)
 	if action == "stagger" and int(fighter.stun) > int(move.hit_stun):
 		size = 1.0
 
@@ -108,6 +124,8 @@ static func _kind(move: Dictionary, guarded: bool) -> int:
 	return LEG if move.height == "low" else BODY
 
 
+# For the first seat the striker's stand-in is a tick old here; three tips deep
+# in a wind-up, that does not change the way.
 func _follow(other: Dictionary, body: Node3D, rules: Dictionary) -> void:
 	if other.get("attack", "") == "" or body == null:
 		return

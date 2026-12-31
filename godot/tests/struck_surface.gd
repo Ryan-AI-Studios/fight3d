@@ -14,6 +14,8 @@ const ASKED: int = 5
 # For each mesh surface: the skin, its points, normals, and each point's bones
 # and weights.
 var _of: Array = []
+## Places along the staff that had a surface to measure, in all calls so far.
+var measured: int = 0
 var _skeleton: Skeleton3D
 
 
@@ -52,7 +54,8 @@ func _init(model: Node3D, parts: Array[String] = BONES) -> void:
 
 
 ## Meters the staff's skin is inside, at its deepest, and how far along the staff
-## from the end given first that is.
+## from the end given first that is. INF where the model gave no surface at all,
+## so that no test takes that for clear; a staff far from him is clear.
 func deepest(from: Vector3, to: Vector3, radius: float) -> Vector2:
 	var places := PackedVector3Array()
 	var steps: int = ceili(from.distance_to(to) / STEP)
@@ -98,6 +101,7 @@ func deepest(from: Vector3, to: Vector3, radius: float) -> Vector2:
 	for i: int in steps + 1:
 		if near[i].size() < ASKED:
 			continue
+		measured += 1
 		var sides: Array[float] = []
 		for one: Vector2 in near[i]:
 			sides.append(one.y)
@@ -105,4 +109,4 @@ func deepest(from: Vector3, to: Vector3, radius: float) -> Vector2:
 		var depth: float = radius - sides[ASKED >> 1]
 		if depth > out.x:
 			out = Vector2(depth, from.distance_to(places[i]))
-	return out
+	return out if not _of.is_empty() else Vector2(INF, 0.0)

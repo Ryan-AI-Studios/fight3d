@@ -70,6 +70,9 @@ func run(t: Check) -> void:
 		var surfaces: Array = []
 		if model.staff != null:
 			surfaces = [Surface.new(model), Surface.new(model, ARM)]
+			var none: Array[String] = []
+			t.ok(is_inf(Surface.new(model, none).deepest(Vector3.ZERO, Vector3.UP, 0.02).x),
+					"a surface with nothing to measure does not say clear")
 		var moves: Dictionary = rules.fighters[1 - who].moves
 		for blow: String in moves:
 			var move: Dictionary = moves[blow]
@@ -117,6 +120,10 @@ func _blow(t: Check, rules: Dictionary, who: int, blow: String, way: float, body
 		var held := Vector2.ZERO
 		for tick: int in mini(CLEAR.y + 1, with.size()):
 			held = held.max(with[tick].hand)
+		# Far from him at some ticks, but not at all of them.
+		for surface: RefCounted in surfaces:
+			t.ok(surface.measured > 0, label + ": nothing of him was found to measure")
+			surface.measured = 0
 		t.ok(held.x <= WRIST and held.y <= GRIP,
 				"%s: the wrist %.0f, the grip %.0f off the staff" % [label, held.x, held.y])
 		t.ok(deep.x <= INSIDE and deep.y <= INSIDE,

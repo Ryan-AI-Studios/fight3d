@@ -29,6 +29,47 @@ func run(t: Check) -> void:
 					and int(move.get("scene", 0)) == 0:
 				_light(t, rules, who, name, move)
 	_guarded(t, rules)
+	_again(t, rules)
+	_copy(t, rules)
+
+
+# A second blow a tick after the first, as a stone copy's beside its owner's.
+func _again(t: Check, rules: Dictionary) -> void:
+	var struck: Struck = _taken(rules, 0, _first(rules, 0, "high"), 1.0, 0, 20, 1.0)
+	var body := Striker.new()
+	var other := {"who": 0, "attack": _first(rules, 0, "low"), "attack_tick": 3, "long": 0}
+	var fighter := {"action": "stagger", "stun": 20, "facing": 0, "reeled_by": "", "parried": 0}
+	struck.see(fighter, 0.0, other, body, rules)
+	t.equal(struck.kind, Struck.LEG, "a blow a tick after another is a new one")
+	body.free()
+
+
+# The copy lands while its owner does nothing, or something else.
+func _copy(t: Check, rules: Dictionary) -> void:
+	var who: int = 1
+	for doing: String in ["", _first(rules, who, "low")]:
+		var struck := Struck.new()
+		var body := Striker.new()
+		var other := {"who": who, "attack": doing, "attack_tick": 3, "long": 0, "echo_hit": 0,
+				"echo_move": _first(rules, who, "high"), "echo_long": 0}
+		var fighter := {"action": "idle", "stun": 20, "facing": 0, "reeled_by": "", "parried": 0}
+		struck.see(fighter, 0.0, other, body, rules)
+		fighter.action = "stagger"
+		other.echo_hit = 1
+		struck.see(fighter, 3.0, other, body, rules)
+		t.equal(struck.kind, Struck.FACE, "a copy's blow is read from its own strike")
+		body.free()
+
+
+# The first light strike of a height that is not a rising one.
+func _first(rules: Dictionary, who: int, height: String) -> String:
+	var moves: Dictionary = rules.fighters[who].moves
+	for name: String in moves:
+		var move: Dictionary = moves[name]
+		if move.on_hit == "stagger" and move.height == height and not Struck.RISING.has(name) \
+				and move.kind in ["horizontal", "vertical", "kick"]:
+			return name
+	return ""
 
 
 # The striker's blade going toward world +z or -z, and the one struck facing.
@@ -85,10 +126,20 @@ func _light(t: Check, rules: Dictionary, who: int, name: String, move: Dictionar
 	# The freeze shows a third of it.
 	var still: Dictionary = _seen(_taken(rules, who, name, 1.0, 0, stun, -1.0))
 	var full: Dictionary = _seen(_taken(rules, who, name, 1.0, 0, stun, 3.0))
-	for key: String in still:
-		if key != "turn" and absf(full[key]) > 0.05 and not (kind == Struck.BODY and key == "lean"):
-			t.ok(absf(still[key] / full[key] - 1.0 / 3.0) < 0.02 or still[key] == 0.0,
-					label + ": a third at contact, " + key)
+	# These leave later by design, or only undo the stagger's own lean, and have
+	# nothing yet in the freeze.
+	var later: Array = {Struck.FACE: ["turn"], Struck.CHIN: ["lean", "back"],
+			Struck.BODY: ["pitch"], Struck.LEG: ["lean"]}.get(kind, [])
+	for key: String in full:
+		if absf(full[key]) <= 0.05:
+			continue
+		if kind == Struck.BODY and key == "lean":
+			# Its full turn also takes out the stagger's own lean.
+			t.ok(still[key] < -0.02, label + ": folding already at contact")
+		elif key in later:
+			t.ok(absf(still[key]) < 0.001, label + ": nothing yet at contact, " + key)
+		else:
+			t.ok(absf(still[key] / full[key] - 1.0 / 3.0) < 0.02, label + ": a third at contact, " + key)
 	var home: Dictionary = _taken(rules, who, name, 1.0, 0, stun, stun - 1.0).turns()
 	for key: String in home:
 		t.ok(absf(home[key]) < 0.001, label + ": %s home before he acts" % key)

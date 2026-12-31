@@ -9,9 +9,6 @@ const MonkeyPose := preload("res://view/monkey/monkey_pose.gd")
 const BACK: float = 5.0
 const CAUGHT: float = 12.0
 const GUARD: float = 22.0
-
-
-## Lays the moment over the stagger's shape. time is in ticks since the blow.
 ## The staff, held in one hand through the stagger, is turned this far round, in
 ## radians, so that its other end goes by his ribs and outside the elbow instead
 ## of into his chest; and the ticks over which it comes back.
@@ -19,6 +16,7 @@ const PAST_ROUND: float = 1.1
 const PAST_END := Vector2(14.0, 20.0)
 
 
+## Lays the moment over the stagger's shape. time is in ticks since the blow.
 static func into(shape: Dictionary, fighter: Dictionary, time: float, height: float) -> void:
 	if fighter.action != "stagger" or fighter.reeled_by != "" or int(fighter.parried) != 0:
 		return
