@@ -20,6 +20,8 @@ const AFTER: int = 3
 ## Once a blow is over and in the one after it. Not nothing: today's own code is
 ## this far off there too.
 const SAME: float = 0.031
+## Where in the tick the game's own loop draws, several times to a tick.
+const DRAWN: Array[float] = [0.2, 0.5, 0.8]
 
 
 func run(t: RefCounted) -> void:
@@ -28,6 +30,7 @@ func run(t: RefCounted) -> void:
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true
+	await _looped(t)
 	for case: Array in Reach.CASES:
 		var seat: int = NAMES.find(case[0])
 		var worst: Array = [0.0, 0.0, 0.0, 0.0]
@@ -36,6 +39,62 @@ func run(t: RefCounted) -> void:
 		print("Fresh %s %s: %.1f cm standing, %.1f leaving; jumped back %.1f, %.1f" % [case[0], case[1],
 				worst[0] * 100.0, worst[1] * 100.0, worst[2] * 100.0, worst[3] * 100.0])
 	MatchView.models = models
+
+
+# Stepped and drawn as the game does, against one walking off: what a blow
+# carries is remembered on every drawing of it and not into the next, and the
+# hips keep to the strike's own worst.
+func _looped(t: RefCounted) -> void:
+	var name: String = "Flying Knee"
+	var kit := Kit.new()
+	await kit.open(NAMES)
+	var apart: float = (0.8 + kit.edge(0, name, [])) * 0.5
+	var scene: Node = kit.scene
+	kit.reset(apart)
+	var remembered: Array = []
+	var most: float = 0.0
+	for turn: int in 2:
+		if turn == 1:
+			var state: Dictionary = kit.placed(apart)
+			state.tick = int(scene.session.state.tick)
+			scene.session.state = state
+			scene._older = state.duplicate(true)
+			for i: int in 30:
+				kit.tick()
+		kit.begin(scene.session.state, 0, name, [])
+		var was: Vector3 = Vector3.INF
+		var kept: Array = []
+		var drawings: int = 0
+		for i: int in Kit.TICKS:
+			var doing: bool = scene.session.state.fighters[0].attack == name
+			scene.step([0, InputWord.RIGHT if doing else 0])
+			for blend: float in DRAWN:
+				scene.view.draw_between(scene._older, scene.session.state, blend)
+				for k: int in 2:
+					scene.view.model(k).call("settle", 1.0 / 180.0)
+				if scene.session.state.fighters[0].attack != name:
+					continue
+				drawings += 1
+				var held: Dictionary = scene.view.body(0).get("_held")
+				var now: Array = [held.get("blow"), held.get("lands_at")]
+				if not kept.has(now):
+					kept.append(now)
+			if scene.session.state.fighters[0].attack != name:
+				if drawings > 0:
+					break
+				continue
+			var hips: Vector3 = _hips(kit, 0)
+			if was != Vector3.INF:
+				most = maxf(most, hips.distance_to(was))
+			was = hips
+		t.ok(drawings > 0 and kept.size() == 1 and kept[0][1] != null,
+				"blow %d in the game's loop: remembered %d ways over %d drawings" % [turn + 1, kept.size(), drawings])
+		remembered.append_array(kept)
+	t.ok(remembered.size() == 2 and remembered[0][0] != remembered[1][0],
+			"the next blow has its own memory")
+	var allowed: float = float(Checks.PACE["%s %s" % [name, NAMES[1]]])
+	t.ok(most <= allowed, "in the game's loop, one walking off: the hips move %.3f m in a tick" % most)
+	await kit.close()
 
 
 func _blow(t: RefCounted, case: Array, seat: int, walking: bool, worst: Array) -> void:

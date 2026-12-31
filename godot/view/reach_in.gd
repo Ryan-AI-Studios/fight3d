@@ -71,6 +71,9 @@ static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vecto
 # What is remembered of one blow. Look only: who wins comes from sim/, which
 # never sees it, so a view that has jumped in time may draw a blow a few cm off
 # for a moment. Another blow, or a jump, settles it anew from what is seen.
+# Today a rewind replays inside the session and the view is handed each tick
+# once. Online, a correction may move the two under a blow already carried:
+# work for the online milestone.
 static func _recall(memory: Dictionary, move: Dictionary, time: float, start: float) -> void:
 	var blow: Array = move.struck.blow
 	if blow.is_empty():
