@@ -147,3 +147,18 @@ static func hidden(model: Node3D) -> Array:
 				lost = false
 		out.append(int(lost))
 	return out
+
+
+## The rear elbow above its own shoulder, in meters, counted while the rear hand
+## is below the chest, and how far the upper arm is rolled about its own length
+## from rest, on the chest, in degrees.
+static func shoulder(model: Node3D) -> Array:
+	var rig: RefCounted = model.retarget.rig
+	var up: float = rig.at("RightLowerArm").y - rig.at("RightUpperArm").y
+	if rig.at("RightHand").y >= rig.at("Hips").lerp(rig.at("Neck"), 0.6).y:
+		up = 0.0
+	var along: Vector3 = (rig.rest("RightLowerArm") - rig.rest("RightUpperArm")).normalized()
+	var own: Quaternion = ((rig.turned("UpperChest") as Basis).inverse()
+			* (rig.turned("RightUpperArm") as Basis)).get_rotation_quaternion()
+	var roll: float = 2.0 * atan2(Vector3(own.x, own.y, own.z).dot(along), own.w)
+	return [up, rad_to_deg(wrapf(roll, -PI, PI))]

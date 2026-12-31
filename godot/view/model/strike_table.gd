@@ -159,11 +159,9 @@ const STAFF: Dictionary = {"Lazy Swing": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0
 ## and at the hit, forward, up and to his right. Left to the arms' own rules they
 ## cross over in one tick.
 const ELBOWS: Dictionary = {
-	"Lazy Swing": [[Vector3(-21, -2, 18), Vector3(0, -4, 26), Vector3(27, 5, 1)],
-			[Vector3(-11, -21, 14), Vector3(0, -6, 27), Vector3(23, 6, 15)]],
 	"Pole Drop": [[Vector3(-24, 12, 9), Vector3(-6, -22, 16), Vector3(16, -23, 2)],
 			[Vector3(-9, 8, 25), Vector3(-16, 0, 23), Vector3(-22, -6, 16)]],
 }
 ## The tick after the hit at which an elbow goes back to the arms' own rules. The
 ## drop's hands stand still through the blow's hold, so its elbow waits longer.
-const ELBOWS_LEAVE: Dictionary = {"Lazy Swing": 1.0, "Pole Drop": 7.0}
+const ELBOWS_LEAVE: Dictionary = {"Pole Drop": 7.0}
