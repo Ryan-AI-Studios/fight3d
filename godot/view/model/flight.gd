@@ -86,6 +86,8 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		Crumple._pose(rig, _key(fighter, flying, since, staff), rig.rest("Hips").y, 0.0,
 				weapon, staff, rest, 0.0, 0.0, floor_at)
 	# Struck again while still opening, he goes on from the shape that blow found.
+	# A third blow cannot come while this lasts: only perch blows reach him so
+	# early, and after one the attacker needs 27 ticks or more to land another.
 	var was: Dictionary = record.get("was", {})
 	if flying and int(fighter.air_hits) == 1 and not was.is_empty() \
 			and float(was.action_tick) < Fold.UNFOLD and since < Fold.AGAIN_ARMS.y:

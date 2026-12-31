@@ -6,6 +6,7 @@ extends RefCounted
 
 const ChaseStep := preload("res://view/model/chase_step.gd")
 const Reel := preload("res://view/model/reel.gd")
+const Struck := preload("res://view/model/struck.gd")
 
 ## A blow this far ahead or farther is stepped into.
 const FROM: float = 1.7
@@ -46,6 +47,7 @@ var one_handed: bool = false
 var stretch: float = 0.0
 var chase := ChaseStep.new()
 var reel := Reel.new()
+var struck := Struck.new()
 var _turn: float = 0.0
 ## The step the move asks for, set in the wind-up and kept from then on.
 var _asked: float = 0.0
@@ -58,6 +60,7 @@ var _front: int = -1
 func reset() -> void:
 	chase.reset()
 	reel.kind = ""
+	struck.reset()
 	hips = 0.0
 	feet = [0.0, 0.0]
 	lifts = [0.0, 0.0]
@@ -68,6 +71,14 @@ func reset() -> void:
 	one_handed = false
 	_clock = -1.0
 	_front = -1
+
+
+## What he is taking, for reel and struck: other is who strikes and body its
+## stand-in.
+func see(fighter: Dictionary, time: float, other: Dictionary, body: Node3D,
+		rules: Dictionary) -> void:
+	reel.see(fighter, time)
+	struck.see(fighter, time, other, body, rules)
 
 
 ## move is the attack being made or {}, time its attack tick, contact where the
@@ -121,6 +132,7 @@ func hand_out(hand: Vector3, along: Vector3, beyond: float) -> float:
 ## Moves a stand-in's joints along the step.
 func into(joints: Dictionary) -> void:
 	reel.into(joints)
+	struck.into(joints)
 	chase.into(joints)
 	if _turn > 0.0:
 		var trunk: Transform3D = joints.trunk

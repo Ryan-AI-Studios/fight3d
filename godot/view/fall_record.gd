@@ -27,14 +27,16 @@ func see(state: Dictionary, rules: Dictionary) -> void:
 		if fighter.action != Reactions.LAUNCHED:
 			_launches[i] = []
 			continue
+		# Time gone back to before this launch: what is noted is a later one.
+		if not _launches[i].is_empty() and int(state.tick) < int(_launches[i][0]):
+			_launches[i] = []
 		if int(fighter.air_hits) != 0:
 			continue
 		# Noted again on the very tick it was noted: a corrected state of that tick
 		# may have launched him with another. A tick later the other may already
 		# have begun his next move.
-		if _launches[i].is_empty() or int(state.tick) < int(_launches[i][0]) \
-				or int(state.tick) == int(_launches[i][0]) and int(fighter.action_tick) <= 1 \
-				and state.fighters[1 - i].attack != "":
+		if _launches[i].is_empty() or int(state.tick) == int(_launches[i][0]) \
+				and int(fighter.action_tick) <= 1 and state.fighters[1 - i].attack != "":
 			var other: Dictionary = state.fighters[1 - i]
 			var landed: bool = int(fighter.action_tick) <= 1 and other.attack != ""
 			_launches[i] = [state.tick, Attacks.move_of(other, rules).height if landed else "mid", {}]
