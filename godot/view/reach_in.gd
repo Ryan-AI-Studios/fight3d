@@ -7,7 +7,7 @@ const ClosePose := preload("res://view/close_pose.gd")
 
 ## How far from his middle to the skin a blow meets, by how tall the struck is:
 ## [height, depth] in meters.
-const DEPTH: Array = [[1.55, 0.11], [1.75, 0.17]]
+const DEPTH: Array = [[1.55, 0.14], [1.75, 0.17]]
 ## The blow eases back to its usual aim over this far past where it can hit.
 const BAND: float = 0.15
 ## What straightening a kicking leg gives before the body has to go farther.
@@ -19,6 +19,9 @@ const PER_TICK: float = 0.057
 ## down for a shorter head.
 const CHEST: float = 0.7
 const DROP: float = 0.14
+## A tick before it comes down on one, it goes this much of the drop the other
+## way: over his head, not through it.
+const OVER: float = 0.7
 
 
 ## The move as a stand-in draws it, with who it is drawn against.

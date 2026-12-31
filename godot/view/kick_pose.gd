@@ -75,12 +75,15 @@ static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest:
 	weight *= clampf((float(move.reach) / Units.METER + 1.0 - chest.x) / 0.6, 0.0, 1.0)
 	# Past the usual aim the leg straightens first, and then the body goes.
 	var more: float = ReachIn.past(move, chest, at.x)
-	var leg: float = minf(more, ReachIn.LEG) * weight
+	# The straightened leg and the lower foot come in the last two ticks, so that
+	# until then it goes by its usual way, clear of his head.
+	var late: float = weight * clampf((time - start + 2.0) / 2.0, 0.0, 1.0)
+	var leg: float = minf(more, ReachIn.LEG) * late
 	var usual: float = clampf(at.x - 0.1 - (struck.feet[1] as Vector3).x, -0.55,
 			0.65 if move.direction == "air" else 0.82)
 	var by: float = ReachIn.step(usual, more - minf(more, ReachIn.LEG), start - from) * weight
 	var foot := Vector3(by, 0.0, 0.0)
-	var down: float = ReachIn.drop(move, chest) * weight
+	var down: float = ReachIn.drop(move, chest) * (late - ReachIn.OVER * maxf(1.0 - absf(time - start + 1.0), 0.0))
 	pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + Vector3(leg, down, 0.0)]
 	if by < 0.0:
 		pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + foot]
