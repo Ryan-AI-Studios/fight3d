@@ -53,9 +53,21 @@ const DROPPED: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16), 
 	"hit": {"lean": 0.75, "yaw": -0.2, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": {"dir": Vector3(0.9, -0.42, 0.0), "lean": 0.95}}
 
+# The heaviest drops carry the staff high behind the crown, the chest
+# lifted over hips gone forward, so that the face shows under the arms.
+const OVERHEAD: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16), "over": -0.24,
+	"aim": -0.08, "apart": 0.46, "sink": 0.08,
+	"via": {"elbow_turn": 0.6, "hand": Vector3(0.1, 1.25, -0.36), "dir": Vector3(-0.3, 0.95, 0.0)},
+	"wound": {"elbow_turn": 0.35, "hand": Vector3(-0.08, 1.56, -0.19), "dir": Vector3(-0.85, 0.52, 0.0), "grip": -0.45,
+		"grip2": -0.15, "hip": 0.68, "lean": -0.28, "drive": 0.08, "yaw": -0.1, "glance": -0.8,
+		"tail": Vector3(-0.6, 0.0, 0.7),
+		"feet": [Vector3(0.16, 0.031, -0.22), Vector3(-0.26, 0.031, 0.22)]},
+	"hit": {"lean": 0.75, "yaw": -0.2, "tail": Vector3(0.6, 0.0, 1.0)},
+	"done": {"dir": Vector3(0.9, -0.42, 0.0), "lean": 0.95}}
+
 const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"over": -0.22, "aim": -0.05, "apart": 0.46, "sink": 0.1,
-	"wound": {"hand": Vector3(0.0, 1.4, 0.2), "dir": Vector3(-0.3, 0.95, 0.05), "grip": -0.3,
+	"wound": {"hand": Vector3(-0.06, 1.38, 0.38), "dir": Vector3(-0.35, 0.91, 0.2), "grip": -0.3,
 		"grip2": 0.0, "hip": 0.66, "lean": -0.1, "yaw": 0.2, "glance": 0.6,
 		"tail": Vector3(-0.5, 0.5, 0.7)},
 	"hit": {"lean": 0.9, "yaw": -0.3, "tail": Vector3(0.6, -0.4, 1.0)},
@@ -130,7 +142,7 @@ const SLID: Dictionary = {"by": "foot", "stunt": "slide"}
 const TUCK: Array = [Vector3(0.18, 0.34, -0.2), Vector3(-0.2, 0.26, 0.22)]
 
 const NAMED: Dictionary = {
-	"Lazy Swing": SWEPT, "Other Way": BACKHAND, "Pole Drop": DROPPED,
+	"Lazy Swing": SWEPT, "Other Way": BACKHAND, "Pole Drop": DROPPED, "Stone Rhythm": DROPPED,
 	"Double Drop": DROPPED_AGAIN, "Scratch": CLAWED, "Scratch Scratch": RAKED,
 	"Millwheel": WHEELED, "Stone Poke": POKED, "Shoulder Roll": ROLLED, "Tail Feint": FEINTED,
 	"Skyhook": HOOKED, "Grass Sweep": SWEPT_LOW, "Toe Crusher": STABBED_LOW,
@@ -143,7 +155,7 @@ static func of(move: Dictionary) -> Dictionary:
 	var row: Dictionary = NAMED.get(move.name, {})
 	if row.is_empty():
 		row = SWEPT if move.kind == "horizontal" \
-				else (KICKED if move.kind == "kick" else DROPPED)
+				else (KICKED if move.kind == "kick" else OVERHEAD)
 	if move.name == "Tumbling Swing":
 		var tumbled: Dictionary = row.duplicate()
 		tumbled.tumble = true

@@ -220,7 +220,7 @@ func draw_between(older: Dictionary, newer: Dictionary, blend: float) -> void:
 				_models[i].follow(_bodies[i].call("joints"), to, {} if move.is_empty() \
 						else ViewMoves.for_body(move), clock, float(to.attack_tick) + into,
 						shape.get("chest", Vector3.INF))
-			Shiver.shake(_models[i], newer, i, _rules, _bodies[i].call("joints"),
+			Shiver.shake(_models[i], newer, i, _rules,
 					CHEST * float(_rules.fighters[i].height) / Units.METER)
 			_models[i].energy(lit[i], not ViewMoves.thrown_or_fired(move))
 			if not scene.is_empty() and i == scene.who:
