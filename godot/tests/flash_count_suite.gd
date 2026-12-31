@@ -21,10 +21,23 @@ func run(t: RefCounted) -> void:
 	t.equal(_count([0.0, 0.5], 20, 1).changes.size(), 0, "a fifth of the picture is not over a fifth")
 	t.equal(_count([0.85, 1.0], PIXELS, 1).changes.size(), 0, "nor do two bright pictures count")
 
+	_nearest(t)
 	_around_the_start(t)
 	_still(t)
 	_swapped(t)
 	_shrunk(t)
+
+
+# What stays just under the area is told, what grows into a change is not.
+func _nearest(t: RefCounted) -> void:
+	var near: RefCounted = FlashCount.new(0.2)
+	near.add(_picture(0.0, PIXELS))
+	near.add(_picture(0.5, 19))
+	t.equal([near.changes.size(), near.nearest()], [0, 0.19], "nineteen of a hundred is next")
+	var grown: RefCounted = FlashCount.new(0.2)
+	for pixels: int in [0, 15, 40]:
+		grown.add(_picture(0.5, pixels))
+	t.equal([grown.changes.size(), grown.nearest()], [1, 0.0], "a change's own beginning is not")
 
 
 # Swings a tenth or more wide that stay within a tenth of the first picture.

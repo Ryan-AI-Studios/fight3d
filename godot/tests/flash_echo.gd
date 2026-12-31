@@ -3,7 +3,7 @@
 # move's edge and as a Counter Hit, the long versions with the button held, by
 # either player. His copy stands a metre ahead of him, as his hop leaves it, and
 # at the edge also near enough for it to reach. Not a suite. It needs a window:
-#   --resolution 768x432 ... -- normal  (or reduced)
+#   --resolution 768x432 --fixed-fps 60 ... -- normal  (or reduced)
 # With MIRROR in the environment he fights himself.
 # With ONLY in the environment, "label|where|p1" and so on parted by ";", only
 # those cases of the moves counted.
@@ -42,6 +42,8 @@ func _run(args: PackedStringArray) -> void:
 		return
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	if not await FlashCount.steady(self):
+		return
 	for seat: int in 2:
 		await _strikes(seat)
 	print("COPY on time in %d cases, wrong in %d" % [_timed, _wrong_cases])
