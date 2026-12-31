@@ -40,6 +40,13 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Di
 ## Where a kick that is carried to him takes the other to be: as he was when it
 ## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
+	if (leaps(move) or dives(move)) and seen != Vector3.INF:
+		# How far off he was going to be as it lands, as it looked when the blow
+		# began. One who walks away after that does not drag it after him.
+		var start: float = float(move.start) - 1.0
+		if time <= 1.0 or not memory.has("lands_at"):
+			memory.lands_at = seen.x - _left(move, time, start)
+		move.lands_at = memory.lands_at
 	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) else seen
 
 
@@ -123,9 +130,13 @@ static func on(move: Dictionary, seen: Vector3) -> float:
 static func then(move: Dictionary, seen: Vector3, time: float, start: float) -> Vector3:
 	if not move.has("struck") or seen == Vector3.INF:
 		return Vector3.INF
-	var left: float = float(move.travel) / Units.METER * clampf(1.0 - time / maxf(start, 1.0), 0.0, 1.0)
-	var there := Vector3(seen.x - left, seen.y, seen.z)
-	return there
+	return Vector3(minf(seen.x - _left(move, time, start), float(move.get("lands_at", INF))),
+			seen.y, seen.z)
+
+
+# How far a blow that travels has still to go.
+static func _left(move: Dictionary, time: float, start: float) -> float:
+	return float(move.travel) / Units.METER * clampf(1.0 - time / maxf(start, 1.0), 0.0, 1.0)
 
 
 static func can(move: Dictionary, there: Vector3) -> float:
