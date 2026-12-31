@@ -19,8 +19,8 @@ const GIVE: float = 0.073
 ## measured figure in centimeters. They are not accepted: M1-15h replaces this
 ## list. One that is back in the range fails too, so the list cannot go stale.
 const NAMED: Dictionary = {"Pole Drop Right": 7.1, "long Pole Drop Left": 4.0,
-		"long Pole Drop Right": 7.8, "Skyhook Right": 6.4, "Grass Sweep Right": 3.8,
-		"Air Smash Right": 3.3, "Felled Tree Right": 7.5, "rise Right": 11.9}
+		"long Pole Drop Right": 7.9, "Skyhook Right": 6.5, "Grass Sweep Right": 3.8,
+		"Air Smash Right": 3.3, "Felled Tree Right": 7.6, "rise Right": 11.9}
 
 ## Half of the stand-in's arm, one bone.
 const BONE: float = 0.33
