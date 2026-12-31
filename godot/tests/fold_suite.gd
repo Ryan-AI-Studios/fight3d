@@ -60,6 +60,7 @@ func _noted(t: Check) -> void:
 	t.equal(look.call(99, 9, "Root and Branch"), "", "forgotten out of the flight")
 	f[1].action = "launched"
 	t.equal(look.call(100, 1, "Root and Branch"), "low", "and noted again")
+	t.equal(look.call(100, 1, "Lazy Swing"), "high", "taken from a corrected state of the same tick")
 	f[1].air_hits = 1
 	t.equal(look.call(110, 1, "Pole Drop"), "", "not after a blow in the air")
 	f[1].air_hits = 0
