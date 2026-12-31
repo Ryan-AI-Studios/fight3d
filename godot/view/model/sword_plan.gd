@@ -17,7 +17,8 @@ const WIDE: int = 6
 static var finding: bool = false
 
 
-## The numbers at this attack time, or [] for a strike that is not planned, or a
+## The numbers at this attack time and then how much of them to take, 1 down to
+## 0 over the ticks the entry hands back in; [] past those, for a strike that is not planned, or a
 ## model whose arms are not the length, upper and lower, the plan was made for.
 static func at(name: String, time: float, move: Dictionary, arms: Vector2) -> Array:
 	if finding or move.is_empty() or not Rows.ARMS.has(name) \
@@ -30,8 +31,13 @@ static func at(name: String, time: float, move: Dictionary, arms: Vector2) -> Ar
 	var when: float = clampf(TurnPlan.retimed(time, move, entry[0]), 0.0, float(count - 1))
 	var below: int = int(when)
 	var above: int = mini(below + 1, count - 1)
+	var back: Array = entry[3]
+	var share: float = clampf((float(back[1]) - when) / (float(back[1]) - float(back[0])), 0.0, 1.0)
+	if share <= 0.0:
+		return []
 	var found: Array = []
 	for k: int in WIDE:
 		found.append(lerpf(float(rows[below * WIDE + k]), float(rows[above * WIDE + k]),
 				when - float(below)))
+	found.append(share)
 	return found

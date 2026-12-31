@@ -11,8 +11,9 @@ const TurnPlan := preload("res://view/model/turn_plan.gd")
 const Units := preload("res://view/units.gd")
 
 const INTO: String = "res://view/model/sword_arms.gd"
-## The strikes that visibly twitch without one, in a part of the move that holds or creeps.
-const PLANNED: Array[String] = ["Heaven Splitter"]
+## The strikes that visibly twitch without one, in a part that holds or creeps, each
+## with the ticks it hands back to looking in, where the arm travels far anyway.
+const PLANNED: Dictionary = {"Heaven Splitter": [26, 28]}
 ## Planned from the other this far off, as near as the strikes land.
 const APART: int = 16000
 ## Ticks on either side that a tick is evened with.
@@ -83,8 +84,8 @@ func _run() -> void:
 					sum += float(most[clampi(tick + by, 0, most.size() - 1)][k])
 				line += "%.3f," % (sum / (2 * EVEN + 1)) + (" " if k < SwordPlan.WIDE - 1 else "")
 			text += line + "\n"
-		text += "\t], \"%s\"],\n" % TurnPlan.key(move,
-				float(strike.k.rules.fighters[0].height) / Units.METER)
+		text += "\t], \"%s\", %s],\n" % [TurnPlan.key(move,
+				float(strike.k.rules.fighters[0].height) / Units.METER), str(PLANNED[name])]
 		print(name)
 	FileAccess.open(INTO, FileAccess.WRITE).store_string(text + "}\n")
 	SwordPlan.finding = false
