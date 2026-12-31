@@ -91,8 +91,9 @@ func _hands(t: Check) -> void:
 		if not before.is_empty():
 			most = maxf(most, maxf(before[3].distance_to(now[3]), before[4].distance_to(now[4])))
 		before = now
-	# The pull up out of the floor takes 10 ticks, at about 20 cm a tick.
-	t.ok(most <= 0.23, "no hand jumps before Felled Tree strikes: %.2f m in a tick" % most)
+	# The pull up out of the floor takes 10 ticks, at about 20 cm a tick; the
+	# right hand has 3 cm further to go since the drop is wound behind the crown.
+	t.ok(most <= 0.24, "no hand jumps before Felled Tree strikes: %.2f m in a tick" % most)
 
 
 func _hold(t: Check) -> void:
