@@ -158,8 +158,10 @@ static func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow
 		rows.append_array(row.slice(0, ArmPlan.WIDE - 1))
 		var chest: Array = row.slice(ArmPlan.WIDE - 1)
 		chests.append(Quaternion(chest[0], chest[1], chest[2], chest[3]))
-	# On the long grip the rows are the strike as played, one tick's turn spread.
+	# On the long grip the rows are the strike as played: only what goes out and
+	# straight back is levelled, and a turn too far in one tick spread.
 	if Moves.of(_moves[ticks[0][4]]).has("swung"):
+		ArmSmooth.run(rows, chests, blow + 1)
 		for spot: Array in SPREAD.get(ticks[0][4], []):
 			ArmSmooth.halfway(rows, chests, spot[0], spot[1] + int(_moves[ticks[0][4]].start))
 		return rows

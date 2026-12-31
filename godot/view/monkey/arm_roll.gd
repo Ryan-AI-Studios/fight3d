@@ -18,7 +18,7 @@ const RUNS: Dictionary = {
 
 ## Strikes where the roll is also held to this much a tick: their shoulder turns
 ## over at one distance and not at another, which no run above can say.
-const HELD: Array[String] = ["Monkey Leap", "Stone Rhythm", "Millwheel", "Felled Tree", "Air Swing"]
+const HELD: Array[String] = ["Monkey Leap", "Millwheel", "Felled Tree", "Air Swing"]
 const TICK: float = PI * 0.25
 
 

@@ -96,7 +96,7 @@ const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "carried": tru
 
 # Stone Rhythm, straight out of Stone Poke: the hands go up on his right, so
 # that the staff passes beside the head, and the hips go forward under it.
-const DRUMMED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.2, 0.0, 0.4),
+const DRUMMED: Dictionary = {"swing": "over", "swung": 0.1, "from": Vector3(0.3, 0.0, 0.4),
 	"was": Vector3(0.22, 0.0, 0.16), "over": -0.24, "aim": -0.08, "apart": 0.44, "sink": 0.08,
 	"wound": {"hand": Vector3(0.0, 1.5, 0.3), "dir": Vector3(-0.7, 0.7, 0.0), "grip": -0.45,
 		"grip2": -0.15, "hip": 0.68, "lean": -0.28, "drive": 0.08, "yaw": -0.1, "glance": -0.8,

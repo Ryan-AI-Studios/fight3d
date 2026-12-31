@@ -1,7 +1,8 @@
 # The staff fighter's arms through a strike, as tests/make_arm_turns.gd worked
 # them out: where each palm is on the staff, how the hand is turned and which way
-# the elbow goes, on every tick. Nothing here is carried from draw to draw, so a
-# freeze, a rewind or a fraction of a tick all find the same pose.
+# the elbow goes, on every tick. Only the rear upper arm's roll is carried from
+# draw to draw, in roll_arm; the rest a freeze, a rewind or a fraction of a tick
+# all find the same.
 extends RefCounted
 
 const ArmTurns := preload("res://view/model/arm_turns.gd")
