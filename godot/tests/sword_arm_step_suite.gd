@@ -26,9 +26,9 @@ const DEPTH: Dictionary = {"Heaven Splitter": 2.0}
 const KNOWN: Dictionary = {
 	# The loose left elbow goes out and round, over four ticks.
 	"Lee Side": ["7 L", "8 L", "9 L", "10 L"],
-	# 12 and 42 are the hand letting go; 45 and 46 are the arm on its way back to
+	# 12 and 42 are the hand letting go; 46 and 47 are the arm on its way back to
 	# the hilt, spread from attack tick 43.
-	"Storm Lunge": ["12 L", "42 L", "45 L", "46 L"],
+	"Storm Lunge": ["12 L", "42 L", "46 L", "47 L"],
 	# A jump, where it misses: the whole chest turns 85 degrees from tick 10 to 11.
 	"Falling Leaf": ["11 L", "11 R"],
 	"Long Thrust": ["15 L", "15 R"],

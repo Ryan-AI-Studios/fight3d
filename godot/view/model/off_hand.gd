@@ -42,7 +42,8 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 		behind: float, trunk: Basis, let_go: bool, may_move: bool, lying: float,
 		floor_at: float, step: float, length: float, regrip: float = 0.0) -> Vector3:
 	if regrip > 0.0:
-		return _come_back(arms, palm, way, main, other, behind, trunk, may_move, length, regrip)
+		return _come_back(arms, palm, way, main, other, behind, trunk, may_move, length, regrip,
+				floor_at)
 	if joints.get("thrown", false):
 		return _cast(arms, joints, palm, way, main, other, behind, trunk, may_move, length)
 	var out: bool = reaching(joints)
@@ -87,28 +88,34 @@ func pose(arms: Arms, joints: Dictionary, palm: Vector3, way: Vector3, main: Bas
 		var led: Vector3 = chest * (joints.elbow_ways[0] as Vector3)
 		arms.place(0, to, Basis.IDENTITY, chest, 0.0, from.normalized().slerp(led.normalized(), much))
 		return grip
-	# A free arm in the trunk goes out to its own side of it.
-	var deep: float = arms.sunk_arm()
-	if deep > 0.0 and lying <= 0.0:
-		# A step may go deeper before the next comes out: the best of them is kept.
-		var least: float = deep
-		var best: Vector3 = to
-		for attempt: int in 4:
-			to += chest * Vector3(0.5, 0.0, -1.0) * deep
-			arms.place(0, to, Basis.IDENTITY, chest)
-			deep = arms.sunk_arm()
-			if deep < least and arms.rig.at("LeftLowerArm").y >= floor_at + ELBOW:
-				least = deep
-				best = to
-			if deep <= 0.0:
-				break
-		arms.place(0, best, Basis.IDENTITY, chest)
+	if lying <= 0.0:
+		_out_of_trunk(arms, to, chest, floor_at)
 	return grip
+
+
+# A free arm in the trunk goes out to its own side of it, its palm from to.
+static func _out_of_trunk(arms: Arms, to: Vector3, chest: Basis, floor_at: float) -> void:
+	var deep: float = arms.sunk_arm()
+	if deep <= 0.0:
+		return
+	# A step may go deeper before the next comes out: the best of them is kept.
+	var least: float = deep
+	var best: Vector3 = to
+	for attempt: int in 4:
+		to += chest * Vector3(0.5, 0.0, -1.0) * deep
+		arms.place(0, to, Basis.IDENTITY, chest)
+		deep = arms.sunk_arm()
+		if deep < least and arms.rig.at("LeftLowerArm").y >= floor_at + ELBOW:
+			least = deep
+			best = to
+		if deep <= 0.0:
+			break
+	arms.place(0, best, Basis.IDENTITY, chest)
 
 
 # Part of the way from hanging by the hip to the hilt, chest and hands together.
 func _come_back(arms: Arms, palm: Vector3, way: Vector3, main: Basis, other: Basis, behind: float,
-		trunk: Basis, may_move: bool, length: float, regrip: float) -> Vector3:
+		trunk: Basis, may_move: bool, length: float, regrip: float, floor_at: float) -> Vector3:
 	var grip: Vector3 = arms.hold(palm, way, main, other, behind, trunk, may_move, length)
 	var hilt: Vector3 = arms.rig.at("WeaponL")
 	var chest := Basis(trunk.get_rotation_quaternion().slerp(
@@ -116,7 +123,9 @@ func _come_back(arms: Arms, palm: Vector3, way: Vector3, main: Basis, other: Bas
 	arms.rig.turn("UpperChest", chest)
 	grip = arms.place(1, palm.lerp(grip, regrip), main, chest)
 	var hung: Vector3 = arms.rig.at("LeftUpperArm") + chest * Vector3(-0.06, -0.46, -0.2)
-	arms.place(0, hung.lerp(hilt, regrip), Basis.IDENTITY, chest)
+	var to: Vector3 = hung.lerp(hilt, regrip)
+	arms.place(0, to, Basis.IDENTITY, chest)
+	_out_of_trunk(arms, to, chest, floor_at)
 	_loose = 1.0 - regrip
 	free = _loose > 0.0
 	gap = 0.0
