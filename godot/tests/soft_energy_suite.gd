@@ -5,6 +5,7 @@ extends RefCounted
 
 const Flat := preload("res://view/energy/flat.gd")
 const Team := preload("res://view/model/team.gd")
+const ModelFighter := preload("res://view/model/model_fighter.gd")
 
 const SHADERS: Array[String] = ["beam", "orb", "flash"]
 
@@ -52,6 +53,12 @@ func _glow(t: RefCounted) -> void:
 			"the staff fighter's jade glows about a third stronger")
 	Team.hand(lines, Vector3.ONE, true)
 	t.equal(glow.get_shader_parameter("held"), 1.0, "brighter at the hand that charges")
+	var near := ModelFighter.new()
+	near._outlines = lines
+	Team.outline(lines, true)
+	near.energy(1.0, true, false)
+	t.ok((lines[0][0] as ShaderMaterial).next_pass == null, "no glow round the body in a scene")
+	near.free()
 	var stone := ShaderMaterial.new()
 	var ring: Array[ShaderMaterial] = Team.ring({"Cloth": stone}, 2, Color.GREEN)
 	t.ok(ring[0].next_pass == null, "the stone copy keeps its one line")

@@ -228,14 +228,15 @@ func outline(on: bool) -> void:
 
 
 ## How strongly Energy shows, 0 to 1: the glow of cords, lining and blade, and the outline with it.
-## blade false leaves the sword dark, for a throw from the hand.
-func energy(amount: float, blade: bool = true) -> void:
+## blade false leaves the sword dark, for a throw from the hand. around false draws
+## no glow outside the body: in an Ultimate's near camera it counted as flashes.
+func energy(amount: float, blade: bool = true, around: bool = true) -> void:
 	for i: int in _lit.size():
 		if _lit[i] != null:
 			# The sword is the second; the cloth is first, and any copies of it last.
 			_lit[i].set_shader_parameter("energy", amount if blade or i != 1 else 0.0)
-	outline(amount > 0.0)
-	if amount > 0.0:
+	outline(amount > 0.0 and around)
+	if amount > 0.0 and around and not _outlines.is_empty():
 		Team.hand(_outlines, palm(), not blade)
 
 
