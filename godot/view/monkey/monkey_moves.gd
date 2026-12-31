@@ -120,8 +120,8 @@ const SWEPT_LOW: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(
 		"feet": [Vector3(0.42, 0.031, -0.2), Vector3(-0.36, 0.031, 0.34)]},
 	"hit": {"lean": 0.65, "yaw": 0.3, "twist": 0.8, "tail": Vector3(0.7, 0.6, 0.8)},
 	"carried": true,
-	"done": {"hand": Vector3(0.42, 0.5, 0.0), "dir": Vector3(0.1, -0.02, -0.995), "yaw": 0.2,
-		"twist": 0.3, "tail": Vector3(0.5, 1.0, 0.8)}}
+	"done": {"hand": Vector3(0.35, 0.3, -0.05), "dir": Vector3(0.1, -0.02, -0.995), "yaw": 0.2,
+		"twist": 0.8, "lean": 0.4, "tail": Vector3(0.5, 1.0, 0.8)}}
 
 # The end of the staff brought straight down on the foot.
 const STABBED_LOW: Dictionary = {"swing": "over", "swung": 0.18, "from": Vector3(0.26, 0.0, 0.4),
