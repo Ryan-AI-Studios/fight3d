@@ -9,9 +9,11 @@ const Intent := preload("res://sim/intent.gd")
 const InputWord := preload("res://sim/input_word.gd")
 const Cast := preload("res://view/cast_pose.gd")
 
-## Ticks a hit takes to bring him up to the reaction's own pose, and a stagger
-## to take him down again.
+## Ticks a hit takes to bring him up to the reaction's own pose.
 const UP: float = 8.0
+## Ticks a stagger takes to take him down again: longer, since he is still
+## settling from the blow as he goes.
+const DOWN_AGAIN: float = 13.0
 
 
 ## How much of the duck is left in the picture at this action time, 0 to 1.
@@ -27,7 +29,7 @@ static func share(fighter: Dictionary, time: float) -> float:
 			# A stagger ends on his feet, so he is down as it ends and not after.
 			if fighter.action == "stagger" and int(fighter.held) & Intent.DOWN != 0:
 				var stun: float = float(fighter.stun)
-				low = maxf(low, smoothstep(stun - UP, stun, time))
+				low = maxf(low, smoothstep(stun - DOWN_AGAIN, stun, time))
 			return low
 	return 0.0
 
@@ -43,4 +45,13 @@ static func into(shape: Dictionary, fighter: Dictionary, time: float, rules: Dic
 	# The blow still throws the trunk back as far as it does a standing one.
 	var jolt: float = float(shape.lean) - float((shape_of.call("guard", time, rules) as Dictionary).lean)
 	duck.lean = float(duck.lean) + jolt
-	shape.merge(Cast.blend(Cast.whole(duck), Cast.whole(shape), 1.0 - low), true)
+	var mixed: Dictionary = Cast.blend(Cast.whole(duck), Cast.whole(shape), 1.0 - low)
+	# What the blend leaves alone, or the staff would be held and the body set
+	# as when standing, and jump into the duck as the reaction ends.
+	for key: String in ["grip", "grip2", "tilt", "sway", "tail"]:
+		if mixed.has(key) and duck.has(key):
+			mixed[key] = lerp(mixed[key], duck[key], low)
+	# The duck plants no feet: its legs take over from the reaction's.
+	if mixed.has("feet") and not duck.has("feet"):
+		mixed.footing = float(mixed.get("footing", 1.0)) * (1.0 - low)
+	shape.merge(mixed, true)
