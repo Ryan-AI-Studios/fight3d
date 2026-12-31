@@ -47,6 +47,13 @@ static func key(blow: String, staff: bool) -> Dictionary:
 	return key
 
 
+## The same after a blow in the air, which finds him still opening: from the
+## shape he was in to the one that blow gives him, in ticks since it.
+const AGAIN_TRUNK := Vector2(0.0, 9.0)
+const AGAIN_LEGS := Vector2(1.0, 14.0)
+const AGAIN_ARMS := Vector2(3.0, 18.0)
+
+
 ## How far the hips have left the fold's place.
 static func gone(since: float) -> float:
 	return smoothstep(HIPS.x, HIPS.y, since)
@@ -56,11 +63,21 @@ static func gone(since: float) -> float:
 ## Both poses are as rest.read() gives them.
 static func unfold(rig: Rig, rest: RefCounted, fold: Array[Quaternion], flight: Array[Quaternion],
 		since: float) -> void:
-	var parts: Array = [[ARMS, []], [TRUNK, TRUNK_BONES], [LEGS, LEG_BONES]]
+	_part_by_part(rig, rest, fold, flight, since, [ARMS, TRUNK, LEGS])
+
+
+static func again(rig: Rig, rest: RefCounted, was: Array[Quaternion], now: Array[Quaternion],
+		since: float) -> void:
+	_part_by_part(rig, rest, was, now, since, [AGAIN_ARMS, AGAIN_TRUNK, AGAIN_LEGS])
+
+
+static func _part_by_part(rig: Rig, rest: RefCounted, from: Array[Quaternion],
+		to: Array[Quaternion], since: float, spans: Array) -> void:
+	var parts: Array = [[spans[0], []], [spans[1], TRUNK_BONES], [spans[2], LEG_BONES]]
 	var made: Array[Quaternion] = []
 	for part: Array in parts:
 		var span: Vector2 = part[0]
-		rest.blend(rig, fold, flight, clampf((since - span.x) / (span.y - span.x), 0.0, 1.0))
+		rest.blend(rig, from, to, clampf((since - span.x) / (span.y - span.x), 0.0, 1.0))
 		var turned: Array[Quaternion] = rest.read(rig)
 		# The first is for every bone no later part names.
 		if made.is_empty():

@@ -123,7 +123,7 @@ func play(event: Dictionary) -> bool:
 			if s.strength >= 0.6:
 				_heavy(s, 0.0, 0.02)
 			# Any blow's ribbon goes past the one struck, so that his face is seen.
-			Trail.set_behind(_trails, s.who, s, s.strength >= 0.6)
+			Trail.set_behind(_trails, s.who, s, s.strength >= 0.6, reduced_flash)
 		"clash":
 			hits.clash(s)
 			_heavy(s, 1.0, 0.04)
