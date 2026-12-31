@@ -123,7 +123,8 @@ func _jumped(t: RefCounted, said: String, played: Kit, seen: Array, name: String
 	if from < BACK:
 		t.ok(false, said + ": too short to jump back in")
 		return
-	var usual: float = 0.0
+	# The strike's own worst: what reach_suite.gd holds it to, or this run's.
+	var usual: float = float(Checks.PACE.get("%s %s" % [name, NAMES[1 - seat]], 0.0))
 	for i: int in range(1, seen.size()):
 		usual = maxf(usual, (seen[i][3] as Vector3).distance_to(seen[i - 1][3]))
 	played.scene.session.state = (seen[from - BACK][0] as Dictionary).duplicate(true)
@@ -137,7 +138,7 @@ func _jumped(t: RefCounted, said: String, played: Kit, seen: Array, name: String
 		if was != Vector3.INF:
 			fastest = maxf(fastest, hips.distance_to(was))
 		was = hips
-	t.ok(fastest <= usual + SAME, "%s, jumped back: the hips move %.3f m in a tick, %.3f before"
+	t.ok(fastest <= usual + SAME, "%s, jumped back: the hips move %.3f m in a tick, its worst %.3f"
 			% [said, fastest, usual])
 
 
