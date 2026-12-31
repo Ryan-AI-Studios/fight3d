@@ -190,7 +190,7 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		cover *= 50 if data.kind == "projectile" or data.kind == "beam" else 100
 	var button: int = BUTTONS.find(presses[presses.size() - 1])
 	var low_profile: bool = data.kind == "kick" and (direction == "run" or direction == "down")
-	return {"error": "", "move": {
+	var move: Dictionary = {
 		"name": data.name, "input": data.input, "direction": direction,
 		"button": button, "string": presses.size(),
 		"launch_speed": int(data.get("launch_speed", combat.launch_speed)),
@@ -210,8 +210,12 @@ static func _move(entry: Variant, label: String, combat: Dictionary) -> Dictiona
 		"low_profile": int(low_profile), "grows": int(data.get("grows", 1)), "grown": 0,
 		"keeps_perch": int(data.get("keeps_perch", 0)), "cancel": data.get("cancel", ""),
 		"rhythm": data.get("rhythm", ""), "rhythm_ticks": int(data.get("rhythm_ticks", 0)),
-		"rhythm_early": int(data.get("rhythm_early", 0)), "close": part,
-	}}
+		"rhythm_early": int(data.get("rhythm_early", 0)),
+	}
+	# Only a close strike has one, so that has("close") says which a move is.
+	if part != "":
+		move.close = part
+	return {"error": "", "move": move}
 
 
 # A follow-up adds one button to its parent's input, and the parent is long

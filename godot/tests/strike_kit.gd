@@ -170,3 +170,10 @@ func tap(name: String, limit: int = 200) -> bool:
 		if f.queued == name or (f.attack == name and int(f.attack_tick) == 1):
 			return true
 	return false
+
+
+# A plain blow and its close strike are one press; the distance says which.
+func same_press(swung: String, asked: Dictionary) -> bool:
+	var one: Dictionary = k.rules.fighters[0].moves[swung]
+	return one.button == asked.button and one.string == 1 and asked.string == 1 \
+			and [one.direction, asked.direction] in [["", "close"], ["close", ""]]
