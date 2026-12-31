@@ -2,6 +2,8 @@
 # suite and for the sheets. Not a suite. Lengths in meters, angles in degrees.
 extends RefCounted
 
+const BodyShape := preload("res://view/model/body_shape.gd")
+
 
 static func _at(model: Node3D, bone: String) -> Vector3:
 	return model.retarget.rig.at(bone)
@@ -46,3 +48,59 @@ static func clear(model: Node3D) -> Array:
 			_at(model, "UpperChest")]:
 		out.append(Geometry3D.get_closest_point_to_segment(at, back, front).distance_to(at))
 	return out
+
+
+## The staff's half thickness.
+const THICK: float = 0.018
+## Half a thigh's.
+const THIGH: float = 0.07
+
+
+## How deep the staff is in the trunk and hips, and in the thighs; 0 is clear.
+## slices is BodyShape.trunk_of the model, measured once.
+static func inside(model: Node3D, slices: Array) -> Array:
+	var rig: RefCounted = model.retarget.rig
+	var front: Vector3 = model.retarget.point
+	var back: Vector3 = (model.retarget.staff as Transform3D).origin * 2.0 - front
+	var trunk: float = 0.0
+	var thighs: float = 0.0
+	var bones: Array = []
+	for bone: String in BodyShape.BONES:
+		bones.append([rig.rest(bone), rig.at(bone), (rig.turned(bone) as Basis).inverse()])
+	for i: int in 121:
+		var at: Vector3 = back.lerp(front, i / 120.0)
+		for slice: Array in slices:
+			# A slice goes with the highest trunk bone under it.
+			var owner: Array = bones[0]
+			for bone: Array in bones:
+				if (bone[0] as Vector3).y <= slice[0]:
+					owner = bone
+			var p: Vector3 = (owner[0] as Vector3) + (owner[2] as Basis) * (at - (owner[1] as Vector3))
+			if p.y < slice[0] or p.y >= float(slice[0]) + BodyShape.SLICE:
+				continue
+			var deep: float = float(slice[2]) + THICK
+			var wide: float = float(slice[3]) + THICK
+			var out: float = Vector2((p.x - float(slice[1])) / deep, p.z / wide).length()
+			trunk = maxf(trunk, (1.0 - out) * minf(deep, wide))
+		for side: String in ["Left", "Right"]:
+			var near: Vector3 = Geometry3D.get_closest_point_to_segment(at, rig.at(side + "UpperLeg"),
+					rig.at(side + "LowerLeg"))
+			thighs = maxf(thighs, THIGH + THICK - near.distance_to(at))
+	return [trunk, thighs]
+
+
+## How near the staff and the forearms come to the middle of his head as seen
+## from either side of him.
+static func face(model: Node3D) -> float:
+	var head: Vector3 = _at(model, "Head") + Vector3.UP * 0.09
+	var front: Vector3 = model.retarget.point
+	var back: Vector3 = (model.retarget.staff as Transform3D).origin * 2.0 - front
+	var lines: Array = [[back, front]]
+	for side: String in ["Left", "Right"]:
+		lines.append([_at(model, side + "LowerArm"), _at(model, side + "Hand")])
+	var near: float = INF
+	var flat := Vector3(1.0, 1.0, 0.0)
+	for line: Array in lines:
+		near = minf(near, Geometry3D.get_closest_point_to_segment(head * flat,
+				(line[0] as Vector3) * flat, (line[1] as Vector3) * flat).distance_to(head * flat))
+	return near

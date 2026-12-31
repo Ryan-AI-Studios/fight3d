@@ -66,7 +66,9 @@ const OVERHEAD: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"hit": {"lean": 0.75, "yaw": -0.2, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": {"dir": Vector3(0.9, -0.42, 0.0), "lean": 0.95}}
 
-# DROPPED on the long staff's grip.
+# DROPPED on the long staff's grip. After the blow he sinks on into the lean,
+# the rear hand to the hip and the front one down toward the front knee, so
+# that the staff stays below his face.
 const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.12, 0.0, 0.3),
 	"was": Vector3(0.22, 0.0, 0.16),
 	"over": -0.24, "aim": -0.08, "apart": 0.44, "sink": 0.08,
@@ -75,7 +77,8 @@ const DROPPED_LONG: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector
 		"tail": Vector3(-0.6, 0.0, 0.7),
 		"feet": [Vector3(0.16, 0.031, -0.22), Vector3(-0.26, 0.031, 0.22)]},
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
-	"done": {"hand": Vector3(0.45, 0.9, 0.3), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.7}}
+	"done": {"hand": Vector3(0.28, 0.72, 0.3), "dir": Vector3(0.9, -0.42, 0.0), "lean": 0.75,
+		"yaw": -0.1}}
 
 const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
 	"over": -0.22, "aim": -0.05, "apart": 0.46, "sink": 0.1,
