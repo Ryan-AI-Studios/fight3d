@@ -126,13 +126,24 @@ const ROOTED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.12
 	"hit": {"lean": 0.6, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": OVERHEAD["done"]}
 
-const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0.16),
-	"over": -0.22, "aim": -0.05, "apart": 0.46, "sink": 0.1,
+const DROPPED_AGAIN: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.36, 0.0, 0.4),
+	"was": Vector3(0.22, 0.0, 0.16), "over": -0.22, "aim": -0.05, "apart": 0.52, "sink": 0.1,
 	"wound": {"hand": Vector3(-0.06, 1.38, 0.38), "dir": Vector3(-0.35, 0.91, 0.2), "grip": -0.3,
 		"grip2": 0.0, "hip": 0.66, "lean": -0.1, "yaw": 0.2, "glance": 0.6,
 		"tail": Vector3(-0.5, 0.5, 0.7)},
-	"hit": {"lean": 0.9, "yaw": -0.3, "tail": Vector3(0.6, -0.4, 1.0)},
-	"done": {"dir": Vector3(0.9, -0.42, 0.0), "lean": 1.0}}
+	"hit": {"lean": 0.5, "yaw": -0.3, "tail": Vector3(0.6, -0.4, 1.0)},
+	"done": FELLED_HIGH["done"]}
+# Felled Tree comes off the staff's top, Air Smash off a jump.
+const DROPPED_PERCHED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.2, 0.0, 0.4),
+	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.44, "sink": 0.08,
+	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
+	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
+	"done": FELLED_HIGH["done"]}
+const SMASHED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vector3(0.05, 0.0, 0.3),
+	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.36, "sink": 0.08,
+	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
+	"hit": {"lean": 0.8, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
+	"done": FELLED_HIGH["done"]}
 
 const POKED: Dictionary = {"swing": "straight", "swung": 0.18, "from": Vector3(0.24, 0.0, 0.23),
 	"was": Vector3(0.24, 0.0, 0.14), "apart": 0.5,
@@ -211,7 +222,8 @@ const NAMED: Dictionary = {
 	"Other Way": BACKHAND, "Pole Drop": DROPPED_LONG, "Stone Rhythm": DROPPED,
 	"Double Drop": DROPPED_AGAIN, "Scratch": CLAWED, "Scratch Scratch": RAKED,
 	"Mountain Fall": FELLED_HIGH, "Five Finger Mountain": PEAKED,
-	"Root and Branch": ROOTED,
+	"Root and Branch": ROOTED, "Felled Tree": DROPPED_PERCHED,
+	"Air Smash": SMASHED,
 	"Millwheel": WHEELED, "Stone Poke": POKED, "Shoulder Roll": ROLLED, "Tail Feint": FEINTED,
 	"Skyhook": HOOKED, "Grass Sweep": SWEPT_LOW, "Toe Crusher": STABBED_LOW,
 	"Low Swipe": SWIPED_LOW, "Two-Foot Stamp": STAMPED, "Vaulting Kick": VAULTED,
