@@ -1,5 +1,5 @@
 # The ruler the reach suites measure with tells inside from outside at any depth:
-# points set 5, 10 and 15 cm in and out from the skin of a chest and a head, and
+# points set 5, 10 and 15 cm in and out from the outer skin of a chest and a head, and
 # points that must not flip. Held against the winding number, worked out from the
 # same triangles the slow way. With the private art only.
 extends RefCounted
@@ -31,9 +31,9 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 	var model: Node3D = kit.scene.view.model(seat)
 	var faces: PackedVector3Array = kit.figure(model).faces
 	var parts: Array[String] = Kit.HEAD + Kit.TRUNK
-	var deep: int = 0
-	var deepest: float = 0.0
 	var wrong: Array[String] = []
+	var short: Array[String] = []
+	var deepest: float = 0.0
 	for bone: String in ["Chest", "Head"]:
 		var from: Vector3 = kit.bone(model, bone) + (Vector3(0.0, 0.05, 0.0) if bone == "Head" else Vector3.ZERO)
 		var found: int = 0
@@ -48,18 +48,20 @@ func _figure(t: RefCounted, kit: Kit, seat: int) -> void:
 				var p: Vector3 = from + (way[1] as Vector3) * (skin + k / 100.0)
 				var held: bool = absf(_winding(faces, p)) > 0.5
 				var got: float = kit.gap([p], model, parts)
-				if held and k < 0:
-					deep += int(got <= -0.025)
+				if held and k == -5:
+					short.append_array([] if got <= -0.03 and got >= -0.055 else
+							["%s %s reads %.1f" % [bone, way[0], got * 100.0]])
+				if held and k == -10:
 					deepest = minf(deepest, got)
 				# Right at the skin of a fold too little is left to judge.
 				if absf(got) > 0.015 and (got < 0.0) != held:
 					wrong.append("%s %s %+d reads %.1f" % [bone, way[0], k, got * 100.0])
 		t.ok(found >= 3, "%s: the skin of the %s is found %d ways" % [who, bone, found])
 	t.ok(wrong.is_empty(), "%s: inside and outside are told apart; %s" % [who, wrong])
-	# A chest is some 18 cm through and a head less, so 15 cm in from one side is
-	# near the other: no point in them is much more than 9 cm from the skin.
-	t.ok(deep >= 14, "%s: %d points set inside read 2.5 cm or more inside" % [who, deep])
-	t.ok(deepest <= -0.07, "%s: the deepest reads %.1f" % [who, deepest * 100.0])
+	t.ok(short.is_empty(), "%s: a point 5 cm in reads 3 to 5.5; %s" % [who, short])
+	# A chest is some 18 cm through and a head less, so 10 cm in from one side is
+	# nearer the other: no point in them is much more than 10 cm from the skin.
+	t.ok(deepest <= -0.09, "%s: the deepest of the points 10 cm in reads %.1f" % [who, deepest * 100.0])
 	for side: String in ["Left", "Right"]:
 		var arm: Vector3 = kit.bone(model, side + "UpperArm")
 		var elbow: Vector3 = kit.bone(model, side + "LowerArm")

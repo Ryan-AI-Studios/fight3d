@@ -153,7 +153,7 @@ func strikers(model: Node3D, parts: Array) -> Array[Vector3]:
 
 ## How far the nearest of the points is from the skin of the named bones, in
 ## meters; negative is inside, and then the farthest in of them. 9 when nothing
-## is near. A point is inside when the drawn figure holds it and the nearest
+## is near. A point is inside when the drawn figure holds it and its shortest
 ## way out of the figure is through the skin of these bones.
 func gap(points: Array[Vector3], target: Node3D, parts: Array[String]) -> float:
 	var skin: Array = skinned(target, parts)
@@ -176,9 +176,9 @@ func gap(points: Array[Vector3], target: Node3D, parts: Array[String]) -> float:
 			if whole == null:
 				whole = figure(target)
 			if whole.inside.holds(p):
-				var through: int = whole.nearest(p)
-				if whole.bones[through] in parts:
-					out = -p.distance_to(whole.points[through])
+				var exit: Array = whole.inside.way_out(p)
+				if int(exit[1]) >= 0 and whole.parts[exit[1]] in parts:
+					out = -float(exit[0])
 		best = minf(best, out)
 	return best
 
@@ -221,14 +221,15 @@ func figure(model: Node3D) -> Inside.Figure:
 		var poses: Array[Transform3D] = bound[1]
 		for surface: int in mesh.mesh.get_surface_count():
 			var read: Array = _surface(mesh, surface)
-			var from: int = made.points.size()
+			var placed := PackedVector3Array()
 			var most: PackedInt32Array = read[4]
 			for v: int in most.size():
-				made.points.append(_placed(read, poses, v)[0])
-				made.bones.append(Inside.part(skeleton, names[most[v]], BODY))
-				made.hangs.append(int(Inside.hung(names[most[v]])))
-			for corner: int in read[5] as PackedInt32Array:
-				made.faces.append(made.points[from + corner])
+				placed.append(_placed(read, poses, v)[0])
+			var corners: PackedInt32Array = read[5]
+			for t: int in corners.size() / 3:
+				for k: int in 3:
+					made.faces.append(placed[corners[3 * t + k]])
+				made.parts.append(Inside.part(skeleton, names[most[corners[3 * t]]], BODY))
 	made.inside = Inside.new(made.faces)
 	_figures[model.get_instance_id()] = made
 	return made
