@@ -14,10 +14,14 @@ const Loader := preload("res://data/loader.gd")
 const Match := preload("res://sim/match.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const Intent := preload("res://sim/intent.gd")
+const Reactions := preload("res://sim/reactions.gd")
+const Results := preload("res://sim/results.gd")
+const Tumble := preload("res://sim/tumble.gd")
 
 ## [the one who launches, the other, his launcher, a move to hit lightly with]
 const PAIRS: Array = [["shihou", "itsuki", "Root and Branch", "Lazy Swing"],
-		["itsuki", "shihou", "Rising Moon", "First Wind"]]
+		["itsuki", "shihou", "Rising Moon", "First Wind"],
+		["shihou", "itsuki", "Skyhook", "Lazy Swing"]]
 ## The bones of the launched body, each from his hips: how far he flies is the
 # rules' business. The head is left out, as it looks at the other.
 const BONES: Array[String] = ["Spine", "Chest", "UpperChest", "LeftHand", "RightHand",
@@ -27,6 +31,11 @@ const WATCHED: int = 45
 ## Past the fold, the furthest a bone goes about the hips in a tick. Snapping
 ## open, it went 0.17 to 0.19 m and the picture flashed.
 const OPENS: float = 0.13
+## Ticks of the flight at which a second blow is laid on, and the furthest a bone
+## may go about the hips in a tick from then. Dropping the fold at once, it went
+## 0.3 to 0.45 m. The first is as early as any blow can follow a launch.
+const AGAIN: Array[int] = [14, 24]
+const STRUCK: float = 0.25
 
 
 func run(t: Check) -> void:
@@ -63,10 +72,12 @@ func _noted(t: Check) -> void:
 	t.equal(look.call(99, 9, "Root and Branch"), "", "forgotten out of the flight")
 	f[1].action = "launched"
 	t.equal(look.call(100, 1, "Root and Branch"), "low", "and noted again")
-	t.equal(look.call(100, 1, "Lazy Swing"), "high", "taken from a corrected state of the same tick")
 	f[1].air_hits = 1
-	t.equal(look.call(110, 1, "Pole Drop"), "", "not after a blow in the air")
+	t.equal(look.call(110, 1, "Pole Drop"), "low", "kept through a blow in the air")
+	t.equal(falls.told(1, f[1], 0.0, {}).get("was", {}).get("action_tick"), 1,
+			"with him as he was before it")
 	f[1].air_hits = 0
+	t.equal(look.call(100, 1, "Lazy Swing"), "high", "taken from a corrected state of the same tick")
 	f[1].action = "idle"
 	look.call(120, 1, "")
 	f[1].action = "launched"
@@ -75,8 +86,9 @@ func _noted(t: Check) -> void:
 
 
 # The launched one's bones for each tick of the flight. after is what befalls the
-# other: "perch", "struck" or nothing.
-func _flight(s: RefCounted, pair: Array, after: String) -> Dictionary:
+# other: "perch", "struck" or nothing; again is the tick of the flight at which a
+# blow in the air is laid on the launched one, or 0.
+func _flight(s: RefCounted, pair: Array, after: String, again: int = 0) -> Dictionary:
 	await s._open(pair.slice(0, 2), 1.4)
 	var game: Node = s._game
 	var f: Array = game.session.state.fighters
@@ -90,6 +102,9 @@ func _flight(s: RefCounted, pair: Array, after: String) -> Dictionary:
 			Attacks.clear(f[0])
 			f[0].action = "stagger"
 			f[0].action_tick = 1
+		if again > 0 and out.bones.size() == again and int(game.session.state.freeze) == 0:
+			_strike(f, game.session.rules.combat, pair[3])
+			again = 0
 		await s._tick()
 		f = game.session.state.fighters
 		if f[1].action != "launched":
@@ -105,6 +120,18 @@ func _flight(s: RefCounted, pair: Array, after: String) -> Dictionary:
 		if out.bones.size() >= WATCHED:
 			break
 	return out
+
+
+# A blow in the air, as results.gd lays one.
+static func _strike(f: Array, combat: Dictionary, move: String) -> void:
+	var struck: Dictionary = f[1]
+	var turned: int = Tumble.at(struck)
+	var kept: Dictionary = {"down_twist": Tumble.twist(struck), "down_rate": turned - Tumble.at(struck, 1),
+			"down_since": struck.action_tick, "down_turn": turned, "down_was": "", "down_fell": 0,
+			"reeled_by": move}
+	Results._air_hit(f[0], struck, combat)
+	Reactions.put_down(struck, Reactions.LAUNCH)
+	struck.merge(kept, true)
 
 
 static func _bones(game: Node) -> Array[Vector3]:
@@ -169,6 +196,16 @@ func _launch(t: Check, pair: Array) -> void:
 		t.ok(now.size() == steps.size() and more <= 0.02,
 				"%s moves no more in a tick when the other is %s: %.3f m" % [name, after, more])
 		other._front.queue_free()
+	for at: int in AGAIN:
+		var third: RefCounted = Lie.new()
+		var hit: Dictionary = await _flight(third, pair, "", at)
+		var most: float = 0.0
+		var steps: Array[float] = _steps(hit.bones)
+		for k: int in range(at - 1, steps.size()):
+			most = maxf(most, steps[k])
+		t.ok(hit.bones.size() > at + 10 and most <= STRUCK,
+				"%s struck again %d ticks up goes on from his shape: %.3f m in a tick" % [name, at, most])
+		third._front.queue_free()
 
 
 # A light blow: by the last tick of the stagger the weapon is as in his guard.

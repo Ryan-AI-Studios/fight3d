@@ -78,20 +78,23 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	var hips: Vector3 = rig.at("Hips")
 	var blow: String = record.get("blow", "")
 	var folded: bool = flying and Fold.FOLDS.has(blow) and int(fighter.air_hits) == 0
-	if folded:
-		Crumple._pose(rig, Fold.key(blow, staff), rig.rest("Hips").y, 0.0, weapon,
-				staff, rest, 0.0, 0.0, floor_at)
-		posed = rest.read(rig)
-		hips = rig.at("Hips")
-	var key: Dictionary = _key(fighter, flying, since, staff)
-	var carried: Transform3D = Crumple._pose(rig, key, rig.rest("Hips").y, 0.0, weapon,
-			staff, rest, 0.0, 0.0, floor_at)
-	var taken: float = 1.0 if landed or int(fighter.air_hits) > 0 \
+	var taken: float = 1.0 if folded or landed or int(fighter.air_hits) > 0 \
 			else clampf(since / TAKE, 0.0, 1.0)
 	if folded:
-		taken = 1.0
-		Fold.unfold(rig, rest, posed, rest.read(rig), since)
-		rig.place("Hips", hips.lerp(rig.at("Hips"), Fold.gone(since)))
+		_opening(rig, rest, fighter, since, staff, blow, weapon, floor_at)
+	else:
+		Crumple._pose(rig, _key(fighter, flying, since, staff), rig.rest("Hips").y, 0.0,
+				weapon, staff, rest, 0.0, 0.0, floor_at)
+	# Struck again while still opening, he goes on from the shape that blow found.
+	var was: Dictionary = record.get("was", {})
+	if flying and int(fighter.air_hits) == 1 and not was.is_empty() \
+			and float(was.action_tick) < Fold.UNFOLD and since < Fold.AGAIN_ARMS.y:
+		var bent: Array[Quaternion] = rest.read(rig)
+		var at: Vector3 = rig.at("Hips")
+		_opening(rig, rest, was, float(was.action_tick), staff, blow, weapon, floor_at)
+		var from: Vector3 = rig.at("Hips")
+		Fold.again(rig, rest, rest.read(rig), bent, since)
+		rig.place("Hips", from.lerp(at, smoothstep(Fold.AGAIN_TRUNK.x, Fold.AGAIN_TRUNK.y, since)))
 	if landed and early:
 		taken = 1.0 - (float(fighter.action_tick) + 1.0) / (LEFT + 1.0)
 	if taken < 1.0:
@@ -112,7 +115,7 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 	if not flying:
 		rig.place("Hips", Vector3(hips.x, rig.at("Hips").y, hips.z))
 	# The weapon goes with the hand, so only once nothing moves the body again.
-	carried = Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
+	var carried := Transform3D(rig.turned("RightHand"), rig.at("WeaponR")) * weapon
 	HeldWeapon.carry(retarget, carried)
 	var before: Variant = joints.get("tail")
 	Crumple._wag(rig, joints, taken, 1.0)
@@ -123,6 +126,19 @@ static func apply(retarget: RefCounted, joints: Dictionary, fighter: Dictionary,
 		var shape := Vector3(-0.9 + behind, 0.35 + 0.4 * sin(since * 0.12), 1.7 - behind * 0.6)
 		joints.tail = (before as Vector3).lerp(shape, taken)
 	return flying
+
+
+# Poses the rig as he opens out of the fold, this long after the launch.
+static func _opening(rig: Rig, rest: RefCounted, fighter: Dictionary, since: float, staff: bool,
+		blow: String, weapon: Transform3D, floor_at: float) -> void:
+	Crumple._pose(rig, Fold.key(blow, staff), rig.rest("Hips").y, 0.0, weapon,
+			staff, rest, 0.0, 0.0, floor_at)
+	var folded: Array[Quaternion] = rest.read(rig)
+	var hips: Vector3 = rig.at("Hips")
+	Crumple._pose(rig, _key(fighter, true, since, staff), rig.rest("Hips").y, 0.0, weapon,
+			staff, rest, 0.0, 0.0, floor_at)
+	Fold.unfold(rig, rest, folded, rest.read(rig), since)
+	rig.place("Hips", hips.lerp(rig.at("Hips"), Fold.gone(since)))
 
 
 ## Lays the touchdown over the posed model: coming down he draws out to where a

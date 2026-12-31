@@ -1,8 +1,10 @@
 # Counts flashing around each strong blow on its own, as flash_match.gd does
 # over a busy match: every knockdown, launcher and heavy blow of both fighters,
 # near and at the edge of its reach, struck by either player, and met in the
-# other's start-up as a counter; the long versions with the button held; and by
-# their buttons, the blow from the perch and the one that knocks off it.
+# other's start-up as a counter; the long versions with the button held; by
+# their buttons, the blow from the perch and the one that knocks off it; and
+# each launcher followed by a second blow in the air, as early and as late as it
+# can land (flash_follow.gd), asked for with the launcher's name.
 # Not a suite. It needs a window:
 #   --resolution 768x432 ... -- normal  (or reduced)
 # A second word is the moves to run, with commas, or "all"; a third word
@@ -12,6 +14,7 @@
 extends "res://tests/flash_scene.gd"
 
 const FlashCount := preload("res://tests/flash_count.gd")
+const Follow := preload("res://tests/flash_follow.gd")
 
 ## The share of the picture this project limits.
 const AREA: float = 0.025
@@ -104,6 +107,17 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 		for i: int in (1 if _folder != "" else 2):
 			await _count(attacker, "", str(script.name), "near" if i == 0 else "far", seat,
 					float(script.gaps[i]), false, script.own, script.other)
+	for case: Array in Follow.CASES:
+		if _folder != "" or "counter" in OS.get_cmdline_user_args() or not moves.has(case[0]) \
+				or (not wanted.is_empty() and not str(case[0]) in wanted):
+			continue
+		var ends: Array = Follow.find(_scene.session.rules, _placed(NEAR), seat, case[0], case[1])
+		if ends.is_empty():
+			print("MISSED %s never follows %s" % [case[1], case[0]])
+			continue
+		for end: Array in (ends if ends[0][2] != ends[1][2] else [ends[0]]):
+			await _count(attacker, case[0], "%s then %s at %d" % [case[0], case[1], end[2]], "near", seat,
+					NEAR, false, [], [], Follow.new(seat, case[1], end[0], end[1]))
 	_scene.queue_free()
 	await process_frame
 
@@ -121,7 +135,7 @@ static func _strong(move: Dictionary, rules: Dictionary) -> bool:
 
 # move_name is the move to force, or empty for one the presses bring by themselves.
 func _count(attacker: String, move_name: String, name: String, where: String, by: int,
-		gap: float, countered: bool, own: Array, other: Array) -> void:
+		gap: float, countered: bool, own: Array, other: Array, follow: RefCounted = null) -> void:
 	# Each case its own scene: effect seeds, the shake's clock, the tick and the
 	# cloth would otherwise carry from one into the next and change its count.
 	if _used:
@@ -154,6 +168,10 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 				print("MISSED %s cannot be met as a Counter Hit" % name)
 				return
 		Attacks.begin(state.fighters[by], state.fighters[1 - by], move_name, true)
+	if follow != null:
+		# The longest wait and the flight after it.
+		total = Follow.WAITS + 60
+	var followed: bool = false
 	var contact: int = -1
 	var kinds: Array = []
 	var health: Array = state.fighters.map(func(fighter: Dictionary) -> int: return fighter.health)
@@ -166,7 +184,10 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		if i == caught[1]:
 			var now: Dictionary = _scene.session.state
 			Attacks.begin(now.fighters[1 - by], now.fighters[by], caught[0], true)
+		if follow != null:
+			words[by] = follow.word(_scene.session.state, _scene.session.rules)
 		await _tick(words)
+		followed = followed or int(_scene.session.state.fighters[1 - by].air_hits) > 0
 		for who: int in 2:
 			var left: int = _scene.session.state.fighters[who].health
 			if left < health[who]:
@@ -195,6 +216,8 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		print("MISSED %s was not the Counter Hit: %s %s" % [name, kinds, struck])
 	elif contact < 0:
 		print("MISSED %s %s at %.1f m" % [name, where, gap])
+	if follow != null and not followed:
+		print("MISSED %s: nothing followed in the air" % name)
 	if _folder == "":
 		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s|%s|%s" % [_mode, name, where, by + 1, gap,
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,
