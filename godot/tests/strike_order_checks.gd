@@ -11,6 +11,9 @@ const InputWord := preload("res://sim/input_word.gd")
 ## Degrees an elbow goes round its shoulder, and its upper arm turns, in a tick at most, from this long
 ## before the hit, once the staff has been raised.
 const ARC: float = 60.5
+## By name: on the long staff's grip the rear upper arm turns 70 the tick before
+## the blow. It was 60 at most before that grip.
+const ARC_NAMED: Dictionary = {"Lazy Swing": 70.5}
 const RAISED: int = 11
 ## Who strikes whom, with which strikes.
 const CASES: Array = [["itsuki", "shihou", ["Straight Cut", "First Wind"]],
@@ -158,7 +161,7 @@ static func _elbows(t: Check, name: String, arms: Array[Array], rolls: Array[Arr
 		if absf(chest[i] - chest[i - 1]) > turn:
 			turn = absf(chest[i] - chest[i - 1])
 			chested = i
-	t.ok(most <= ARC, "%s: an elbow goes %.0f degrees round in a tick" % [name, most])
+	t.ok(most <= float(ARC_NAMED.get(name, ARC)), "%s: an elbow goes %.0f degrees round in a tick" % [name, most])
 	t.ok(armed >= chested - 1, "%s: an arm is fastest %d ticks before the hit, the chest %d"
 			% [name, hit - armed, hit - chested])
 

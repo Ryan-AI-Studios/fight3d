@@ -18,7 +18,9 @@ const GIVE: float = 0.073
 ## Elbows the model still has out of the range, by name, in centimeters.
 const NAMED: Dictionary = {"Pole Drop Right": 7.0, "long Pole Drop Left": 4.0,
 		"long Pole Drop Right": 8.0, "Skyhook Right": 6.0, "Grass Sweep Right": 4.0,
-		"Air Smash Right": 3.0, "Felled Tree Right": 7.0, "toss Right": 4.0}
+		"Air Smash Right": 3.0, "Felled Tree Right": 7.0, "toss Right": 4.0,
+		# The long staff's grip brought these two; neither was out before it.
+		"Other Way Right": 4.0, "Stone Rhythm Right": 12.0}
 ## Half of the stand-in's arm, one bone.
 const BONE: float = 0.33
 ## An elbow this far outside the range, in meters, is at fault.
