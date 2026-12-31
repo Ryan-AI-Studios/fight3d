@@ -16,8 +16,16 @@ const STONE := preload("res://view/effects/shaders/stone.gdshader")
 const GLOW_THRESHOLD: float = 1.15
 ## Marker stones round the rim.
 const MARKS: int = 16
+## The share of their first brightness that the floor and the low mist are given:
+## a luminance of about 0.09. Every dark shadow and robe that slides over
+## something brighter is a step large enough to count as flashing.
+const COURT_LIGHT: float = 0.8
 ## The mist's color as light, for the sky and for what fades into it.
-const MIST := Vector3(0.105, 0.113, 0.124)
+const MIST := Vector3(0.105, 0.113, 0.124) * COURT_LIGHT
+## How much of the sun a shadow takes away: not all, for the same reason. A busy
+## match sits close to the flash limit: after a change run tests/flash_match.gd
+## again, for each of its seeds.
+const SHADOW: float = 0.665
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -44,6 +52,7 @@ func build(radius: float = 9.0) -> void:
 	sky_material.shader = SKY
 	sky_material.set_shader_parameter("noise", Textures.noise())
 	sky_material.set_shader_parameter("mist_color", MIST)
+	sky_material.set_shader_parameter("light", COURT_LIGHT)
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -78,6 +87,7 @@ func build(radius: float = 9.0) -> void:
 	sun.light_energy = 1.15
 	sun.shadow_blur = 2.0
 	sun.shadow_enabled = true
+	sun.shadow_opacity = SHADOW
 	sun.directional_shadow_max_distance = 30.0
 	sun.shadow_bias = 0.05
 	sun.shadow_normal_bias = 1.6
@@ -99,6 +109,7 @@ func build(radius: float = 9.0) -> void:
 	stone.shader = FLOOR
 	stone.set_shader_parameter("noise", Textures.noise())
 	stone.set_shader_parameter("radius", radius)
+	stone.set_shader_parameter("light", COURT_LIGHT)
 	_add(disc, stone, Vector3(0.0, -0.15, 0.0))
 	back.build(stone, MODEL_LAYER)
 	var rim := TorusMesh.new()

@@ -26,6 +26,8 @@ func run(t: RefCounted) -> void:
 	_still(t)
 	_swapped(t)
 	_shrunk(t)
+	_windowed(t)
+	_alike(t)
 
 
 # What stays just under the area is told, what grows into a change is not.
@@ -96,6 +98,69 @@ func _shrunk(t: RefCounted) -> void:
 		light += value
 	t.ok(absf(light / values.size() - 0.125) < 0.01,
 			"an eighth of the pixels lit is an eighth of the light, not %.3f" % (light / values.size()))
+
+
+# A patch too small for the whole picture's share is over a window's; the same
+# light in two corners is in no window together.
+func _windowed(t: RefCounted) -> void:
+	var across: int = FlashCount.SMALL.x
+	for case: Array in [[[Vector2i(40, 20)], 1.5], [[Vector2i(0, 0), Vector2i(88, 40)], 0.0]]:
+		var whole: RefCounted = FlashCount.new(0.025)
+		var all: Dictionary = FlashCount.windows()
+		for tick: int in 60:
+			var picture := PackedFloat32Array()
+			picture.resize(across * FlashCount.SMALL.y)
+			for corner: Vector2i in case[0]:
+				# Sixty pixels in all.
+				for y: int in (10 if (case[0] as Array).size() == 1 else 5):
+					for x: int in 6:
+						picture[(corner.y + y) * across + corner.x + x] = 0.5 if (tick / 15) % 2 == 1 else 0.0
+			whole.add(picture)
+			FlashCount.add_to(all, picture)
+		t.equal([whole.flashes_in_a_second(), FlashCount.in_a_window(all)], [0.0, case[1]],
+				"%d patches: the whole picture and a window" % (case[0] as Array).size())
+
+
+# Each window counts what a counter given only its own part of the picture
+# would: patches that brighten and darken at their own paces, over one another.
+func _alike(t: RefCounted) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	var across: int = FlashCount.SMALL.x
+	var window: Vector2i = FlashCount.WINDOW
+	var all: Dictionary = FlashCount.windows()
+	var picked: Array = []
+	for i: int in range(0, (all.each as Array).size(), 101):
+		var share: float = FlashCount.WINDOW_SHARE * across * FlashCount.SMALL.y / (window.x * window.y)
+		picked.append([all.each[i], FlashCount.new(share)])
+	var patches: Array = []
+	for i: int in 40:
+		patches.append([random.randi_range(0, across - 12), random.randi_range(0, FlashCount.SMALL.y - 12),
+				random.randi_range(3, 12), random.randi_range(3, 12), random.randi_range(2, 25)])
+	for tick: int in 180:
+		var picture := PackedFloat32Array()
+		picture.resize(across * FlashCount.SMALL.y)
+		picture.fill(0.3)
+		for patch: Array in patches:
+			var level: float = [0.15, 0.3, 0.45, 0.9][(tick / int(patch[4]) + int(patch[0])) % 4]
+			for y: int in range(patch[1], patch[1] + patch[3]):
+				for x: int in range(patch[0], patch[0] + patch[2]):
+					picture[y * across + x] = level
+		FlashCount.add_to(all, picture)
+		for one: Array in picked:
+			var at: Vector2i = one[0].at
+			var part := PackedFloat32Array()
+			for y: int in range(at.y, at.y + window.y):
+				part.append_array(picture.slice(y * across + at.x, y * across + at.x + window.x))
+			one[1].add(part)
+	var wrong: int = 0
+	var counted: int = 0
+	for one: Array in picked:
+		counted += (one[1].changes as PackedInt32Array).size()
+		if one[0].changes != one[1].changes:
+			wrong += 1
+	t.ok(counted > 100, "there is something to count: %d changes" % counted)
+	t.equal(wrong, 0, "windows that count otherwise than a counter of their own part")
 
 
 # Two seconds of the first count pixels alternating, hold ticks at each level.
