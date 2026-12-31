@@ -52,26 +52,32 @@ void fragment() {
 				exp(-d * d) * smoothstep(0.2, 0.75, torn + 0.1) * fade * 0.5
 				* (1.0 - smoothstep(0.88, 1.0, r)));
 	} else if (style == 3) {
-		vec4 puff = textureLod(noise, p * 0.9 + vec2(seed, -age * 0.25), 2.0);
+		vec4 puff = textureLod(noise, p * 0.7 + vec2(seed, -age * 0.25), 3.0);
 		float band = smoothstep(radius - 0.55, radius - 0.1, r) * (1.0 - smoothstep(radius - 0.15, radius + 0.25, r));
-		float cloud = smoothstep(0.2, 0.8, puff.r - age * 0.2);
+		float cloud = smoothstep(0.05, 0.85, puff.r - age * 0.2);
 		vec3 dust = mix(color.rgb * 0.45, color.rgb, smoothstep(radius - 0.2, radius, r));
 		out_color = paint(out_color, dust, band * cloud * fade * 0.85);
 	} else if (style == 4) {
-		// A low bank of round puffs rolling outward and breaking up.
+		// A low row of round puffs rolling outward and breaking up.
 		vec2 q = vec2(p.x, 1.0 - UV.y);
-		vec4 puff = textureLod(noise, q * vec2(0.9, 0.45) + vec2(seed, -age * 0.3), 2.5);
+		vec4 puff = textureLod(noise, q * vec2(0.9, 0.6) + vec2(seed, -age * 0.3), 2.5);
 		float body = 0.0;
-		for (int i = 0; i < 6; i++) {
+		float lit = 0.0;
+		for (int i = 0; i < 7; i++) {
 			float id = float(i) * 5.7 + seed;
-			vec2 centre = vec2((float(i) / 5.0 * 2.0 - 1.0) * (0.15 + 0.55 * grow), 0.3 + 0.14 * hash(id));
-			vec2 reach = vec2(0.2 + 0.08 * hash(id + 1.0), 0.3 + 0.14 * hash(id + 2.0)) * (0.7 + 0.3 * grow);
-			float far = length((q - centre) / reach) + (puff.r - 0.5) * 0.6;
-			body = max(body, 1.0 - smoothstep(0.45, 1.2, far));
+			// Every second one sits higher, so that the top is scalloped.
+			vec2 centre = vec2((float(i) / 6.0 * 2.0 - 1.0) * (0.2 + 0.52 * grow),
+					0.26 + 0.14 * float(i % 2) + 0.12 * hash(id));
+			vec2 reach = vec2(0.23, 0.34) * (0.7 + 0.55 * hash(id + 1.0)) * (0.7 + 0.3 * grow);
+			float far = length((q - centre) / reach) + (puff.r - 0.5) * 0.55;
+			float here = 1.0 - smoothstep(0.6, 1.25, far);
+			// Each is lighter on its own top, which keeps the round shapes apart.
+			lit = mix(lit, smoothstep(-0.8, 0.9, (q.y - centre.y) / reach.y), here);
+			body += here * (1.0 - body);
 		}
-		body *= smoothstep(age * 0.75 - 0.3, age * 0.75 + 0.2, puff.r)
+		body *= smoothstep(age * 0.6 - 0.4, age * 0.6 + 0.2, puff.r)
 				* (1.0 - smoothstep(0.85, 1.0, abs(q.x))) * (1.0 - smoothstep(0.85, 1.0, q.y));
-		vec3 dust = mix(color.rgb * 0.7, color.rgb * 1.15, smoothstep(0.2, 0.65, q.y));
+		vec3 dust = mix(color.rgb * 0.6, color.rgb * 1.15, lit);
 		out_color = paint(out_color, dust, body * fade * 0.85);
 	} else {
 		float wobble = style == 1 ? (texture(noise, vec2(angle / PI2 + seed, seed)).r - 0.5) * 0.07 : 0.0;
