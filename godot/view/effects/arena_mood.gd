@@ -23,8 +23,9 @@ const COURT_LIGHT: float = 0.8
 ## The mist's color as light, for the sky and for what fades into it.
 const MIST := Vector3(0.105, 0.113, 0.124) * COURT_LIGHT
 ## How much of the sun a shadow takes away: not all, for the same reason. A busy
-## match sits exactly at the flash limit: run tests/flash_match.gd after a change.
-const SHADOW: float = 0.76
+## match sits close to the flash limit: after a change run tests/flash_match.gd
+## again, for each of its seeds.
+const SHADOW: float = 0.665
 
 var environment: Environment
 var sun: DirectionalLight3D
