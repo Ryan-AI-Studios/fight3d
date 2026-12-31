@@ -93,12 +93,13 @@ const DROPPED_AGAIN: Dictionary = {"swing": "over", "from": Vector3(0.22, 0.0, 0
 	"hit": {"lean": 0.9, "yaw": -0.3, "tail": Vector3(0.6, -0.4, 1.0)},
 	"done": {"dir": Vector3(0.9, -0.42, 0.0), "lean": 1.0}}
 
-const POKED: Dictionary = {"swing": "straight", "from": Vector3(0.24, 0.0, 0.14), "apart": 0.55,
+const POKED: Dictionary = {"swing": "straight", "swung": 0.18, "from": Vector3(0.24, 0.0, 0.23),
+	"was": Vector3(0.24, 0.0, 0.14), "apart": 0.5,
 	"wound": {"hand": Vector3(-0.3, 0.72, 0.27), "dir": Vector3(0.96, 0.12, -0.24), "grip": -0.66,
 		"grip2": -0.12, "hip": 0.52, "drive": -0.14, "lean": 0.05, "yaw": -0.8, "glance": 0.85,
 		"tail": Vector3(0.3, 0.5, 1.0),
 		"feet": [Vector3(0.24, 0.031, -0.2), Vector3(-0.42, 0.031, 0.24)]},
-	"hit": {"lean": 0.55, "yaw": -0.7, "tail": Vector3(0.45, 0.0, 0.5)}}
+	"hit": {"lean": 0.55, "yaw": -0.85, "tail": Vector3(0.45, 0.0, 0.5)}}
 
 # From low behind, round the side and up.
 const HOOKED: Dictionary = {"swing": "round", "swung": 0.15, "from": Vector3(0.18, 0.0, 0.26),
@@ -111,22 +112,24 @@ const HOOKED: Dictionary = {"swing": "round", "swung": 0.15, "from": Vector3(0.1
 	"done": {"hand": Vector3(0.42, 0.92, 0.26), "dir": Vector3(0.2, 0.98, 0.0), "hip": 0.7,
 		"lean": -0.15, "yaw": -0.25, "tail": Vector3(-0.6, 0.0, 0.8)}}
 
-const SWEPT_LOW: Dictionary = {"swing": "round", "apart": 0.34, "over": 0.14,
+const SWEPT_LOW: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.24),
+	"apart": 0.4, "over": 0.14,
 	"wound": {"hand": Vector3(-0.15, 0.52, 0.4), "dir": Vector3(-0.8, -0.02, 0.6), "grip": -0.35,
 		"grip2": 0.0, "hip": 0.36, "lean": 0.6, "yaw": -0.3, "twist": -0.8, "glance": -0.7,
 		"tail": Vector3(0.7, -0.8, 0.9),
 		"feet": [Vector3(0.42, 0.031, -0.2), Vector3(-0.36, 0.031, 0.34)]},
-	"hit": {"lean": 0.85, "yaw": 0.0, "twist": 0.3, "tail": Vector3(0.7, 0.6, 0.8)},
-	"done": {"hand": Vector3(0.2, 0.34, -0.3), "dir": Vector3(-0.3, -0.02, -0.95), "yaw": 0.35,
-		"twist": 0.9, "tail": Vector3(0.5, 1.0, 0.8)}}
+	"hit": {"lean": 0.65, "yaw": 0.3, "twist": 0.8, "tail": Vector3(0.7, 0.6, 0.8)},
+	"carried": true,
+	"done": {"hand": Vector3(0.42, 0.5, 0.0), "dir": Vector3(0.1, -0.02, -0.995), "yaw": 0.2,
+		"twist": 0.3, "tail": Vector3(0.5, 1.0, 0.8)}}
 
 # The end of the staff brought straight down on the foot.
-const STABBED_LOW: Dictionary = {"swing": "over", "from": Vector3(0.28, 0.0, 0.14), "over": 0.6,
-	"apart": 0.36,
+const STABBED_LOW: Dictionary = {"swing": "over", "swung": 0.18, "from": Vector3(0.26, 0.0, 0.4),
+	"was": Vector3(0.28, 0.0, 0.14), "over": 0.6, "apart": 0.42,
 	"wound": {"hand": Vector3(0.0, 1.22, 0.3), "dir": Vector3(-0.15, 0.99, 0.0), "grip": -0.4,
 		"grip2": -0.05, "hip": 0.6, "lean": 0.0, "yaw": -0.3, "glance": 0.7,
 		"tail": Vector3(-0.6, 0.4, 0.8)},
-	"hit": {"lean": 0.85, "yaw": -0.3, "tail": Vector3(0.7, 0.0, 0.8)}}
+	"hit": {"lean": 0.85, "yaw": -0.35, "tail": Vector3(0.7, 0.0, 0.8)}}
 
 const CLAWED: Dictionary = {"by": "claw", "swing": "straight",
 	"wound": {"hand": Vector3(-0.24, 0.74, 0.36), "dir": Vector3(-0.2, 0.95, 0.25), "grip": -0.15,

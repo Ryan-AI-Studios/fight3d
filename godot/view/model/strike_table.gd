@@ -82,7 +82,7 @@ const BODY: Dictionary = {
 			"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.02]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
 			"arch": [[-7.0, 0.0], [-2.0, 0.25], [0.0, 0.26]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
 	# Coiled back, then the whole body behind the end of the staff.
-	"Stone Poke": {"staff": [[-5.0, Vector3.ZERO], [-2.0, Vector3(0.0, -0.06, 0.03)], [15.0, Vector3(0.0, -0.06, 0.03)], [19.0, Vector3.ZERO]],
+	"Stone Poke": {"staff": [[-5.0, Vector3.ZERO], [-2.0, Vector3(0.0, -0.03, 0.03)], [15.0, Vector3(0.0, -0.03, 0.03)], [19.0, Vector3.ZERO]],
 			"rise": [[-4.0, 0.0], [0.0, -0.01]], "drive": [[-6.0, -0.0], [0.0, 0.1]],
 			"arch": [[-6.0, 0.0], [0.0, 0.2]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
 	# Down with the hook drawn back, then up out of the legs: tall on the ball of
@@ -150,7 +150,12 @@ const BODY: Dictionary = {
 			"arch": [[-6.0, 0.0], [0.0, -0.07]], "head": [[-5.0, 0.0], [0.0, 0.07], [10.0, 0.0]]},
 }
 ## "staff" for a strike with nothing else in BODY, keyed the same way.
-const STAFF: Dictionary = {"Lazy Swing": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0.2, 0.0, -0.12)],
+const STAFF: Dictionary = {
+	"Grass Sweep": [[-10.0, Vector3.ZERO], [-6.0, Vector3(0.25, -0.05, 0.1)],
+		[-4.0, Vector3(0.42, -0.05, 0.14)], [-3.0, Vector3(0.42, -0.02, 0.28)],
+		[-2.0, Vector3(0.22, 0.0, 0.18)], [-1.0, Vector3(0.2, -0.14, 0.1)], [0.0, Vector3.ZERO],
+		[2.0, Vector3.ZERO], [5.0, Vector3(0.1, 0.0, 0.0)], [9.0, Vector3.ZERO]],
+	"Lazy Swing": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0.2, 0.0, -0.12)],
 		[-2.0, Vector3(0.3, 0.0, -0.2)], [-1.0, Vector3(0.25, 0.0, -0.18)], [0.0, Vector3.ZERO],
 		[2.0, Vector3.ZERO], [4.0, Vector3(0.2, 0.0, -0.12)], [6.0, Vector3(0.2, 0.0, -0.12)],
 		[9.0, Vector3.ZERO]]}
