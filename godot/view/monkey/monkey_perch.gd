@@ -152,7 +152,7 @@ static func _circling(move: Dictionary, time: float, start: float, last: float, 
 	var toward: float = atan2(mark.z, maxf(mark.x, 0.05))
 	var far: float = clampf(Vector2(mark.x, mark.z).length(), 0.45, reach) / scale
 	# Behind, then across the front while it is live, then on round to behind.
-	var turned: float = lerpf(-PI * 0.9, -0.12, smoothstep(start - 10.0, start, time))
+	var turned: float = lerpf(-PI * 0.9, -0.12, smoothstep(start - 14.0, start, time))
 	turned += 0.24 * clampf((time - start) / maxf(last - start, 1.0), 0.0, 1.0)
 	turned += (PI * 1.1 - 0.12) * smoothstep(last, last + 13.0, time)
 	var round_to: float = toward + turned
