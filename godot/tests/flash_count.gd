@@ -169,6 +169,27 @@ static func in_a_window(all: Dictionary) -> float:
 	return most
 
 
+## Where the window with the most flashes in a second lies, and the ticks of the
+## changes in its worst second.
+static func worst_window(all: Dictionary) -> Dictionary:
+	var best: Dictionary = all.each[0]
+	for one: Dictionary in all.each:
+		if most_in_a_second(one.changes) > most_in_a_second(best.changes):
+			best = one
+	return {"at": best.at, "ticks": worst_second(best.changes)}
+
+
+## The ticks of the changes in the second that holds the most of them.
+static func worst_second(ticks: PackedInt32Array) -> Array:
+	var most: Array = []
+	for start: int in ticks:
+		var within: Array = Array(ticks).filter(
+				func(tick: int) -> bool: return tick >= start and tick < start + SECOND)
+		if within.size() > most.size():
+			most = within
+	return most
+
+
 ## The most pairs of opposing changes inside any one second, of the ticks of them.
 static func most_in_a_second(ticks: PackedInt32Array) -> float:
 	var most: int = 0

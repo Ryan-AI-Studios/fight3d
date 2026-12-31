@@ -121,4 +121,7 @@ func _run(args: PackedStringArray) -> void:
 					meter.widest * 100.0, meter.nearest() * 100.0])
 	print("inside any one window of %s, as shown: most flashes in a second %.1f" % [FlashCount.WINDOW,
 			FlashCount.in_a_window(windows)])
+	var worst: Dictionary = FlashCount.worst_window(windows)
+	print("worst window at %s, ticks %s; whole picture at %.1f%%, ticks %s" % [worst.at, worst.ticks,
+			AREAS[-1] * 100.0, FlashCount.worst_second((meters[-1][0] as RefCounted).changes)])
 	quit(0)
