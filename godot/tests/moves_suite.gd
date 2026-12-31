@@ -52,7 +52,10 @@ func run(t: Check) -> void:
 
 
 func _rows(t: Check) -> void:
-	t.equal(s.moves.size(), page.size() + air.size(), "one move per row")
+	# The close strikes are in close_suite.gd.
+	var far: Array = s.moves.values().filter(func(move: Dictionary) -> bool:
+			return not move.has("close"))
+	t.equal(far.size(), page.size() + air.size(), "one move per row")
 	for name: String in body:
 		var move: Dictionary = s.moves[name]
 		var row: Array = body[name]

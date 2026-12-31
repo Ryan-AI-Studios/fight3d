@@ -32,7 +32,11 @@ func see(state: Dictionary, rules: Dictionary) -> void:
 			_launches[i] = []
 		if int(fighter.air_hits) != 0:
 			continue
-		if _launches[i].is_empty():
+		# Noted again on the very tick it was noted: a corrected state of that tick
+		# may have launched him with another. A tick later the other may already
+		# have begun his next move.
+		if _launches[i].is_empty() or int(state.tick) == int(_launches[i][0]) \
+				and int(fighter.action_tick) <= 1 and state.fighters[1 - i].attack != "":
 			var other: Dictionary = state.fighters[1 - i]
 			var landed: bool = int(fighter.action_tick) <= 1 and other.attack != ""
 			_launches[i] = [state.tick, Attacks.move_of(other, rules).height if landed else "mid", {}]

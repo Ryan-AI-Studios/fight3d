@@ -30,9 +30,19 @@ const FIRST: Dictionary = {
 	"Crosswind": [Vector3(-28.0, 24.0, 48.0), Vector3(-40.0, 22.0, 72.0)],
 	"Long Thrust": [Vector3(-28.0, 10.0, 12.0), Vector3(-58.0, 16.0, 18.0)],
 	"Reed Cutter": [Vector3(-36.0, 14.0, 24.0), Vector3(-76.0, 26.0, 60.0)],
+	# The close strikes: an elbow with the left arm turns right, a knee from the
+	# right leg turns left.
+	"Lee Side": [Vector3(10.0, -28.0, -32.0), Vector3(14.0, -38.0, -44.0)],
+	"Short Answer": [Vector3(-12.0, 14.0, 16.0), Vector3(-16.0, 18.0, 22.0)],
+	"Threshold": [Vector3(-8.0, 16.0, 18.0), Vector3(-6.0, 8.0, 10.0)],
+	"Elbow Room": [Vector3(10.0, -28.0, -32.0), Vector3(14.0, -38.0, -44.0)],
+	"Stub": [Vector3(-14.0, 14.0, 18.0), Vector3(-20.0, 20.0, 26.0)],
+	"Knock Knock": [Vector3(-8.0, 16.0, 18.0), Vector3(-6.0, 8.0, 10.0)],
 }
-const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Other Way": [-10.0, -7.0],
-		"Tail Feint": [-14.0, -11.0], "Long Thrust": [-5.0, -4.0]}
+const EARLIER: Dictionary = {"Turning Tide": [-10.0, -7.0], "Long Thrust": [-5.0, -4.0],
+		"Other Way": [-10.0, -7.0], "Tail Feint": [-14.0, -11.0],
+		"Lee Side": [-6.0, -3.0], "Short Answer": [-6.0, -3.0], "Threshold": [-6.0, -3.0],
+		"Elbow Room": [-6.0, -3.0], "Stub": [-6.0, -3.0], "Knock Knock": [-6.0, -3.0]}
 ## What the body does besides turning, as [tick from the hit, value] in order:
 ## the hips' height and way forward in meters, and how far the trunk arches back
 ## in radians, folding forward below zero. Legs stay planted, so a lower hip is

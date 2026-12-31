@@ -12,6 +12,7 @@ const Moves := preload("res://view/monkey/monkey_moves.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 const Stunts := preload("res://view/monkey/monkey_stunts.gd")
 const Travel := preload("res://view/monkey/monkey_travel.gd")
+const Close := preload("res://view/monkey/monkey_close.gd")
 
 ## The ticks the last, fast part of a blow takes. A claw has less far to go.
 const SNAP: float = 6.0
@@ -33,6 +34,8 @@ const CLAW: float = 0.74
 const SHIN: float = 0.2
 ## What strikes: "staff", "claw", "foot", "feet" or "body".
 static func by(move: Dictionary) -> String:
+	if move.has("close"):
+		return {"elbow": "claw", "knee": "foot"}.get(move.close, "staff")
 	# From the top only a Vertical brings the staff down. Swung round the top of
 	# it or diving off it, it is the legs that hit.
 	if move.direction == "perch":
@@ -43,6 +46,9 @@ static func by(move: Dictionary) -> String:
 ## time is the attack tick minus one, plus the fraction toward the next tick.
 static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
+	if move.has("close"):
+		return _out(Close.at(move, time, _ready_pose(),
+				AttackPose.contact(move, height, chest) / (height / MonkeyPose.TALL)), height)
 	var row: Dictionary = Moves.of(move)
 	if row.get("by", "staff") == "foot" and not row.has("stunt"):
 		return _kick(move, time, height, base, chest)

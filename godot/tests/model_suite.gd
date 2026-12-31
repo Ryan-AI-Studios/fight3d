@@ -97,6 +97,7 @@ func run(t: Check) -> void:
 				jumps += 1
 			var move: Dictionary = strike.moves[name]
 			if on >= int(move.start) and on < int(move.start) + int(move.live) \
+					and not move.get("close", "") in ["elbow", "knee"] \
 					and (model.wrist.lean != Vector3.ZERO or model.wrist.pull != Vector3.ZERO):
 				strayed += 1
 			loose_hands += 1 if model.off_hand.free else 0

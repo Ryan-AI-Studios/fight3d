@@ -78,7 +78,8 @@ func begin(name: String, distance: int, dummy: int = 0) -> int:
 		return k.state.tick
 	if move.direction == "run":
 		k.hold(Kit.R, dummy, 20)
-	apart(distance)
+	# From further off the same press is another strike.
+	apart(mini(distance, 9000) if move.has("close") else distance)
 	k.hold(press(name), dummy)
 	return k.state.tick
 
@@ -169,4 +170,20 @@ func tap(name: String, limit: int = 200) -> bool:
 		# The same move again counts only from its new first tick.
 		if f.queued == name or (f.attack == name and int(f.attack_tick) == 1):
 			return true
+		# A close strike asked for from too far gives the plain blow: tapped on,
+		# the button would go into that blow's string.
+		if moves[name].has("close") and f.attack != "" and int(f.attack_tick) == 1 and f.attack != name \
+				and moves[f.attack].button == moves[name].button and moves[f.attack].direction == "":
+			return false
 	return false
+
+
+# Whether a swing of another name is no stray: a plain blow and its close strike
+# are one press. A close strike asked for from too far gives the plain move of
+# its button, and a plain move asked for from close gives the close strike.
+func same_press(swung: String, asked: Dictionary) -> bool:
+	var got: Dictionary = k.rules.fighters[0].moves[swung]
+	var plain: Dictionary = got if asked.has("close") else asked
+	var near: Dictionary = asked if asked.has("close") else got
+	return near.has("close") and not plain.has("close") and plain.direction == "" \
+			and plain.string == 1 and got.button == asked.button

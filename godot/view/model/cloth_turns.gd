@@ -15,6 +15,11 @@ const HairLimits := preload("res://view/model/hair_limits.gd")
 
 ## A trouser's third bone turns with the shin up to this far.
 const KNEE_FOLLOW: float = 1.396
+## A knee this little under its hip is raised, and a thigh this thick is covered.
+## The cloth starts to ride up as the knee leaves the lower depth.
+const RAISED: float = 0.2
+const RISING: float = 0.4
+const THIGH: float = 0.09
 
 
 # The turn a trouser's lower bones take from the knee.
@@ -111,6 +116,26 @@ static func behind(skeleton: Skeleton3D, to_world: Transform3D, point: Vector3) 
 	var back: Vector3 = -(to_world.basis * skeleton.get_bone_global_pose(
 			skeleton.find_bone("UpperChest")).basis.z).normalized()
 	return point + back * maxf(TUCK - (point - elbow).dot(back), 0.0)
+
+
+# A point under a raised thigh brought round to its upper side.
+static func over(skeleton: Skeleton3D, joint: int, to_world: Transform3D, from: Vector3,
+		next: Vector3, length: float) -> Vector3:
+	var knee: Vector3 = to_world * skeleton.get_bone_global_pose(joint).origin
+	var hip: Vector3 = to_world * skeleton.get_bone_global_pose(skeleton.get_bone_parent(joint)).origin
+	# The other leg stands: its knee is far under its hip. Taken up all at once,
+	# the panel would crumple at the hip.
+	var lifted: float = 1.0 - smoothstep(RAISED, RISING, hip.y - knee.y)
+	if lifted <= 0.0:
+		return next
+	var axis: Vector3 = (knee - hip).normalized()
+	var up: Vector3 = (Vector3.UP - axis * axis.y).normalized()
+	# How far along the thigh; past the knee the cloth hangs free.
+	var along: float = (next - hip).dot(axis)
+	var short: float = THIGH - (next - hip - axis * along).dot(up)
+	if short <= 0.0 or along > hip.distance_to(knee):
+		return next
+	return from + (next + up * short * lifted - from).normalized() * length
 
 
 # The front hem hangs below the knee and only the cloth above it billows; the

@@ -78,6 +78,9 @@ func _noted(t: Check) -> void:
 			"with him as he was before it")
 	t.equal(look.call(90, 5, ""), "", "a time before this launch keeps nothing of it")
 	f[1].air_hits = 0
+	t.equal(look.call(100, 1, "Root and Branch"), "low", "noted afresh after that")
+	t.equal(look.call(100, 1, "Lazy Swing"), "high", "taken from a corrected state of the same tick")
+	t.equal(look.call(101, 1, "Pole Drop"), "high", "not from the move he has begun by the next tick")
 	f[1].action = "idle"
 	look.call(120, 1, "")
 	f[1].action = "launched"
