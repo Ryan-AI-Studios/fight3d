@@ -94,7 +94,9 @@ static func _recall(memory: Dictionary, move: Dictionary, time: float, start: fl
 	if memory.get("blow") != blow or time < float(memory.time):
 		memory.blow = blow
 		for key: String in ["lands_at", "close_chest", "low"]:
-			memory.erase(key)
+			# A close strike's chest is its own, just put there by kept().
+			if key != "close_chest" or not move.has("close"):
+				memory.erase(key)
 	memory.time = time
 	# Whether he was ducking as it came in: hit, he stands up at once.
 	if time <= start or not memory.has("low"):
