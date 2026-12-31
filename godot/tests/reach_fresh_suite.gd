@@ -3,7 +3,7 @@
 # off while it lasts at most, and as before this work once it is over.
 # With the private art only.
 #
-# Always the game's own loop and the blows that carry furthest. Every strike
+# Always the game's own loop and three blows that are carried far. Every strike
 # before a pull request that touches reach or a carried blow:
 #   godot --headless --path godot -s res://tests/run.gd -- --reach-full
 extends RefCounted
