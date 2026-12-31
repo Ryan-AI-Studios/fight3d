@@ -8,11 +8,12 @@
 # away while a move gathers; the staff itself never misleads.
 extends RefCounted
 
-const SWEPT: Dictionary = {"swing": "round", "apart": 0.3,
+const SWEPT: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.22, 0.0, 0.3),
+	"apart": 0.46,
 	"wound": {"hand": Vector3(-0.12, 1.12, 0.4), "dir": Vector3(-0.86, 0.12, 0.5), "grip": -0.25,
 		"grip2": 0.15, "hip": 0.56, "lean": 0.12, "yaw": -0.35, "twist": -0.55, "glance": 0.9,
 		"tail": Vector3(0.0, -1.0, 1.4)},
-	"hit": {"yaw": -0.1, "twist": 0.15, "tail": Vector3(-0.2, 0.3, 1.2)},
+	"hit": {"yaw": -0.1, "twist": 0.0, "lean": 0.12, "tail": Vector3(-0.2, 0.3, 1.2)},
 	"done": {"hand": Vector3(0.2, 1.05, -0.3), "dir": Vector3(-0.3, 0.0, -0.95), "yaw": 0.35,
 		"twist": 0.5, "tail": Vector3(-0.2, 0.9, 1.2)}}
 
@@ -27,20 +28,22 @@ const BACKHAND: Dictionary = {"swing": "round", "swung": 0.12, "from": Vector3(0
 		"twist": -0.2, "tail": Vector3(-0.2, -0.9, 1.2)}}
 
 # A whole wheel before him, then out and round.
-const WHEELED: Dictionary = {"swing": "round", "apart": 0.3, "wheel": true,
+const WHEELED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.14),
+	"apart": 0.46, "wheel": true,
 	"wound": {"hand": Vector3(0.05, 0.95, 0.42), "dir": Vector3(-0.5, 0.75, 0.43), "grip": -0.05,
 		"grip2": -0.3, "hip": 0.54, "lean": 0.18, "yaw": -0.3, "twist": -0.45, "glance": 0.5,
 		"tail": Vector3(0.2, -0.6, 1.8)},
-	"hit": {"yaw": -0.1, "twist": 0.2},
+	"hit": {"yaw": -0.1, "twist": 0.3, "lean": 0.3},
 	"done": {"hand": Vector3(0.15, 0.85, -0.35), "dir": Vector3(-0.4, -0.2, -0.9), "yaw": 0.4,
 		"twist": 0.6}}
 
 # Turns his back, the tail waving at the opponent, and comes all the way round.
-const FEINTED: Dictionary = {"swing": "round", "apart": 0.3,
+const FEINTED: Dictionary = {"swing": "round", "swung": 0.18, "from": Vector3(0.3, 0.0, 0.22),
+	"apart": 0.46,
 	"wound": {"hand": Vector3(0.1, 1.0, 0.36), "dir": Vector3(-0.96, 0.15, -0.2), "grip": -0.2,
 		"grip2": 0.15, "hip": 0.62, "lean": 0.35, "yaw": -0.3, "twist": -2.2, "look": 0.25,
 		"glance": 0.5, "tail": Vector3(0.9, 0.0, 1.9)},
-	"hit": {"yaw": 0.0, "twist": 0.2, "tail": Vector3(-0.2, 0.8, 0.8)},
+	"hit": {"yaw": 0.0, "twist": 0.05, "lean": 0.12, "tail": Vector3(-0.2, 0.8, 0.8)},
 	"done": {"hand": Vector3(0.15, 0.9, -0.35), "dir": Vector3(-0.5, -0.1, -0.86), "twist": 0.9}}
 
 # Hands come down with it: the rear one to the hip, the front one forward, hips

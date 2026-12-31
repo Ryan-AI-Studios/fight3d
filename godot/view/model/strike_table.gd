@@ -76,7 +76,9 @@ const BODY: Dictionary = {
 	"Grass Sweep": {"rise": [[-4.0, 0.0], [0.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.07]],
 			"arch": [[-5.0, 0.0], [0.0, -0.06]], "head": [[-5.0, 0.0], [0.0, 0.15], [10.0, 0.0]]},
 	# The wheel done, the step goes out with the swing.
-	"Millwheel": {"staff": [[-5.0, Vector3.ZERO], [-1.0, Vector3(0.0, 0.0, 0.04)], [3.0, Vector3(0.0, 0.0, 0.04)], [7.0, Vector3.ZERO]],
+	"Millwheel": {"staff": [[-5.0, Vector3.ZERO], [-2.0, Vector3(0.0, -0.1, 0.12)],
+				[-1.0, Vector3(-0.1, -0.15, -0.18)], [0.0, Vector3.ZERO], [3.0, Vector3(0.0, 0.0, 0.04)],
+				[6.0, Vector3(0.1, 0.0, 0.0)], [9.0, Vector3.ZERO]],
 			"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.02]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
 			"arch": [[-7.0, 0.0], [-2.0, 0.25], [0.0, 0.26]], "head": [[-5.0, 0.0], [0.0, 0.2], [10.0, 0.0]]},
 	# Coiled back, then the whole body behind the end of the staff.
@@ -102,7 +104,9 @@ const BODY: Dictionary = {
 			"arch": [[-6.0, 0.0], [0.0, 0.12]], "head": [[-5.0, 0.0], [0.0, 0.25], [12.0, 0.0]]},
 	# The long way round, the hips unwinding it.
 	"Tail Feint": {"staff": [[-19.0, Vector3.ZERO], [-16.0, Vector3(0.0, -0.095, 0.025)], [-13.0, Vector3.ZERO],
-				[-3.0, Vector3.ZERO], [-1.0, Vector3(0.0, -0.05, 0.0)], [2.0, Vector3(0.0, -0.05, 0.0)], [4.0, Vector3.ZERO]],
+				[-7.0, Vector3.ZERO], [-4.0, Vector3(0.2, 0.1, 0.0)], [-3.0, Vector3(0.2, 0.1, 0.0)],
+				[-1.0, Vector3(0.0, -0.05, 0.0)], [2.0, Vector3(0.0, -0.05, 0.0)],
+				[4.0, Vector3(0.1, 0.0, 0.0)], [5.0, Vector3(0.1, 0.0, 0.0)], [8.0, Vector3.ZERO]],
 			"on_ball": 0.031, "rise": [[-4.0, 0.0], [0.0, -0.03]], "drive": [[-6.0, 0.0], [0.0, 0.025], [7.0, -0.01]],
 			"arch": [[-10.0, 0.0], [-4.0, 0.1], [0.0, 0.05]], "head": [[-5.0, 0.0], [0.0, 0.15], [10.0, 0.0]]},
 	# No ground to push on: the back opens, then shuts on the swing.
@@ -145,6 +149,11 @@ const BODY: Dictionary = {
 			[8.0, -0.1], [15.0, -0.08], [20.0, 0.0]], "drive": [[-6.0, 0.0], [0.0, 0.0]],
 			"arch": [[-6.0, 0.0], [0.0, -0.07]], "head": [[-5.0, 0.0], [0.0, 0.07], [10.0, 0.0]]},
 }
+## "staff" for a strike with nothing else in BODY, keyed the same way.
+const STAFF: Dictionary = {"Lazy Swing": [[-8.0, Vector3.ZERO], [-5.0, Vector3(0.2, 0.0, -0.12)],
+		[-2.0, Vector3(0.3, 0.0, -0.2)], [-1.0, Vector3(0.25, 0.0, -0.18)], [0.0, Vector3.ZERO],
+		[2.0, Vector3.ZERO], [4.0, Vector3(0.2, 0.0, -0.12)], [6.0, Vector3(0.2, 0.0, -0.12)],
+		[9.0, Vector3.ZERO]]}
 ## A staff strike's elbows, left then right, ride one arc each from the wind-up
 ## to the hit: the way from the shoulder to the elbow at the wind-up, half way
 ## and at the hit, forward, up and to his right. Left to the arms' own rules they

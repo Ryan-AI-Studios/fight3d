@@ -13,6 +13,7 @@ const HIPS_AT: Array[float] = [-9.0, 0.0, 4.0]
 const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
 const EARLIER: Dictionary = Table.EARLIER
 const BODY: Dictionary = Table.BODY
+const STAFF: Dictionary = Table.STAFF
 ## From this far ahead, in meters, a body begins to give way to the reach, and
 ## by the second it has given it all.
 const STRETCHED := Vector2(1.3, 1.6)
@@ -62,6 +63,8 @@ static func said(name: String) -> String:
 			DRIVE, DROP, FOLD, OPEN_ROUND, OPEN_BACK, LET, ARC, ELBOW_ROUND, DRAW]
 	if BODY.get(name, {}).has("arm_waits"):
 		made.append(LED)
+	if STAFF.has(name):
+		made.append(STAFF[name])
 	return str(made)
 
 
@@ -169,8 +172,9 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
 			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
 	# The staff's line, moved off his head or throat.
-	if BODY.get(attack, {}).has("staff"):
-		draw += _beside(BODY[attack].staff, attack_time - hit) * home
+	var line: Array = BODY.get(attack, {}).get("staff", STAFF.get(attack, []))
+	if not line.is_empty():
+		draw += _beside(line, attack_time - hit) * home
 	# A thrust's hand arrives with the hit: it is not sent out along the blade ahead.
 	if BODY.get(attack, {}).has("arm_waits") and attack_time < hit:
 		out.tip = minf(out.tip, retarget.LENGTH)
