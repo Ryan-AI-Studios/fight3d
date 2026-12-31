@@ -14,6 +14,9 @@ const UP: float = 8.0
 ## Ticks a stagger takes to take him down again: longer, since he is still
 ## settling from the blow as he goes.
 const DOWN_AGAIN: float = 13.0
+## Meters the hands are thrown back as a hit comes in. The trunk bends to them,
+## and left where the duck has them it would hardly move until the freeze is over.
+const KNOCK: float = 0.11
 
 
 ## How much of the duck is left in the picture at this action time, 0 to 1.
@@ -54,4 +57,8 @@ static func into(shape: Dictionary, fighter: Dictionary, time: float, rules: Dic
 	# The duck plants no feet: its legs take over from the reaction's.
 	if mixed.has("feet") and not duck.has("feet"):
 		mixed.footing = float(mixed.get("footing", 1.0)) * (1.0 - low)
+	if fighter.action == "stagger":
+		var back := Vector3(KNOCK * (1.0 - smoothstep(0.0, UP, time)), 0.0, 0.0)
+		for key: String in ["hand", "off_hand"]:
+			mixed[key] = (mixed[key] as Vector3) - back
 	shape.merge(mixed, true)
