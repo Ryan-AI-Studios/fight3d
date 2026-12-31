@@ -110,6 +110,14 @@ func _fade(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	quad(a, b, c, d, [1.0, 1.0, 0.0, 0.0])
 
 
+## Shows a shape built once, moved and stretched by at, in today's color. A shape of
+## many points is too slow to build again every frame.
+func place(at: Transform3D) -> void:
+	_material.albedo_color = color
+	transform = at
+	visible = true
+
+
 ## Shows what was added since the last call, or nothing.
 func flush() -> void:
 	var drawn := mesh as ImmediateMesh
