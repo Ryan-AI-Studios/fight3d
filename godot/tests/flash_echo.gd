@@ -159,9 +159,9 @@ func _tick(words: Array = [0, 0]) -> void:
 
 
 func _count(attacker: String, move_name: String, name: String, where: String, by: int,
-		gap: float, countered: bool, own: Array, other: Array) -> void:
+		gap: float, countered: bool, own: Array, other: Array, follow: RefCounted = null) -> void:
 	_began = false
-	await super(attacker, move_name, name, where, by, gap, countered, own, other)
+	await super(attacker, move_name, name, where, by, gap, countered, own, other, follow)
 	if _copied != "" and not _began and not OS.has_environment("NO_COPY"):
 		_wrong("its strike never began")
 
