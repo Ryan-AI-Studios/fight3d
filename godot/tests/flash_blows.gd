@@ -21,6 +21,8 @@ const NAMES: Array[String] = ["itsuki", "shihou"]
 ## Meters apart in the near case.
 const NEAR: float = 1.2
 const SHOT_AFTER: Array[int] = [0, 3, 6, 12]
+## And for a close strike.
+const CLOSE: float = 0.8
 ## Ticks still counted after the move is over.
 const AFTER: int = 45
 ## A slow cut to be countered in.
@@ -75,7 +77,8 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 		if _scripted(name) or (not wanted.is_empty() and not name in wanted):
 			continue
 		var long: bool = move.has("long") and _strong(move.long, rules)
-		if not _strong(move, rules) and not long:
+		# A move asked for by name is counted however hard it hits.
+		if wanted.is_empty() and not _strong(move, rules) and not long:
 			continue
 		var kept: Array = [[InputWord.BUTTONS[int(move.button)], HELD]] if long else [[0, 0]]
 		var all: bool = not "counter" in OS.get_cmdline_user_args()
@@ -91,10 +94,10 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 						minf(edge, 1.8), not all, own, [])
 				continue
 			if all:
-				await _count(attacker, name, label, "near", seat, NEAR, false, own, [])
+				await _count(attacker, name, label, "near", seat, CLOSE if move.has("close") else NEAR, false, own, [])
 				await _count(attacker, name, label, "edge", seat, edge, false, own, [])
 			if seat == 0:
-				await _count(attacker, name, label, "counter", seat, NEAR, true, own, [])
+				await _count(attacker, name, label, "counter", seat, CLOSE if move.has("close") else NEAR, true, own, [])
 	for script: Dictionary in SCRIPTED:
 		if "counter" in OS.get_cmdline_user_args() or script.who != attacker or (not wanted.is_empty() and not str(script.name) in wanted):
 			continue
