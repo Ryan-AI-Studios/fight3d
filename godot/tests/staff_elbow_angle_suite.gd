@@ -17,10 +17,12 @@ const Art := preload("res://view/model/art.gd")
 ## Where the two read today, to be taken off as each is put right.
 const Named := preload("res://tests/staff_elbow_named.gd")
 
-## The other this far off is hit, is never touched, or is chest to chest.
+## The other this far off is hit, is never touched, or is chest to chest, as near
+## as the rules let two bodies stand. Under 1000 the harness parts them the wrong
+## way round and he strikes with the other behind him.
 const HIT: int = 16000
 const AWAY: int = 80000
-const CLOSE: int = 0
+const CLOSE: int = 7000
 ## An elbow this far past the angle an arm gets to, in degrees, is at fault.
 const GOOD: float = 15.0
 ## His back stands this far behind the shoulder joint, in metres.
@@ -42,7 +44,7 @@ func run(t: RefCounted) -> void:
 	for name: String in ArmTurns.TURNS:
 		for far: int in [HIT, AWAY]:
 			measure(view, strike, name, far, found)
-	# Chest to chest, where the poke's near hand is drawn right back.
+	# Chest to chest, where a thrust has the least room.
 	measure(view, strike, "Stone Poke", CLOSE, found)
 	_held(t, found[0], Named.PAST, GOOD, "degrees past")
 	_held(t, found[1], Named.BEHIND, BACK * 100.0, "cm behind his back")

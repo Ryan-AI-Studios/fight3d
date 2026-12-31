@@ -63,8 +63,8 @@ const ROOT_ROUND: Array = [
 
 ## Air Smash's, the same.
 const SMASH_ROUND: Array = [
-		[0, -6, Vector3(-0.482, -0.150, -0.863)], [0, -5, Vector3(-0.138, -0.500, -0.855)],
-		[0, -4, Vector3(-0.193, -0.083, -0.978)]]
+		[0, -6, Vector3(-0.383, -0.040, -0.923)], [0, -5, Vector3(-0.283, -0.186, -0.941)],
+		[0, -4, Vector3(-0.241, 0.105, -0.965)]]
 
 
 ## rows are the flat rows of make_arm_turns, trunks the chest's turn at each and

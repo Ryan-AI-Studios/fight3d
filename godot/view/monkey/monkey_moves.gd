@@ -146,7 +146,7 @@ const DROPPED_PERCHED: Dictionary = {"swing": "over", "swung": 0.02, "from": Vec
 	"hit": {"lean": 0.4, "yaw": -0.3, "tail": Vector3(0.6, 0.0, 1.0)},
 	"done": FELLED_HIGH["done"]}
 # The first pull keeps the front hand before him as the staff comes down.
-const SMASHED: Dictionary = {"pull": [[-5, -4, Vector3(0.30, 0.00, -0.10)],
+const SMASHED: Dictionary = {"pull": [[-5, -4, Vector3(0.30, 0.10, -0.10)],
 		[6, 7, Vector3(-0.05, 0.08, 0.0)]], "swing": "over", "swung": 0.02, "from": Vector3(0.05, 0.0, 0.3),
 	"was": OVERHEAD["from"], "over": -0.24, "aim": -0.08, "apart": 0.36, "sink": 0.08,
 	"via": OVERHEAD["via"], "wound": OVERHEAD["wound"],
