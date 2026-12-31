@@ -23,6 +23,7 @@ func run(t: Check) -> void:
 	_trail_behind(t)
 	_eaten_in_every_freeze(t)
 	_seeds_hold(t)
+	_floor_light(t)
 
 
 func _hit(kind: String, extra: Dictionary = {}) -> Effects:
@@ -267,3 +268,22 @@ func _seeds_hold(t: Check) -> void:
 	t.equal(seeds.slice(0, 4), [seeds[0], seeds[0], seeds[0], seeds[0]], "the same seeds drawn: %s" % [seeds])
 	t.ok(is_equal_approx(fposmod(seeds[0] - seeds[4], 7.0), 2.0 * 0.3819),
 			"two seeds fewer with reduced flash: %s" % [seeds])
+
+
+# The floor light falls evenly. A heavy blow's is lower than a Counter Hit's,
+# and a launch adds a low one of its own.
+func _floor_light(t: Check) -> void:
+	for case: Array in [["hit", "2.4"], ["counter", "3.4"], ["launch", "2.4 1.4"]]:
+		var effects := Effects.new()
+		effects.play({"kind": case[0], "strength": 0.9, "position": Vector3.UP,
+				"direction": Vector3.RIGHT})
+		var lit: Array = effects.layers._lights.filter(
+				func(layer: RefCounted) -> bool: return layer.active)
+		var peaks: Array = lit.map(func(layer: RefCounted) -> String: return "%.1f" % layer.peak)
+		t.equal(" ".join(peaks), case[1], case[0] + ": its floor light")
+		if not lit.is_empty():
+			var light: RefCounted = lit[0]
+			effects.advance(light.life * 0.5)
+			t.ok(absf(light.node.light_energy - light.peak * 0.5) < 0.01,
+					case[0] + ": half gone halfway, at %s" % light.node.light_energy)
+		effects.free()

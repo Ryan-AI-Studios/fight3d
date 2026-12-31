@@ -221,7 +221,7 @@ func launch(s: Spec) -> void:
 	# With reduced flash the feet keep the dim dust of old: without it the burst
 	# over them counts once more.
 	_dust(floor_at, 2.6, 0.6, glare, FAINT)
-	layers.flare(s.at, s.color, 2.2, 0.25)
+	layers.flare(s.at, s.color, 1.4, 0.25)
 
 
 ## A strong blow's dust is dim and small, so that it rolls out after the burst
