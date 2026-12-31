@@ -8,6 +8,8 @@ uniform float radius = 9.0;
 // has both feet, hips and head.
 uniform vec4 spots[8];
 uniform float bare = 0.0;
+// See COURT_LIGHT in arena_mood.gd.
+uniform float light = 1.0;
 
 varying vec3 world;
 
@@ -38,6 +40,6 @@ void fragment() {
 		float apart = length(world.xz - spots[i].xy) / max(spots[i].z, 0.001);
 		shade = max(shade, (1.0 - smoothstep(0.15, 1.0, apart)) * spots[i].w);
 	}
-	ALBEDO = color * (1.0 - 0.6 * shade);
+	ALBEDO = light * color * (1.0 - 0.6 * shade);
 	ROUGHNESS = 1.0;
 }

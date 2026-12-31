@@ -9,7 +9,6 @@ var moves: Dictionary
 var opening: Array[Dictionary] = []
 ## The close strikes, by the letter of the button.
 var close: Dictionary = {}
-var _close_range: int
 var air: Array[Dictionary] = []
 ## Those made on top of Perch.
 var perched: Array[Dictionary] = []
@@ -23,7 +22,6 @@ var _used: Array[String] = []
 func _init(rules: Dictionary, who: int) -> void:
 	moves = rules.fighters[who].moves
 	_radius = rules.movement.body_radius
-	_close_range = rules.combat.close_range
 	for letter: String in ["H", "V", "K"]:
 		if Close.named(rules, who, letter) != "":
 			close[letter] = moves[Close.named(rules, who, letter)]
@@ -43,10 +41,10 @@ func span(move: Dictionary) -> int:
 	return int(move.travel) + int(move.reach) + _radius
 
 
-## What the buttons give from this far away: close in, a close strike in the
-## place of the plain blow on its button. It takes the other to be on their feet.
-func from(distance: int) -> Array[Dictionary]:
-	if distance >= _close_range:
+## What the buttons give now: near, a close strike in the place of the plain
+## blow on its button. near is what Close.near() says of the other as seen.
+func from(near: bool) -> Array[Dictionary]:
+	if not near:
 		return opening
 	var result: Array[Dictionary] = []
 	for move: Dictionary in opening:
@@ -70,10 +68,10 @@ func remember(name: String) -> void:
 
 ## A move to attack with, or {}. guard is what the opponent was seen doing:
 ## "stand", "duck", "perch" or "", or "break" to go under a standing guard. careful favours moves that are safe when blocked.
-func choose(dice: Dice, distance: int, guard: String, careful: bool,
+func choose(dice: Dice, distance: int, near: bool, guard: String, careful: bool,
 		running: bool) -> Dictionary:
 	var weights: Array = []
-	var usable: Array[Dictionary] = from(distance)
+	var usable: Array[Dictionary] = from(near)
 	for move: Dictionary in usable:
 		var weight: int = 12
 		# Quick cuts up close, long ones from further out.
@@ -97,10 +95,10 @@ func choose(dice: Dice, distance: int, guard: String, careful: bool,
 
 
 ## The hardest hit that lands within ticks from this far away, or {}.
-func answer(dice: Dice, distance: int, ticks: int, running: bool) -> Dictionary:
+func answer(dice: Dice, distance: int, near: bool, ticks: int, running: bool) -> Dictionary:
 	var best: Dictionary = {}
 	var score: int = -1
-	var usable: Array[Dictionary] = from(distance) + energy.filter(func(move: Dictionary) -> bool:
+	var usable: Array[Dictionary] = from(near) + energy.filter(func(move: Dictionary) -> bool:
 			return int(move.cost) > 0 and int(move.cost) <= bar)
 	for move: Dictionary in usable:
 		if int(move.start) > ticks or span(move) < distance + 500 \
