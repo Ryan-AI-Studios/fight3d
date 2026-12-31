@@ -6,7 +6,7 @@ const Effects := preload("res://view/effects/effects.gd")
 const Layers := preload("res://view/effects/layers.gd")
 const Trail := preload("res://view/effects/trail.gd")
 const ScreenPass := preload("res://view/effects/screen.gd")
-const Energy := preload("res://view/effects/energy.gd")
+const Meshes := preload("res://view/effects/meshes.gd")
 
 
 ## The suites have no scene, so this trail takes a marker's word for being in one.
@@ -161,11 +161,6 @@ func _fire_last(t: RefCounted) -> void:
 
 
 func _projectile_turn(t: RefCounted) -> void:
-	var effects := Effects.new()
-	effects.play({"kind": "projectile", "position": Vector3.UP, "direction": Vector3.LEFT})
-	var orb := (effects.energy.get("_orbs") as Array)[0].get("material") as ShaderMaterial
-	t.ok(absf(absf(orb.get_shader_parameter("turn")) - PI) < 0.001, "a projectile leaves pointing its way")
-	t.ok(is_nan(Energy.screen_turn(Basis(), Vector3(0.0, 0.0, 9.0))), "no angle along the camera's line")
-	t.ok(is_nan(Energy.screen_turn(Basis(), Vector3.ZERO)), "nor standing still")
-	t.ok(absf(Energy.screen_turn(Basis(), Vector3.UP) - PI * 0.5) < 0.001, "up is a quarter turn")
-	effects.free()
+	t.ok(is_nan(Meshes.screen_turn(Basis(), Vector3(0.0, 0.0, 9.0))), "no angle along the camera's line")
+	t.ok(is_nan(Meshes.screen_turn(Basis(), Vector3.ZERO)), "nor standing still")
+	t.ok(absf(Meshes.screen_turn(Basis(), Vector3.UP) - PI * 0.5) < 0.001, "up is a quarter turn")

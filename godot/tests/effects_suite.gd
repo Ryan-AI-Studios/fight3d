@@ -170,8 +170,6 @@ func _pools(t: RefCounted) -> void:
 	t.equal(_count(effects), nodes, "no nodes are made after loading")
 	for i: int in 200:
 		effects.advance(0.05)
-	effects.play(_event("aura_end"))
-	effects.play(_event("aura_end", {"who": 1}))
 	for i: int in 20:
 		effects.advance(0.05)
 	t.equal(effects.layers.active_count(), 0, "every one-shot layer finishes")

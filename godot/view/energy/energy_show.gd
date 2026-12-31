@@ -5,7 +5,6 @@
 extends Node3D
 
 const Beams := preload("res://view/effects/beams.gd")
-const Energy := preload("res://view/effects/energy.gd")
 const Spec := preload("res://view/effects/spec.gd")
 const Meshes := preload("res://view/effects/meshes.gd")
 const Textures := preload("res://view/effects/textures.gd")
@@ -260,7 +259,7 @@ func _slash(i: int, state: Dictionary, rules: Dictionary, view: Node3D, heat: fl
 				0.13 * (1.0 - to * to) + 0.01)
 	shape.flush()
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	var turn: float = Energy.screen_turn(camera.global_basis, velocity) if camera != null else 0.0
+	var turn: float = Meshes.screen_turn(camera.global_basis, velocity) if camera != null else 0.0
 	var color: Color = Contacts.color(i, state, rules)
 	var material := orb.material_override as ShaderMaterial
 	var values: Dictionary = {"color": color, "style": Contacts.style(i, state, rules),
