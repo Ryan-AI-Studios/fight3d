@@ -26,6 +26,7 @@ func run(t: RefCounted) -> void:
 	_still(t)
 	_swapped(t)
 	_shrunk(t)
+	_windowed(t)
 
 
 # What stays just under the area is told, what grows into a change is not.
@@ -96,6 +97,27 @@ func _shrunk(t: RefCounted) -> void:
 		light += value
 	t.ok(absf(light / values.size() - 0.125) < 0.01,
 			"an eighth of the pixels lit is an eighth of the light, not %.3f" % (light / values.size()))
+
+
+# A patch too small for the whole picture's share is over a window's; the same
+# light in two corners is in no window together.
+func _windowed(t: RefCounted) -> void:
+	var across: int = FlashCount.SMALL.x
+	for case: Array in [[[Vector2i(40, 20)], 1.5], [[Vector2i(0, 0), Vector2i(88, 40)], 0.0]]:
+		var whole: RefCounted = FlashCount.new(0.025)
+		var all: Array = FlashCount.windows()
+		for tick: int in 60:
+			var picture := PackedFloat32Array()
+			picture.resize(across * FlashCount.SMALL.y)
+			for corner: Vector2i in case[0]:
+				# Sixty pixels in all.
+				for y: int in (10 if (case[0] as Array).size() == 1 else 5):
+					for x: int in 6:
+						picture[(corner.y + y) * across + corner.x + x] = 0.5 if (tick / 15) % 2 == 1 else 0.0
+			whole.add(picture)
+			FlashCount.add_to(all, picture)
+		t.equal([whole.flashes_in_a_second(), FlashCount.in_a_window(all)], [0.0, case[1]],
+				"%d patches: the whole picture and a window" % (case[0] as Array).size())
 
 
 # Two seconds of the first count pixels alternating, hold ticks at each level.

@@ -60,6 +60,7 @@ func _run(args: PackedStringArray) -> void:
 	var meters: Array = []
 	for area: float in AREAS:
 		meters.append([FlashCount.new(area), FlashCount.new(area), FlashCount.new(area, INF)])
+	var windows: Array = FlashCount.windows()
 	var most: float = 0.0
 	var counts: Dictionary = {}
 	for tick: int in ticks:
@@ -68,6 +69,8 @@ func _run(args: PackedStringArray) -> void:
 			counts[kind] = counts.get(kind, 0) + 1
 		scene.view.draw_between(scene._older, scene.session.state, 1.0)
 		scene.effects.frame(1.0 / 60.0, false, scene.session.state, scene.session.rules)
+		# The camera's answer to a blow and the slam's dust, as the game draws them.
+		scene.frame_stage(false)
 		scene.hud.visible = false
 		var with: Image = await _grab()
 		scene.effects.effects.visible = false
@@ -86,6 +89,7 @@ func _run(args: PackedStringArray) -> void:
 			row[0].add(shown)
 			row[1].add(plain)
 			row[2].add(added)
+		FlashCount.add_to(windows, shown)
 	print("ticks %d, reduced flash %s, events %s" % [ticks, args.has("reduced"), counts])
 	print("largest share of the picture the effects changed %.1f%%" % (most * 100.0))
 	for n: int in AREAS.size():
@@ -94,4 +98,6 @@ func _run(args: PackedStringArray) -> void:
 			print("over %.1f%% of the picture, %s: %d opposing changes, most flashes in a second %.1f, widest change %.1f%%, next %.2f%%" % [
 					AREAS[n] * 100.0, SIGNALS[i], meter.changes.size(), meter.flashes_in_a_second(),
 					meter.widest * 100.0, meter.nearest() * 100.0])
+	print("inside any one window of %s, as shown: most flashes in a second %.1f" % [FlashCount.WINDOW,
+			FlashCount.in_a_window(windows)])
 	quit(0)

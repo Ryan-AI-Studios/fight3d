@@ -12,6 +12,13 @@ const TOGETHER: int = 6
 const SECOND: int = 60
 ## The size a picture is counted at. A window of 768x432 halves onto it exactly.
 const SMALL := Vector2i(96, 54)
+## A second figure beside the whole picture's, held to the same limit: the most
+## inside any one window as large as ten degrees of sight on a 27-inch 1080p
+## screen at 60 cm, where a quarter of that window is this share of the picture.
+const WINDOW := Vector2i(17, 13)
+const WINDOW_SHARE: float = 0.0102
+## Picture points from one window to the next.
+const WINDOW_STEP: int = 1
 
 ## The ticks on which the picture changed one way, having last changed the other.
 var changes := PackedInt32Array()
@@ -70,6 +77,36 @@ static func luminances(image: Image) -> PackedFloat32Array:
 	for i: int in values.size():
 		values[i] = (0.2126 * bytes[i * 3] + 0.7152 * bytes[i * 3 + 1] + 0.0722 * bytes[i * 3 + 2]) / 255.0
 	return values
+
+
+## One counter for every window, each as [counter, its corner].
+static func windows() -> Array:
+	var out: Array = []
+	var share: float = WINDOW_SHARE * SMALL.x * SMALL.y / (WINDOW.x * WINDOW.y)
+	var counter: GDScript = load("res://tests/flash_count.gd")
+	for y: int in range(0, SMALL.y - WINDOW.y + 1, WINDOW_STEP):
+		for x: int in range(0, SMALL.x - WINDOW.x + 1, WINDOW_STEP):
+			out.append([counter.new(share), Vector2i(x, y)])
+	return out
+
+
+## Gives each window its part of a picture.
+static func add_to(all: Array, values: PackedFloat32Array) -> void:
+	for one: Array in all:
+		var corner: Vector2i = one[1]
+		var part := PackedFloat32Array()
+		for row: int in range(corner.y, corner.y + WINDOW.y):
+			var from: int = row * SMALL.x + corner.x
+			part.append_array(values.slice(from, from + WINDOW.x))
+		one[0].add(part)
+
+
+## The most flashes in a second in any one window.
+static func in_a_window(all: Array) -> float:
+	var most: float = 0.0
+	for one: Array in all:
+		most = maxf(most, one[0].flashes_in_a_second())
+	return most
 
 
 func add(values: PackedFloat32Array) -> void:
