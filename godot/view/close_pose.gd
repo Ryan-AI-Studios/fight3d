@@ -40,6 +40,14 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 	return _along(track, time)
 
 
+## Where the other's chest was as the blow reached him. The blow pushes him off,
+## and a body still aiming at him would slide after him.
+static func kept(memory: Dictionary, move: Dictionary, time: float, chest: Vector3) -> Vector3:
+	if time <= float(move.start) - 1.0 or not memory.has("close_chest"):
+		memory.close_chest = chest
+	return memory.close_chest
+
+
 static func _keys(kind: String, ready: Dictionary, height: float, step: float,
 		over: float) -> Array:
 	var h: float = height
@@ -59,7 +67,7 @@ static func _keys(kind: String, ready: Dictionary, height: float, step: float,
 			wound = _made(ready, {"hand": Vector3(0.2, h * 0.6, 0.16), "blade": Vector3(0.2, -0.8, 0.55),
 					"hip": h * 0.44, "lean": 0.08})
 			struck = _made(wound, {"hand": Vector3(0.3 + step, h * 0.67 + over * 2.2, 0.05),
-					"blade": Vector3(-0.9, -0.3 + over, 0.7), "drive": step, "lean": 0.22, "hip": h * 0.43,
+					"blade": Vector3(-0.9, -0.3 + over, 0.7), "drive": step, "lean": 0.22, "hip": h * 0.43 + minf(over, 0.0) * 0.8,
 					"feet": stepped})
 		_:
 			wound = _made(ready, {"hand": Vector3(0.1, h * 0.56, 0.24), "blade": Vector3(0.1, -0.7, 0.7),
