@@ -3,7 +3,8 @@
 #   --resolution 768x432 --fixed-fps 60 ... -- normal  (or reduced)
 #   --resolution 1920x1080 ... -- perf
 # A second word names the two fighters, such as shihou,itsuki, and a third one
-# case to run alone.
+# case to run alone, by the start of its name. A case that presses Ultimate
+# fails the run unless its held scene played.
 extends "res://tests/flash_scene.gd"
 
 const FlashCount := preload("res://tests/flash_count.gd")
@@ -15,6 +16,7 @@ const H: int = InputWord.HORIZONTAL
 const AREAS: Array[float] = [0.2, 0.05, 0.025]
 
 var _names: PackedStringArray = ["itsuki", "itsuki"]
+var _missed: bool = false
 
 
 func _initialize() -> void:
@@ -40,10 +42,10 @@ func _run(args: PackedStringArray) -> void:
 	for case: Array in [["beam", 4.0, R | E, 0, 130], ["wind", 4.0, E, 0, 80], ["clash", 5.0, R | E, L | E, 130],
 			["ultimate", 1.8, U, 0, 450], ["ultimate far side", 1.8, 0, U, 450], ["drawn breath and trails", 1.6, L | E, R | E, 90], ["both trails", 1.4, H, H, 60],
 			]:
-		if args.size() > 2 and str(case[0]) != args[2]:
+		if args.size() > 2 and not str(case[0]).begins_with(args[2]):
 			continue
 		await _case(str(case[0]), float(case[1]), int(case[2]), int(case[3]), int(case[4]), mode)
-	quit(0)
+	quit(1 if _missed else 0)
 
 
 func _case(label: String, apart: float, one: int, two: int, ticks: int, mode: String) -> void:
@@ -64,9 +66,14 @@ func _case(label: String, apart: float, one: int, two: int, ticks: int, mode: St
 		meters.append([FlashCount.new(area), FlashCount.new(area), FlashCount.new(area, INF)])
 	var times: PackedFloat32Array = []
 	var gpu: PackedFloat32Array = []
+	# Whose Ultimate's scene was held, or -1.
+	var held: int = -1
 	for tick: int in ticks:
 		var started: int = Time.get_ticks_usec()
 		await _tick([one if tick == 0 else 0, two if tick == 0 else 0])
+		var scene_by: Array = _scene.session.state.scene_by
+		if int(_scene.session.state.scene_left) > 0:
+			held = 0 if int(scene_by[0]) != 0 else 1
 		if mode == "perf":
 			await RenderingServer.frame_post_draw
 			times.append((Time.get_ticks_usec() - started) / 1000.0)
@@ -90,6 +97,8 @@ func _case(label: String, apart: float, one: int, two: int, ticks: int, mode: St
 				row[0].add(values)
 				row[1].add(plain)
 				row[2].add(added)
+	if (one | two) & U != 0:
+		_landed(label, held)
 	if mode == "perf":
 		times.sort()
 		gpu.sort()
@@ -104,3 +113,14 @@ func _case(label: String, apart: float, one: int, two: int, ticks: int, mode: St
 			print("%s | %s | over %.1f%% | %s: %d changes, %.1f flashes/s, widest %.1f%%, next %.2f%%, at %s" % [mode, label,
 					AREAS[n] * 100.0, signals[k], meter.changes.size(), meter.flashes_in_a_second(),
 					meter.widest * 100.0, meter.nearest() * 100.0, meter.changes])
+
+
+func _landed(label: String, by: int) -> void:
+	if by < 0:
+		_missed = true
+		printerr("MISSED %s never lands" % label)
+		return
+	var moves: Dictionary = _scene.session.rules.fighters[_scene.session.state.fighters[by].who].moves
+	for name: String in moves:
+		if int(moves[name].get("scene", 0)) > 0:
+			print("LANDED %s | %s by player %d" % [label, name, by + 1])
