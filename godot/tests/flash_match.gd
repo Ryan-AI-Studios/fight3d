@@ -9,8 +9,8 @@ const FlashCount := preload("res://tests/flash_count.gd")
 
 ## A change of relative luminance this large counts, as flash guidelines have it.
 const CHANGE: float = 0.1
-## The share of the picture this project limits, and two smaller ones: the
-## usual web guidance is about a fortieth of a screen.
+## The shares of the picture counted. The project's limit is at the smallest,
+## a fortieth, as web guidance has it; the larger two tell how wide a change is.
 const AREAS: Array[float] = [0.2, 0.05, 0.025]
 const SIGNALS: Array[String] = ["as shown", "without effects", "added by effects"]
 
