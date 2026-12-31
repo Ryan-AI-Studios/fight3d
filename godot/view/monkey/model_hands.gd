@@ -220,10 +220,9 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 	var way: float = _thumb[i]
 	var least: float = INF
 	var first: int = 0
-	# The thumb and turn of last tick first: a good answer found early lets most of
-	# the others be dropped unworked, as no part of a cost is below nothing. Ties
-	# go as they would in the order thumb, turn, swing.
-	# A hand arm_plan.gd holds to the guard's grip keeps its thumb that way.
+	# Last tick's thumb and turn first: a good answer found early drops most others
+	# unworked, no part of a cost being below nothing. Ties go by thumb, turn, swing.
+	# The guard's grip holds a thumb one way.
 	var both: Array = [_thumb[i]] if arm_plan.kept and _gripped else [_thumb[i], -_thumb[i]]
 	for thumb: float in ([1.0] if i in arm_plan.guard_hands else both):
 		var thumbed: float = 0.0 if thumb > 0.0 else 12.0
@@ -232,7 +231,6 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 		# Carried on from the last turn, so that it follows a spinning staff.
 		var base := staff.basis * (Basis.IDENTITY if thumb > 0.0 else Basis(Vector3.RIGHT, PI)) \
 				* held_by.inverse()
-		# Carried on from the last turn, so that it follows a spinning staff.
 		if _gripped and thumb == _thumb[i]:
 			var now: Vector3 = (was * held_by.y).normalized()
 			if now.dot(axis * thumb) > -0.9:
@@ -281,8 +279,6 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 			# Measured from the hand carried round with the staff, so the swing is free.
 			var carried: Basis = Basis(Quaternion((was * held_by.y).normalized(), axis * way)) * was
 			var past: float = carried.get_rotation_quaternion().angle_to(best.get_rotation_quaternion())
-			if i == 0 and arm_plan.slow < INF:
-				most = arm_plan.slow * _passed
 			if past > most:
 				best = carried.slerp(best.orthonormalized(), most / past)
 		else:
