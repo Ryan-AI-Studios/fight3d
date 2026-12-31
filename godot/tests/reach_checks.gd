@@ -26,10 +26,12 @@ const PACE: Dictionary = {"Flying Knee itsuki": 0.155, "Flying Knee shihou": 0.1
 		"Baseball Slide shihou": 0.2}
 const LATE: int = 6
 ## reach_fresh_suite.gd: the most a view that did not see the whole blow has the
-## hips off, by strike, with the other standing and leaving, in meters.
-const OFF: Dictionary = {"Heel": [9.0, 9.0], "Back Heel": [9.0, 9.0], "Flying Knee": [9.0, 9.0],
-		"Dive Kick": [9.0, 9.0], "First Wind": [9.0, 9.0], "Air Kick": [9.0, 9.0],
-		"Slide": [9.0, 9.0], "Baseball Slide": [9.0, 9.0]}
+## hips off, by strike, with the other standing and leaving, in meters. Measured
+## 9.7 and 10.4, 10.0 and 26.9, and for First Wind 1.3 and 24.3 (before this
+## work 1.3 and 6.6: its step is remembered). The rest are drawn the same.
+const OFF: Dictionary = {"Heel": [0.11, 0.11], "Back Heel": [0.11, 0.275],
+		"Flying Knee": [0.001, 0.001], "Dive Kick": [0.001, 0.001], "First Wind": [0.015, 0.25],
+		"Air Kick": [0.001, 0.001], "Slide": [0.001, 0.001], "Baseball Slide": [0.001, 0.001]}
 ## The most the foot or the aim moves for 1 cm more between them, in meters.
 const STEP: float = 0.06
 

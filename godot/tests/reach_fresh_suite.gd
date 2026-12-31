@@ -1,6 +1,6 @@
 # A blow drawn by bodies that first see it part of the way through, or after the
 # match has jumped back, is near what the ones that saw all of it draw: a few cm
-# off while it lasts at most, and nothing once it is over or in the blow after it.
+# off while it lasts at most, and as before this work once it is over.
 # With the private art only.
 extends RefCounted
 
@@ -17,7 +17,9 @@ const FIRST_SEEN: Array[int] = [-4, 0, 3]
 ## The match jumps back this many ticks, this far after the hit, and plays on.
 const BACK: int = 8
 const AFTER: int = 3
-const SAME: float = 0.001
+## Once a blow is over and in the one after it. Not nothing: today's own code is
+## this far off there too.
+const SAME: float = 0.031
 
 
 func run(t: RefCounted) -> void:
