@@ -78,7 +78,8 @@ func begin(name: String, distance: int, dummy: int = 0) -> int:
 		return k.state.tick
 	if move.direction == "run":
 		k.hold(Kit.R, dummy, 20)
-	apart(distance)
+	# From further off the same press is another strike.
+	apart(mini(distance, 9000) if move.has("close") else distance)
 	k.hold(press(name), dummy)
 	return k.state.tick
 
