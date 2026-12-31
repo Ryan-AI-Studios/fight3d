@@ -8,6 +8,7 @@ const Turns := preload("res://view/model/turns.gd")
 const TurnsMore := preload("res://view/model/turns_more.gd")
 const AttackPose := preload("res://view/attack_pose.gd")
 const SwordElbow := preload("res://view/model/sword_elbow.gd")
+const StrikeRoll := preload("res://view/model/strike_roll.gd")
 ## A row of a strike's table: the tick from the first live one, the hand's turn as
 ## x, y, z, w in the chest's space, and the elbow's swing.
 const WIDE: int = 6
@@ -59,7 +60,8 @@ var _attack: String = ""
 var _known: Dictionary = {}
 
 
-## What a move's turns depend on besides the model: its timing and its poses.
+## What a move's turns depend on besides the model: its timing, its poses and
+## what its body does.
 static func key(move: Dictionary, height: float) -> String:
 	# The elbow's own angles too: a swing is measured from the usual one.
 	var said: Array = [int(move.start), int(move.live), int(move.total), str(SwordElbow.LOW_ANGLES),
@@ -70,7 +72,7 @@ static func key(move: Dictionary, height: float) -> String:
 			said.append_array([roundi(part.x * 100.0), roundi(part.y * 100.0), roundi(part.z * 100.0)])
 		said.append_array([roundi(float(pose.lean) * 100.0), roundi(float(pose.yaw) * 100.0),
 				roundi(float(pose.hip) * 100.0)])
-	return str(said).md5_text()
+	return (str(said) + StrikeRoll.said(String(move.get("name", "")))).md5_text()
 
 
 ## Tells the next now() the attack's time, the move or {} for none, and the height
