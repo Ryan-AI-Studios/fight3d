@@ -22,6 +22,10 @@ const DROP: float = 0.14
 ## A tick before it comes down on one, it goes this much of the drop the other
 ## way: over his head, not through it.
 const OVER: float = 0.7
+## How far short of the other a diving kick's soles keep until it lands, and the
+## nearest to him that folded legs hold them.
+const SHORT: float = 0.25
+const FOLDED: float = 0.15
 
 
 ## The move as a stand-in draws it, with who it is drawn against.
@@ -36,7 +40,7 @@ static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Di
 ## Where a kick that is carried to him takes the other to be: as he was when it
 ## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
-	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) else seen
+	return ClosePose.kept(memory, move, time, seen) if aims(move) or leaps(move) or dives(move) else seen
 
 
 static func aims(move: Dictionary) -> bool:
@@ -46,6 +50,29 @@ static func aims(move: Dictionary) -> bool:
 static func leaps(move: Dictionary) -> bool:
 	return move.has("struck") and move.kind == "kick" and move.height == "mid" \
 			and move.direction == "up"
+
+
+static func dives(move: Dictionary) -> bool:
+	return move.has("struck") and move.kind == "kick" and move.direction == "perch"
+
+
+## How much farther than usual a diving kick is carried, for one it can still
+## hit. None at one too far off.
+static func dived(move: Dictionary, seen: Vector3, usual: float) -> float:
+	if not dives(move) or seen == Vector3.INF:
+		return 0.0
+	var from: float = maxf(usual, float(move.reach) / Units.METER)
+	return maxf(seen.x - depth(move.struck.height) - from, 0.0) * on(move, seen)
+
+
+## Where its soles are at time: at out as it lands, and folded back before that as
+## far as they must be to stay short of him. start is as the dive has it.
+static func soles(move: Dictionary, seen: Vector3, out: float, time: float,
+		start: float) -> float:
+	if not dives(move) or seen == Vector3.INF:
+		return out
+	var early: float = minf(out, maxf(seen.x - depth(move.struck.height) - SHORT, FOLDED))
+	return lerpf(early, out, clampf(time - start + 1.0, 0.0, 1.0))
 
 
 static func depth(height: float) -> float:

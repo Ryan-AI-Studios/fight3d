@@ -145,7 +145,7 @@ func _attack_shape(move: Dictionary, time: float, base: Dictionary,
 		chest: Vector3) -> Dictionary:
 	_by = MonkeyStrike.by(move)
 	if move.direction == "perch":
-		return MonkeyPerch.attack(move, time, _height, chest, _sat)
+		return MonkeyPerch.attack(move, time, _height, preload("res://view/reach_in.gd").chest(_held, move, time, chest), _sat)
 	# His hands aim from where the flight will have the body.
 	if Travel.FLIGHTS.has(move.name) and chest != Vector3.INF:
 		chest.y -= Travel.offset(move, _rules, time)
