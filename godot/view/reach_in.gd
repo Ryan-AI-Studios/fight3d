@@ -1,0 +1,72 @@
+# A blow is aimed a little past its reach, or deeper than usual, so that it
+# touches the skin of the one struck. Looks only: the rules' reach is as it was.
+extends RefCounted
+
+const Units := preload("res://view/units.gd")
+const ClosePose := preload("res://view/close_pose.gd")
+
+## How far from his middle to the skin a blow meets, by how tall the struck is:
+## [height, depth] in meters.
+const DEPTH: Array = [[1.55, 0.11], [1.75, 0.17]]
+## The blow eases back to its usual aim over this far past where it can hit.
+const BAND: float = 0.15
+## What straightening a kicking leg gives before the body has to go farther.
+const LEG: float = 0.06
+## The fastest the body steps for any of this, in meters a tick: what the longest
+## Heel does today. A blow with little time gets no farther step.
+const PER_TICK: float = 0.057
+## How high a standing chest is, as a share of height, and the most a foot comes
+## down for a shorter head.
+const CHEST: float = 0.7
+const DROP: float = 0.14
+
+
+## The move as a stand-in draws it, with who it is drawn against.
+static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary) -> Dictionary:
+	var out: Dictionary = move.duplicate()
+	out.struck = {"height": float(rules.fighters[1 - int(fighter.who)].height) / Units.METER,
+			"tall": float(rules.fighters[int(fighter.who)].height) / Units.METER,
+			"radius": float(rules.movement.body_radius) / Units.METER}
+	return out
+
+
+## Where a high kick takes the other to be: as he was when it hit, so that one
+## knocked away does not pull the leg after him or let go of it.
+static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
+	return ClosePose.kept(memory, move, time, seen) if aims(move) else seen
+
+
+static func aims(move: Dictionary) -> bool:
+	return move.has("struck") and move.kind == "kick" and move.height == "high"
+
+
+static func depth(height: float) -> float:
+	var low: Array = DEPTH[0]
+	var high: Array = DEPTH[DEPTH.size() - 1]
+	return lerpf(low[1], high[1], clampf((height - float(low[0])) / (float(high[0]) - float(low[0])), 0.0, 1.0))
+
+
+## How many meters farther than usual the blow is aimed, to reach the one at
+## seen. None for one too far off to be hit, and no jump on the way there.
+static func past(move: Dictionary, seen: Vector3, usual: float) -> float:
+	if not aims(move) or seen == Vector3.INF:
+		return 0.0
+	return maxf(seen.x - depth(move.struck.height) - usual, 0.0) * on(move, seen)
+
+
+## The step: the usual one, and as much of more as the ticks it has can carry.
+static func step(usual: float, more: float, ticks: float) -> float:
+	return usual + clampf(more, 0.0, maxf(PER_TICK * ticks - usual, 0.0))
+
+
+## How far down the kicking foot comes for one whose head is lower.
+static func drop(move: Dictionary, seen: Vector3) -> float:
+	if not aims(move) or seen == Vector3.INF:
+		return 0.0
+	# His chest is this much under the striker's own.
+	return clampf(seen.y - float(move.struck.tall) * CHEST, -DROP, 0.0) * on(move, seen)
+
+
+static func on(move: Dictionary, seen: Vector3) -> float:
+	var hit: float = float(move.reach) / Units.METER + float(move.struck.radius)
+	return clampf((hit + BAND - Vector2(seen.x, seen.z).length()) / BAND, 0.0, 1.0)
