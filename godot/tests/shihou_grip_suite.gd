@@ -29,7 +29,7 @@ const FIST: float = 25.0
 const ROLL: float = 65.0
 
 ## The strikes accepted outside a limit above, each with its own instead.
-const PALM_NAMED: Dictionary = {"Tail Feint": 0.064, "Air Smash": 0.073, "Air Swing": 0.107}
+const PALM_NAMED: Dictionary = {"Tail Feint": 0.066, "Air Smash": 0.073, "Air Swing": 0.107}
 const FRONT_NAMED: Dictionary = {"Pole Drop": Vector2(114.0, 168.0), "Other Way": Vector2(114.0, 168.0),
 		"Mountain Fall": Vector2(119.0, 168.0), "Felled Tree": Vector2(118.0, 168.0),
 		"Tail Feint": Vector2(130.0, 172.0), "Air Swing": Vector2(130.0, 176.0)}

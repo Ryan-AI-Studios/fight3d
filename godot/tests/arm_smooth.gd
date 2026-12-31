@@ -17,6 +17,29 @@ const OVER_TOP: Array = [
 		[0, -5, Vector3(-0.41, 0.15, -0.9)], [0, -4, Vector3(0.35, 0.65, -0.67)],
 		[0, -3, Vector3(0.6, 0.55, -0.58)], [0, -2, Vector3(0.301, -0.071, -0.951)]]
 
+## Tail Feint's front elbow stood behind his back as the staff went up: out to
+## his side and a little down.
+const OUT_TO_SIDE: Array = [
+		[0, -24, Vector3(-0.427, -0.351, -0.833)], [0, -23, Vector3(-0.286, -0.047, -0.957)],
+		[0, -22, Vector3(-0.207, -0.247, -0.946)]]
+
+## Toe Crusher's front hand crosses to his right side: the elbow goes in front of
+## his chest, where it stood level behind it.
+const FORWARD: Array = [
+		[0, -15, Vector3(0.778, -0.615, 0.130)], [0, -14, Vector3(0.953, -0.268, 0.138)],
+		[0, -13, Vector3(0.973, -0.188, 0.135)], [0, -12, Vector3(0.976, -0.186, 0.112)],
+		[0, -11, Vector3(0.991, -0.130, 0.019)], [0, -10, Vector3(0.981, -0.192, 0.030)],
+		[0, -9, Vector3(0.974, -0.217, 0.058)], [0, -8, Vector3(0.988, -0.151, 0.021)],
+		[0, -7, Vector3(0.994, -0.108, 0.008)], [0, -6, Vector3(0.996, 0.073, -0.059)],
+		[0, -5, Vector3(0.965, 0.214, -0.151)], [0, -4, Vector3(0.976, 0.057, -0.209)],
+		[0, -3, Vector3(0.692, -0.544, -0.475)], [0, -2, Vector3(0.280, -0.884, -0.373)],
+		[0, 3, Vector3(0.087, -0.994, -0.060)], [0, 4, Vector3(0.105, -0.989, -0.100)],
+		[0, 5, Vector3(0.109, -0.990, -0.090)], [0, 6, Vector3(0.116, -0.989, -0.092)],
+		[0, 7, Vector3(0.123, -0.988, -0.094)], [0, 8, Vector3(0.160, -0.968, -0.193)],
+		[0, 9, Vector3(0.165, -0.963, -0.214)], [0, 10, Vector3(0.171, -0.958, -0.230)],
+		[0, 11, Vector3(0.176, -0.957, -0.233)], [0, 12, Vector3(0.178, -0.960, -0.217)],
+		[0, 13, Vector3(0.175, -0.964, -0.199)], [0, 14, Vector3(0.168, -0.963, -0.209)]]
+
 
 ## rows are the flat rows of make_arm_turns, trunks the chest's turn at each and
 ## held the row the hit-stop shows.

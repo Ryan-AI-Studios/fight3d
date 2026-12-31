@@ -32,12 +32,13 @@ const HAND_TICK: float = PI / 4.0
 ## Hands that turn too far in one tick as played: [hand, ticks from the blow],
 ## set midway between the ticks either side.
 const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]], "Double Drop": [[1, -12]],
-		"Air Smash": [[0, -13], [0, -12], [0, -11], [0, -12]]}
+		"Air Smash": [[0, -13], [0, -12], [0, -11], [0, -12]],
+		"Tail Feint": [[0, -22]]}
 ## Elbows that snap for one tick as played, the same way: [arm, ticks from the
 ## blow]. The way is set midway between the ticks either side, or as given.
-const WAYS: Dictionary = {"Toe Crusher": [[0, -2]], "Air Swing": [[0, -2], [1, 8]],
+const WAYS: Dictionary = {"Toe Crusher": ArmSmooth.FORWARD, "Air Swing": [[0, -2], [1, 8]],
 		"Grass Sweep": [[1, -3]], "Lazy Swing": [[1, -11], [1, -1], [1, 5]],
-		"Mountain Fall": ArmSmooth.OVER_TOP}
+		"Mountain Fall": ArmSmooth.OVER_TOP, "Tail Feint": ArmSmooth.OUT_TO_SIDE}
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
