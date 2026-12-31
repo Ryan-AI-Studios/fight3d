@@ -271,13 +271,14 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 		var to: Quaternion = best.get_rotation_quaternion()
 		var turn: float = from.angle_to(to)
 		var most: float = HAND_TICK * _passed
-		best = Basis(from.slerp(to, 1.0 if turn <= most else most / turn))
 		if i == 0 and arm_plan.slow < INF:
 			# Measured from the hand carried round with the staff, so the swing is free.
 			var carried: Basis = Basis(Quaternion((was * held_by.y).normalized(), axis * way)) * was
 			var past: float = carried.get_rotation_quaternion().angle_to(best.get_rotation_quaternion())
 			if past > arm_plan.slow * _passed:
 				best = carried.slerp(best.orthonormalized(), arm_plan.slow * _passed / past)
+		else:
+			best = Basis(from.slerp(to, 1.0 if turn <= most else most / turn))
 	_turned[i] = best.orthonormalized()
 	_thumb[i] = way
 	_swung[i] = swung if not _gripped else move_toward(_swung[i], swung, 0.35 * _passed)

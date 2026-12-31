@@ -144,17 +144,22 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	var hand: Vector3 = row.get("from", Vector3(0.42, 0.0, 0.08))
 	hand.y = clampf(mark.y + over, float(pose.hip) - 0.04 if move.height == "low" else float(pose.hip) + 0.1,
 			1.4)
+	# A long staff swung: the rear hand stays by his rear ribs, the elbow bent.
+	var swung: bool = row.has("swung")
+	if swung:
+		hand.y = minf(hand.y, float(pose.hip) + float(row.swung))
 	if move.kind == "horizontal":
 		var cover: float = Units.radians(float(move.cover))
 		round_to = clampf(round_to, -cover, cover) - 0.08 * creep
-		hand = Vector3(cos(round_to) * hand.x, hand.y, sin(round_to) * hand.x + 0.08)
+		hand = Vector3(cos(round_to) * hand.x, hand.y,
+				sin(round_to) * hand.x + (hand.z if swung else 0.08))
 		pose.yaw = float(pose.yaw) + 0.2 * creep
 		pose.twist = float(pose.twist) + 0.2 * creep
 	# A long sweep is struck with the rear elbow low, never up beside his face.
 	if int(move.get("grown", 0)) != 0 and move.kind == "horizontal":
 		hand.y = minf(hand.y, float(pose.hip) + 0.22)
 	# The low stab and the drops are struck with the staff beside the ribs.
-	if move.name in UNDER_ARM:
+	if move.name in UNDER_ARM and not swung:
 		hand = Vector3(hand.x, minf(hand.y, float(pose.hip) + 0.1), hand.z + 0.08)
 	var span: float = hand.distance_to(mark)
 	# A grown staff meets the blow that much further out.

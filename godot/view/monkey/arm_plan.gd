@@ -7,6 +7,7 @@ extends RefCounted
 const ArmTurns := preload("res://view/model/arm_turns.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
+const Moves := preload("res://view/monkey/monkey_moves.gd")
 ## A row: the attack's time, then per hand its turn (x, y, z, w) and the elbow's
 ## way (x, y, z), both in the chest's space, and its place on the staff; last
 ## the hips' drop.
@@ -21,7 +22,7 @@ const GUARD_GRIP: Dictionary = {"Felled Tree": [0], "Mountain Fall": [0, 1], "Ro
 
 ## The most the front hand turns in a tick, beyond the staff's own swing, in
 ## radians, where the guard's grip would have it snap round.
-const SLOW_HAND: Dictionary = {"Five Finger Mountain": 0.5, "Mountain Fall": 0.5}
+const SLOW_HAND: Dictionary = {"Five Finger Mountain": 0.48, "Mountain Fall": 0.5}
 
 ## Per strike: what it was worked out from, its rows, the timing it was made at.
 static var TURNS: Dictionary = ArmTurns.TURNS
@@ -43,14 +44,18 @@ var _known: Dictionary = {}
 
 ## What a strike's rows depend on besides the model.
 static func key(name: String, move: Dictionary, height: float) -> String:
+	# A long staff's grip moves the hands without moving what the above sees.
+	var row: Dictionary = Moves.of(move)
 	return (TurnPlan.key(move, height) + str(StrikeRoll.FIRST.get(name))
-			+ str(StrikeRoll.ELBOWS.get(name))).md5_text()
+			+ str(StrikeRoll.ELBOWS.get(name)) + (str(row) if row.has("swung") else "")).md5_text()
 
 
 ## Finds the row for the attack's time, or none.
 func at(name: String, attack_time: float, move: Dictionary, height: float) -> void:
 	_row = []
-	guard_hands = GUARD_GRIP.get(name, []) if finding or not TURNS.has(name) else []
+	# Held until a row is found: rows that no longer fit leave the strike as
+	# if it had none.
+	guard_hands = GUARD_GRIP.get(name, [])
 	slow = SLOW_HAND.get(name, INF)
 	if finding or move.is_empty() or not TURNS.has(name):
 		return
@@ -68,6 +73,7 @@ func at(name: String, attack_time: float, move: Dictionary, height: float) -> vo
 			var share: float = (time - float(rows[from])) / (float(rows[from + WIDE]) - float(rows[from]))
 			_row = between(rows.slice(from + 1, from + WIDE), rows.slice(from + WIDE + 1, from + WIDE * 2),
 					share)
+			guard_hands = []
 			return
 
 
