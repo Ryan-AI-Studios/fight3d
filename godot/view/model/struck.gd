@@ -38,6 +38,9 @@ const ELBOW: float = 0.14
 const FULL: float = 60.0
 const LEAST: float = 0.6
 
+## For a test to see what is drawn without any of this.
+static var still: bool = false
+
 var kind: int = NONE
 ## +1 where the blow travels toward his right.
 var way: float = 1.0
@@ -71,7 +74,7 @@ func see(fighter: Dictionary, time: float, other: Dictionary, body: Node3D,
 	var action: String = fighter.action
 	var taken: bool = action == "stagger" and fighter.get("reeled_by", "") == "" \
 			and int(fighter.get("parried", 0)) == 0
-	if not taken and action != "blockstun":
+	if still or not taken and action != "blockstun":
 		kind = NONE
 		_blow = []
 		_drawn = {}

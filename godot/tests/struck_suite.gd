@@ -20,12 +20,12 @@ class Striker extends Node3D:
 
 
 func run(t: Check) -> void:
-	var rules: Dictionary = Loader.load_rules()
+	var rules: Dictionary = Loader.load_rules(["itsuki", "shihou"]).rules
 	for who: int in 2:
 		var moves: Dictionary = rules.fighters[who].moves
 		for name: String in moves:
 			var move: Dictionary = moves[name]
-			if typeof(move.on_hit) == TYPE_INT and not move.kind in ["beam", "projectile"] \
+			if move.on_hit == "stagger" and not move.kind in ["beam", "projectile"] \
 					and int(move.get("scene", 0)) == 0:
 				_light(t, rules, who, name, move)
 	_guarded(t, rules)
@@ -36,7 +36,7 @@ func _taken(rules: Dictionary, who: int, name: String, toward: float, facing: in
 		stun: int, time: float, action: String = "stagger") -> Struck:
 	var struck := Struck.new()
 	var body := Striker.new()
-	var other := {"who": who, "attack": name, "attack_tick": 1}
+	var other := {"who": who, "attack": name, "attack_tick": 1, "long": 0}
 	var fighter := {"action": "idle", "stun": stun, "facing": facing, "reeled_by": "",
 			"parried": 0}
 	struck.see(fighter, 0.0, other, body, rules)
@@ -66,7 +66,7 @@ func _light(t: Check, rules: Dictionary, who: int, name: String, move: Dictionar
 			t.ok(_taken(rules, who, name, -1.0, 0, stun, 4.0).turns().yaw > 0.0,
 					label + ": and the other way for the other")
 			# Turned about, the same travel in the world is the other side of him.
-			t.ok(_taken(rules, who, name, 1.0, 32768, stun, 4.0).turns().yaw > 0.0,
+			t.ok(_taken(rules, who, name, 1.0, 2048, stun, 4.0).turns().yaw > 0.0,
 					label + ": read in his own frame")
 		Struck.CHIN:
 			t.ok(rad_to_deg(out.pitch) > 30.0 * right.size and rad_to_deg(out.pitch) <= 40.0,
