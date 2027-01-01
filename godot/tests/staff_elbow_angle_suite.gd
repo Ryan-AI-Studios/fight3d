@@ -44,16 +44,32 @@ func run(t: RefCounted) -> void:
 	for name: String in ArmTurns.TURNS:
 		for far: int in [HIT, AWAY]:
 			# A blow timed off another that has to meet never comes out of a miss.
-			var timed: bool = strike.k.rules.fighters[0].moves.values().any(
-					func(move: Dictionary) -> bool: return String(move.get("rhythm", "")) == name)
-			t.ok(measure(view, strike, name, far, found) != (timed and far == AWAY),
-					"%s was measured %d off, or is timed and was not" % [name, far])
+			var openers: Array = strike.k.rules.fighters[0].moves.keys().filter(
+					func(other: String) -> bool: return String(strike.k.rules.fighters[0].moves[other].get(
+							"rhythm", "")) == name)
+			if far == AWAY and not openers.is_empty():
+				_missed(t, strike, name, openers[0])
+			else:
+				t.ok(measure(view, strike, name, far, found), "%s was measured %d off" % [name, far])
 	# Chest to chest, where a thrust has the least room.
 	t.ok(measure(view, strike, "Stone Poke", CLOSE, found), "Stone Poke was played out close")
 	_held(t, found[0], Named.PAST, GOOD, "degrees past")
 	_held(t, found[1], Named.BEHIND, BACK * 100.0, "cm behind his back")
 	view.queue_free()
 	MatchView.models = models
+
+
+# The opener was played past its live ticks and the timed blow never began.
+static func _missed(t: RefCounted, strike: RefCounted, name: String, opener: String) -> void:
+	var move: Dictionary = strike.k.rules.fighters[0].moves[opener]
+	var over: int = int(move.start) + int(move.live)
+	var through: bool = false
+	var came: bool = false
+	for draw: Array in ArmDraws.of(strike, name, AWAY):
+		through = through or draw[4] == opener and int(draw[2]) >= over
+		came = came or draw[4] == name
+	t.ok(through, "%s was seen through its miss" % opener)
+	t.ok(not came, "%s never came out of it" % name)
 
 
 static func _held(t: RefCounted, found: Dictionary, named: Dictionary, good: float,
