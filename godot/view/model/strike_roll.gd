@@ -13,6 +13,7 @@ const HIPS_AT: Array[float] = [-9.0, 0.0, 4.0]
 const CHEST_AT: Array[float] = [-5.0, 0.0, 7.0]
 const EARLIER: Dictionary = Table.EARLIER
 const BODY: Dictionary = Table.BODY
+const STAFF: Dictionary = Table.STAFF
 ## Where the left elbow leads in an elbow strike, forward, up and to his right:
 ## as it arrives from its own side and as it leaves across; the middle one is how
 ## the right one hangs.
@@ -67,6 +68,8 @@ static func said(name: String) -> String:
 			DRIVE, DROP, FOLD, OPEN_ROUND, OPEN_BACK, LET, ARC, ELBOW_ROUND, DRAW]
 	if BODY.get(name, {}).has("arm_waits"):
 		made.append(LED)
+	if STAFF.has(name):
+		made.append(STAFF[name])
 	return str(made)
 
 
@@ -82,6 +85,12 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var hit: float = float(move.start) - 1.0
 	var wound: float = hit * 0.5
 	var home: float = 1.0 - smoothstep(hit + 6.0, total, attack_time)
+	# Out of a somersault or a crouch a strike waits for the body to be clear of it.
+	var after: Array = BODY.get(attack, {}).get("after", [])
+	var begun: float = 1.0 if after.is_empty() else smoothstep(after[0], after[1], attack_time - hit)
+	if begun <= 0.0:
+		return joints
+	home *= begun
 	# The chest is not turned for room by anything that comes after.
 	# At one far off the arms are at full stretch, and a strike with a body of its
 	# own has no room left to drop, drive or hold the chest to its order.
@@ -89,7 +98,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 			if BODY.has(attack) else 1.0
 	retarget.arms.struck = smoothstep(0.0, 3.0, attack_time) \
 			* (1.0 - smoothstep(total - 5.0, total, attack_time)) \
-			* (1.0 if BODY.get(attack, {}).has("two_hands") else planted)
+			* (1.0 if BODY.get(attack, {}).has("two_hands") else planted) * begun
 	var keys: Array = FIRST[attack]
 	var out: Dictionary = joints.duplicate()
 	var down: bool = move.kind != "horizontal"
@@ -110,7 +119,7 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 			smoothstep(0.0, wound, attack_time) * home)
 	var apart: float = rad_to_deg(angle_difference(_heading(out.hips), _heading(out.trunk)))
 	out.trunk = _headed(out.trunk, rad_to_deg(_heading(out.hips))
-			+ clampf(apart, -APART, APART), 1.0)
+			+ clampf(apart, -APART, APART), begun)
 	out.hips.origin += Vector3(DRIVE, -DROP, 0.0) * drive
 	out.trunk.basis = out.trunk.basis * Basis(Vector3.BACK, OPEN_BACK * open - FOLD * drive)
 	if BODY.has(attack):
@@ -123,6 +132,9 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 		# The share of a fold that the hips take, so the spine does not do it all.
 		if body.has("bow"):
 			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, arch * _along(body.bow, since) * planted)
+		# A fold of the hips' own, where the trunk is bent far already.
+		if body.has("tip"):
+			out.hips.basis = out.hips.basis * Basis(Vector3.BACK, _along(body.tip, since) * home * planted)
 		if body.has("kneels"):
 			out.kneels = true
 		if body.has("head"):
@@ -160,14 +172,30 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	var ankles: Array = joints.ankles
 	var rear: float = 0.0 if (ankles[0] as Vector3).x < (ankles[1] as Vector3).x else 1.0
 	var lift: float = smoothstep(hit - 6.0, hit, attack_time) * home
+	# In the air there is no floor to raise a heel from.
+	if String(move.get("input", "")).begins_with("air") or BODY.get(attack, {}).has("aloft"):
+		lift = 0.0
 	# The foot turns only as far as its heel is up, or it would snap flat.
 	var turn: float = 0.0 if down else HEEL_TURN * maxf(_heading(out.hips), 0.0) * lift
 	# A kneeling foot is on its toes already: lifting that heel brings the ankle in,
 	# and the knee goes through the floor.
 	if not BODY.get(attack, {}).has("kneels"):
 		out.heel = Vector3(rear, HEEL_UP * lift, turn)
+	# On the ball of the back foot: its toes stay down where the stand-in hops, and
+	# the leg reaches for the raised ankle itself, so the hips can make it straight.
+	if BODY.get(attack, {}).has("on_ball"):
+		out.on_ball = true
+		var feet: Array = ankles.duplicate()
+		var stood: Vector3 = feet[int(rear)]
+		stood.y = lerpf(stood.y, minf(stood.y, float(BODY[attack].on_ball)), lift)
+		feet[int(rear)] = stood
+		out.ankles = feet
 	var draw := Vector3.LEFT * DRAW * smoothstep(hit - 9.0, hit - 3.0, attack_time) \
 			* (1.0 - smoothstep(hit - 3.0, hit, attack_time))
+	# The staff's line, moved off his head or throat.
+	var line: Array = BODY.get(attack, {}).get("staff", STAFF.get(attack, []))
+	if not line.is_empty():
+		draw += _beside(line, attack_time - hit) * home
 	# A thrust's hand arrives with the hit: it is not sent out along the blade ahead.
 	if BODY.get(attack, {}).has("arm_waits") and attack_time < hit:
 		out.tip = minf(out.tip, retarget.LENGTH)
@@ -184,6 +212,14 @@ static func into(retarget: RefCounted, joints: Dictionary, attack: String, move:
 	if out.has("off_hand"):
 		out.off_hand += draw
 	return out
+
+
+# _along for a way in meters.
+static func _beside(keys: Array, time: float) -> Vector3:
+	var value: Vector3 = keys[0][1]
+	for i: int in range(1, keys.size()):
+		value = value.lerp(keys[i][1], smoothstep(keys[i - 1][0], keys[i][0], time))
+	return value
 
 
 # Eased from each [tick, value] to the next, and held at the ends.

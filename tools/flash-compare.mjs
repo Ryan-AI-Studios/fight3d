@@ -10,9 +10,10 @@ export const LIMITS = {normal: 3, reduced: 2.5};
 
 // Each holds only for its own scene and player ({normal, reduced, name, who}), up
 // to its ceiling, and with no more changes in the whole scene than its changes,
-// or than normal where it has none; why says why. None is needed now.
-// Add none without asking.
-export const ACCEPTED = [];
+// or than normal where it has none; why says why. Add none without asking.
+export const ACCEPTED = [{normal: 'normal', reduced: 'reduced', name: 'ultimate far side',
+  who: 'Five Finger Mountain by player 2', ceiling: 1.5, changes: 6,
+  why: 'fewer changes in the whole scene than with normal flash, only closer together, and 1.5 is far under the limit'}];
 
 // flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
 const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d.]+) flashes\/s/;

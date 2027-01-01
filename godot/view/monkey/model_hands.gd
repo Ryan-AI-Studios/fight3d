@@ -16,8 +16,7 @@ const NEAR: Array[int] = [0, 1, 23, 2, 22, 3, 21, 4, 20, 5, 19, 6, 18, 7, 17, 8,
 ## The free hand and both elbows stay this far above the floor.
 const HAND_FLOOR: float = 0.06
 
-## The most an arm bone rolls about itself in a tick of a strike that gives its
-## elbows a path, in radians. An arm folded on itself would roll right over.
+## An arm bone's most roll in a tick, in radians, where a strike paths its elbows.
 const ROLL_TICK: float = PI * 0.19
 
 ## Where the staff is, for the mesh: its own +Y is the end behind the right hand.
@@ -57,6 +56,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 	far = far.lerp(joints.off_hand, free)
 	var trunk: Basis = _turn_to_reach(joints, far, rig.turned("UpperChest"))
 	_planned = arm_plan.holds() and free <= 0.0 and not resting
+	_ranged = _planned and arm_plan.ranged()
 	if _planned:
 		# Its shoulders rise as far as they are asked, at once.
 		arms._may = INF
@@ -92,8 +92,9 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			plan = arm_plan.hand(i, trunk)
 			hand = plan[0]
 			bent = plan[1]
-			palm = placed.origin + along * float(plan[2])
-			on = plan[2]
+			if not arm_plan.kept:
+				palm = placed.origin + along * float(plan[2])
+				on = plan[2]
 			_follow(i, hand)
 		else:
 			bent = _swing_of(pole, (palm - rig.at(side + "UpperArm")).normalized(),
@@ -125,7 +126,7 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 			palm = placed.origin + along * on
 			got = arms.place(i, palm, hand, trunk, 0.0, bent) if under > 0.0 \
 					else _place(i, palm, hand, trunk, bent)
-		if under <= 0.0 and not resting and not _planned and not (i == 0 and free > 0.0):
+		if under <= 0.0 and not resting and (not _planned or arm_plan.kept) and not (i == 0 and free > 0.0):
 			hand = _slant(i, palm, hand, trunk)
 			got = rig.at(side + "Hand") + rig.turned(side + "Hand") * (rig.rest("Weapon" + side.left(1))
 					- rig.rest(side + "Hand"))
@@ -138,14 +139,14 @@ func _hands(joints: Dictionary, floor_at: float) -> void:
 					hand = _slant(0, palm, upright, trunk)
 				got = palm
 			got = _spare(i, palm, hand, trunk, got)
-		if i == 1:
-			grip = got
+		grip = got if i == 1 else grip
 		arm_plan.chest = trunk.get_rotation_quaternion()
 		arm_plan.shown[i] = [trunk.get_rotation_quaternion().inverse() * hand.get_rotation_quaternion(),
 				_goes[i], (got - placed.origin).dot(along)]
 	for side: String in ["Left", "Right"]:
 		_unrolled(side + "UpperArm", side + "LowerArm", [side + "LowerArm", side + "Hand"])
 		_unrolled(side + "LowerArm", side + "Hand", [side + "Hand"])
+	arm_plan.roll_arm(rig, _planned, _passed if _gripped else -1.0)
 	_gripped = true
 	_went.assign(_goes)
 	point = placed.origin + along * half
@@ -158,6 +159,10 @@ func _led(i: int, way: Vector3) -> Vector3:
 	if _planned or _guided <= 0.0 or _guide.is_empty():
 		return way
 	return way.normalized().slerp(_guide[i], _guided)
+
+
+func arm_plan_kept() -> bool:
+	return arm_plan.kept
 
 
 func _most_round() -> float:
@@ -216,17 +221,17 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 	var way: float = _thumb[i]
 	var least: float = INF
 	var first: int = 0
-	# The thumb and turn of last tick first: a good answer found early lets most of
-	# the others be dropped unworked, as no part of a cost is below nothing. Ties
-	# go as they would in the order thumb, turn, swing.
-	# A hand arm_plan.gd holds to the guard's grip keeps its thumb that way.
-	for thumb: float in ([1.0] if i in arm_plan.guard_hands else [_thumb[i], -_thumb[i]]):
+	# Last tick's thumb and turn first: a good answer found early drops most others
+	# unworked, no part of a cost being below nothing. Ties go by thumb, turn, swing.
+	# The guard's grip holds a thumb one way.
+	var both: Array = [_thumb[i]] if arm_plan.kept and _gripped else [_thumb[i], -_thumb[i]]
+	for thumb: float in ([1.0] if i in arm_plan.guard_hands else both):
 		var thumbed: float = 0.0 if thumb > 0.0 else 12.0
 		if thumbed > least:
 			continue
+		# Carried on from the last turn, so that it follows a spinning staff.
 		var base := staff.basis * (Basis.IDENTITY if thumb > 0.0 else Basis(Vector3.RIGHT, PI)) \
 				* held_by.inverse()
-		# Carried on from the last turn, so that it follows a spinning staff.
 		if _gripped and thumb == _thumb[i]:
 			var now: Vector3 = (was * held_by.y).normalized()
 			if now.dot(axis * thumb) > -0.9:
@@ -270,14 +275,15 @@ func _orient(i: int, palm: Vector3, pole: Vector3, trunk: Basis) -> Basis:
 		var from: Quaternion = was.get_rotation_quaternion()
 		var to: Quaternion = best.get_rotation_quaternion()
 		var turn: float = from.angle_to(to)
-		var most: float = HAND_TICK * _passed
-		best = Basis(from.slerp(to, 1.0 if turn <= most else most / turn))
-		if i == 0 and arm_plan.slow < INF:
+		var most: float = (arm_plan.slow if i == 0 and arm_plan.slow < INF else HAND_TICK) * _passed
+		if arm_plan.kept or (i == 0 and arm_plan.slow < INF):
 			# Measured from the hand carried round with the staff, so the swing is free.
 			var carried: Basis = Basis(Quaternion((was * held_by.y).normalized(), axis * way)) * was
 			var past: float = carried.get_rotation_quaternion().angle_to(best.get_rotation_quaternion())
-			if past > arm_plan.slow * _passed:
-				best = carried.slerp(best.orthonormalized(), arm_plan.slow * _passed / past)
+			if past > most:
+				best = carried.slerp(best.orthonormalized(), most / past)
+		else:
+			best = Basis(from.slerp(best.get_rotation_quaternion(), 1.0 if turn <= most else most / turn))
 	_turned[i] = best.orthonormalized()
 	_thumb[i] = way
 	_swung[i] = swung if not _gripped else move_toward(_swung[i], swung, 0.35 * _passed)
