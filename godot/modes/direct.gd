@@ -6,17 +6,26 @@ extends RefCounted
 const Levels := preload("res://modes/computer/levels.gd")
 const FighterPick := preload("res://ui/fighter_pick.gd")
 
+const MODES: Array[String] = ["two", "computer", "practice", "lesson"]
+
+
+## The mode asked for, or "" when none that there is was.
+static func mode_of(args: PackedStringArray, modes: Array[String]) -> String:
+	var mode: String = ""
+	for arg: String in args:
+		if arg.begins_with("--mode=") and modes.has(arg.get_slice("=", 1)):
+			mode = arg.get_slice("=", 1)
+	return mode
+
 
 ## [mode, what start takes with it]; the mode is "" if none was asked for.
 ## Named fighters are chosen in picked. modes are the ones there are.
 static func read(args: PackedStringArray, picked: FighterPick, modes: Array[String]) -> Array:
-	var mode: String = ""
+	var mode: String = mode_of(args, modes)
 	var level: String = "normal"
 	var lesson: String = ""
 	for arg: String in args:
-		if arg.begins_with("--mode=") and modes.has(arg.get_slice("=", 1)):
-			mode = arg.get_slice("=", 1)
-		elif arg.begins_with("--level=") and Levels.NAMES.has(arg.get_slice("=", 1)):
+		if arg.begins_with("--level=") and Levels.NAMES.has(arg.get_slice("=", 1)):
 			level = arg.get_slice("=", 1)
 		elif arg.begins_with("--fighters="):
 			var named: PackedStringArray = arg.get_slice("=", 1).split(",")

@@ -21,7 +21,7 @@ const Store := preload("res://input/store.gd")
 const Labels := preload("res://input/labels.gd")
 const Sampler := preload("res://input/sampler.gd")
 
-const MODES: Array[String] = ["two", "computer", "practice", "lesson"]
+const MODES: Array[String] = Direct.MODES
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
 const SOUND_HELP: String = "Left and right to change the setting.  B or Backspace to go back."
 const MAIN: Array = [["two", "Two Players"], ["computer", "Against the Computer"],

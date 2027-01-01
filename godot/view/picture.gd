@@ -5,6 +5,7 @@
 extends RefCounted
 
 const Look := preload("res://view/effects/look.gd")
+const Direct := preload("res://modes/direct.gd")
 
 const VERSION: int = 1
 const MAX_BYTES: int = 4096
@@ -23,7 +24,7 @@ static func path(at: String) -> String:
 ## put up, not without a picture, and not sent straight into a mode.
 static func is_the_game(screen: Node, display: String, args: PackedStringArray) -> bool:
 	return screen.get_tree().current_scene == screen and display != "headless" \
-			and not Array(args).any(func(arg: String) -> bool: return arg.begins_with("--mode="))
+			and Direct.mode_of(args, Direct.MODES) == ""
 
 
 ## What the screen works with: what it was given, or the player's file in at
@@ -43,7 +44,7 @@ static func read(at: String) -> RefCounted:
 		return result
 	var found: String = path(at)
 	# A save cut off before the second file took the name still counts.
-	if not FileAccess.file_exists(found):
+	if not _settle(found):
 		found += ".tmp"
 	var data: Variant = _data(found)
 	if data == null:
@@ -72,13 +73,20 @@ func apply(effects: Node) -> void:
 
 
 ## Takes what the player has just chosen in a match with F3 or F4, and keeps
-## it. Call after the match's effects, a child of it, have acted on the press.
+## that one setting. Call after the match's effects, a child of it, have acted
+## on the press. Under the loading cover they leave it alone, not having the
+## kept choice yet: the press changes that choice, which apply puts on them.
 func heard(event: InputEvent, effects: Node) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or not key.physical_keycode in [KEY_F3, KEY_F4]:
 		return
-	reduced_flash = effects.effects.reduced_flash
-	quality = effects.effects.quality
+	if key.physical_keycode == KEY_F4:
+		reduced_flash = not reduced_flash if effects.warming else effects.effects.reduced_flash
+	elif effects.warming:
+		# Down, then round again, as the effects' own F3 goes.
+		quality = posmod(quality - 1, Look.SPARKS.size())
+	else:
+		quality = effects.effects.quality
 	if folder != "":
 		save()
 
@@ -89,6 +97,8 @@ func save() -> bool:
 	if DirAccess.make_dir_recursive_absolute(folder) != OK:
 		return false
 	var at: String = path(folder)
+	if not _settle(at):
+		return false
 	if FileAccess.file_exists(at) and _data(at) == null \
 			and DirAccess.rename_absolute(at, at + ".old") != OK:
 		return false
@@ -98,6 +108,14 @@ func save() -> bool:
 		return false
 	out.close()
 	return DirAccess.rename_absolute(at + ".tmp", at) == OK
+
+
+# A save cut off before the second file took the name leaves the only copy
+# there, and the next save writes over that file: so it takes its place first.
+# False if it could not.
+static func _settle(at: String) -> bool:
+	return FileAccess.file_exists(at) or _data(at + ".tmp") == null \
+			or DirAccess.rename_absolute(at + ".tmp", at) == OK
 
 
 # The contents of a file of this version, or null.

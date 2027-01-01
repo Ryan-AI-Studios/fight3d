@@ -117,7 +117,8 @@ func warm_up(uncover: Callable = Callable()) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
+	# Under the loading cover the kept choice is not on yet: see picture.gd.
+	if key == null or not key.pressed or key.echo or warming:
 		return
 	if key.physical_keycode == KEY_F3:
 		# Down from high, then round again.

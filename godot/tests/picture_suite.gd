@@ -20,6 +20,8 @@ func run(t: Check) -> void:
 	_whose(t)
 	_matches(t)
 	_clean()
+	_covered(t)
+	_clean()
 
 
 func _clean() -> void:
@@ -61,6 +63,11 @@ func _file(t: Check) -> void:
 	_clean()
 	_write("{\"version\": 1, \"reduced_flash\": true}", Picture.path(FOLDER) + ".tmp")
 	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.HIGH], "a save cut off still counts")
+	t.ok(FileAccess.file_exists(Picture.path(FOLDER))
+			and not FileAccess.file_exists(Picture.path(FOLDER) + ".tmp"), "and takes its place")
+	# The next save is cut off too: the copy read back is not the one it wrote over.
+	_write("{\"vers", Picture.path(FOLDER) + ".tmp")
+	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.HIGH], "so a second cut loses nothing")
 	_clean()
 	var nowhere: RefCounted = Picture.read("")
 	t.ok(nowhere.folder == "" and _kept(nowhere) == usual, "without a folder, the defaults")
@@ -77,6 +84,8 @@ func _whose(t: Check) -> void:
 	t.ok(Picture.is_the_game(screen, "Windows", []), "the scene the game started is")
 	t.ok(not Picture.is_the_game(screen, "headless", []), "not without a picture")
 	t.ok(not Picture.is_the_game(screen, "Windows", ["--mode=two"]), "not sent straight into a mode")
+	t.ok(Picture.is_the_game(screen, "Windows", ["--mode=bogus"]),
+			"a mode there is not leaves the player on the game's own screen")
 	tree.current_scene = was
 	screen.free()
 	var front := Front.new()
@@ -144,3 +153,57 @@ func _matches(t: Check) -> void:
 	t.equal(_state(alone), [false, Look.Quality.HIGH, true],
 			"a match a tool or a test builds starts from the defaults")
 	alone.free()
+
+
+# The loading cover as it is with a screen: still up, the kept choice not yet on
+# the effects. Headless there is none, so it is put back.
+func _cover(game: Versus) -> void:
+	game.effects.effects.set_reduced_flash(false)
+	game.effects.set_quality(Look.Quality.HIGH)
+	game.effects.warming = true
+
+
+func _lift(game: Versus) -> void:
+	game.effects.warming = false
+	game.call("_uncovered")
+
+
+# F3 and F4 under the cover change the kept choice, each its own.
+func _covered(t: Check) -> void:
+	var front: Front = _front()
+	front.picture.reduced_flash = true
+	front.picture.quality = Look.Quality.MEDIUM
+	front.picture.save()
+	front.start("two")
+	var game: Versus = front.running
+	_cover(game)
+	_press(front, KEY_F3)
+	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.LOW], "F3 under the cover keeps F4's")
+	_lift(game)
+	t.equal(_state(game), [true, Look.Quality.LOW, false], "and the match has both")
+	front.back()
+	front.start("computer")
+	game = front.running
+	_cover(game)
+	_press(front, KEY_F4)
+	t.equal(_kept(Picture.read(FOLDER)), [false, Look.Quality.LOW], "F4 turns the kept one off")
+	_press(front, KEY_F4)
+	_press(front, KEY_F3)
+	_lift(game)
+	t.equal(_state(game), [true, Look.Quality.HIGH, false], "F3 goes round from Low")
+	front.back()
+	front.start("two")
+	t.equal(_state(front.running), [true, Look.Quality.HIGH, false], "a rematch has it")
+	front.back()
+	front.start("practice")
+	_cover(front.running)
+	_press(front, KEY_F3)
+	front.back()
+	front.start("lesson", "movement")
+	t.equal(_state(front.running), [true, Look.Quality.MEDIUM, false],
+			"left for the menu under the cover, the next mode has it")
+	Sound._done(front)
+	front = _front()
+	front.start("two")
+	t.equal(_state(front.running), [true, Look.Quality.MEDIUM, false], "and so does a fresh start")
+	Sound._done(front)
