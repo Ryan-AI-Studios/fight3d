@@ -17,7 +17,8 @@ const TWIST_IN: float = 0.12
 ## heading by degrees, and a sword raised overhead flipped the chest 85 in a tick.
 ## Flat distances, in meters: no turn inside the first, where a centimeter is 6
 ## degrees or more and Falling Leaf's raised hand stays; all of it from the second,
-## which is short of where the staff fighter's reaching hand all but always is.
+## past which a centimeter is little over 2. Only the sword's own call asks for it:
+## the staff fighter shows no such flip, and his arm rows were solved without it.
 const OVERHEAD := Vector2(0.1, 0.25)
 ## The furthest the hips move toward the target, in meters, and drop.
 const SHIFT: float = 0.35
@@ -26,7 +27,7 @@ const DROP: float = 0.18
 
 ## The turn to add to the trunk so that the right shoulder comes within an arm
 ## of wrist. The chest must be posed already.
-static func lean(rig: Rig, wrist: Vector3, gentle: float = 0.0) -> Basis:
+static func lean(rig: Rig, wrist: Vector3, gentle: float = 0.0, faded: bool = false) -> Basis:
 	var shoulder: Vector3 = rig.at("RightUpperArm")
 	var short: Vector3 = _short(rig, shoulder, wrist)
 	if short == Vector3.ZERO:
@@ -47,7 +48,8 @@ static func lean(rig: Rig, wrist: Vector3, gentle: float = 0.0) -> Basis:
 	# Gentle, it comes on with the need: all at once, his shoulders jump round as the
 	# hand comes within an arm's length.
 	turn = clampf(turn, -TWIST, TWIST) * lerpf(1.0, smoothstep(0.0, TWIST_IN, short.length()), gentle)
-	turn *= smoothstep(OVERHEAD.x, OVERHEAD.y, Vector2(toward.x, toward.z).length())
+	if faded:
+		turn *= smoothstep(OVERHEAD.x, OVERHEAD.y, Vector2(toward.x, toward.z).length())
 	return Basis(Vector3.UP, turn) * leant
 
 
