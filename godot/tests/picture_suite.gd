@@ -122,6 +122,8 @@ func _matches(t: Check) -> void:
 	for mode: String in ["two", "computer", "practice", "lesson"]:
 		front.start(mode, "movement" if mode == "lesson" else "normal")
 		t.equal(_state(front.running), chosen, "from the start of the next match: " + mode)
+		front.running._process(0.0)
+		t.ok("F4: reduced flash (on)" in front.running.hud._help.text, "its line says so: " + mode)
 		_press(front, KEY_F4)
 		t.equal(_kept(Picture.read(FOLDER)), [false, Look.Quality.MEDIUM], "F4 is kept from " + mode)
 		_press(front, KEY_F4)

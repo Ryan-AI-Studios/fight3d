@@ -23,7 +23,7 @@ const InputWord := preload("res://sim/input_word.gd")
 
 const CONTROLS: PackedScene = preload("res://ui/controls_screen.tscn")
 const ControlsScreen := preload("res://ui/controls_screen.gd")
-const HELP: String = "Esc or Start: menu   F1: hitboxes and advantage   F3: effect quality   F4: reduced flash"
+const HELP: String = "Esc or Start: menu   F1: hitboxes and advantage   F3: effect quality   "
 
 ## Given a player, returns an input word. Set for scripted runs; otherwise the
 ## players' own devices are read.
@@ -222,7 +222,7 @@ func frame_stage(waiting: bool) -> void:
 
 
 func _keys() -> String:
-	return HELP + (" (on)" if effects.effects.reduced_flash else " (off)")
+	return HELP + Picture.flash_key(effects.effects.reduced_flash)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -268,7 +268,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func help_line() -> String:
-	return "Start or Esc: lesson menu"
+	return "Start or Esc: lesson menu     " + Picture.flash_key(effects.effects.reduced_flash)
 
 
 func status_text() -> String:

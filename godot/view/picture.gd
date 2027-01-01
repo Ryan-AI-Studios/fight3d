@@ -57,6 +57,11 @@ static func read(at: String) -> RefCounted:
 	return result
 
 
+## F4 and its state, for a match's line of keys.
+static func flash_key(on: bool) -> String:
+	return "F4: reduced flash (on)" if on else "F4: reduced flash (off)"
+
+
 ## Puts them on a match. Only what is not the default is set, so that a match
 ## with nothing kept stays exactly as it was built.
 func apply(effects: Node) -> void:
