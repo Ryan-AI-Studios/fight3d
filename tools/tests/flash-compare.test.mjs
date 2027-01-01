@@ -42,11 +42,14 @@ test('only what is shown, over the smallest area, is held to the rule', () => {
   assert.deepEqual([...counts(text).found], [['a', {mode: 'normal', changes: 4, rate: 1}]]);
 });
 
-// The one accepted case, with other numbers, names and fighters put in.
+// An exception that allows no more changes than normal, with other numbers, names
+// and fighters put in.
+const OWN = [{normal: 'moon', reduced: 'moonred', name: 'stroke, player 2', who: 'itsuki,shihou',
+  ceiling: 2, why: 'looked at'}];
 const stroke = (mode, value, changes = 9, {name = 'stroke, player 2', fighters = 'itsuki,shihou'} = {}) =>
   `FIGHTERS|${name}|${fighters}\n${mode} | ${name} | over 2.5%: ${changes} changes, ${value} flashes/s, widest 1.0%, at []`;
 const held = (normal, reduced, changes, other) =>
-  compare(stroke('moon', normal, 9, other), stroke('moonred', reduced, changes, other));
+  compare(stroke('moon', normal, 9, other), stroke('moonred', reduced, changes, other), OWN);
 
 test('the accepted case passes at its ceiling with no more changes than normal', () => {
   const {problems, accepted} = held('1.5', '2.0', 9);
@@ -70,7 +73,12 @@ test('the exception covers no other seat, fighter or scene', () => {
   for (const other of [{name: 'stroke, player 1'}, {fighters: 'shihou,shihou'}]) {
     assert.equal(held('1.5', '2.0', 9, other).problems.length, 1);
   }
-  assert.equal(compare(stroke('normal', '1.5'), stroke('reduced', '2.0')).problems.length, 1);
+  assert.equal(compare(stroke('normal', '1.5'), stroke('reduced', '2.0'), OWN).problems.length, 1);
+});
+
+test('the list in use excuses no Final Stroke', () => {
+  const {problems} = compare(stroke('moon', '1.5'), stroke('moonred', '2.0'));
+  assert.equal(problems.length, 1);
 });
 
 // The Ultimate's accepted case, told apart by what the log says landed.
@@ -94,5 +102,15 @@ test("the Ultimate's exception fails once unneeded and covers no other", () => {
   assert.match(storm('1.5', 8).problems.join(), /no longer needed/);
   for (const other of ['Eye of the Storm by player 1', 'Five Finger Mountain by player 2']) {
     assert.equal(storm('2.0', 10, other).problems.length, 1);
+  }
+});
+
+test('a line cut off or with a count that is no number fails', () => {
+  const whole = [blow('normal', '1.0'), blow('reduced', '1.0')];
+  for (const line of ['BLOW|reduced|Kick|far|p1', 'BLOW|reduced|Kick|far|p1|1.2|', blow('reduced', 'NaN'),
+    blow('reduced', ''), blow('reduced', '-1'), row('reduced', 'beam', '1.2.3'),
+    'reduced | beam | over 2.5% | as shown: 4 chan']) {
+    const {problems} = compare(whole[0], `${whole[1]}\n${line}`);
+    assert.notEqual(problems.length, 0, line);
   }
 });

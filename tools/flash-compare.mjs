@@ -12,10 +12,6 @@ export const LIMITS = {normal: 3, reduced: 2.5};
 // more changes in the whole scene than given, or than normal where none is given.
 // Add none without asking.
 export const ACCEPTED = [{
-  // Up You Go, the Final Stroke: Shihou as player 2 against Itsuki as player 1.
-  normal: 'moon', reduced: 'moonred', name: 'stroke, player 2', who: 'itsuki,shihou', ceiling: 2,
-  why: 'reduced flash leaves out the white of the opening cut, which only shifts the spacing of later changes',
-}, {
   normal: 'normal', reduced: 'reduced', name: 'ultimate far side', who: 'Eye of the Storm by player 2',
   ceiling: 2, changes: 10,
   why: "both figures equal main's and are under the limits, and the extra changes are at ticks 165 to 173",
@@ -24,7 +20,13 @@ export const ACCEPTED = [{
 // flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
 const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d.]+) flashes\/s/;
 // flash_match.gd.
-const MATCH = /^over 2\.5% of the picture, (.+?): (\d+) opposing changes, most flashes in a second ([\d.]+)/;
+const MATCH = /^over 2\.5% of the picture, (as shown): (\d+) opposing changes, most flashes in a second ([\d.]+)/;
+// What a line of one of those begins with: one that does not go on as it should
+// was cut off.
+const BEGUN = /^(\w+ \| .+? \| over 2\.5%( \| as shown)?:|over 2\.5% of the picture, as shown:)/;
+// Every field of a line of flash_blows.gd.
+const BLOW_FIELDS = 14;
+const NUMBER = /^\d+(\.\d+)?$/;
 
 // Each case of one log: its flashes in the busiest second, and, where the tool
 // prints them, its number of changes, its mode and who it is: the two fighters, or
@@ -34,6 +36,11 @@ export function counts(text) {
   const who = new Map();
   const missed = [];
   const add = (name, value) => {
+    // Not a number passes every comparison, so it is never counted.
+    if (!Object.values(value).every(one => typeof one === 'string' || Number.isFinite(one) && one >= 0)) {
+      missed.push(`${name} has a count that is no number`);
+      return;
+    }
     if (found.has(name)) missed.push(`${name} is counted twice in one log`);
     found.set(name, value);
   };
@@ -45,7 +52,8 @@ export function counts(text) {
     else if (line.startsWith('BLOW|')) {
       // flash_blows.gd and flash_echo.gd: move, place, player, distance, count.
       const part = line.split('|');
-      add(part.slice(2, 6).join(' '), {rate: Number(part[6])});
+      if (part.length !== BLOW_FIELDS || !NUMBER.test(part[6])) missed.push(`cut off or malformed: ${line}`);
+      else add(part.slice(2, 6).join(' '), {rate: Number(part[6])});
     } else if (line.startsWith('FIGHTERS|')) {
       const [, name, pair] = line.split('|');
       who.set(name, pair);
@@ -53,11 +61,12 @@ export function counts(text) {
       const [name, ultimate] = line.slice(7).split(' | ');
       who.set(name, ultimate);
     } else if (/^(MISSED |WRONG\|)/.test(line)) missed.push(line);
+    else if (BEGUN.test(line)) missed.push(`cut off or malformed: ${line}`);
   }
   return {found, who, missed};
 }
 
-export function compare(normalText, reducedText) {
+export function compare(normalText, reducedText, exceptions = ACCEPTED) {
   const sides = {normal: counts(normalText), reduced: counts(reducedText)};
   const problems = [];
   const accepted = [];
@@ -75,7 +84,7 @@ export function compare(normalText, reducedText) {
       problems.push(`${name} is counted with reduced flash only`);
       continue;
     }
-    const listed = ACCEPTED.find(one => one.name === name && one.normal === plain.mode
+    const listed = exceptions.find(one => one.name === name && one.normal === plain.mode
       && one.reduced === value.mode && one.who === normal.who.get(name)
       && one.who === reduced.who.get(name));
     const said = `${name} counts ${value.rate} with reduced flash, ${plain.rate} without`;
