@@ -50,7 +50,19 @@ const LEAP_FORWARD: Array = [
 		[0, -18, Vector3(0.983, 0.137, 0.125)], [0, -17, Vector3(0.939, 0.313, -0.145)],
 		[0, -16, Vector3(0.727, 0.578, -0.370)], [0, -15, Vector3(0.686, 0.642, -0.343)],
 		[0, -14, Vector3(0.879, 0.425, -0.217)], [0, -13, Vector3(0.983, 0.094, -0.156)],
-		[0, -12, Vector3(0.938, -0.290, -0.188)]]
+		[0, -12, Vector3(0.938, -0.290, -0.188)],
+		# The rear elbow swung round in one tick as the staff went up. A path within the
+		# wrist, picked over these ticks together.
+		[1, -19, Vector3(-0.219, 0.571, 0.791)], [1, -18, Vector3(-0.551, 0.384, 0.741)],
+		[1, -17, Vector3(-0.495, 0.861, -0.117)], [1, -16, Vector3(-0.582, -0.293, 0.759)],
+		[1, -15, Vector3(-0.465, -0.582, 0.667)]]
+
+## Double Drop's, the same.
+const DROP_UP: Array = [
+		[1, -13, Vector3(-0.436, 0.683, 0.585)], [1, -12, Vector3(-0.058, 0.982, -0.182)],
+		[1, -11, Vector3(0.317, 0.545, 0.776)], [1, -10, Vector3(0.207, -0.038, -0.978)],
+		[1, -9, Vector3(-0.247, -0.19, -0.95)], [1, -8, Vector3(-0.549, -0.278, -0.788)]]
+
 
 ## Felled Tree's front elbow stood behind him as the staff came over: up and
 ## round the front.

@@ -38,7 +38,7 @@ const WAYS: Dictionary = {"Toe Crusher": ArmSmooth.FORWARD, "Air Swing": [[0, -2
 		"Mountain Fall": ArmSmooth.OVER_TOP, "Tail Feint": ArmSmooth.OUT_TO_SIDE,
 		"Monkey Leap": ArmSmooth.LEAP_FORWARD, "Felled Tree": ArmSmooth.FELLED_ROUND,
 		"Root and Branch": ArmSmooth.ROOT_ROUND,
-		"Air Smash": ArmSmooth.SMASH_ROUND}
+		"Air Smash": ArmSmooth.SMASH_ROUND, "Double Drop": ArmSmooth.DROP_UP}
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
