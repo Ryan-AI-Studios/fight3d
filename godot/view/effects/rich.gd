@@ -60,7 +60,10 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0,
 		# his copy close counted it once more on a countered Mountain Fall.
 		_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 2.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
 				0.0, {"cool": COOL, "clean": 1.0, "core": 1.0})
-		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
+		# Smaller with reduced flash: at the calm size alone, its glow tipped one more
+		# change over on a countered Monkey Leap.
+		var calm: float = hits.CALM if hits.reduced else 1.0
+		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale * calm, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
 				set_back)
 		_shape(hits, "back_rich", s, 1, Vector2(2.2, 1.8) * scale, 13.0 * TICK, TICK, along, seed + 1.0, curl,
 				0.72, set_back.merged({"power": hits.heat * 0.3}))
@@ -99,6 +102,16 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0,
 	_embers(hits, s, along, scale)
 	_chips(hits, s)
 	_flare(hits, s, floor_light, 11.0 * TICK)
+
+
+## Struck by a beam: the soft halo and torn burst of a heavy hit, behind the one
+## struck and soon gone.
+static func pierced(hits: RefCounted, s: Spec) -> void:
+	var seed: float = hits._next_seed()
+	var set_back: Dictionary = Behind.set_back(s, hits.forward)
+	_shape(hits, "back_rich", s, 4, Vector2.ONE * 2.8, 8.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0, set_back)
+	_shape(hits, "back_rich", s, 1, Vector2(2.4, 2.1), 7.0 * TICK, 0.0, hits.lean, seed + 1.0,
+			1.0 if s.style == Look.Style.DONGHUA else 0.0, 0.5, set_back)
 
 
 ## Counter Hit: the heavy burst at the blow's own size, so that a countered tap

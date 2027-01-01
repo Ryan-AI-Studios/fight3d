@@ -255,7 +255,11 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 	var palm: Vector3 = mouth - rod * BEHIND
 	var from: Vector3 = rig.at("WeaponL")
 	var was: Quaternion = rig.turned("LeftHand").get_rotation_quaternion()
-	var elbow_was: Vector3 = (rig.at("LeftLowerArm") - rig.at("LeftUpperArm")).normalized()
+	# The side the elbow stands out to. The upper arm's own way will not do: on an
+	# all but straight arm that lies along it, and says nothing.
+	var line: Vector3 = (rig.at("LeftHand") - rig.at("LeftUpperArm")).normalized()
+	var elbow_was: Vector3 = rig.at("LeftLowerArm") - rig.at("LeftUpperArm")
+	elbow_was = (elbow_was - line * elbow_was.dot(line)).normalized()
 	# Over the mouth from above and from the left, the forearm round the waist.
 	# After the click it goes with the scabbard as that swings back to his hip.
 	var swung := Basis(Quaternion(LEVEL.normalized(), rod.normalized())) if since > click \
@@ -278,8 +282,12 @@ static func _hand(model: Node3D, rig: RefCounted, sheath: Transform3D, amount: f
 		var round_it: float = smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.75, 1.0, along))
 		var way: Vector3 = elbow_was.slerp((chest * ELBOW_LEFT).normalized(), amount)
 		way = way.slerp(-chest.z, round_it * OUT)
-		arms.place(0, from.lerp(palm, amount) + chest.x * FRONT * round_it, rolled, chest, 0.0, way)
-		rig.turn("LeftHand", Basis(was.slerp(there, amount)))
+		# The wrist goes by the hand as it is turned now: by how it will be turned
+		# at the mouth, it would leap there in the first tick.
+		var turned := Basis(was.slerp(there, amount))
+		arms.place(0, from.lerp(palm, amount) + chest.x * FRONT * round_it,
+				turned * Basis(there).inverse() * rolled, chest, 0.0, way)
+		rig.turn("LeftHand", turned)
 	arms.close("Left", lerpf(loose, CURL, hold))
 	for k: int in THUMBS.size():
 		var bone: int = rig.id("Left" + THUMBS[k])

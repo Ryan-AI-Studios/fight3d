@@ -12,6 +12,7 @@ const FRONT_BEND: float = PI / 9.0
 const GIVE: float = 0.073
 ## How far the staff may lie slantwise in a fist, and the wrist that brings it to.
 const TILT: float = PI * 28.0 / 180.0
+const TILT_KEPT: float = PI * 20.0 / 180.0
 const EASY: float = PI * 68.0 / 180.0
 const WRIST: float = PI * 75.0 / 180.0
 ## The most an elbow turns about its arm in a tick, in radians.
@@ -29,6 +30,8 @@ var _gripped: bool = false
 var _passed: float = 1.0
 ## The arms are where a plan has them: no rule holds them to the pose before.
 var _planned: bool = false
+## A planned strike whose elbows the range still has a say in.
+var _ranged: bool = false
 ## What the attack asks of the arms, as MonkeyStaff.phase has it.
 var _blow := Vector2.ZERO
 ## Per arm: the way its elbow went last and this time, as the chest has it.
@@ -90,12 +93,15 @@ func _place(i: int, palm: Vector3, hand: Basis, trunk: Basis, toward: Vector3) -
 	if resting:
 		return arms.place(i, palm, hand, trunk, 0.0, toward)
 	# A plan's way is where the elbow came to after every rule: taken as it is.
-	if _planned:
+	if _planned and not _ranged:
 		_goes[i] = trunk.inverse() * toward
 		return arms.place(i, palm, hand, trunk, 0.0, toward)
 	arms.place(i, palm, hand, trunk, 0.0, toward)
 	var kept: Vector3 = ElbowRange.pole(rig.at(side + "UpperArm"), rig.at(side + "Hand"), trunk,
 			-1.0 if i == 0 else 1.0, toward, _upper(side), _lower(side))
+	if _planned:
+		_goes[i] = trunk.inverse() * kept
+		return arms.place(i, palm, hand, trunk, 0.0, kept)
 	return arms.place(i, palm, hand, trunk, 0.0, _steady(i, _led(i, kept), trunk))
 
 
@@ -146,6 +152,11 @@ func _straighten(middle: Vector3, along: Vector3, on: float, hand: Basis, trunk:
 	return got
 
 
+# Whether the strike holds its fists to the staff.
+func arm_plan_kept() -> bool:
+	return false
+
+
 # A wrist bent far is first eased by the staff lying a little slantwise in the
 # fist, the palm where it was.
 func _slant(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Basis:
@@ -157,7 +168,8 @@ func _slant(i: int, palm: Vector3, hand: Basis, trunk: Basis) -> Basis:
 	for attempt: int in 3:
 		var forearm: Vector3 = rig.at(side + "Hand") - rig.at(side + "LowerArm")
 		var axis: Vector3 = (turned * knuckles).cross(forearm)
-		var more: float = minf((turned * knuckles).angle_to(forearm) - EASY, TILT - by)
+		var more: float = minf((turned * knuckles).angle_to(forearm) - EASY,
+				(TILT_KEPT if arm_plan_kept() else TILT) - by)
 		if more <= 0.001 or axis.length_squared() < 1e-8:
 			break
 		turned = Basis(axis.normalized(), more) * turned

@@ -68,8 +68,8 @@ void fragment() {
 	// The sheath: thin enough to see through, fading toward its edge.
 	float thin = mix(0.72, 0.3, smoothstep(core_edge, max(outer, core_edge + 0.01), d));
 	if (style == 0) {
-		float skin = 1.0 - smoothstep(outer - 0.18, outer + 0.18, d);
-		float step_in = 1.0 - smoothstep(outer * 0.68 - soft, outer * 0.68 + soft, d);
+		float skin = 1.0 - smoothstep(outer - 0.55, outer + 0.4, d);
+		float step_in = 1.0 - smoothstep(outer * 0.4, outer * 0.95, d);
 		out_color = paint(out_color, color.rgb * 0.8, skin * mix(0.34, 0.62, step_in));
 	} else if (style == 1) {
 		float skin = 1.0 - smoothstep(outer - 0.6, outer + 0.2, d);
@@ -84,35 +84,30 @@ void fragment() {
 	} else {
 		float tooth = abs(fract(x * 0.9 - clock * 5.0 + step(0.0, y) * 0.5) - 0.5) * 2.0;
 		float torn = outer * (0.72 + tooth * tooth * 0.5);
-		float skin = 1.0 - smoothstep(torn - soft, torn + soft, d);
-		float rim = 1.0 - smoothstep(torn + 0.2 - soft, torn + 0.2 + soft, d);
-		out_color = paint(out_color, vec3(0.004, 0.002, 0.01), (rim - skin) * 0.7 * step(0.01, shape));
+		float skin = 1.0 - smoothstep(torn - 0.45, torn + 0.4, d);
 		out_color = paint(out_color, color.rgb * 0.7, skin * thin * step(0.28, n2.g + 0.08));
 	}
 
 	// Streaks racing down the whole length, inside the sheath.
 	float run = texture(noise, vec2(x * 0.07 - clock * 3.6, y * 0.55)).g;
 	float run2 = texture(noise, vec2(x * 0.11 - clock * 5.5 + 0.4, y * 0.37 + 0.3)).g;
-	float streak = max(smoothstep(0.66, 0.74, run), smoothstep(0.68, 0.78, run2))
+	float streak = max(smoothstep(0.58, 0.82, run), smoothstep(0.6, 0.86, run2))
 			* (1.0 - smoothstep(outer - 0.4, outer, d)) * step(0.01, shape);
 	out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.3) * (0.95 + 0.35 * power), streak * 0.85);
 
 	// The core: the signature color burning, white down its middle.
-	if (style != 1) {
-		float line = 1.0 - smoothstep(core_edge + 0.16 - soft, core_edge + 0.16 + soft, d);
-		out_color = paint(out_color, vec3(0.004, 0.006, 0.025), line * step(0.01, shape) * 0.75);
-	}
-	float blur = mix(soft, max(0.2, soft), windy);
+	// The edge is soft about the true width: half there is where the hit ends.
+	float blur = max(soft, core_edge * 0.22);
 	float core = 1.0 - smoothstep(core_edge - blur, core_edge + blur, d);
 	out_color = paint(out_color, color.rgb * (1.0 + 0.45 * power), core * step(0.01, shape));
 	float white_edge = core_edge * mix(0.6, 1.0, punch);
-	float white = 1.0 - smoothstep(white_edge - soft, white_edge + soft, d);
+	float white = 1.0 - smoothstep(white_edge - blur, white_edge + blur, d);
 	out_color = paint(out_color, mix(color.rgb * 1.6, vec3(1.0) * (1.12 + (0.2 + 0.5 * punch) * power), min(power * 2.0, 1.0)),
 			white * step(0.01, shape));
 	// Long thin streaks, paler than the light they run through.
 	float line_a = texture(noise, vec2(x * 0.035 - clock * 2.2, y * 1.6 + 0.2)).g;
 	float line_b = texture(noise, vec2(x * 0.05 - clock * 3.1 + 0.5, y * 2.3 + 0.7)).g;
-	float wind = max(smoothstep(0.56, 0.66, line_a), smoothstep(0.6, 0.7, line_b));
+	float wind = max(smoothstep(0.5, 0.72, line_a), smoothstep(0.54, 0.76, line_b));
 	out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.55) * 1.05,
 			wind * core * windy * step(0.01, shape) * 0.7);
 	out_color = light_add(out_color, color.rgb * power, exp(-max(d - core_edge, 0.0) * 1.3) * 0.07

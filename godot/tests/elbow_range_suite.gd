@@ -9,18 +9,18 @@ const Match := preload("res://sim/match.gd")
 const Bodies := preload("res://view/bodies.gd")
 const MatchView := preload("res://view/match_view.gd")
 const Units := preload("res://view/units.gd")
+const ArmDraws := preload("res://tests/arm_draws.gd")
+const Strike := preload("res://tests/strike_kit.gd")
 const Art := preload("res://view/model/art.gd")
 const ElbowRange := preload("res://view/model/elbow_range.gd")
 const MonkeyStaff := preload("res://view/monkey/monkey_staff.gd")
 ## Away from a blow an elbow may be this much further out, to spare a wrist.
 const GIVE: float = 0.073
 
-## Elbows the finished model has out of the range on main, each held to its
-## measured figure in centimeters. They are not accepted: M1-15h replaces this
-## list. One that is back in the range fails too, so the list cannot go stale.
-const NAMED: Dictionary = {"Pole Drop Right": 7.1, "long Pole Drop Left": 4.0,
-		"long Pole Drop Right": 7.9, "Skyhook Right": 6.5, "Grass Sweep Right": 3.8,
-		"Air Smash Right": 3.3, "Felled Tree Right": 7.6, "rise Right": 11.9}
+## Elbows the finished model has out of the range, each held to its measured
+## figure in centimeters. They are not accepted. One that is back in the range
+## fails too, so the list cannot go stale.
+const NAMED: Dictionary = {"Pole Drop Right": 3.7, "long Pole Drop Right": 3.6, "Felled Tree Right": 5.5}
 
 ## Half of the stand-in's arm, one bone.
 const BONE: float = 0.33
@@ -191,6 +191,27 @@ func _bone(skeleton: Skeleton3D, name: String) -> Transform3D:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(name))
 
 
+# A case's draws: [the state before, the state, its tick, whether to measure]. A
+# strike that only comes out of another one that met is played out of it, as in a
+# match; the rest are made by hand, straight from the guard.
+func _draws(base: Dictionary, case: Array) -> Array:
+	if _timed(case[0]):
+		return ArmDraws.of(Strike.new(["shihou", "itsuki"]), case[0])
+	var out: Array = []
+	var older: Dictionary = _state(base, case, 1)
+	for tick: int in range(1, int(case[2]) + 1):
+		var state: Dictionary = _state(base, case, tick)
+		out.append([older, state, tick, true])
+		older = state
+	return out
+
+
+# Whether the move only comes out of another one that met.
+func _timed(name: String) -> bool:
+	var moves: Dictionary = _rules.fighters[0].moves
+	return moves.keys().any(func(other: String) -> bool: return String(moves[other].get("rhythm", "")) == name)
+
+
 func _model(t: Check) -> void:
 	if Art.manifest("shihou").is_empty():
 		t.skip("art", "no finished model, so its elbows are not checked")
@@ -219,13 +240,15 @@ func _model(t: Check) -> void:
 		var move: Dictionary = _rules.fighters[0].moves.get(case[0], {})
 		if case[1] == 1:
 			move = move.long
-		var older: Dictionary = _state(base, case, 1)
-		for tick: int in range(1, int(case[2]) + 1):
-			var state: Dictionary = _state(base, case, tick)
-			view.observe(state)
-			view.draw_between(older, state, 1.0)
+		var fresh: int = 0
+		for draw: Array in _draws(base, case):
+			view.observe(draw[1])
+			view.draw_between(draw[0], draw[1], 1.0)
 			model.settle(1.0 / 60.0)
-			older = state
+			if not draw[3]:
+				continue
+			fresh += 1
+			var tick: int = draw[2]
 			var chest: Basis = (_bone(skeleton, "UpperChest").basis * rest.inverse()).orthonormalized() \
 					* Basis(Vector3.UP, model.rotation.y)
 			for side: String in ["Left", "Right"]:
@@ -244,6 +267,10 @@ func _model(t: Check) -> void:
 					far -= GIVE * MonkeyStaff.phase(move, float(tick) - 1.0).y
 				if far > FAULT and far > float(faults.get(name, [0.0])[0]):
 					faults[name] = [far, tick]
+		# A timed blow that never came out would pass unlooked at. None has a long
+		# form today; one that gets it has to be played out long here.
+		if _timed(case[0]):
+			t.ok(case[1] == 0 and fresh > 0, "the timed %s was played out and looked at" % case[0])
 	var listed: PackedStringArray = []
 	for name: String in faults:
 		if float(faults[name][0]) * 100.0 <= float(NAMED.get(name, 0.0)):

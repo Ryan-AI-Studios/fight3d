@@ -16,6 +16,10 @@ const TOP: float = 1.8
 const PALM: float = 0.87
 ## Ticks to pull the staff up out of the floor and overhead.
 const PULL: float = 10.0
+## Meters the hands of Felled Tree go ahead of the pose as he falls.
+const LED_OUT: float = 0.12
+## Meters further still, over the two ticks the staff comes over.
+const OVER_OUT: float = 0.2
 ## Ticks before a fall ends that the body is on the floor, as the effects have it.
 const FALL_EARLY: float = 5.0
 ## Actions posed here, on the guard's arms.
@@ -230,6 +234,13 @@ static func _felled(move: Dictionary, time: float, start: float, height: float,
 				"straight")
 	var fallen: float = clampf(time / maxf(start, 1.0), 0.0, 1.0)
 	pose.up = TOP * (1.0 - fallen * fallen) + 0.3 * fallen * (1.0 - fallen)
+	# The hands lead the chest down, or the staff comes through it on the way.
+	var led: float = smoothstep(-9.0, -5.0, time - start) * (1.0 - smoothstep(-3.0, -1.0, time - start))
+	pose.hand = (pose.hand as Vector3) + Vector3(LED_OUT * led, 0.0, 0.0)
+	# Over the top the front elbow has room only with the hands further out.
+	var out: float = smoothstep(-7.0, -4.0, time - start) \
+			* (1.0 - smoothstep(-3.0, -1.0, time - start))
+	pose.hand = (pose.hand as Vector3) + Vector3(OVER_OUT * out, 0.0, 0.0)
 	return _raised(pose, height, 1.0 - smoothstep(0.0, PULL * 0.8, time))
 
 

@@ -26,6 +26,8 @@ const MIST := Vector3(0.105, 0.113, 0.124) * COURT_LIGHT
 ## match sits close to the flash limit: after a change run tests/flash_match.gd
 ## again, for each of its seeds.
 const SHADOW: float = 0.665
+## The share of its brightness the picture keeps with reduced flash, see calm.
+const CALM_PICTURE: float = 0.905
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -142,6 +144,15 @@ func _add(mesh: Mesh, material: Material, at: Vector3) -> void:
 	node.material_override = material
 	node.position = at
 	add_child(node)
+
+
+## The 3D picture a little calmer as a whole with the reduced-flash setting: at
+## this brightness every step of light is about a fifth smaller, so that one near
+## the flash line falls under it wherever it is. The HUD is drawn over it and
+## stays. Adjustments are a switch in the tonemap pass: nothing new is built.
+static func calm(world: Environment, on: bool) -> void:
+	world.adjustment_enabled = on
+	world.adjustment_brightness = CALM_PICTURE if on else 1.0
 
 
 ## Turns the fill to the side the camera sees.

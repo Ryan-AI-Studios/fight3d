@@ -28,8 +28,11 @@ var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
 var heat: float = 1.0
 ## False with reduced flash: no white middle, and a strong blow is one opening at
-## two thirds of the size with no ring.
+## two thirds of the size with no ring. The halo behind a heavy blow shrinks
+## to two thirds again with the setting (see reduced).
 var glare: bool = true
+## True with the reduced-flash setting alone, not when the flash budget is spent.
+var reduced: bool = false
 ## The size of a strong blow's burst with reduced flash.
 const CALM: float = 2.0 / 3.0
 ## Screen right in the world, for layers placed side by side.
@@ -148,7 +151,7 @@ func _set_back_of(s: Spec) -> void:
 ## the body is read again at once.
 func pierced(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 1.7, 0.08, s.color, lean)
+	Rich.pierced(self, s)
 	_sparks(s, s.color, 0.3, 1.25, lean, 0.42, 0.8)
 	_cut(s, s.color, 1.9, 0.09, lean, 0.1)
 	layers.flare(s.at, s.color, 1.6, 0.14)

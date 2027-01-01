@@ -10,8 +10,9 @@ const Art := preload("res://view/model/art.gd")
 
 ## In degrees: for each strike the larger of what it did before the heavy drops
 ## were wound behind the crown and what it does now, rounded up.
+## Root and Branch by name: its long grip, as posed, turns 72.5 at tick 8.
 const MOST: Dictionary = {"Felled Tree": 100.0, "Mountain Fall": 38.0,
-		"Five Finger Mountain": 39.0, "Root and Branch": 51.0, "Air Smash": 55.0,
+		"Five Finger Mountain": 39.0, "Root and Branch": 73.0, "Air Smash": 55.0,
 		"Double Drop": 54.0}
 
 

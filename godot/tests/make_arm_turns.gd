@@ -14,7 +14,8 @@ const ArmPlan := preload("res://view/monkey/arm_plan.gd")
 const ArmTurns := preload("res://view/model/arm_turns.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
 const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
-const Attacks := preload("res://sim/attacks.gd")
+const ArmDraws := preload("res://tests/arm_draws.gd")
+const Moves := preload("res://view/monkey/monkey_moves.gd")
 const TickClock := preload("res://tests/tick_clock.gd")
 
 ## The index, and beside it a folder with a file for each strike.
@@ -22,12 +23,22 @@ const INTO: String = "res://view/model/arm_turns.gd"
 const FOLDER: String = "res://view/model/arm_turns/"
 ## Poses it takes the arms to arrive from anywhere.
 const ARRIVING: int = 5
-## The most an elbow's way about its arm turns from one tick's row to the next,
-## in radians. The solver's choices can flip; the arm may not. A hand's turn is
-## left as solved: its place on the staff was found for it.
+## The most an elbow's way turns from one tick's row to the next, in radians: the
+## solver's choices can flip, the arm may not. A hand's turn is left as solved.
 const WAY_TICK: float = PI / 6.0
 ## The most a hand turns from one tick's row to the next before the blow.
 const HAND_TICK: float = PI / 4.0
+## Hands that turn too far in one tick as played: [hand, ticks from the blow],
+## set midway between the ticks either side.
+const SPREAD: Dictionary = {"Stone Rhythm": [[1, -10]], "Double Drop": [[1, -12]],
+		"Air Smash": [[0, -13], [0, -12], [0, -11], [0, -12]], "Tail Feint": [[0, -22]], "Toe Crusher": [[0, -13]]}
+## Elbows that snap a tick as played: [arm, ticks from the blow], set midway or as given.
+const WAYS: Dictionary = {"Toe Crusher": ArmSmooth.FORWARD, "Air Swing": [[0, -2], [1, 8]],
+		"Grass Sweep": [[1, -3]], "Lazy Swing": [[1, -11], [1, -1], [1, 5]],
+		"Mountain Fall": ArmSmooth.OVER_TOP, "Tail Feint": ArmSmooth.OUT_TO_SIDE,
+		"Monkey Leap": ArmSmooth.LEAP_FORWARD, "Felled Tree": ArmSmooth.FELLED_ROUND,
+		"Root and Branch": ArmSmooth.ROOT_ROUND,
+		"Air Smash": ArmSmooth.SMASH_ROUND}
 ## A hand turned and placed along the staff this little has not moved.
 const STILL_TURN: float = 0.05
 const STILL_PLACE: float = 0.005
@@ -74,7 +85,7 @@ func _run() -> void:
 
 
 # Every strike made with the staff: the legs and the throws of energy are not his arms'.
-func _strikes(moves: Dictionary) -> PackedStringArray:
+static func _strikes(moves: Dictionary) -> PackedStringArray:
 	var found: PackedStringArray = []
 	for name: String in moves:
 		var move: Dictionary = moves[name]
@@ -84,33 +95,8 @@ func _strikes(moves: Dictionary) -> PackedStringArray:
 	return found
 
 
-static func _begin(strike: RefCounted, name: String) -> void:
-	if strike.moves.has(name):
-		strike.begin(name, 16000)
-		return
-	strike.k.reset()
-	strike.apart(16000)
-	strike.k.state.fighters[0].energy = 300
-	Attacks.begin(strike.k.fighter(0), strike.k.fighter(1), name, true)
-
-
-# Every draw of the move as the game makes it, the hold's too: the states on
-# either side, the attack tick, and whether it is the first to show that tick.
 static func _ticks(strike: RefCounted, name: String) -> Array:
-	var found: Array = []
-	var last: int = 0
-	_begin(strike, name)
-	for i: int in int(strike.k.rules.fighters[0].moves[name].total) + 120:
-		var older: Dictionary = strike.k.state.duplicate(true)
-		strike.k.hold(0, 0)
-		var fighter: Dictionary = strike.k.fighter(0)
-		if fighter.attack != name:
-			break
-		var fresh: bool = int(fighter.attack_tick) > last and int(strike.k.state.freeze) == 0
-		if fresh:
-			last = int(fighter.attack_tick)
-		found.append([older, strike.k.state.duplicate(true), int(fighter.attack_tick), fresh, name])
-	return found
+	return ArmDraws.of(strike, name)
 
 
 # Plays the draws from the guard and returns the row of each tick's first one,
@@ -144,6 +130,10 @@ static func _rows(strike: RefCounted, view: Node, name: String) -> Array:
 	if StrikeRoll.ELBOWS.has(name):
 		var as_played: Array = _play(view, draws, ticks.size())
 		return _smoothed(view, draws, as_played, as_played, blow)
+	# On the long staff's grip the pose is judged as it is played.
+	if Moves.of(strike.k.rules.fighters[0].moves[name]).has("swung"):
+		var seen: Array = _play(view, draws, ticks.size())
+		return _smoothed(view, draws, seen, seen, blow)
 	# As it is played from the guard, up to the blow.
 	var played: Array = _play(view, draws, blow + 1)
 	var arrived: Array = played[blow]
@@ -174,6 +164,16 @@ static func _smoothed(view: Node, draws: Array, drawn: Array, today: Array, blow
 		rows.append_array(row.slice(0, ArmPlan.WIDE - 1))
 		var chest: Array = row.slice(ArmPlan.WIDE - 1)
 		chests.append(Quaternion(chest[0], chest[1], chest[2], chest[3]))
+	# On the long grip the rows are the strike as played: only what goes out and
+	# straight back is levelled, and a turn too far in one tick spread.
+	if Moves.of(_moves[ticks[0][4]]).has("swung"):
+		ArmSmooth.run(rows, chests, blow + 1)
+		for spot: Array in SPREAD.get(ticks[0][4], []):
+			ArmSmooth.halfway(rows, chests, spot[0], spot[1] + int(_moves[ticks[0][4]].start))
+		for spot: Array in WAYS.get(ticks[0][4], []):
+			ArmSmooth.halfway_way(rows, chests, spot[0], spot[1] + int(_moves[ticks[0][4]].start),
+					spot[2] if spot.size() > 2 else Vector3.ZERO)
+		return rows
 	# A strike that gives its elbows a way is left as it was solved.
 	if not StrikeRoll.ELBOWS.has(ticks[0][4]):
 		_smooth(rows, blow)

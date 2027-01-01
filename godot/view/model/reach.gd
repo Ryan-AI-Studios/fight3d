@@ -55,26 +55,30 @@ static func shift(rig: Rig, wrist: Vector3) -> Vector3:
 ## would sink turns up and out; a strike that kneels low keeps it down instead and
 ## slides the foot: turned up, a knee a centimeter under swings far out sideways.
 static func leg(rig: Rig, side: String, ankle: Vector3, pole: Vector3, low: float,
-		kneels: bool) -> void:
+		kneels: bool) -> Vector3:
 	for attempt: int in 8:
 		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot", ankle, pole, Vector3.RIGHT)
 		var knee: Vector3 = rig.at(side + "LowerLeg")
 		if knee.y >= low:
-			return
+			return pole
 		if kneels:
 			break
 		pole += Vector3.UP * 0.15
 	if not kneels:
-		return
+		return pole
 	var from: Vector3 = rig.at(side + "UpperLeg")
 	var thigh: float = from.distance_to(rig.at(side + "LowerLeg"))
 	var shin: float = rig.at(side + "LowerLeg").distance_to(rig.at(side + "Foot"))
 	var down: float = minf(from.y - low, thigh)
 	var flat: Vector3 = rig.at(side + "LowerLeg") - from
 	flat.y = 0.0
+	# A knee right under its hip says no way: the pole does.
+	if flat.length() < 0.001:
+		flat = Vector3(pole.x, 0.0, pole.z)
 	var on: Vector3 = from + flat.normalized() * sqrt(thigh * thigh - down * down) + Vector3.DOWN * down
 	rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
 			on + (ankle - on).normalized() * shin, on - from, Vector3.RIGHT)
+	return pole
 
 
 ## shift with its drop eased until this leg's knee, bent toward pole, is no lower
@@ -114,7 +118,7 @@ static func _short(rig: Rig, shoulder: Vector3, wrist: Vector3) -> Vector3:
 ## standing one raises and turns its heel on its toes as a strike asks, the toes
 ## staying where they are: heel.x is which leg, then the lift and the turn.
 static func foot(rig: Rig, side: String, flat: Basis, knee_low: float, leg: int = 0,
-		heel: Vector3 = Vector3.ZERO) -> void:
+		heel: Vector3 = Vector3.ZERO, planted: Vector3 = Vector3.INF, way: Vector3 = Vector3.ZERO) -> void:
 	var turned: Basis = flat
 	var toed: bool = rig.id(side + "Toes") >= 0
 	var struck: bool = toed and int(heel.x) == leg and heel.y > 0.001
@@ -122,9 +126,12 @@ static func foot(rig: Rig, side: String, flat: Basis, knee_low: float, leg: int 
 		var ball: Vector3 = flat * (rig.rest(side + "Toes") - rig.rest(side + "Foot"))
 		var about := Basis(Vector3.UP, heel.z)
 		turned = about * Basis((-ball).cross(Vector3.UP).normalized(), heel.y) * flat
-		var knee_way: Vector3 = rig.at(side + "LowerLeg") - rig.at(side + "UpperLeg")
+		# A nearly straight leg says too little about which way its knee goes.
+		var knee_way: Vector3 = way if planted != Vector3.INF \
+				else rig.at(side + "LowerLeg") - rig.at(side + "UpperLeg")
 		rig.reach(side + "UpperLeg", side + "LowerLeg", side + "Foot",
-				rig.at(side + "Foot") + ball - turned * flat.inverse() * ball, knee_way,
+				(rig.at(side + "Foot") if planted == Vector3.INF else planted)
+				+ ball - turned * flat.inverse() * ball, knee_way,
 				Vector3.RIGHT)
 		flat = about * flat
 	if toed and not struck:

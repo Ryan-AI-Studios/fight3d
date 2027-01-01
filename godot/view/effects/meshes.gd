@@ -109,3 +109,11 @@ static func node(mesh: Mesh, shader: Shader, priority: int) -> MeshInstance3D:
 	result.custom_aabb = EVERYWHERE
 	result.visible = false
 	return result
+
+
+## The screen angle of a velocity, or NAN when it runs too nearly along the
+## camera's line to have one, so the last angle should stay.
+static func screen_turn(view: Basis, velocity: Vector3) -> float:
+	var toward: Vector3 = view.inverse() * velocity
+	var flat: float = Vector2(toward.x, toward.y).length()
+	return atan2(toward.y, toward.x) if flat > 0.001 and flat > 0.05 * toward.length() else NAN

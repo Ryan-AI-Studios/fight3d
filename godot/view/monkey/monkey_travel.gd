@@ -141,9 +141,15 @@ static func shoulder(time: float, move: Dictionary, ready: Dictionary,
 
 ## Tumbling Swing before its swing: hands and staff first, over high and fast,
 ## legs loose and open again by the end. swung is the pose the swing has here.
-static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Dictionary:
+## slower spreads the turn over three ticks more and opens the legs less, so no
+## foot moves much over 0.36 m in a tick.
+static func tumble(time: float, ready: Dictionary, swung: Dictionary,
+		slower: bool = false) -> Dictionary:
 	var tick: float = time + 1.0
-	if tick >= 14.0:
+	var over: float = 16.0 if slower else 13.0
+	var opening := Vector2(0.3, 0.9) if slower else Vector2(0.25, 0.55)
+	var loose: float = 0.4 if slower else 1.0
+	if tick >= over + 1.0:
 		return swung
 	var reaching: Dictionary = ready.merged({"hip": 0.55, "lean": 0.9, "drive": 0.15,
 			"hand": Vector3(0.62, 1.0, 0.28), "dir": Vector3(0.0, 0.0, -1.0), "grip": 0.25,
@@ -151,14 +157,14 @@ static func tumble(time: float, ready: Dictionary, swung: Dictionary) -> Diction
 			"feet": [Vector3(0.25, 0.031, -0.2), Vector3(-0.3, 0.031, 0.22)]}, true)
 	if tick <= 2.0:
 		return _between(ready, reaching, tick - 1.0)
-	# Over at 13; between ticks it stays there until the swing has it at 14.
-	var part: float = minf((tick - 2.0) / 11.0, 1.0)
+	# Between its last tick and the next it stays there until the swing has it.
+	var part: float = minf((tick - 2.0) / (over - 2.0), 1.0)
 	var pose: Dictionary = reaching.duplicate()
 	var x: float = float(swung.get("drive", 0.0)) * 0.6 * part
-	var opened: float = smoothstep(0.25, 0.55, part)
+	var opened: float = smoothstep(opening.x, opening.y, part) * loose
 	_turned(pose, -TAU * part, x, [(BALL[0] as Vector2).lerp(LOOSE[0], opened),
 			(BALL[1] as Vector2).lerp(LOOSE[1], opened)])
-	# Shortened as in the roll, by less: up to 21% about tick 7, none at 2 and 13.
+	# Shortened as in the roll, by less: up to 21% about tick 7, none at its ends.
 	pose.tuck = 0.6 * sin(PI * part)
 	pose.ball = _balled(part)
 	pose.planted = reaching.feet if part < 0.5 else swung.feet

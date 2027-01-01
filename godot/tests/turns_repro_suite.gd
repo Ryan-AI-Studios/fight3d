@@ -79,7 +79,7 @@ func _keys(t: RefCounted) -> void:
 				var table: Dictionary = (load(folder.path_join(file)) as GDScript).TURNS
 				for name: String in table:
 					var move: Dictionary = fighter.moves.get(name, {})
-					if folder != FROZEN and not asked and move.hash() != frozen.moves.get(name, {}).hash():
+					if folder != FROZEN and not asked and not move.is_empty() and move.hash() != frozen.moves.get(name, {}).hash():
 						continue
 					if move.is_empty() or _stale(who, name, table[name], move, fighter):
 						stale.append(name)

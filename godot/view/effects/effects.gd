@@ -6,12 +6,12 @@
 # duration?, length?, speed?, width?, target?}. Unknown kinds are ignored.
 extends Node3D
 
+const Arena := preload("res://view/effects/arena_mood.gd")
 const Look := preload("res://view/effects/look.gd")
 const Spec := preload("res://view/effects/spec.gd")
 const Layers := preload("res://view/effects/layers.gd")
 const Hits := preload("res://view/effects/hits.gd")
 const Trail := preload("res://view/effects/trail.gd")
-const Energy := preload("res://view/effects/energy.gd")
 const Beams := preload("res://view/effects/beams.gd")
 const ScreenPass := preload("res://view/effects/screen.gd")
 const WarmUp := preload("res://view/effects/warm_up.gd")
@@ -19,15 +19,13 @@ const WarmUp := preload("res://view/effects/warm_up.gd")
 const TRAILS: int = 6
 const REMEMBERED: int = 256
 const KINDS: Array[String] = ["muzzle", "pierced", "clash", "swing", "hit", "block", "counter", "deflect", "launch", "knockdown",
-		"land", "grow", "projectile", "beam", "ultimate_start", "ultimate_end", "charge", "aura_start",
-		"aura_end"]
+		"land", "grow", "beam", "ultimate_start", "ultimate_end", "charge"]
 
 ## Set false to drive advance() yourself, as the tests and pictures do.
 var automatic: bool = true
 var quality: int = Look.Quality.HIGH
 var reduced_flash: bool = false
 var layers: Layers
-var energy: Energy
 var beams: Beams
 var screen: ScreenPass
 var hits: Hits
@@ -43,13 +41,11 @@ var _clock: float = 0.0
 
 func _init() -> void:
 	layers = Layers.new()
-	energy = Energy.new()
 	beams = Beams.new()
 	screen = ScreenPass.new()
 	hits = Hits.new(layers)
 	add_child(screen)
 	add_child(layers)
-	add_child(energy)
 	add_child(beams)
 	for i: int in TRAILS:
 		var trail := Trail.new()
@@ -69,11 +65,12 @@ func set_quality(level: int) -> void:
 
 func set_reduced_flash(on: bool) -> void:
 	reduced_flash = on
+	if is_inside_tree() and get_world_3d().environment != null:
+		Arena.calm(get_world_3d().environment, on)
 	screen.reduced = on
 	_set_heat()
 	# Someone turning this on needs it for what is on screen now.
 	beams.set_calm(on, hits.heat)
-	energy.set_power(hits.heat)
 	if on:
 		layers.calm(hits.heat)
 		screen.calm()
@@ -150,8 +147,6 @@ func play(event: Dictionary) -> bool:
 			hits.land(s)
 		"grow":
 			hits.grow(s)
-		"projectile":
-			energy.projectile(s, hits.heat, hits.lean)
 		"beam":
 			beams.start(s, hits.heat, true)
 		"muzzle":
@@ -166,10 +161,6 @@ func play(event: Dictionary) -> bool:
 			screen.shake(0.05)
 		"charge":
 			beams.start(s, hits.heat, false)
-		"aura_start":
-			energy.aura(s, hits.heat)
-		"aura_end":
-			energy.end_aura(s.who)
 		"ultimate_start":
 			_ultimate(s)
 		"ultimate_end":
@@ -189,6 +180,7 @@ func _aim(s: Spec) -> void:
 ## Only full-picture flashes are rationed: a contact is too small to count.
 func _set_heat(calm: bool = false) -> void:
 	hits.glare = not (reduced_flash or calm)
+	hits.reduced = reduced_flash
 	hits.heat = 0.35 if reduced_flash or calm else 1.0
 	beams.calm = reduced_flash
 
@@ -276,9 +268,6 @@ func advance(delta: float, held: bool = false) -> void:
 	_clock += delta
 	var camera: Camera3D = _camera()
 	layers.advance(delta)
-	if camera != null:
-		energy.aim_projectiles(camera)
-	energy.advance(delta)
 	beams.advance(delta)
 	for trail: Trail in _trails:
 		if held:
@@ -290,7 +279,6 @@ func advance(delta: float, held: bool = false) -> void:
 
 func clear() -> void:
 	layers.clear()
-	energy.clear()
 	beams.clear()
 	screen.clear()
 	for trail: Trail in _trails:

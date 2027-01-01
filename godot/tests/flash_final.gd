@@ -64,6 +64,7 @@ func _case(label: String, winner: int, skip: int) -> void:
 		pair = Array(named[1].split(","))
 	if winner == 1:
 		pair.reverse()
+	print("FIGHTERS|%s|%s" % [label, ",".join(pair)])
 	_front.fighters.chosen.assign(pair)
 	_front.start("two")
 	_game = _front.running

@@ -22,7 +22,7 @@ static func run(effects: Variant, at: Vector3) -> void:
 		if not _here(effects):
 			break
 		for kind: String in ["swing", "hit", "block", "counter", "deflect", "launch", "knockdown", "land", "grow",
-				"projectile", "beam", "pierced", "clash", "aura_start", "ultimate_start"]:
+				"beam", "pierced", "clash", "ultimate_start"]:
 			effects.call("play", {"kind": kind, "style": style, "position": at, "strength": 1.0})
 		# The dust behind a struck man's feet needs one standing, which no event
 		# here has; drawn by itself it gives no later burst another shape.
