@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Flat := preload("res://view/energy/flat.gd")
+const UltimateShow := preload("res://view/energy/ultimate_show.gd")
 const Team := preload("res://view/model/team.gd")
 const ModelFighter := preload("res://view/model/model_fighter.gd")
 const MatchView := preload("res://view/match_view.gd")
@@ -35,9 +36,13 @@ func run(t: RefCounted) -> void:
 	t.ok(is_equal_approx(widest, 0.5) and at_edge == 0.0, "a lane ends soft at the width that hits")
 	shape.free()
 	_torn(t)
+	_stroke(t)
+	_priorities(t)
+	# The finder finds a dark color however it is spelled, and only a dark one.
+	t.equal(_dark("vec3(0.05, 0.02, 0.09) vec3( 0.0,0.0,0.0 ) vec3(0.05, 0.5, 0.0)"), 2, "dark colors")
 	for name: String in SHADERS:
 		var code: String = (load("res://view/effects/shaders/%s.gdshader" % name) as Shader).code
-		t.ok(not code.contains("vec3(0.00"), "%s draws no dark line" % name)
+		t.ok(_dark(code) == 0, "%s draws no dark line" % name)
 	_glow(t)
 	_in_a_scene(t)
 
@@ -63,6 +68,36 @@ func _in_a_scene(t: RefCounted) -> void:
 			"the view quietens the glow in an Ultimate's scene")
 	view.free()
 	MatchView.models = before
+
+
+# How many colors written out as three numbers have all three under 0.1.
+func _dark(code: String) -> int:
+	var plain := RegEx.create_from_string("vec3\\(\\s*([0-9.]+)\\s*,\\s*([0-9.]+)\\s*,\\s*([0-9.]+)\\s*\\)")
+	return plain.search_all(code).filter(func(found: RegExMatch) -> bool:
+		return range(1, 4).all(func(i: int) -> bool: return found.get_string(i).to_float() < 0.1)).size()
+
+
+# No two triangles of a stroke lie over each other: together they cover its
+# outline once and no more.
+func _stroke(t: RefCounted) -> void:
+	var shape := Flat.new()
+	shape.stroke(Vector3.LEFT, Vector3.RIGHT, 0.4, Vector3.BACK)
+	var covered: float = 0.0
+	for i: int in range(0, shape._points.size(), 3):
+		var a: Vector3 = shape._points[i]
+		covered += (shape._points[i + 1] - a).cross(shape._points[i + 2] - a).length() * 0.5
+	# Two long, its outer corners 0.32 to each side.
+	t.ok(absf(covered - 0.64) < 0.001, "a stroke is drawn once over, not %s of 0.64" % covered)
+	shape.free()
+
+
+# The white of every cut lies over every cut's color.
+func _priorities(t: RefCounted) -> void:
+	var show := UltimateShow.new()
+	var glows: Array = show._glows.map(func(cut: Flat) -> int: return cut.material_override.render_priority)
+	var cores: Array = show._cores.map(func(cut: Flat) -> int: return cut.material_override.render_priority)
+	t.equal([glows, cores], [[4, 4, 4, 4, 4, 4, 4], [5, 5, 5, 5, 5, 5, 5]], "the cuts' priorities")
+	show.free()
 
 
 # A cut of an Ultimate is light, not a shape: no point of it ends whole or sharp.

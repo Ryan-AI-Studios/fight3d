@@ -35,7 +35,7 @@ func _init() -> void:
 			cut.flush()
 			cut.visible = false
 			# The white lies over the colour, whichever cut is nearer.
-			cut.material_override.render_priority = 5 if layer == _cores else 4
+			cut.material_override.render_priority = 5 if is_same(layer, _cores) else 4
 			layer.append(cut)
 			add_child(cut)
 	add_child(_burst)

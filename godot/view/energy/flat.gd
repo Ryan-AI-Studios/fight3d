@@ -36,6 +36,13 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		_amounts.append(amounts[corner])
 
 
+# Triangles, three corners each, each corner with its amount.
+func _corners(points: Array, amounts: Array) -> void:
+	for i: int in points.size():
+		_points.append(points[i])
+		_amounts.append(amounts[i])
+
+
 ## A straight stroke that thins to nothing at both ends, facing along facing.
 ## It is half there at the given width, whole near its middle.
 func stroke(from: Vector3, to: Vector3, width: float, facing: Vector3) -> void:
@@ -45,7 +52,9 @@ func stroke(from: Vector3, to: Vector3, width: float, facing: Vector3) -> void:
 		var inner: Vector3 = middle + way * 0.4
 		var outer: Vector3 = middle + way * 1.6
 		quad(from, inner, to, middle)
-		quad(from, outer, to, inner, [1.0, 0.0, 1.0, 1.0])
+		# Two triangles outside the inner one, meeting along inner to outer: a
+		# four-cornered band there would be a dart, its halves over each other.
+		_corners([from, outer, inner, inner, outer, to], [1.0, 0.0, 1.0, 1.0, 0.0, 1.0])
 
 
 ## A cut of light opening both ways from middle, half its longest reach: whole at
