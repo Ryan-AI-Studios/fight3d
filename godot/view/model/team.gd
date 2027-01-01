@@ -16,7 +16,7 @@ const SHADE: Vector3 = Vector3(0.7, 0.74, 0.9)
 ## How much further the inside of cloth is lifted out of shadow, from 0 to 1.
 const INSIDE_LIGHT: float = 0.35
 ## A blade's own light, the same for both players' swords.
-const BLADE: float = 0.7
+const BLADE: float = 0.6
 ## How far the second of two alike fighters' cloth turns ash grey.
 const TINT: float = 0.7
 
