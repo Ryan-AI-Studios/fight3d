@@ -18,6 +18,7 @@ const STEPPING: float = 15.0
 const KickSweep := preload("res://view/kick_sweep.gd")
 const KickAir := preload("res://view/kick_air.gd")
 const Units := preload("res://view/units.gd")
+const ReachIn := preload("res://view/reach_in.gd")
 
 
 ## time is the attack tick minus one, plus the fraction toward the next tick.
@@ -40,7 +41,8 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 		track = KickSweep.track(ready, swing, start, end, rest)
 	elif move.height == "mid" and move.direction == "up":
 		track = KickAir.flying_knee(ready, chest / scale if chest != Vector3.INF else chest,
-				start, end, rest)
+				start, end, rest, ReachIn.then(move, chest, time, start) / scale,
+				ReachIn.can(move, ReachIn.then(move, chest, time, start)))
 	elif move.height == "mid" and move.direction == "air":
 		var aim: Vector3 = chest if chest != Vector3.INF else Vector3(1.2, 1.22, 0.0)
 		track = KickAir.air_kick(ready, aim / scale, start, end, rest)
@@ -72,8 +74,30 @@ static func _reach_for(pose: Dictionary, struck: Dictionary, at: Vector3, chest:
 	if time > end - 1.0:
 		weight = 1.0 - clampf((time - end + 1.0) / maxf(rest * 0.9, 1.0), 0.0, 1.0)
 	weight *= clampf((float(move.reach) / Units.METER + 1.0 - chest.x) / 0.6, 0.0, 1.0)
-	var by: float = clampf(at.x - 0.1 - (struck.feet[1] as Vector3).x, -0.55, 0.65 if move.direction == "air" else 0.82) * weight
+	# Past the usual aim the leg straightens first, and then the body goes.
+	var more: float = ReachIn.past(move, chest, at.x)
+	# The straightened leg and the lower foot come in the last two ticks, so that
+	# until then it goes by its usual way, clear of his head.
+	var late: float = weight * clampf((time - start + 2.0) / 2.0, 0.0, 1.0)
+	var leg: float = minf(more, ReachIn.LEG) * late
+	var longest: float = 0.65 if move.direction == "air" else 0.82
+	var want: float = at.x - 0.1 - (struck.feet[1] as Vector3).x
+	var usual: float = clampf(want, -0.55, longest)
+	var by: float = ReachIn.step(usual, more - minf(more, ReachIn.LEG), start - from) * weight
+	# A slide or an air kick sent farther is there before its last ticks, which are
+	# full already.
+	var soon: float = weight if time > end - 1.0 else clampf(time / maxf(start - 3.0, 1.0), 0.0, 1.0)
+	by += clampf(want - longest, 0.0, ReachIn.cut(move, chest)) * soon
+	# The carry of an air kick begun farther off starts earlier, and lifts the foot
+	# on the way so that it goes over his head and not through it. Near, it is late.
+	var carry: float = ReachIn.carried(move, chest, (struck.feet[1] as Vector3).x + usual) * weight
+	var off: float = Vector2(chest.x, chest.z).length()
+	var ticks: float = clampf(2.0 + (off - 0.9) * 10.0, 2.0, ReachIn.CARRY)
+	by += carry * clampf((time - start + ticks) / ticks, 0.0, 1.0)
+	var over: float = clampf((off - 0.95) / 0.1, 0.0, 1.0) * minf(carry / 0.1, 1.0) * ReachIn.LIFT * clampf(1.0 - absf(time - start + 2.0) / 2.0, 0.0, 1.0)
 	var foot := Vector3(by, 0.0, 0.0)
+	var down: float = ReachIn.drop(move, chest) * (late - ReachIn.OVER * maxf(1.0 - absf(time - start + 1.0), 0.0))
+	pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + Vector3(leg, down + over, 0.0)]
 	if by < 0.0:
 		pose.feet = [pose.feet[0], (pose.feet[1] as Vector3) + foot]
 		pose.drive = float(pose.drive) + by * 0.35

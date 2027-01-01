@@ -85,7 +85,7 @@ func _run() -> void:
 
 
 # Every strike made with the staff: the legs and the throws of energy are not his arms'.
-func _strikes(moves: Dictionary) -> PackedStringArray:
+static func _strikes(moves: Dictionary) -> PackedStringArray:
 	var found: PackedStringArray = []
 	for name: String in moves:
 		var move: Dictionary = moves[name]

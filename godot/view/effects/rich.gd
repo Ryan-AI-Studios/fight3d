@@ -6,6 +6,10 @@ const Spec := preload("res://view/effects/spec.gd")
 const Look := preload("res://view/effects/look.gd")
 const Behind := preload("res://view/effects/behind.gd")
 
+## The floor light of a heavy blow. A Counter Hit keeps the stronger one.
+const HEAVY_LIGHT: float = 2.4
+const COUNTER_LIGHT: float = 3.4
+
 const TICK: float = 1.0 / 60.0
 ## Meters across the small star that marks the spot, and how much larger it is
 ## where it is all there is of the burst.
@@ -34,7 +38,8 @@ static func light(hits: RefCounted, s: Spec) -> void:
 
 
 ## A heavy hit, a launch and, with up set, one that drives skyward.
-static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0) -> void:
+static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0,
+		floor_light: float = HEAVY_LIGHT) -> void:
 	var seed: float = hits._next_seed()
 	var curl: float = 1.0 if s.style == Look.Style.DONGHUA else 0.0
 	var rises: bool = up != INF
@@ -55,7 +60,10 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 		# his copy close counted it once more on a countered Mountain Fall.
 		_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 2.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
 				0.0, {"cool": COOL, "clean": 1.0, "core": 1.0})
-		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
+		# Smaller with reduced flash: at the calm size alone, its glow tipped one more
+		# change over on a countered Monkey Leap.
+		var calm: float = hits.CALM if hits.reduced else 1.0
+		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale * calm, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
 				set_back)
 		_shape(hits, "back_rich", s, 1, Vector2(2.2, 1.8) * scale, 13.0 * TICK, TICK, along, seed + 1.0, curl,
 				0.72, set_back.merged({"power": hits.heat * 0.3}))
@@ -93,7 +101,17 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 		_jets(hits, s, up, 0.1, 2.6 * scale, 14.0 * TICK, TICK, 0.07, 7.0, 0.1, set_back)
 	_embers(hits, s, along, scale)
 	_chips(hits, s)
-	_flare(hits, s, 3.4, 11.0 * TICK)
+	_flare(hits, s, floor_light, 11.0 * TICK)
+
+
+## Struck by a beam: the soft halo and torn burst of a heavy hit, behind the one
+## struck and soon gone.
+static func pierced(hits: RefCounted, s: Spec) -> void:
+	var seed: float = hits._next_seed()
+	var set_back: Dictionary = Behind.set_back(s, hits.forward)
+	_shape(hits, "back_rich", s, 4, Vector2.ONE * 2.8, 8.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0, set_back)
+	_shape(hits, "back_rich", s, 1, Vector2(2.4, 2.1), 7.0 * TICK, 0.0, hits.lean, seed + 1.0,
+			1.0 if s.style == Look.Style.DONGHUA else 0.0, 0.5, set_back)
 
 
 ## Counter Hit: the heavy burst at the blow's own size, so that a countered tap
@@ -101,7 +119,7 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0)
 ## the blow goes: upright and level they read as a lens flare.
 static func counter(hits: RefCounted, s: Spec) -> void:
 	var scale: float = lerpf(0.6, 1.1, s.strength)
-	heavy(hits, s, INF, scale)
+	heavy(hits, s, INF, scale, COUNTER_LIGHT)
 	var pale: Color = s.color.lerp(Color.WHITE, 0.6)
 	var size: Vector2 = Vector2(2.0, 0.4) * scale * (1.0 if hits.glare else hits.CALM)
 	var set_back: Dictionary = Behind.set_back(s, hits.forward)

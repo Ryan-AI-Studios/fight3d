@@ -16,7 +16,7 @@ const NAMES: Array = ["Felled Tree", "Mountain Fall"]
 
 func run(t: RefCounted) -> void:
 	if Art.manifest("shihou").is_empty():
-		t.ok(true, "no art here, so no arms to work out")
+		t.skip("art", "no art here, so no arms to work out")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

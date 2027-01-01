@@ -63,10 +63,10 @@ vec4 torn_ring(vec2 p, vec3 own) {
 			* (0.1 + 0.16 * heavy) * (1.0 - age);
 	float off = len - radius;
 	float d = off > 0.0 ? off - wide - tooth : -off - wide;
-	float soft = max(fwidth(len), 0.004) * 1.3;
+	float soft = max(max(fwidth(len), 0.004) * 1.3, 0.04);
 	float torn = texture(noise, round_at * 1.2 + vec2(seed * 2.0, len * 0.9)).g;
 	float eat = 0.34 + smoothstep(0.2, 1.0, age) * 0.45;
-	float kept = smoothstep(eat - 0.05, eat + 0.05, torn);
+	float kept = smoothstep(eat - 0.15, eat + 0.15, torn);
 	// Two real gaps from the first tick, neither on the heavy side.
 	float turn_at = around / PI2;
 	float first = abs(fract(turn_at - 0.29 - 0.1 * hash(seed) + 0.5) - 0.5);
@@ -74,7 +74,7 @@ vec4 torn_ring(vec2 p, vec3 own) {
 	kept *= smoothstep(0.022, 0.03, first + fine * 0.02) * smoothstep(0.035, 0.044, second + fine * 0.02);
 	// Out before its last tick, so that nothing of it pops away.
 	kept *= 1.0 - smoothstep(0.65, 0.93, age);
-	vec4 out_color = paint(vec4(0.0), own * 0.02, (1.0 - smoothstep(-soft, soft, d - 0.025)) * kept * (1.0 - age));
+	vec4 out_color = paint(vec4(0.0), own * 0.05, exp(-pow(max(d, 0.0) * 9.0, 2.0)) * 0.35 * kept * (1.0 - age));
 	float heat = clamp(0.4 - (d + wide) * 1.2 - age * 0.15, 0.15, 1.0);
 	out_color = paint(out_color, heat_ramp(own, heat, power, white * 0.3), (1.0 - smoothstep(-soft, soft, d)) * kept);
 	return light_add(out_color, own * power, exp(-abs(len - radius) * 9.0) * 0.3 * (1.0 - age) * kept);
@@ -89,11 +89,11 @@ vec4 torn_spindle(vec2 p, vec3 own) {
 	float profile = pow(max(1.0 - abs(x), 0.0), 0.9) * (1.0 - age * age);
 	float wide = max(profile * (0.75 + rough * 0.6 + fine * 0.8), 0.0);
 	float d = abs(p.y + rough * 0.25 * profile) - wide;
-	float soft = max(fwidth(p.y), 0.01);
+	float soft = max(max(fwidth(p.y), 0.01), wide * 0.4);
 	float kept = step(abs(x), 1.0) * smoothstep(0.0, 0.03, wide)
-			* smoothstep(-0.12, 0.02, fine + 0.55 - smoothstep(0.35, 1.0, age) - abs(x) * 0.3);
-	vec4 out_color = paint(vec4(0.0), own * 0.02, (1.0 - smoothstep(-soft, soft, d - 0.14)) * kept * (1.0 - age));
-	float heat = abs(p.y) < wide * 0.55 ? 0.9 : 0.4;
+			* smoothstep(-0.3, 0.15, fine + 0.55 - smoothstep(0.35, 1.0, age) - abs(x) * 0.3);
+	vec4 out_color = paint(vec4(0.0), own * 0.05, exp(-pow(max(d, 0.0) * 6.0, 2.0)) * 0.35 * kept * (1.0 - age));
+	float heat = mix(0.9, 0.4, smoothstep(0.35, 0.8, abs(p.y) / max(wide, 0.001)));
 	return paint(out_color, heat_ramp(own, heat, power, white), (1.0 - smoothstep(-soft, soft, d)) * kept);
 }
 
@@ -125,7 +125,8 @@ void fragment() {
 		float thin = 1.0 + age * 5.0;
 		float radius = 0.1 * (1.0 - age) + max(arms(angle, 5.0, seed, 3.5 * thin),
 				arms(angle + 0.6, 3.0, seed + 2.0, 5.0 * thin)) * 0.95;
-		float body = 1.0 - smoothstep(-soft, soft, r - radius);
+		// The one crisp shape, with a soft end to each arm.
+		float body = 1.0 - smoothstep(-0.05, 0.03, r - radius);
 		float heat = clamp(1.05 - r / max(radius, 0.01) * 0.45, 0.0, 1.0);
 		out_color = paint(out_color, heat_ramp(color.rgb, heat, power, white), body);
 		out_color = light_add(out_color, color.rgb * power, exp(-r * 5.0) * 0.6);
@@ -140,7 +141,7 @@ void fragment() {
 		float hair = texture(noise, vec2(along * 0.7 + seed, (r - radius) * 4.0)).g;
 		float kept = smoothstep(-0.05, 0.05, hair - smoothstep(0.4, 1.0, along) * 0.6
 				- smoothstep(0.3, 0.0, along) * 0.45);
-		float body = (1.0 - smoothstep(wide - soft, wide + soft, d)) * step(0.0, along) * step(along, 1.0) * kept;
+		float body = exp(-pow(d / max(wide * 1.5, 0.001), 2.0)) * step(0.0, along) * step(along, 1.0) * mix(0.4, 1.0, kept);
 		body *= 1.0 - smoothstep(0.55, 0.95, age);
 		out_color = paint(out_color, heat_ramp(color.rgb, 0.34 - d * 2.0 - age * 0.12, power * 0.3, white), body);
 	} else if (kind == 5) {
@@ -166,29 +167,29 @@ void fragment() {
 		radius *= mix(0.85, 1.0, open);
 		radius *= 1.0 - 0.7 * clean * smoothstep(0.4, 0.85, age);
 		float d = r - radius;
-		float body = 1.0 - smoothstep(-soft, soft, d);
-		// Eaten away from inside, never faded evenly.
-		float eat = smoothstep(0.38, 1.0, age) * 1.25;
-		float grain = fine * 0.65 + warp.x * 0.5 + 0.2 + (r / max(radius, 0.01)) * 0.35;
-		float kept = smoothstep(eat - 0.05, eat + 0.05, grain);
-		// A blade's burst is also cut apart along straight slits.
-		float slit = abs(fract(dot(p, vec2(0.45, 0.9)) * 2.3 + seed) - 0.5);
-		kept *= mix(smoothstep(-0.02, 0.02, slit - 0.3 * smoothstep(0.3, 1.0, age)), 1.0, curl);
-		kept = mix(kept, 1.0 - smoothstep(0.5, 0.95, age), clean);
-		// Soft dark first, so that the bright shape stands out on a pale arena.
-		float halo = (1.0 - smoothstep(radius * 0.55, radius * 1.3 + 0.12, r + warp.y * 0.25));
-		out_color = paint(out_color, color.rgb * 0.02, halo * dark * (1.0 - clean) * (1.0 - smoothstep(0.3, 0.85, age)));
 		float near = 1.0 - clamp(r / max(radius, 0.01), 0.0, 1.0);
-		// Never cooled to the dark end of the colors when clean.
-		float heat = clamp(near * 0.85 + 0.2 + (fine - 0.5) * 0.35 - age * cool, mix(0.04, 0.25, clean), 1.0);
-		float bright = mix(white, white * (1.0 - smoothstep(core - 0.03, core + 0.12, age)), clean);
-		float ink = 1.0 - smoothstep(-soft, soft, d - 0.022);
-		out_color = paint(out_color, heat_ramp(color.rgb, 0.02, power, white),
-				clamp(ink - body, 0.0, 1.0) * kept * (1.0 - age) * (1.0 - clean));
-		out_color = paint(out_color, heat_ramp(color.rgb, heat, power, bright), body * kept);
-		// Holes keep a burning rim.
-		float rim = kept * (1.0 - smoothstep(eat + 0.05, eat + 0.14, grain)) * step(0.02, eat);
-		out_color = paint(out_color, heat_ramp(color.rgb, 0.6 - age * 0.35, power, white), body * rim * (1.0 - clean));
+		if (clean > 0.0) {
+			// The small star on the spot: only its edge is soft.
+			float blur = max(soft, radius * 0.16);
+			float body = (1.0 - smoothstep(-blur, blur, d)) * (1.0 - smoothstep(0.5, 0.95, age));
+			// Never cooled to the dark end of the colors.
+			float heat = clamp(near * 0.85 + 0.2 + (fine - 0.5) * 0.35 - age * cool, 0.25, 1.0);
+			float bright = white * (1.0 - smoothstep(core - 0.03, core + 0.12, age));
+			out_color = paint(out_color, heat_ramp(color.rgb, heat, power, bright), body);
+		} else {
+			// Thinning into its edge, with no ink and no rim.
+			float eaten = smoothstep(0.38, 1.0, age) * 1.25;
+			float thick = fine * 0.65 + warp.x * 0.5 + 0.2 + (r / max(radius, 0.01)) * 0.35;
+			float density = (1.0 - smoothstep(-radius * 0.45, 0.09, d)) * smoothstep(eaten - 0.3, eaten + 0.3, thick)
+					* (1.0 - smoothstep(0.75, 1.0, age));
+			float heat = clamp(near * 0.85 + 0.2 + (fine - 0.5) * 0.3 - age * cool, 0.1, 1.0);
+			// A wide faint smoke behind, with no edge of its own, so that the
+			// bright shape stands out on a pale arena.
+			float smoke = (1.0 - smoothstep(0.0, radius * 1.5 + 0.15, r)) * dark * 0.6
+					* (1.0 - smoothstep(0.3, 0.9, age));
+			out_color = paint(out_color, color.rgb * 0.05, smoke);
+			out_color = paint(out_color, heat_ramp(color.rgb, heat, power, white), density);
+		}
 	}
 	out_color *= above_floor(VERTEX, INV_VIEW_MATRIX);
 	ALBEDO = out_color.rgb;

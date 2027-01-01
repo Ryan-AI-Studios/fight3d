@@ -28,8 +28,11 @@ var spark_share: float = 1.0
 ## Below 1 when the reduced-flash setting is on or the flash budget is spent.
 var heat: float = 1.0
 ## False with reduced flash: no white middle, and a strong blow is one opening at
-## two thirds of the size with no ring.
+## two thirds of the size with no ring. The halo behind a heavy blow shrinks
+## to two thirds again with the setting (see reduced).
 var glare: bool = true
+## True with the reduced-flash setting alone, not when the flash budget is spent.
+var reduced: bool = false
 ## The size of a strong blow's burst with reduced flash.
 const CALM: float = 2.0 / 3.0
 ## Screen right in the world, for layers placed side by side.
@@ -148,7 +151,7 @@ func _set_back_of(s: Spec) -> void:
 ## the body is read again at once.
 func pierced(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 1.7, 0.08, s.color, lean)
+	Rich.pierced(self, s)
 	_sparks(s, s.color, 0.3, 1.25, lean, 0.42, 0.8)
 	_cut(s, s.color, 1.9, 0.09, lean, 0.1)
 	layers.flare(s.at, s.color, 1.6, 0.14)
@@ -217,11 +220,11 @@ func launch(s: Spec) -> void:
 		# Small, clean and unlit: a wide brush stroke on the floor counted by itself.
 		layers.spawn("ring", floor_at, 0.3, 0.0, {"color": s.color, "size": Vector2.ONE * 2.0,
 				"thickness": 0.025, "style": 0, "flat_ground": true, "seed": _next_seed(),
-				"power": 0.0, "turn": 0.0, "lift": 0.0}.merged(_once))
+				"power": 0.0, "turn": 0.0, "lift": 0.0, "pale": 0.15}.merged(_once))
 	# With reduced flash the feet keep the dim dust of old: without it the burst
 	# over them counts once more.
 	_dust(floor_at, 2.6, 0.6, glare, FAINT)
-	layers.flare(s.at, s.color, 2.2, 0.25)
+	layers.flare(s.at, s.color, 1.4, 0.25)
 
 
 ## A strong blow's dust is dim and small, so that it rolls out after the burst
@@ -264,9 +267,14 @@ func knockdown(s: Spec) -> void:
 	var at := Vector3(s.at.x, 0.0, s.at.z)
 	_dust(at, 2.4, 0.8)
 	if glare:
-		layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.36, 0.34, 0.32), "size": Vector2.ONE * 2.2,
-				"thickness": 0.05, "style": 1, "flat_ground": true, "seed": _next_seed(), "power": 0.0,
-				"turn": 0.0, "lift": 0.0}.merged(_once))
+		# Drawn or not, its seed is taken, so that later bursts keep their shape.
+		var seed: float = _next_seed()
+		# A slam, which has the stage's dust, adds a faint wave of the same color.
+		# In a plain knockdown the dust is enough.
+		if not floor_dust:
+			layers.spawn("ring", at, 0.3, 0.0, {"color": Color(0.55, 0.5, 0.45),
+					"size": Vector2.ONE * 2.2, "style": 1, "flat_ground": true, "seed": seed,
+					"power": 0.0, "lift": 0.0, "pale": 0.0, "dense": 0.25}.merged(_once))
 
 
 # The staff running out: a small glint and chips of stone off its end. It stays

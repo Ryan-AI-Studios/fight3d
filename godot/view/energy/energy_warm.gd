@@ -5,6 +5,7 @@ extends RefCounted
 const Flat := preload("res://view/energy/flat.gd")
 const Burst := preload("res://view/energy/burst.gd")
 const PalmGlow := preload("res://view/energy/palm_glow.gd")
+const ChargeMist := preload("res://view/energy/charge_mist.gd")
 
 const FRAMES: int = 6
 
@@ -21,6 +22,9 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 	var palm := PalmGlow.new()
 	effects.add_child(palm)
 	palm.show_at(at, Color.BLUE)
+	var mist := ChargeMist.new()
+	effects.add_child(mist)
+	mist.show_at(at, Color.BLUE, 1.0, true, 0.0, 1.0)
 	for i: int in 2:
 		var model: Node3D = view.model(i)
 		if model != null:
@@ -45,3 +49,4 @@ static func run(effects: Node3D, view: Node3D, at: Vector3) -> void:
 	flat.queue_free()
 	burst.queue_free()
 	palm.queue_free()
+	mist.queue_free()

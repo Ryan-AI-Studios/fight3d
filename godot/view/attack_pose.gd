@@ -54,7 +54,7 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary = 
 ## never follows one the move cannot touch: not out of its reach or its lane,
 ## and a low not up after one who has jumped it.
 static func contact(move: Dictionary, height: float, chest: Vector3) -> Vector3:
-	var reach: float = float(move.reach) / Units.METER
+	var reach: float = float(move.reach) / Units.METER + preload("res://view/reach_in.gd").cut(move, chest)
 	var aim: float = height * float(AIM[move.height])
 	if chest == Vector3.INF:
 		return Vector3(reach * 0.75, aim, 0.0)
@@ -71,7 +71,7 @@ static func contact(move: Dictionary, height: float, chest: Vector3) -> Vector3:
 		var away: float = minf(Vector2(ahead, chest.z).length(), reach)
 		return Vector3(cos(round_to) * away, level, sin(round_to) * away)
 	var lane: float = float(move.cover) / Units.METER
-	return Vector3(minf(ahead, reach), level, clampf(chest.z, -lane, lane))
+	return Vector3(preload("res://view/reach_in.gd").kneed(move, chest, minf(ahead, reach)), level, clampf(chest.z, -lane, lane))
 
 
 ## How far above where the rules have it an up attack is drawn, so that the body

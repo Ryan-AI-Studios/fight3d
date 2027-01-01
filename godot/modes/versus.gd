@@ -68,7 +68,7 @@ func _ready() -> void:
 	stage = BlowStage.new()
 	view.add_child(stage)
 	view.final.effects.hits.puffs = stage.puff
-	effects.warm_up()
+	effects.warm_up(_uncovered)
 	# Behind the same cover.
 	stage.warm_up()
 	sounds = MatchSounds.new()
@@ -100,6 +100,13 @@ func _ready() -> void:
 	hub_node.hub.joining = true
 	# The verifier requires this line, so a scene that fails to load is noticed.
 	print("Main scene ready")
+
+
+# Clears what loading drew on the floor and fills in the bars and the round
+# text: no tick has run yet when the cover goes.
+func _uncovered() -> void:
+	stage.clear()
+	hud.update(session.state)
 
 
 # A mode's own settings, made before anything is built from the rules.

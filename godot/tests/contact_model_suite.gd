@@ -37,7 +37,7 @@ var _game: Node
 
 func run(t: Check) -> void:
 	if Art.manifest("itsuki").is_empty() or Art.manifest("shihou").is_empty():
-		t.ok(true, "no private art, nothing to draw")
+		t.skip("art", "no private art, nothing to draw")
 		return
 	var before: bool = MatchView.models
 	MatchView.models = true

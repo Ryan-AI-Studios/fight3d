@@ -12,6 +12,13 @@ const TOGETHER: int = 6
 const SECOND: int = 60
 ## The size a picture is counted at. A window of 768x432 halves onto it exactly.
 const SMALL := Vector2i(96, 54)
+## A second figure beside the whole picture's, held to the same limit: the most
+## inside any one window as large as ten degrees of sight on a 27-inch 1080p
+## screen at 60 cm, where a quarter of that window is this share of the picture.
+const WINDOW := Vector2i(17, 13)
+const WINDOW_SHARE: float = 0.0102
+## Picture points from one window to the next.
+const WINDOW_STEP: int = 1
 
 ## The ticks on which the picture changed one way, having last changed the other.
 var changes := PackedInt32Array()
@@ -75,6 +82,126 @@ static func luminances(image: Image) -> PackedFloat32Array:
 	return values
 
 
+## The windows, to be given each picture by add_to. Whether a pixel turned is
+## the same in every window, so that is worked out once, in "pixels", and each
+## window keeps only its own changes: thousands of counters would take minutes
+## where this takes seconds.
+static func windows() -> Dictionary:
+	var each: Array = []
+	for y: int in range(0, SMALL.y - WINDOW.y + 1, WINDOW_STEP):
+		for x: int in range(0, SMALL.x - WINDOW.x + 1, WINDOW_STEP):
+			each.append({"at": Vector2i(x, y), "way": 0, "changes": PackedInt32Array()})
+	var counter: GDScript = load("res://tests/flash_count.gd")
+	# No area is large enough for it: it only follows the pixels.
+	return {"pixels": counter.new(INF), "each": each}
+
+
+## Counts one more picture in every window, as add does for the whole picture.
+static func add_to(all: Dictionary, values: PackedFloat32Array) -> void:
+	var pixels: RefCounted = all.pixels
+	pixels.add(values)
+	var tick: int = pixels._tick - 1
+	if tick == 0:
+		return
+	var going: PackedInt32Array = pixels._going
+	var when: PackedInt32Array = pixels._when
+	# How many turned lately, each way, above and left of every corner.
+	var across: int = SMALL.x + 1
+	var up := PackedInt32Array()
+	var down := PackedInt32Array()
+	up.resize(across * (SMALL.y + 1))
+	down.resize(up.size())
+	for y: int in SMALL.y:
+		var row_up: int = 0
+		var row_down: int = 0
+		for x: int in SMALL.x:
+			var i: int = y * SMALL.x + x
+			if going[i] != 0 and tick - when[i] < TOGETHER:
+				if going[i] == 1:
+					row_up += 1
+				else:
+					row_down += 1
+			var here: int = (y + 1) * across + x + 1
+			up[here] = up[here - across] + row_up
+			down[here] = down[here - across] + row_down
+	var size: int = WINDOW.x * WINDOW.y
+	var share: float = WINDOW_SHARE * SMALL.x * SMALL.y / size
+	for one: Dictionary in all.each:
+		var at: Vector2i = one.at
+		var top: int = at.y * across
+		var bottom: int = (at.y + WINDOW.y) * across
+		for way: int in [1, -1]:
+			if one.way == way:
+				continue
+			var sums: PackedInt32Array = up if way == 1 else down
+			# No more can be part of a new change than turned lately at all.
+			var lately: int = sums[bottom + at.x + WINDOW.x] - sums[bottom + at.x] \
+					- sums[top + at.x + WINDOW.x] + sums[top + at.x]
+			if float(lately) / size <= share:
+				continue
+			if float(_new(going, when, at, way, tick, one.changes)) / size > share:
+				one.way = way
+				one.changes.append(tick)
+				break
+
+
+# The pixels of a window that turned this way lately and are no part of a change
+# already counted there. A count takes what had gone its way and what turned on
+# its own tick; with counts both ways behind it, only what turned since the last.
+static func _new(going: PackedInt32Array, when: PackedInt32Array, at: Vector2i, way: int,
+		tick: int, counted: PackedInt32Array) -> int:
+	var last: int = -1 if counted.is_empty() else counted[-1]
+	var since: bool = counted.size() > 1
+	var found: int = 0
+	for y: int in range(at.y, at.y + WINDOW.y):
+		for i: int in range(y * SMALL.x + at.x, y * SMALL.x + at.x + WINDOW.x):
+			if going[i] == way and tick - when[i] < TOGETHER \
+					and (when[i] > last if since else when[i] != last):
+				found += 1
+	return found
+
+
+## The most flashes in a second in any one window.
+static func in_a_window(all: Dictionary) -> float:
+	var most: float = 0.0
+	for one: Dictionary in all.each:
+		most = maxf(most, most_in_a_second(one.changes))
+	return most
+
+
+## Where the window with the most flashes in a second lies, and the ticks of the
+## changes in its worst second.
+static func worst_window(all: Dictionary) -> Dictionary:
+	var best: Dictionary = all.each[0]
+	for one: Dictionary in all.each:
+		if most_in_a_second(one.changes) > most_in_a_second(best.changes):
+			best = one
+	return {"at": best.at, "ticks": worst_second(best.changes)}
+
+
+## The ticks of the changes in the second that holds the most of them.
+static func worst_second(ticks: PackedInt32Array) -> Array:
+	var most: Array = []
+	for start: int in ticks:
+		var within: Array = Array(ticks).filter(
+				func(tick: int) -> bool: return tick >= start and tick < start + SECOND)
+		if within.size() > most.size():
+			most = within
+	return most
+
+
+## The most pairs of opposing changes inside any one second, of the ticks of them.
+static func most_in_a_second(ticks: PackedInt32Array) -> float:
+	var most: int = 0
+	for i: int in ticks.size():
+		var within: int = 0
+		for j: int in range(i, ticks.size()):
+			if ticks[j] < ticks[i] + SECOND:
+				within += 1
+		most = maxi(most, within)
+	return most / 2.0
+
+
 func add(values: PackedFloat32Array) -> void:
 	if _extreme.is_empty():
 		# _extreme is the darkest until the pixel has a way to go.
@@ -127,14 +254,7 @@ func add(values: PackedFloat32Array) -> void:
 
 ## The most flashes, pairs of opposing changes, inside any one second.
 func flashes_in_a_second() -> float:
-	var most: int = 0
-	for i: int in changes.size():
-		var within: int = 0
-		for j: int in range(i, changes.size()):
-			if changes[j] < changes[i] + SECOND:
-				within += 1
-		most = maxi(most, within)
-	return most / 2.0
+	return most_in_a_second(changes)
 
 
 ## The largest share of the picture that came near a change and was not counted:

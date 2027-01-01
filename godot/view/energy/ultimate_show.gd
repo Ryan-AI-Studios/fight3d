@@ -19,16 +19,25 @@ const RETURN: float = 18.0
 ## Ticks the opened cuts take to fade.
 const OPEN: float = 40.0
 
-var _glow := Flat.new()
-var _core := Flat.new()
+## Each cut's two layers, built once and only stretched after that.
+var _glows: Array[Flat] = []
+var _cores: Array[Flat] = []
 var _burst := Burst.new()
 var _playing: bool = false
 var _clicked: bool = false
 
 
 func _init() -> void:
-	add_child(_glow)
-	add_child(_core)
+	for layer: Array[Flat] in [_glows, _cores]:
+		for i: int in CUTS:
+			var cut := Flat.new()
+			cut.torn(Vector3.ZERO, Vector3.RIGHT, 1.0, 1.0, Vector3.BACK, i)
+			cut.flush()
+			cut.visible = false
+			# The white lies over the colour, whichever cut is nearer.
+			cut.material_override.render_priority = 5 if is_same(layer, _cores) else 4
+			layer.append(cut)
+			add_child(cut)
 	add_child(_burst)
 
 
@@ -54,8 +63,8 @@ func draw(state: Dictionary, rules: Dictionary, blend: float, effects: Effects) 
 	var chest: Vector3 = spots[1] + Vector3.UP * height * 0.66
 	if t >= Scene.LINES:
 		_cuts(t, chest, way, color, effects.reduced_flash)
-	_glow.flush()
-	_core.flush()
+	else:
+		_hide_cuts()
 	_burst.show_at(chest, t - Scene.CLICK, color, effects.reduced_flash)
 	if t >= Scene.CLICK and not _clicked:
 		_clicked = true
@@ -78,18 +87,30 @@ func _cuts(t: float, chest: Vector3, way: Vector3, color: Color, calm: bool) -> 
 	var glare: float = 0.8 if calm else 1.0
 	# Reduced, they stay thin: light over a small part of the screen is no flash.
 	var thick: float = 0.0 if calm else wave
-	_glow.color = Color(color.r * 1.7, color.g * 1.7, color.b * 1.9,
+	var glow := Color(color.r * 1.7, color.g * 1.7, color.b * 1.9,
 			lerpf(0.45, 0.85, wave) * left * glare)
-	_core.color = Color(1.0, 1.0, 1.0) * lerpf(1.1, 1.4, wave) * glare
-	_core.color.a = left * 0.95
+	var core: Color = Color(1.0, 1.0, 1.0) * lerpf(1.1, 1.4, wave) * glare
+	core.a = left * 0.95
 	for i: int in CUTS:
 		var angle: float = deg_to_rad(LINES[i][0])
 		var along: Vector3 = way * cos(angle) + Vector3.UP * sin(angle)
 		var middle: Vector3 = chest + Vector3.UP * float(LINES[i][1]) + facing * (0.3 + 0.012 * i)
-		var half: float = lerpf(0.85, 1.25, wave) * grown
-		_glow.stroke(middle - along * half, middle + along * half, lerpf(0.035, 0.18, thick), facing)
-		_core.stroke(middle - along * half * 0.92, middle + along * half * 0.92,
-				lerpf(0.012, 0.06, thick), facing)
+		# Never nothing at all: a transform cannot be flat.
+		var half: float = maxf(lerpf(0.85, 1.25, wave) * grown, 0.001)
+		_glows[i].color = glow
+		_glows[i].place(_stretch(middle, along * half, lerpf(0.035, 0.23, thick), facing))
+		_cores[i].color = core
+		_cores[i].place(_stretch(middle, along * half * 0.92, lerpf(0.012, 0.11, thick), facing))
+
+
+# A cut built one long each way and one wide, laid along reach.
+static func _stretch(middle: Vector3, reach: Vector3, width: float, facing: Vector3) -> Transform3D:
+	return Transform3D(Basis(reach, -reach.cross(facing).normalized() * width, facing), middle)
+
+
+func _hide_cuts() -> void:
+	for cut: Flat in _glows + _cores:
+		cut.visible = false
 
 
 # Dull dust thrown up under the one cut, and a light on the fighters that fades.
@@ -104,5 +125,4 @@ func clear() -> void:
 	_playing = false
 	_clicked = false
 	_burst.visible = false
-	_glow.flush()
-	_core.flush()
+	_hide_cuts()

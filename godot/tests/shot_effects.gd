@@ -11,8 +11,8 @@ const STEP: float = 1.0 / 60.0
 const FRAMES: Dictionary = {
 	"idle": [2], "swing": [15, 17, 19, 21, 24], "sweep": [16, 18, 20, 23], "light": [1, 3, 6], "heavy": [1, 4, 6, 8, 10, 14],
 	"block": [1, 4, 8], "counter": [2, 4, 8, 13], "deflect": [2, 5, 11], "launch": [2, 6, 13],
-	"knockdown": [4, 14, 28], "land": [4, 12], "charge": [12, 30, 44], "projectile": [4, 14],
-	"beam": [20, 34, 37, 48, 66], "long_beam": [34, 36, 40, 43, 49], "aura": [14, 30], "ultimate": [2, 8, 20, 60], "worst": [30, 36, 39, 46],
+	"knockdown": [4, 14, 28], "land": [4, 12], "charge": [12, 30, 44], 
+	"beam": [20, 34, 37, 48, 66], "long_beam": [34, 36, 40, 43, 49], "ultimate": [2, 8, 20, 60], "worst": [30, 36, 39, 46],
 }
 
 

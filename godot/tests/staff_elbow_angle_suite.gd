@@ -31,7 +31,7 @@ const BACK: float = 0.09
 
 func run(t: RefCounted) -> void:
 	if Art.manifest("shihou").is_empty():
-		t.ok(true, "no art here, so no elbows to watch")
+		t.skip("art", "no art here, so no elbows to watch")
 		return
 	var models: bool = MatchView.models
 	MatchView.models = true

@@ -7,6 +7,7 @@ const Effects := preload("res://view/effects/effects.gd")
 const Look := preload("res://view/effects/look.gd")
 const FlashBudget := preload("res://view/effects/flash_budget.gd")
 const LabFighter := preload("res://view/effects/lab_fighter.gd")
+const Arena := preload("res://view/effects/arena_mood.gd")
 
 const FOLDER: String = "res://view/effects/"
 
@@ -17,6 +18,7 @@ func run(t: RefCounted) -> void:
 	_replays(t)
 	_flashes(t)
 	_reduced(t)
+	_calm_picture(t)
 	_trails(t)
 	_pools(t)
 	_ripples(t)
@@ -131,6 +133,35 @@ func _reduced(t: RefCounted) -> void:
 	low.free()
 
 
+# The 3D picture as a whole is calmer with the setting on, and only then.
+func _calm_picture(t: RefCounted) -> void:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var arena := Arena.new()
+	root.add_child(arena)
+	arena.build()
+	var effects := Effects.new()
+	root.add_child(effects)
+	var world: Environment = effects.get_world_3d().environment
+	t.ok(world == arena.environment, "the effects see the arena's environment")
+	var before: Dictionary = _stored(world)
+	effects.set_reduced_flash(true)
+	t.ok(world.adjustment_enabled and is_equal_approx(world.adjustment_brightness, Arena.CALM_PICTURE),
+			"reduced flash dims the picture")
+	effects.set_reduced_flash(false)
+	t.ok(not world.adjustment_enabled, "and off clears it")
+	t.equal(_stored(world), before, "leaving the arena's environment as it was")
+	effects.free()
+	arena.free()
+
+
+static func _stored(resource: Resource) -> Dictionary:
+	var kept: Dictionary = {}
+	for one: Dictionary in resource.get_property_list():
+		if int(one.usage) & PROPERTY_USAGE_STORAGE != 0:
+			kept[one.name] = resource.get(one.name)
+	return kept
+
+
 func _trails(t: RefCounted) -> void:
 	var effects := Effects.new()
 	effects.play(_event("swing", {"duration": 0.1}))
@@ -170,8 +201,6 @@ func _pools(t: RefCounted) -> void:
 	t.equal(_count(effects), nodes, "no nodes are made after loading")
 	for i: int in 200:
 		effects.advance(0.05)
-	effects.play(_event("aura_end"))
-	effects.play(_event("aura_end", {"who": 1}))
 	for i: int in 20:
 		effects.advance(0.05)
 	t.equal(effects.layers.active_count(), 0, "every one-shot layer finishes")

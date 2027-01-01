@@ -18,10 +18,14 @@ const OVER_TOP: Array = [
 		[0, -3, Vector3(0.6, 0.55, -0.58)], [0, -2, Vector3(0.301, -0.071, -0.951)]]
 
 ## Tail Feint's front elbow stood behind his back as the staff went up: out to
-## his side and a little down.
+## his side, then eased down over ticks 5 to 7. Set out to the side up to tick 5
+## alone, it fell in one tick; brought down any sooner, it is behind his back.
+## The ways further down that turn an arm over several ticks were read off the
+## drawn arm: as even round its shoulder to hand line as the hands allow.
 const OUT_TO_SIDE: Array = [
 		[0, -24, Vector3(-0.427, -0.351, -0.833)], [0, -23, Vector3(-0.286, -0.047, -0.957)],
-		[0, -22, Vector3(-0.207, -0.247, -0.946)]]
+		[0, -22, Vector3(-0.169, -0.594, -0.787)], [0, -21, Vector3(-0.021, -0.906, -0.422)],
+		[0, -20, Vector3(0.148, -0.954, 0.259)]]
 
 ## Toe Crusher's front hand crosses to his right side: the elbow goes in front of
 ## his chest, where it stood level behind it.
@@ -59,12 +63,19 @@ const FELLED_ROUND: Array = [
 ## round the front.
 const ROOT_ROUND: Array = [
 		[0, -6, Vector3(-0.421, -0.046, -0.906)], [0, -5, Vector3(-0.134, -0.003, -0.991)],
-		[0, -4, Vector3(-0.013, 0.006, -1.000)], [0, -3, Vector3(0.008, -0.607, -0.794)]]
+		[0, -4, Vector3(-0.013, 0.006, -1.000)], [0, -3, Vector3(0.008, -0.607, -0.794)],
+		# The rear elbow flipped from behind his head to before his face.
+		[1, -13, Vector3(-0.829, -0.375, -0.414)], [1, -12, Vector3(-0.571, -0.567, -0.594)],
+		[1, -11, Vector3(-0.277, -0.689, -0.670)], [1, -10, Vector3(0.030, -0.739, -0.673)],
+		[1, -9, Vector3(0.371, -0.711, -0.597)], [1, -8, Vector3(0.352, -0.758, -0.549)]]
 
 ## Air Smash's, the same.
 const SMASH_ROUND: Array = [
 		[0, -6, Vector3(-0.383, -0.040, -0.923)], [0, -5, Vector3(-0.283, -0.186, -0.941)],
-		[0, -4, Vector3(-0.241, 0.105, -0.965)]]
+		[0, -4, Vector3(-0.241, 0.105, -0.965)],
+		# The rear elbow flipped as Root and Branch's did.
+		[1, -10, Vector3(-0.436, -0.793, -0.426)], [1, -9, Vector3(-0.062, -0.790, -0.610)],
+		[1, -8, Vector3(-0.025, -0.758, -0.652)], [1, -7, Vector3(0.008, -0.760, -0.650)]]
 
 
 ## rows are the flat rows of make_arm_turns, trunks the chest's turn at each and

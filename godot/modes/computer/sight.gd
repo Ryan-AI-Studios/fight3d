@@ -3,7 +3,8 @@
 extends RefCounted
 
 const VISIBLE: Array[String] = ["x", "y", "z", "facing", "action", "action_tick", "attack",
-	"attack_tick", "long", "health", "echo", "echo_x", "echo_z", "echo_move", "echo_tick", "echo_long"]
+	"attack_tick", "long", "health", "echo", "echo_x", "echo_z", "echo_move", "echo_tick", "echo_long",
+	"who", "perch"]
 const REMEMBERED: int = 6
 const GUARDING: Array[String] = ["guard", "duck", "blockstun"]
 

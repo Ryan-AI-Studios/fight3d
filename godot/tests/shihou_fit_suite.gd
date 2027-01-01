@@ -21,6 +21,8 @@ const HELD: Array[int] = [0, InputWord.LEFT, InputWord.RIGHT, InputWord.UP, Inpu
 
 func run(t: Check) -> void:
 	var models: bool = MatchView.models
+	if Art.manifest("itsuki").is_empty():
+		t.skip("art", "no art, so the buttons are tried on stand-ins only")
 	for pair: Array in PAIRS:
 		for mode: String in ["two", "computer", "practice"]:
 			# Models take long to pose: one mode has one beside a stand-in.

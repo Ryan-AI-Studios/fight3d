@@ -14,7 +14,7 @@ const SPAN: float = 0.1
 const FADE: float = 0.14
 ## How solid the ribbon is with reduced flash: at full, a long sweep straight
 ## after a hit counted as one flash more.
-const CALM_SOLID: float = 0.3
+const CALM_SOLID: float = 0.2
 ## Once a blow is struck the ribbon is eaten from its old end, starting this long
 ## after contact and gone by the next, longer behind a heavy blow.
 const EAT_FROM: float = 1.0 / 60.0

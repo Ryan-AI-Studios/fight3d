@@ -7,7 +7,7 @@ const Effects := preload("res://view/effects/effects.gd")
 const LabFighter := preload("res://view/effects/lab_fighter.gd")
 
 const EVERYTHING: Array[String] = ["swing", "light", "heavy", "block", "counter", "deflect", "launch",
-		"knockdown", "land", "charge", "projectile", "beam", "aura", "ultimate"]
+		"knockdown", "land", "charge", "beam", "aura", "ultimate"]
 const ULTIMATE_SECONDS: float = 1.6
 const WORST_AURA: float = 1.3
 const CHARGE_SECONDS: float = 0.8
@@ -73,8 +73,6 @@ func run(action: String) -> void:
 		"charge":
 			event("charge", Vector3(-0.35, 1.2, 0.2), Vector3.RIGHT, 0.6, 0, {"duration": CHARGE_SECONDS})
 			_charge_left = CHARGE_SECONDS
-		"projectile":
-			event("projectile", Vector3(-0.3, 1.2, 0.2), Vector3.RIGHT, 0.6, 0, {"speed": 3.2, "duration": 0.9})
 		"beam":
 			_charge_left = 0.0
 			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 0.7, 0, {"length": 1.75, "duration": 0.6})
@@ -84,7 +82,6 @@ func run(action: String) -> void:
 		"aura":
 			_aura_on[0] = not _aura_on[0]
 			_aura_left[0] = 0.0
-			event("aura_start" if _aura_on[0] else "aura_end", _fighters[0].position, along, 1.0)
 		"ultimate":
 			_ultimate_left = ULTIMATE_SECONDS
 			event("ultimate_start", chest, along, 1.0)
@@ -95,7 +92,6 @@ func run(action: String) -> void:
 			for who: int in 2:
 				_aura_on[who] = false
 				_aura_left[who] = WORST_AURA
-				event("aura_start", _fighters[who].position, along, 1.0, who, {"duration": WORST_AURA})
 			event("beam", Vector3(-0.4, 1.2, 0.2), Vector3.RIGHT, 1.0, 0, {"length": 12.0, "duration": 0.7})
 			_pile_up = 0.33
 			_heavy_in = 0.0

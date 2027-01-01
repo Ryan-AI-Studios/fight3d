@@ -10,6 +10,12 @@ const Actions := preload("res://sim/actions.gd")
 const Rounds := preload("res://sim/rounds.gd")
 const Perch := preload("res://sim/perch.gd")
 const Repertoire := preload("res://modes/computer/repertoire.gd")
+const Mind := preload("res://modes/computer/mind.gd")
+const Levels := preload("res://modes/computer/levels.gd")
+const AttackPose := preload("res://view/attack_pose.gd")
+const ClosePose := preload("res://view/close_pose.gd")
+const MonkeyClose := preload("res://view/monkey/monkey_close.gd")
+const MonkeyStrike := preload("res://view/monkey/monkey_strike.gd")
 
 const BUTTONS: Array[int] = [InputWord.HORIZONTAL, InputWord.VERTICAL, InputWord.KICK]
 const LETTERS: Array[String] = ["H", "V", "K"]
@@ -38,6 +44,7 @@ func run(t: Check) -> void:
 		_stays_short(t, who)
 		_replays(t, who)
 		_computer(t, who)
+		_long_knee(t, who)
 
 
 # Both a distance apart and free, in a round being fought.
@@ -167,9 +174,27 @@ func _replays(t: Check, who: String) -> void:
 
 func _computer(t: Check, who: String) -> void:
 	var book := Repertoire.new(s.rules, 0)
-	var near: Array = book.from(10999).map(func(move: Dictionary) -> String: return move.name)
-	var far: Array = book.from(11000).map(func(move: Dictionary) -> String: return move.name)
+	var near: Array = book.from(true).map(func(move: Dictionary) -> String: return move.name)
+	var far: Array = book.from(false).map(func(move: Dictionary) -> String: return move.name)
 	for letter: String in LETTERS:
 		t.equal([near.has(_close(letter)), near.has(_plain(letter)), far.has(_close(letter)),
 				far.has(_plain(letter))], [true, false, false, true],
 				"%s: the computer knows what %s gives where" % [who, letter])
+	for action: String in [Actions.IDLE, Reactions.LIE, Reactions.LAUNCHED]:
+		_apart(9000)
+		s.state.fighters[1].action = action
+		var mind := Mind.new(s.rules, Levels.of("hard"), 1, 0)
+		mind.look(s.state)
+		t.equal(mind.near, action == Actions.IDLE,
+				"%s: close strikes are not planned against one who is %s" % [who, action])
+
+
+# The balance table may give the knee more live ticks: it stays up through them.
+func _long_knee(t: Check, who: String) -> void:
+	var knee: Dictionary = s.rules.fighters[0].moves[_close("K")].duplicate()
+	knee.live = 9
+	# Two ticks after the last live one, so half way down.
+	var time: float = float(knee.start) + 9.0
+	var pose: Dictionary = ClosePose.at(knee, time, 1.75, AttackPose.guard(1.75), Vector3(0.7, 1.0, 0.0)) \
+			if who == "itsuki" else MonkeyClose.at(knee, time, MonkeyStrike._ready_pose(), Vector3(0.6, 1.0, 0.0))
+	t.ok(pose.kneeup > 0.0 and pose.kneeup < 1.0, who + ": a long-lived knee comes down after its live ticks")
