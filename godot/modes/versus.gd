@@ -12,6 +12,7 @@ const Rumble := preload("res://view/rumble.gd")
 const BlowStage := preload("res://view/stage/blow_stage.gd")
 const Advantage := preload("res://view/advantage.gd")
 const Units := preload("res://view/units.gd")
+const Picture := preload("res://view/picture.gd")
 const Bodies := preload("res://view/bodies.gd")
 const Hud := preload("res://ui/fight_hud.gd")
 const PauseOverlay := preload("res://ui/pause_overlay.gd")
@@ -41,6 +42,8 @@ var stage: BlowStage
 var hud: Hud
 var pause: PauseOverlay
 var advantage := Advantage.new()
+## F3 and F4 as chosen before; kept nowhere unless the first screen gives its own.
+var picture := Picture.new()
 var _older: Dictionary
 var _controls_layer: CanvasLayer
 ## Attack buttons per player that are ignored until let go, so that the press
@@ -69,6 +72,8 @@ func _ready() -> void:
 	view.add_child(stage)
 	view.final.effects.hits.puffs = stage.puff
 	effects.warm_up(_uncovered)
+	if not effects.warming:
+		picture.apply(effects)
 	# Behind the same cover.
 	stage.warm_up()
 	sounds = MatchSounds.new()
@@ -105,6 +110,7 @@ func _ready() -> void:
 # Clears what loading drew on the floor and fills in the bars and the round
 # text: no tick has run yet when the cover goes.
 func _uncovered() -> void:
+	picture.apply(effects)
 	stage.clear()
 	hud.update(session.state)
 
@@ -202,7 +208,7 @@ func _process(delta: float) -> void:
 		var lines: PackedStringArray = hub_node.hub.messages.duplicate()
 		lines.append("Press any button on each player's controller or keyboard to join.")
 		notice = "\n".join(lines)
-	hud.set_lines(HELP + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
+	hud.set_lines(_keys() + "     Jump: " + hub_node.hub.jump_keys(), notice, advantage.text if view.debug.visible else "")
 
 
 ## The camera's and the stage's answer to a blow. Last in a frame: the view has
@@ -215,7 +221,13 @@ func frame_stage(waiting: bool) -> void:
 			effects.effects.shake_offset(), mid, effects.effects.reduced_flash)
 
 
+func _keys() -> String:
+	return HELP + (" (on)" if effects.effects.reduced_flash else " (off)")
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if view != null:
+		picture.heard(event, effects)
 	if view == null or controls != null:
 		return
 	var key := event as InputEventKey

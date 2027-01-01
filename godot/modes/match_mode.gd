@@ -281,7 +281,7 @@ func _process(delta: float) -> void:
 
 func help_line() -> String:
 	var keys: String = hub_node.hub.jump_keys()
-	return HELP + "     Jump: " + (keys.get_slice(",", 0) if solo else keys)
+	return _keys() + "     Jump: " + (keys.get_slice(",", 0) if solo else keys)
 
 
 func notice_line() -> String:
