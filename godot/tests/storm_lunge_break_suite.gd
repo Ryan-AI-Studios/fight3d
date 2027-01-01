@@ -2,7 +2,8 @@
 # hit, a block, a throw and a rewind each leave that hand where it would be had
 # the strike never been made, and nothing of the way back kept. In a throw the
 # held pose takes that hand itself from the third tick, so only what is kept shows
-# it. And the wrist comes round on the way back, not all at once. Needs the art.
+# it. And the wrist comes round on the way back, and does not turn over as the
+# guard takes the sword after the strike. Needs the art.
 extends RefCounted
 
 const ArmDraws := preload("res://tests/arm_draws.gd")
@@ -23,8 +24,10 @@ const SETTLED: int = 10
 const LAST: int = 16
 ## How far the left hand may be from where it would be, in meters.
 const NEAR: float = 0.02
-## The most the left hand turns in a tick as it comes back, in degrees.
+## The most the left hand turns in a tick, in degrees, as it comes back and in
+## the first ticks of the guard, and how many of those are looked at.
 const WRIST: float = 70.0
+const GUARD: int = 5
 
 
 func run(t: RefCounted) -> void:
@@ -43,7 +46,7 @@ func run(t: RefCounted) -> void:
 	var total: int = strike.moves[MOVE].total
 	for far: int in [16000, 80000]:
 		var draws: Array = ArmDraws.of(strike, MOVE, far)
-		_wrist(t, view, draws, total, far)
+		_wrist(t, view, draws, total, far, "Shihou")
 		for by: String in BROKEN_BY:
 			var left: PackedStringArray = []
 			var kept: PackedStringArray = []
@@ -57,6 +60,14 @@ func run(t: RefCounted) -> void:
 					% [MOVE, far, by, ", ".join(left)])
 			t.ok(kept.is_empty(), "%s at %d broken off by %s: the hand is still on its way back, from ticks %s"
 					% [MOVE, far, by, ", ".join(kept)])
+	# His chest stands higher, and the hand's way back goes by it.
+	var tall := Strike.new(["itsuki", "itsuki"])
+	var facing := MatchView.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(facing)
+	facing.build(tall.k.rules)
+	for far: int in [16000, 80000]:
+		_wrist(t, facing, ArmDraws.of(tall, MOVE, far), total, far, "Itsuki")
+	facing.queue_free()
 	for each: Node in views:
 		each.queue_free()
 	MatchView.models = models
@@ -112,20 +123,35 @@ static func _hands(view: Node, last: Dictionary, states: Array) -> Array[Vector3
 	return found
 
 
-func _wrist(t: RefCounted, view: Node, draws: Array, total: int, far: int) -> void:
+func _wrist(t: RefCounted, view: Node, draws: Array, total: int, far: int, other: String) -> void:
 	var model: Node3D = view.model(0)
 	_begin(view, MOVE)
 	var turns: Dictionary = {}
 	var last := Quaternion.IDENTITY
-	for draw: Array in draws:
+	for draw: Array in draws + _guard(draws[-1][1], total):
 		view.draw_between(draw[0], draw[1], 1.0)
 		var now: Quaternion = model.retarget.rig.turned("LeftHand").get_rotation_quaternion()
-		if int(draw[2]) >= total - 8 and int(draw[2]) <= total - 1:
+		if int(draw[2]) >= total - 8:
 			turns[int(draw[2])] = maxf(turns.get(int(draw[2]), 0.0), rad_to_deg(now.angle_to(last)))
 		last = now
 	var fast: PackedStringArray = []
 	for tick: int in turns:
 		if turns[tick] > WRIST:
 			fast.append("%d (%.0f degrees)" % [tick, turns[tick]])
-	t.ok(fast.is_empty(), "%s at %d: the left wrist snaps as the hand comes back, on ticks %s"
-			% [MOVE, far, ", ".join(fast)])
+	t.ok(fast.is_empty(), "%s at %d against %s: the left wrist snaps at the strike's end, on ticks %s"
+			% [MOVE, far, other, ", ".join(fast)])
+
+
+# The ticks after the strike, as the guard takes the sword, numbered on from it.
+static func _guard(end: Dictionary, total: int) -> Array:
+	var found: Array = []
+	var older: Dictionary = end
+	for n: int in range(1, GUARD + 1):
+		var state: Dictionary = older.duplicate(true)
+		state.tick = int(state.tick) + 1
+		state.freeze = 0
+		var fighter: Dictionary = state.fighters[0]
+		fighter.merge({"action": "idle", "action_tick": n, "attack": "", "attack_tick": 0}, true)
+		found.append([older, state, total + n])
+		older = state
+	return found
