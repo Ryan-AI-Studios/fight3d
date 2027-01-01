@@ -10,9 +10,12 @@ export const LIMITS = {normal: 3, reduced: 2.5};
 
 // Each holds only for its own scene and player ({normal, reduced, name, who}), up
 // to its ceiling, and with no more changes in the whole scene than its changes,
-// or than normal where it has none; why says why. None is needed now.
-// Add none without asking.
-export const ACCEPTED = [];
+// or than normal where it has none; why says why. A blow's log gives no number of
+// changes and no who: its entry bounds the widest change instead, in percent of
+// the picture. Add none without asking.
+export const ACCEPTED = [{normal: 'normal', reduced: 'reduced', name: 'Root and Branch counter p1 1.2',
+  ceiling: 1.5, widest: 3,
+  why: 'with reduced flash no change is wider than a hair over the 2.5% line, where without it the blow changes far more'}];
 
 // flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
 const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d.]+) flashes\/s/;
@@ -27,7 +30,7 @@ const NUMBER = /^\d+(\.\d+)?$/;
 
 // Each case of one log: its flashes in the busiest second, and, where the tool
 // prints them, its number of changes, its mode and who it is: the two fighters, or
-// the Ultimate and the player.
+// the Ultimate and the player. A blow has its widest change, and no number.
 export function counts(text) {
   const found = new Map();
   const who = new Map();
@@ -49,8 +52,9 @@ export function counts(text) {
     else if (line.startsWith('BLOW|')) {
       // flash_blows.gd and flash_echo.gd: move, place, player, distance, count.
       const part = line.split('|');
-      if (part.length !== BLOW_FIELDS || !NUMBER.test(part[6])) missed.push(`cut off or malformed: ${line}`);
-      else add(part.slice(2, 6).join(' '), {rate: Number(part[6])});
+      if (part.length !== BLOW_FIELDS || !NUMBER.test(part[6]) || !NUMBER.test(part[8])) {
+        missed.push(`cut off or malformed: ${line}`);
+      } else add(part.slice(2, 6).join(' '), {mode: part[1], rate: Number(part[6]), widest: Number(part[8])});
     } else if (line.startsWith('FIGHTERS|')) {
       const [, name, pair] = line.split('|');
       who.set(name, pair);
@@ -84,15 +88,18 @@ export function compare(normalText, reducedText, exceptions = ACCEPTED) {
     const listed = exceptions.find(one => one.name === name && one.normal === plain.mode
       && one.reduced === value.mode && one.who === normal.who.get(name)
       && one.who === reduced.who.get(name));
+    // A kind of log that does not give what the entry bounds is never excused.
+    const within = listed && (listed.widest === undefined
+      ? value.changes <= (listed.changes ?? plain.changes) : value.widest <= listed.widest);
     const said = `${name} counts ${value.rate} with reduced flash, ${plain.rate} without`;
     if (listed && value.rate <= plain.rate) {
       problems.push(`${said}: its exception is no longer needed, take it out of ACCEPTED`);
-    } else if (listed && value.rate <= listed.ceiling && value.changes <= (listed.changes ?? plain.changes)) {
+    } else if (within && value.rate <= listed.ceiling) {
       accepted.push(`${said}: accepted, ${listed.why}`);
     } else if (value.rate > plain.rate) {
-      problems.push(listed
-        ? `${said}, ${value.changes} changes against ${plain.changes}: beyond its exception`
-        : said);
+      const found = listed?.widest === undefined
+        ? `${value.changes} changes against ${plain.changes}` : `widest change ${value.widest}%`;
+      problems.push(listed ? `${said}, ${found}: beyond its exception` : said);
     }
   }
   for (const name of normal.found.keys()) {

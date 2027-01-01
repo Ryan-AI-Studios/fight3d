@@ -76,7 +76,7 @@ test('the exception covers no other seat, fighter or scene', () => {
   assert.equal(compare(stroke('normal', '1.5'), stroke('reduced', '2.0'), OWN).problems.length, 1);
 });
 
-test('the list in use excuses nothing', () => {
+test('the list in use excuses no scene of the other tools', () => {
   assert.equal(compare(stroke('moon', '1.5'), stroke('moonred', '2.0')).problems.length, 1);
   assert.equal(compare(landed('normal', '1.5', 8), landed('reduced', '2.0', 10)).problems.length, 1);
 });
@@ -106,6 +106,40 @@ test("the Ultimate's exception fails once unneeded and covers no other", () => {
   for (const other of ['Eye of the Storm by player 1', 'Five Finger Mountain by player 2']) {
     assert.equal(storm('2.0', 10, other).problems.length, 1);
   }
+});
+
+// The one blow in the list in use, by the name its log gives it.
+const counter = (mode, value, {widest = '2.9', move = 'Root and Branch', player = 'p1', gap = '1.2'} = {}) =>
+  `BLOW|${mode}|${move}|counter|${player}|${gap}|${value}|0.5|${widest}|counter|[]|[]|other|next 1.50`;
+const countered = (reduced, other, normal = '1.0') =>
+  compare(counter('normal', normal, {...other, widest: '15.7'}), counter('reduced', reduced, other));
+
+test("the blow's accepted case passes at its ceiling with its changes near the line", () => {
+  for (const widest of ['2.9', '3.0']) {
+    const {problems, accepted} = countered('1.5', {widest});
+    assert.deepEqual(problems, []);
+    assert.match(accepted.join(), /Root and Branch counter p1 1\.2.*accepted/);
+  }
+});
+
+test("the blow's accepted case fails past either bound", () => {
+  assert.match(countered('2.0').problems.join(), /beyond its exception/);
+  assert.match(countered('1.5', {widest: '3.1'}).problems.join(), /widest change 3\.1%: beyond its exception/);
+});
+
+test("the blow's exception fails once unneeded and covers no other", () => {
+  assert.match(countered('1.0').problems.join(), /no longer needed/);
+  for (const other of [{player: 'p2'}, {gap: '1.8'}, {move: 'Mountain Fall'}]) {
+    const {problems, accepted} = countered('1.5', other);
+    assert.equal(problems.length, 1);
+    assert.deepEqual(accepted, []);
+  }
+  // Nor logs of other modes.
+  assert.equal(compare(counter('moon', '1.0'), counter('moonred', '1.5')).problems.length, 1);
+});
+
+test('a blow with no widest change fails', () => {
+  assert.match(countered('1.5', {widest: ''}).problems.join(), /cut off or malformed/);
 });
 
 test('a line cut off or with a count that is no number fails', () => {
