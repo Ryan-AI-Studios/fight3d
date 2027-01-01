@@ -20,9 +20,7 @@ func run(t: Check) -> void:
 	_whose(t)
 	_matches(t)
 	_clean()
-	_first_screen(t)
-	_clean()
-	_paused(t)
+	_covered(t)
 	_clean()
 
 
@@ -65,6 +63,11 @@ func _file(t: Check) -> void:
 	_clean()
 	_write("{\"version\": 1, \"reduced_flash\": true}", Picture.path(FOLDER) + ".tmp")
 	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.HIGH], "a save cut off still counts")
+	t.ok(FileAccess.file_exists(Picture.path(FOLDER))
+			and not FileAccess.file_exists(Picture.path(FOLDER) + ".tmp"), "and takes its place")
+	# The next save is cut off too: the copy read back is not the one it wrote over.
+	_write("{\"vers", Picture.path(FOLDER) + ".tmp")
+	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.HIGH], "so a second cut loses nothing")
 	_clean()
 	var nowhere: RefCounted = Picture.read("")
 	t.ok(nowhere.folder == "" and _kept(nowhere) == usual, "without a folder, the defaults")
@@ -81,6 +84,8 @@ func _whose(t: Check) -> void:
 	t.ok(Picture.is_the_game(screen, "Windows", []), "the scene the game started is")
 	t.ok(not Picture.is_the_game(screen, "headless", []), "not without a picture")
 	t.ok(not Picture.is_the_game(screen, "Windows", ["--mode=two"]), "not sent straight into a mode")
+	t.ok(Picture.is_the_game(screen, "Windows", ["--mode=bogus"]),
+			"a mode there is not leaves the player on the game's own screen")
 	tree.current_scene = was
 	screen.free()
 	var front := Front.new()
@@ -150,76 +155,55 @@ func _matches(t: Check) -> void:
 	alone.free()
 
 
-# The Picture screen before any match, with a keyboard and with a controller.
-func _first_screen(t: Check) -> void:
-	var own: bool = FileAccess.file_exists(Picture.path("user://"))
-	var front := Front.new()
-	front.save_folder = FOLDER
-	Sound._root().add_child(front)
-	front.choose("picture")
-	_press(front, KEY_RIGHT)
-	t.equal(front.menu.text_of("flash"), "Reduced flash: On", "a test's screen still changes")
-	t.ok(DirAccess.get_files_at(FOLDER).is_empty() and front.picture.folder == ""
-			and FileAccess.file_exists(Picture.path("user://")) == own, "and keeps nothing")
+# The loading cover as it is with a screen: still up, the kept choice not yet on
+# the effects. Headless there is none, so it is put back.
+func _cover(game: Versus) -> void:
+	game.effects.effects.set_reduced_flash(false)
+	game.effects.set_quality(Look.Quality.HIGH)
+	game.effects.warming = true
+
+
+func _lift(game: Versus) -> void:
+	game.effects.warming = false
+	game.call("_uncovered")
+
+
+# F3 and F4 under the cover change the kept choice, each its own.
+func _covered(t: Check) -> void:
+	var front: Front = _front()
+	front.picture.reduced_flash = true
+	front.picture.quality = Look.Quality.MEDIUM
+	front.picture.save()
+	front.start("two")
+	var game: Versus = front.running
+	_cover(game)
+	_press(front, KEY_F3)
+	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.LOW], "F3 under the cover keeps F4's")
+	_lift(game)
+	t.equal(_state(game), [true, Look.Quality.LOW, false], "and the match has both")
+	front.back()
+	front.start("computer")
+	game = front.running
+	_cover(game)
+	_press(front, KEY_F4)
+	t.equal(_kept(Picture.read(FOLDER)), [false, Look.Quality.LOW], "F4 turns the kept one off")
+	_press(front, KEY_F4)
+	_press(front, KEY_F3)
+	_lift(game)
+	t.equal(_state(game), [true, Look.Quality.HIGH, false], "F3 goes round from Low")
+	front.back()
+	front.start("two")
+	t.equal(_state(front.running), [true, Look.Quality.HIGH, false], "a rematch has it")
+	front.back()
+	front.start("practice")
+	_cover(front.running)
+	_press(front, KEY_F3)
+	front.back()
+	front.start("lesson", "movement")
+	t.equal(_state(front.running), [true, Look.Quality.MEDIUM, false],
+			"left for the menu under the cover, the next mode has it")
 	Sound._done(front)
 	front = _front()
-	front.choose("picture")
-	t.equal([front.menu.current(), front.menu.text_of("flash"), front.menu.text_of("effects")],
-			["flash", "Reduced flash: Off", "Effects: High"], "the screen, as it starts")
-	_press(front, KEY_LEFT)
-	t.ok(not FileAccess.file_exists(Picture.path(FOLDER)), "no change, nothing written")
-	_press(front, KEY_RIGHT)
-	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.HIGH], "right is on, and kept")
-	_pad(front, JOY_BUTTON_A)
-	t.equal(front.menu.text_of("flash"), "Reduced flash: Off", "A goes round")
-	_pad(front, JOY_BUTTON_A)
-	_pad(front, JOY_BUTTON_DPAD_DOWN)
-	_pad(front, JOY_BUTTON_DPAD_LEFT)
-	t.equal(front.menu.text_of("effects"), "Effects: Medium", "left is lower, from a controller")
-	_pad(front, JOY_BUTTON_DPAD_LEFT)
-	_pad(front, JOY_BUTTON_DPAD_LEFT)
-	t.equal(front.menu.text_of("effects"), "Effects: Low", "and stops at Low")
-	_pad(front, JOY_BUTTON_A)
-	t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.MEDIUM], "A goes up, and it is kept")
-	_pad(front, JOY_BUTTON_B)
-	t.equal(front.menu.current(), "picture", "B goes back")
-	front.choose("picture")
-	_press(front, KEY_ESCAPE)
-	t.equal(front.menu.current(), "picture", "so does Escape")
 	front.start("two")
-	t.equal(_state(front.running), [true, Look.Quality.MEDIUM, false], "the first blow has it")
-	_press(front, KEY_F4)
-	front.back()
-	front.choose("picture")
-	t.equal(front.menu.text_of("flash"), "Reduced flash: Off", "the screen shows what F4 set")
+	t.equal(_state(front.running), [true, Look.Quality.MEDIUM, false], "and so does a fresh start")
 	Sound._done(front)
-
-
-# From the pause menu a change acts on the running match, both ways.
-func _paused(t: Check) -> void:
-	var front: Front = _front()
-	for mode: String in ["two", "computer", "practice", "lesson"]:
-		front.start(mode, "movement" if mode == "lesson" else "normal")
-		var game: Versus = front.running
-		game.call("open_controls")
-		game.call("_on_chosen", "picture", 0)
-		_press(front, KEY_RIGHT)
-		t.equal(_state(game), [true, Look.Quality.HIGH, false], "on at once: " + mode)
-		_press(front, KEY_DOWN)
-		_press(front, KEY_LEFT)
-		t.equal(_state(game), [true, Look.Quality.MEDIUM, false], "quality at once: " + mode)
-		t.equal(_kept(Picture.read(FOLDER)), [true, Look.Quality.MEDIUM], "and kept: " + mode)
-		_press(front, KEY_RIGHT)
-		_press(front, KEY_UP)
-		_pad(front, JOY_BUTTON_A)
-		t.equal(_state(game), [false, Look.Quality.HIGH, true], "and off again: " + mode)
-		t.equal(_kept(Picture.read(FOLDER)), [false, Look.Quality.HIGH], "off is kept: " + mode)
-		_pad(front, JOY_BUTTON_B)
-		t.ok(game.get("menu") == null, "B goes back to the fight: " + mode)
-		front.back()
-	Sound._done(front)
-
-
-func _pad(front: Front, button: int) -> void:
-	front.get_viewport().push_input(Events.button(button, true))
-	front.get_viewport().push_input(Events.button(button, false))

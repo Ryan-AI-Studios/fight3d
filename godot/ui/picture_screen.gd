@@ -52,8 +52,9 @@ static func _text(id: String, now: Picture) -> String:
 	return "Effects: " + LEVELS[now.quality]
 
 
-## One step, kept at once and put on the match if there is one. around goes from
-## the last choice to the first. Any other row is left alone.
+## One step, kept at once and put on the match if there is one; under its loading
+## cover it is kept and goes on when the cover lifts. around goes from the last
+## choice to the first. Any other row is left alone.
 static func turn(menu: ListMenu, now: Picture, id: String, by: int, around: bool,
 		on_match: Node = null) -> void:
 	if id == "flash":
@@ -61,7 +62,7 @@ static func turn(menu: ListMenu, now: Picture, id: String, by: int, around: bool
 		if on == now.reduced_flash:
 			return
 		now.reduced_flash = on
-		if on_match != null:
+		if on_match != null and not on_match.warming:
 			on_match.effects.set_reduced_flash(on)
 	elif id == "effects":
 		var level: int = posmod(now.quality + by, LEVELS.size()) if around \
@@ -69,7 +70,7 @@ static func turn(menu: ListMenu, now: Picture, id: String, by: int, around: bool
 		if level == now.quality:
 			return
 		now.quality = level
-		if on_match != null:
+		if on_match != null and not on_match.warming:
 			on_match.set_quality(level)
 	else:
 		return
