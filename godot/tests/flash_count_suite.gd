@@ -6,6 +6,7 @@ const FlashCount := preload("res://tests/flash_count.gd")
 const Scene := preload("res://tests/flash_scene.gd")
 const Blows := preload("res://tests/flash_blows.gd")
 const Loader := preload("res://data/loader.gd")
+const Hub := preload("res://input/hub.gd")
 
 const PIXELS: int = 100
 
@@ -34,6 +35,8 @@ func run(t: RefCounted) -> void:
 	_margin(t)
 	_own_moves(t)
 	_hud_left_in(t)
+	_joined(t)
+	_smaller_area(t)
 
 
 # What stays just under the area is told, what grows into a change is not.
@@ -189,6 +192,29 @@ func _margin(t: RefCounted) -> void:
 	t.ok(most == 2.5 and count > 0 and count < (lowered.each as Array).size()
 			and FlashCount.at_or_over(lowered, most + 0.5) == 0,
 			"with the line lower it is %.1f a second, in %d windows" % [most, count])
+
+
+# 92 percent of a window's 52.9 pixels is 48.7: fifty count only with that.
+func _smaller_area(t: RefCounted) -> void:
+	var as_is: Dictionary = FlashCount.windows()
+	var smaller: Dictionary = FlashCount.windows(FlashCount.CHANGE, 0.92)
+	for tick: int in 60:
+		var picture := PackedFloat32Array()
+		picture.resize(FlashCount.SMALL.x * FlashCount.SMALL.y)
+		for y: int in range(20, 30):
+			for x: int in range(40, 45):
+				picture[y * FlashCount.SMALL.x + x] = 0.5 if (tick / 10) % 2 == 1 else 0.0
+		FlashCount.add_to(as_is, picture)
+		FlashCount.add_to(smaller, picture)
+	t.equal([FlashCount.in_a_window(as_is), FlashCount.in_a_window(smaller)], [0.0, 2.5],
+			"fifty pixels, as they are and with 92 percent of the area needed")
+
+
+# Once both are joined no seat is empty, so nothing asks a player to join.
+func _joined(t: RefCounted) -> void:
+	var hub := Hub.new()
+	Scene.join(hub)
+	t.ok(not hub.router.devices.has(hub.router.NONE), "both seats are taken: %s" % [hub.router.devices])
 
 
 # The slow move to be countered in is the opponent's own, in a mirror too.

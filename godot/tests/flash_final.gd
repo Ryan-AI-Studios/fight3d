@@ -7,6 +7,7 @@
 extends SceneTree
 
 const FlashCount := preload("res://tests/flash_count.gd")
+const Scene := preload("res://tests/flash_scene.gd")
 const Front := preload("res://modes/front.gd")
 const MatchMode := preload("res://modes/match_mode.gd")
 const Attacks := preload("res://sim/attacks.gd")
@@ -71,12 +72,7 @@ func _case(label: String, winner: int, skip: int) -> void:
 	_game.set_physics_process(false)
 	_words = [0, 0]
 	_game.input_source = func(player: int) -> int: return _words[player]
-	_game.hub_node.hub.joining = true
-	for key: int in [KEY_J, KEY_KP_1]:
-		var press := InputEventKey.new()
-		press.physical_keycode = key as Key
-		press.pressed = true
-		_game.hub_node.hub.handle(press)
+	Scene.join(_game.hub_node.hub)
 	while _game.effects.warming:
 		await process_frame
 	_game.effects.effects.set_reduced_flash(_mode in ["reduced", "moonred"])

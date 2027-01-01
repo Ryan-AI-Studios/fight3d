@@ -30,12 +30,25 @@ static func _word(presses: Array, tick: int, mirrored: bool) -> int:
 	return 0
 
 
+# What is counted is what a player sees in a match: the bars, names, clock and
+# round text, and the key line with F4. Both players are joined for it, so that no
+# notice asks them to, which nobody sees once a match is on.
+static func join(hub: Object) -> void:
+	hub.joining = true
+	for key: int in [KEY_J, KEY_KP_1]:
+		var press := InputEventKey.new()
+		press.physical_keycode = key as Key
+		press.pressed = true
+		hub.handle(press)
+
+
 func _open(one: String, two: String) -> void:
 	_pair.assign([one, two])
 	_used = false
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	_scene.fighters.assign([one, two])
 	root.add_child(_scene)
+	join(_scene.hub_node.hub)
 	_scene.session.rules.combat.endless = 1
 	_scene.set_physics_process(false)
 	while _scene.effects.warming:

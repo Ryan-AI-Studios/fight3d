@@ -51,8 +51,8 @@ func _init(area: float, bright: float = BRIGHT) -> void:
 
 ## True if every frame is a sixtieth, as --fixed-fps 60 makes it. Otherwise what
 ## goes by the clock differs from run to run, and so does the count: says so and
-## ends the run. Every counting tool starts here, so here the log is told that
-## none hides the health bars and the text a player sees over the fight.
+## ends the run. Every counting tool starts here, so here the log is told what
+## lies over the fight in its pictures, as flash_scene.gd's join() sets it.
 static func steady(tree: SceneTree) -> bool:
 	# With vsync on, a 60 Hz screen would pass for the flag.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -63,7 +63,7 @@ static func steady(tree: SceneTree) -> bool:
 			printerr("Run Godot with --fixed-fps 60 (before --): counts differ between runs without it.")
 			tree.quit(1)
 			return false
-	print("HUD: the health bars and the text over the fight are in every picture counted")
+	print("HUD: bars, names, clock, round text and key line are in every picture counted, both players joined")
 	return true
 
 
@@ -90,7 +90,7 @@ static func luminances(image: Image) -> PackedFloat32Array:
 ## the same in every window, so that is worked out once, in "pixels", and each
 ## window keeps only its own changes: thousands of counters would take minutes
 ## where this takes seconds.
-static func windows(changed: float = CHANGE) -> Dictionary:
+static func windows(changed: float = CHANGE, area: float = 1.0) -> Dictionary:
 	var each: Array = []
 	for y: int in range(0, SMALL.y - WINDOW.y + 1, WINDOW_STEP):
 		for x: int in range(0, SMALL.x - WINDOW.x + 1, WINDOW_STEP):
@@ -99,7 +99,7 @@ static func windows(changed: float = CHANGE) -> Dictionary:
 	# No area is large enough for it: it only follows the pixels.
 	var pixels: RefCounted = counter.new(INF)
 	pixels.line = changed
-	return {"pixels": pixels, "each": each}
+	return {"pixels": pixels, "each": each, "area": area}
 
 
 ## Counts one more picture in every window, as add does for the whole picture.
@@ -131,7 +131,7 @@ static func add_to(all: Dictionary, values: PackedFloat32Array) -> void:
 			up[here] = up[here - across] + row_up
 			down[here] = down[here - across] + row_down
 	var size: int = WINDOW.x * WINDOW.y
-	var share: float = WINDOW_SHARE * SMALL.x * SMALL.y / size
+	var share: float = WINDOW_SHARE * SMALL.x * SMALL.y / size * float(all.area)
 	for one: Dictionary in all.each:
 		var at: Vector2i = one.at
 		var top: int = at.y * across
