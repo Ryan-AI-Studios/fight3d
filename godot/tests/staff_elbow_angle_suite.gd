@@ -59,13 +59,23 @@ func run(t: RefCounted) -> void:
 	MatchView.models = models
 
 
-# The opener was played past its live ticks and the timed blow never began.
+# The second button is pressed on a miss from where it brings the blow out of a
+# hit, and on past the opener's live ticks, and the blow never begins.
 static func _missed(t: RefCounted, strike: RefCounted, name: String, opener: String) -> void:
 	var move: Dictionary = strike.k.rules.fighters[0].moves[opener]
 	var over: int = int(move.start) + int(move.live)
+	# The attack tick of the opener on which a landed blow is answered.
+	var pressed: int = -1
+	for draw: Array in ArmDraws.of(strike, name, HIT):
+		if draw[4] == name:
+			break
+		pressed = int(draw[2])
+	var lands: Array = ArmDraws.of(strike, name, HIT, pressed)
+	t.ok(lands.any(func(draw: Array) -> bool: return draw[4] == name),
+			"%s comes out of a hit with that press, from tick %d" % [name, pressed])
 	var through: bool = false
 	var came: bool = false
-	for draw: Array in ArmDraws.of(strike, name, AWAY):
+	for draw: Array in ArmDraws.of(strike, name, AWAY, pressed):
 		through = through or draw[4] == opener and int(draw[2]) >= over
 		came = came or draw[4] == name
 	t.ok(through, "%s was seen through its miss" % opener)

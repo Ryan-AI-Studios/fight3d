@@ -18,10 +18,10 @@ export const ACCEPTED = [{normal: 'normal', reduced: 'reduced', name: 'ultimate 
   why: 'fewer changes in the whole scene than with normal flash, only closer together, and 1.5 is far under the limit'}];
 
 // flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
-const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d.]+) flashes\/s/;
+const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, (\d+\.\d+) flashes\/s/;
 // flash_match.gd.
-const MATCH = /^over 2\.5% of the picture, (as shown): (\d+) opposing changes, most flashes in a second ([\d.]+)/;
-const WINDOW = /^inside any one window of .+, as shown: most flashes in a second ([\d.]+)/;
+const MATCH = /^over 2\.5% of the picture, (as shown): (\d+) opposing changes, most flashes in a second (\d+\.\d+),/;
+const WINDOW = /^inside any one window of .+, as shown: most flashes in a second (\d+\.\d+)$/;
 const WHOLE = 'as shown';
 const WORST = 'worst window';
 // What a line of one of those begins with: one that does not go on as it should
@@ -29,7 +29,7 @@ const WORST = 'worst window';
 const BEGUN = /^(\w+ \| .+? \| over 2\.5%( \| as shown)?:|over 2\.5% of the picture, as shown:|inside any one window)/;
 // Every field of a line of flash_blows.gd.
 const BLOW_FIELDS = 14;
-const NUMBER = /^\d+(\.\d+)?$/;
+const NUMBER = /^\d+\.\d+$/;
 
 // Each case of one log: its flashes in the busiest second, and, where the tool
 // prints them, its number of changes, its mode and who it is: the two fighters, or
@@ -68,7 +68,9 @@ export function counts(text) {
     } else if (/^(MISSED |WRONG\|)/.test(line)) missed.push(line);
     else if (BEGUN.test(line)) missed.push(`cut off or malformed: ${line}`);
   }
-  if (found.get(WHOLE)?.of === 'match' && !found.has(WORST)) missed.push('a match with no worst window');
+  const whole = found.get(WHOLE)?.of === 'match';
+  if (whole && !found.has(WORST)) missed.push('a match with no worst window');
+  if (!whole && found.has(WORST)) missed.push('a worst window with no whole picture');
   return {found, who, missed};
 }
 

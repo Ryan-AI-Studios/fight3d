@@ -4,10 +4,12 @@
 // "batches": {"name": [its own arguments], or
 // {"args": [...], "env": {variables for this batch alone}}}}. "{godot}" as the program is the
 // project's own Godot. Each batch writes out-folder/name.log, and name.done once it
-// ends with exit 0 and no script or shader error; a batch that is done is not run
-// again. One run at a time works in a folder, and a batch starts only with that
-// many MB of memory free.
-import { spawn } from 'node:child_process';
+// ends with exit 0 and no script or shader error. The .done says what was run: the
+// program, the arguments, the batch's own variables, the game's commit and whether
+// the tree had changes. A batch is not run again only where all of that is the same,
+// with no changes in the tree, and its log is there. One run at a time works in a
+// folder, and a batch starts only with that many MB of memory free.
+import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { freemem } from 'node:os';
 import { join } from 'node:path';
@@ -24,8 +26,17 @@ const alive = pid => {
   catch (error) { return error.code === 'EPERM'; }
 };
 
+// The commit of the game a batch runs, and whether the tree differs from it. A
+// tree that cannot be asked counts as changed.
+function gameState() {
+  const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', windowsHide: true}).trim();
+  try { return {commit: git('rev-parse', 'HEAD'), changed: git('status', '--porcelain') !== ''}; }
+  catch { return {commit: 'unknown', changed: true}; }
+}
+
 // Takes the folder for this run, also from one that ended without letting go. The
 // lock also names the batch in hand: a program that outlived its run holds it.
+// Not guarded: two runs taking over the same dead lock in the same instant.
 export function lock(folder) {
   const path = join(folder, 'lock');
   for (let again = false; ; again = true) {
@@ -76,10 +87,13 @@ function start([program, ...args], log, env, timeout, started) {
 }
 
 export async function runBatches(jobs, folder, {free = 5120, available = () => freemem() / 2 ** 20,
-  wait = 60000, say = console.log} = {}) {
+  wait = 60000, say = console.log, game = gameState} = {}) {
   const names = Object.keys(jobs.batches ?? {});
   if (!names.length || names.some(name => !NAME.test(name)) || !jobs.command?.length) {
     throw Error('The jobs need a command and batches, each named as a file can be');
+  }
+  if (new Set(names.map(name => name.toLowerCase())).size !== names.length) {
+    throw Error('Two batches differ only in case, and would write the same files');
   }
   mkdirSync(folder, {recursive: true});
   const release = lock(folder);
@@ -90,18 +104,26 @@ export async function runBatches(jobs, folder, {free = 5120, available = () => f
     const left = [];
     for (const name of names) {
       const done = join(folder, name + '.done');
-      if (existsSync(done)) continue;
+      const log = join(folder, name + '.log');
+      const one = jobs.batches[name];
+      const {args, env: own} = Array.isArray(one) ? {args: one} : one;
+      const state = game();
+      const what = JSON.stringify({program: command, args, env: own ?? {}, ...state});
+      if (existsSync(done)) {
+        const other = readFileSync(done, 'utf8') !== what ? 'what is run differs from what was done'
+          : state.changed ? 'the tree has changes' : existsSync(log) ? '' : 'its log is gone';
+        if (!other) continue;
+        say(`${name}: ${other}, running again`);
+        rmSync(done);
+      }
       if (available() < free) {
         say(`${name}: waiting for ${free} MB free`);
         while (available() < free) await new Promise(next => setTimeout(next, wait));
       }
-      const log = join(folder, name + '.log');
-      const one = jobs.batches[name];
-      const {args, env: own} = Array.isArray(one) ? {args: one} : one;
       const code = await start([...command, ...args], log, {...env, ...own}, (jobs.timeout ?? 5400) * 1000,
         release.batch);
       const errors = (readFileSync(log, 'utf8').match(ERRORS) ?? []).length;
-      if (code === 0 && !errors) writeFileSync(done, '');
+      if (code === 0 && !errors) writeFileSync(done, what);
       else left.push(name);
       say(`${name}: exit ${code}, ${errors} errors, ${new Date().toLocaleTimeString()}`);
     }

@@ -30,11 +30,10 @@ func _initialize() -> void:
 	_run(OS.get_cmdline_user_args())
 
 
-func _grab() -> Image:
+func _grab(scene: Node) -> Image:
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var image: Image = root.get_texture().get_image()
-	return image
+	return Scene.picture(self, scene.hud, scene.session.state)
 
 
 ## The share of the picture whose luminance differs between the two.
@@ -106,10 +105,10 @@ func _run(args: PackedStringArray) -> void:
 				model.call("settle", 1.0 / (60.0 * frames))
 			if frame < frames - 1:
 				await process_frame
-		var with: Image = await _grab()
+		var with: Image = await _grab(scene)
 		scene.effects.effects.visible = false
 		scene.effects.effects.screen.visible = false
-		var without: Image = await _grab()
+		var without: Image = await _grab(scene)
 		scene.effects.effects.visible = true
 		scene.effects.effects.screen.visible = true
 		var shown: PackedFloat32Array = FlashCount.luminances(with)
@@ -151,4 +150,4 @@ func _run(args: PackedStringArray) -> void:
 		print("with %s: whole picture %.1f, worst window %.1f, windows at %.1f or over: %d" % [margin[0],
 				margin[1].flashes_in_a_second(), FlashCount.in_a_window(margin[2]), limit,
 				FlashCount.at_or_over(margin[2], limit)])
-	quit(0)
+	quit(1 if Scene.unseen else 0)

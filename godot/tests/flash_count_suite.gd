@@ -7,6 +7,7 @@ const Scene := preload("res://tests/flash_scene.gd")
 const Blows := preload("res://tests/flash_blows.gd")
 const Loader := preload("res://data/loader.gd")
 const Hub := preload("res://input/hub.gd")
+const Ultimate := preload("res://sim/ultimate.gd")
 
 const PIXELS: int = 100
 
@@ -229,16 +230,35 @@ func _own_moves(t: RefCounted) -> void:
 		t.ok(rules.fighters[i].moves.has(Blows.SLOW[name]), "%s has his slow cut" % name)
 
 
-# A player sees the health bars and the text, so no counting tool hides them.
+# A player sees the health bars and the text: every counting tool takes its
+# pictures through flash_scene.gd, which fails a run whose HUD is not seen.
 func _hud_left_in(t: RefCounted) -> void:
-	var hiding: Array = []
+	var own: Array = []
 	var read: int = 0
 	for file: String in DirAccess.get_files_at("res://tests"):
-		if file.begins_with("flash_") and file.ends_with(".gd") and not file.ends_with("_suite.gd"):
+		if file.begins_with("flash_") and file.ends_with(".gd") and not file.ends_with("_suite.gd") \
+				and file != "flash_scene.gd":
 			read += 1
-			if FileAccess.get_file_as_string("res://tests/" + file).contains("hud.visible"):
-				hiding.append(file)
-	t.ok(read >= 6 and hiding.is_empty(), "no counting tool hides the HUD: %s of %d" % [hiding, read])
+			if FileAccess.get_file_as_string("res://tests/" + file).contains("get_image()"):
+				own.append(file)
+	t.ok(read >= 5 and own.is_empty(), "no tool takes a picture of its own: %s of %d" % [own, read])
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var scene: Node = (load("res://modes/versus.tscn") as PackedScene).instantiate()
+	tree.root.add_child(scene)
+	var hud: CanvasLayer = scene.hud
+	t.ok(Scene.hud_seen(hud), "the HUD of a built match is seen")
+	for part: Variant in [hud, hud._fills[0], hud._fills[0].get_parent(), hud._clock]:
+		part.hide()
+		t.ok(not Scene.hud_seen(hud), "and not with %s hidden" % part.get_class())
+		part.show()
+	# The Final Stroke's scene hides it by the game's own rule: no fault there.
+	var state: Dictionary = scene.session.state.duplicate(true)
+	hud.hide()
+	state.scene_left = 1
+	state.scene_by = [Ultimate.FINAL, 0]
+	t.ok(not Scene.hud_missing(hud, state), "no fault in the Final Stroke's scene")
+	t.ok(Scene.hud_missing(hud, scene.session.state), "a fault outside it")
+	scene.queue_free()
 
 
 # Two seconds of the first count pixels alternating, hold ticks at each level.

@@ -45,7 +45,7 @@ func _run(args: PackedStringArray) -> void:
 		if args.size() > 2 and not str(case[0]).begins_with(args[2]):
 			continue
 		await _case(str(case[0]), float(case[1]), int(case[2]), int(case[3]), int(case[4]), mode)
-	quit(1 if _missed else 0)
+	quit(1 if _missed or unseen else 0)
 
 
 func _case(label: String, apart: float, one: int, two: int, ticks: int, mode: String) -> void:
@@ -80,13 +80,13 @@ func _case(label: String, apart: float, one: int, two: int, ticks: int, mode: St
 			gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
 		else:
 			await RenderingServer.frame_post_draw
-			var values: PackedFloat32Array = FlashCount.luminances(root.get_texture().get_image())
+			var values: PackedFloat32Array = FlashCount.luminances(picture(self, _scene.hud, _scene.session.state))
 			var effects: Node3D = _scene.effects.effects
 			effects.visible = false
 			effects.screen.visible = false
 			await process_frame
 			await RenderingServer.frame_post_draw
-			var plain: PackedFloat32Array = FlashCount.luminances(root.get_texture().get_image())
+			var plain: PackedFloat32Array = FlashCount.luminances(picture(self, _scene.hud, _scene.session.state))
 			effects.visible = true
 			effects.screen.visible = true
 			var added := PackedFloat32Array()

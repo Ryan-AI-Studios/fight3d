@@ -47,7 +47,7 @@ func _run(args: PackedStringArray) -> void:
 	for seat: int in 2:
 		await _strikes(seat)
 	print("COPY on time in %d cases, wrong in %d" % [_timed, _wrong_cases])
-	quit(1 if _wrong_cases > 0 or _failed else 0)
+	quit(1 if _wrong_cases > 0 or _failed or unseen else 0)
 
 
 func _strikes(seat: int) -> void:

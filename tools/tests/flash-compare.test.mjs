@@ -160,9 +160,10 @@ test('a reduced window above normal is a fault only if above the whole picture t
   assert.match(held2(['2.0', '2.0'], ['2.5', '2.0']).join(), /as shown counts 2.5 with reduced/);
 });
 
-test('a match log with its window line missing or cut off fails', () => {
+test('a match log with a match line missing or a count cut off fails', () => {
   const [whole, window] = match('1.0', '1.0').split('\n');
-  for (const log of [whole, `${whole}\n${window.slice(0, -3)}`]) {
+  for (const log of [whole, window, `${whole}\n${window.slice(0, -3)}`, `${whole}\n${window.slice(0, -1)}`,
+    `${whole.slice(0, whole.indexOf('1.0,') + 2)}\n${window}`]) {
     assert.notDeepEqual(compare(log, match('1.0', '1.0')).problems, []);
   }
 });

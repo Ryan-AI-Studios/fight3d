@@ -6,6 +6,7 @@ extends SceneTree
 const Match := preload("res://sim/match.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const FinalScene := preload("res://view/final/final_scene.gd")
 
 ## Meters apart: where the search for a move's edge starts.
 const FAR: float = 6.0
@@ -15,6 +16,8 @@ var _mode: String = ""
 ## Who stands in the open scene, and whether a case has been counted in it.
 var _pair: Array[String] = []
 var _used: bool = false
+## Set when a picture was taken without the HUD: the tool then fails.
+static var unseen: bool = false
 
 
 # The word pressed on a tick, mirrored for the player on the right.
@@ -40,6 +43,28 @@ static func join(hub: Object) -> void:
 		press.physical_keycode = key as Key
 		press.pressed = true
 		hub.handle(press)
+
+
+# The picture to be counted.
+static func picture(tree: SceneTree, hud: Node, state: Dictionary) -> Image:
+	if not unseen and hud_missing(hud, state):
+		unseen = true
+		print("MISSED the HUD is not seen in a picture counted")
+	return tree.root.get_texture().get_image()
+
+
+# A HUD that is not seen makes the count another game's, unless the game itself
+# takes it away, as the Final Stroke's scene does.
+static func hud_missing(hud: Node, state: Dictionary) -> bool:
+	return not FinalScene.playing(state) and not hud_seen(hud)
+
+
+# Whether the health bars and the clock are seen.
+static func hud_seen(hud: Node) -> bool:
+	if not (hud is CanvasLayer and hud.is_inside_tree() and (hud as CanvasLayer).visible):
+		return false
+	var shown: Array = (hud.get("_fills") as Array) + [hud.get("_clock")]
+	return shown.all(func(item: CanvasItem) -> bool: return item.is_visible_in_tree())
 
 
 func _open(one: String, two: String) -> void:

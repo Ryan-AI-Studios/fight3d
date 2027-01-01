@@ -67,7 +67,7 @@ func _run(args: PackedStringArray) -> void:
 	for attacker: String in NAMES:
 		for seat: int in (1 if _folder != "" else 2):
 			await _seated(attacker, seat, wanted)
-	quit(1 if _failed else 0)
+	quit(1 if _failed or unseen else 0)
 
 
 # One scene for each of the two seats the striker may sit in.
@@ -202,16 +202,16 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		if _folder != "":
 			if contact >= 0 and (i - contact) in SHOT_AFTER:
 				await RenderingServer.frame_post_draw
-				root.get_texture().get_image().save_png(_folder.path_join("%s_%02d.png"
+				picture(self, _scene.hud, _scene.session.state).save_png(_folder.path_join("%s_%02d.png"
 						% [name.replace(" ", "_"), i - contact]))
 			continue
 		await RenderingServer.frame_post_draw
-		shown.add(FlashCount.luminances(root.get_texture().get_image()))
+		shown.add(FlashCount.luminances(picture(self, _scene.hud, _scene.session.state)))
 		effects.visible = false
 		_scene.effects.effects.screen.visible = false
 		await process_frame
 		await RenderingServer.frame_post_draw
-		plain.add(FlashCount.luminances(root.get_texture().get_image()))
+		plain.add(FlashCount.luminances(picture(self, _scene.hud, _scene.session.state)))
 		effects.visible = true
 		_scene.effects.effects.screen.visible = true
 	if countered and (not "counter" in kinds or struck.find("own") >= 0):

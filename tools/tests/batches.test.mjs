@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lock, runBatches } from '../batches.mjs';
@@ -8,7 +8,8 @@ import { lock, runBatches } from '../batches.mjs';
 const folder = () => mkdtempSync(join(tmpdir(), 'batches-'));
 // Each batch is a few words of JavaScript.
 const jobs = batches => ({command: [process.execPath, '-e'], batches});
-const quiet = {free: 0, say: () => {}};
+const clean = () => ({commit: 'abc', changed: false});
+const quiet = {free: 0, say: () => {}, game: clean};
 
 test('a batch is done only on exit 0 with no script error, and is not run again', async () => {
   const out = folder();
@@ -36,7 +37,7 @@ test('a batch waits for free memory', async () => {
   const seen = [100, 100, 9000];
   const said = [];
   await runBatches(jobs({a: ['0']}), folder(),
-    {free: 5120, wait: 1, available: () => seen.shift() ?? 9000, say: line => said.push(line)});
+    {game: clean, free: 5120, wait: 1, available: () => seen.shift() ?? 9000, say: line => said.push(line)});
   assert.match(said[0], /waiting for 5120 MB/);
   assert.equal(seen.length, 0);
 });
@@ -70,4 +71,26 @@ test('a batch that outlived its run still holds the folder', async () => {
   // The run is gone, the program it started, here this test's own process, is not.
   writeFileSync(join(out, 'lock'), `999999999 ${process.pid}`);
   await assert.rejects(runBatches(jobs({a: ['0']}), out, quiet), /is held by process/);
+});
+
+test('a batch is done again when what is run differs, the tree has changes or the log is gone', async () => {
+  const out = folder();
+  const count = join(out, 'count').replaceAll('\\', '/');
+  const plan = (word, env = {}) => jobs({a: {args: [`require('fs').appendFileSync('${count}', '${word}')`], env}});
+  const run = async (word, {env, commit = 'abc', changed = false} = {}) => {
+    const before = existsSync(count) ? readFileSync(count, 'utf8').length : 0;
+    await runBatches(plan(word, env), out, {...quiet, game: () => ({commit, changed})});
+    return readFileSync(count, 'utf8').length - before;
+  };
+  assert.deepEqual([await run('x'), await run('x'), await run('y'), await run('y', {env: {SEED: '7'}}),
+    await run('y', {env: {SEED: '7'}, commit: 'def'})], [1, 0, 1, 1, 1]);
+  const same = {env: {SEED: '7'}, commit: 'def'};
+  assert.deepEqual([await run('y', {...same, changed: true}), await run('y', {...same, changed: true})], [1, 1]);
+  assert.equal(await run('y', same), 1);
+  rmSync(join(out, 'a.log'));
+  assert.equal(await run('y', same), 1);
+});
+
+test('names that differ only in case are refused', async () => {
+  await assert.rejects(runBatches(jobs({Fall: ['0'], fall: ['0']}), folder(), quiet), /differ only in case/);
 });

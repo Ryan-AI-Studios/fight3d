@@ -54,7 +54,7 @@ func _run(args: PackedStringArray) -> void:
 			["skipped at 1.5 s", 0, 90], ["skipped at 2.8 s", 0, 170],
 			["skipped on his back", 0, 250], ["let pass", 0, -2]]:
 		await _case(str(case[0]), int(case[1]), int(case[2]))
-	quit(1 if _failed else 0)
+	quit(1 if _failed or Scene.unseen else 0)
 
 
 func _case(label: String, winner: int, skip: int) -> void:
@@ -142,7 +142,7 @@ func _tick(measured: bool) -> void:
 		_times.append((Time.get_ticks_usec() - started) / 1000.0)
 		_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
 		return
-	var values: PackedFloat32Array = FlashCount.luminances(root.get_texture().get_image())
+	var values: PackedFloat32Array = FlashCount.luminances(Scene.picture(self, _game.hud, _game.session.state))
 	for meter: RefCounted in _meters:
 		meter.add(values)
 
