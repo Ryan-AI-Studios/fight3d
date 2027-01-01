@@ -7,8 +7,10 @@ const Picture := preload("res://view/picture.gd")
 
 const LEVELS: Array[String] = ["Low", "Medium", "High"]
 # What each does and no more: no promise that the picture is safe for anyone.
+# The second line of reduced flash stays until a proper test has been made.
 const LINES: Dictionary = {
-	"flash": "Softer and fewer bright changes, a calmer picture.",
+	"flash": "Softer and fewer bright changes, a calmer picture.\n"
+			+ "Not yet tested for photosensitive epilepsy.",
 	"effects": "How much is drawn of sparks, glow, hit lights and ripples.",
 }
 const PAUSED_HELP: String = "Left and right change the setting.  B, Start or Escape goes back."
