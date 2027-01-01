@@ -1,7 +1,8 @@
 # The sword fighter's elbows through every strike, landed and missed, a tick at a
 # time on the finished model: an elbow that moves while its hand all but stands is
 # a twitch. Those left are named below. Also Back Heel's blade, the planned arm's
-# depth in his chest or head, and that the plans fit the moves. Needs the art.
+# depth in his chest or head, that Falling Leaf's raised sword does not swing his
+# chest, and that the plans fit the moves. Needs the art.
 extends RefCounted
 
 const ArmDraws := preload("res://tests/arm_draws.gd")
@@ -29,14 +30,15 @@ const KNOWN: Dictionary = {
 	# 12 and 42 are the hand letting go; 46 and 47 are the arm on its way back to
 	# the hilt, spread from attack tick 43.
 	"Storm Lunge": ["12 L", "42 L", "46 L", "47 L"],
-	# A jump, where it misses: the whole chest turns 85 degrees from tick 10 to 11.
-	"Falling Leaf": ["11 L", "11 R"],
 	"Long Thrust": ["15 L", "15 R"],
-	"Root Splitter": ["12 R"],
 	"Second Wind": ["19 L"],
 	"Heel": ["22 R"],
 	"Ankle Tap": ["26 R"],
 }
+## The most Falling Leaf's chest turns in one of ticks 8 to 14, in degrees, by how
+## far off the other stands: his sword is overhead and he has no turn to make. A
+## little over what is measured; beyond 20000 the chest still drifts 10 a tick.
+const LEAF_TURN: Dictionary = {16000: 3.0, 18000: 3.0, 20000: 3.0, 22000: 12.0, 60000: 12.0}
 const BONES: Array[String] = ["LeftLowerArm", "RightLowerArm", "LeftHand", "RightHand"]
 
 
@@ -98,8 +100,28 @@ func run(t: RefCounted) -> void:
 		if DEPTH.has(name):
 			t.ok(sunk <= DEPTH[name], "%s: the second arm is %.1f cm in the body, %.1f at most"
 					% [name, sunk, DEPTH[name]])
+	_leaf(t, strike, view)
 	view.queue_free()
 	MatchView.models = models
+
+
+static func _leaf(t: RefCounted, strike: RefCounted, view: Node) -> void:
+	var model: Node3D = view.model(0)
+	for far: int in LEAF_TURN:
+		model.reset()
+		var draws: Array = ArmDraws.of(strike, "Falling Leaf", far)
+		view.draw_between(draws[0][0], draws[0][0], 1.0)
+		var last: float = 0.0
+		var most: float = 0.0
+		for draw: Array in draws:
+			view.draw_between(draw[0], draw[1], 1.0)
+			var ahead: Vector3 = model.retarget.rig.turned("UpperChest") * Vector3.RIGHT
+			var now: float = atan2(-ahead.z, ahead.x)
+			if int(draw[2]) >= 8 and int(draw[2]) <= 14:
+				most = maxf(most, absf(rad_to_deg(angle_difference(last, now))))
+			last = now
+		t.ok(most <= LEAF_TURN[far], "Falling Leaf at %d: the chest turns %.1f degrees in a tick, %.0f at most"
+				% [far, most, LEAF_TURN[far]])
 
 
 static func _twitches(found: Dictionary, now: Array, last: Array, kick: bool, tick: int) -> void:
