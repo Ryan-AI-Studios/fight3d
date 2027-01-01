@@ -11,9 +11,12 @@ const InputWord := preload("res://sim/input_word.gd")
 ## Degrees an elbow goes round its shoulder, and its upper arm turns, in a tick at most, from this long
 ## before the hit, once the staff has been raised.
 const ARC: float = 60.5
-## By name, for the rear arm alone: on the long staff's grip its upper arm turns
-## 70 the tick before the blow. It was 60 at most before that grip.
+## By name, for the turn of the rear upper arm alone, not for the way its elbow
+## goes: on the long staff's grip it turns 70 the tick before the blow. It was 60 at most before that grip.
 const ARC_NAMED: Dictionary = {"Lazy Swing": 70.5}
+## By name, the way the rear elbow goes round, where it reads over ARC today. Not
+## accepted.
+const ROUND_NAMED: Dictionary = {"Lazy Swing": 66.5}
 const RAISED: int = 11
 ## Who strikes whom, with which strikes.
 const CASES: Array = [["itsuki", "shihou", ["Straight Cut", "First Wind"]],
@@ -142,19 +145,20 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 # fastest by more than a tick: the two may go together.
 static func _elbows(t: Check, name: String, arms: Array[Array], rolls: Array[Array],
 		chest: Array[float], hit: int) -> void:
-	# Front arm, then rear.
-	var most: Array[float] = [0.0, 0.0]
+	# Front arm, then rear: the upper arm's turn, and the elbow's way round.
+	var rolled: Array[float] = [0.0, 0.0]
+	var went_round: Array[float] = [0.0, 0.0]
 	var fast: float = 0.0
 	var armed: int = hit
 	for arm: int in 2:
 		var turns: Array = rolls[arm]
 		for i: int in range(hit - RAISED + 1, turns.size()):
-			most[arm] = maxf(most[arm], rad_to_deg((turns[i] as Quaternion).angle_to(turns[i - 1])))
+			rolled[arm] = maxf(rolled[arm], rad_to_deg((turns[i] as Quaternion).angle_to(turns[i - 1])))
 	for arm: int in 2:
 		var lines: Array = arms[arm]
 		for i: int in range(hit - RAISED + 1, lines.size()):
 			var went: float = rad_to_deg((lines[i] as Vector3).angle_to(lines[i - 1]))
-			most[arm] = maxf(most[arm], went)
+			went_round[arm] = maxf(went_round[arm], went)
 			if i > hit - SWING and i <= hit and went > fast:
 				fast = went
 				armed = i
@@ -164,9 +168,15 @@ static func _elbows(t: Check, name: String, arms: Array[Array], rolls: Array[Arr
 		if absf(chest[i] - chest[i - 1]) > turn:
 			turn = absf(chest[i] - chest[i - 1])
 			chested = i
-	t.ok(most[0] <= ARC, "%s: the front elbow goes %.0f degrees round in a tick" % [name, most[0]])
-	t.ok(most[1] <= float(ARC_NAMED.get(name, ARC)), "%s: the rear elbow goes %.0f degrees round in a tick"
-			% [name, most[1]])
+	for arm: int in 2:
+		var who: String = ["front", "rear"][arm]
+		var may: float = float(ARC_NAMED.get(name, ARC)) if arm == 1 else ARC
+		var rounds: float = float(ROUND_NAMED.get(name, ARC)) if arm == 1 else ARC
+		t.ok(went_round[arm] <= rounds, "%s: the %s elbow goes %.0f degrees round in a tick" % [name, who, went_round[arm]])
+		t.ok(rolled[arm] <= may, "%s: the %s upper arm turns %.0f degrees in a tick" % [name, who, rolled[arm]])
+	for named: Array in [[ROUND_NAMED, went_round[1]], [ARC_NAMED, rolled[1]]]:
+		t.ok(not (named[0] as Dictionary).has(name) or float(named[1]) > ARC,
+				"%s: the rear arm is under %.1f degrees now, take its figure off" % [name, ARC])
 	t.ok(armed >= chested - 1, "%s: an arm is fastest %d ticks before the hit, the chest %d"
 			% [name, hit - armed, hit - chested])
 

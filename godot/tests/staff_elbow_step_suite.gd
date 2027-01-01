@@ -59,15 +59,20 @@ static func jolts(view: Node, draws: Array, name: String) -> Dictionary:
 	var model: Node3D = view.model(0)
 	model.reset()
 	view.draw_between(draws[0][0], draws[0][0], 1.0)
+	model.settle(1.0 / 60.0)
 	var found: Dictionary = {"Left": {}, "Right": {}}
+	# The first draw is compared with the pose drawn before it.
 	var was: Dictionary = {}
+	for arm: String in found:
+		var rest: RefCounted = model.retarget.rig
+		was[arm] = [rest.at(arm + "LowerArm"), rest.at(arm + "Hand")]
 	for draw: Array in draws:
 		view.draw_between(draw[0], draw[1], 1.0)
 		model.settle(1.0 / 60.0)
 		var rig: RefCounted = model.retarget.rig
 		for arm: String in found:
 			var now: Array = [rig.at(arm + "LowerArm"), rig.at(arm + "Hand")]
-			if was.has(arm) and draw[4] == name:
+			if draw[4] == name:
 				var elbow: float = 100.0 * (now[0] as Vector3).distance_to(was[arm][0])
 				var hand: float = 100.0 * (now[1] as Vector3).distance_to(was[arm][1])
 				var tick: int = int(draw[2])

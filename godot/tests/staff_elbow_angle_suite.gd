@@ -43,9 +43,13 @@ func run(t: RefCounted) -> void:
 	var found: Array = [{}, {}]
 	for name: String in ArmTurns.TURNS:
 		for far: int in [HIT, AWAY]:
-			measure(view, strike, name, far, found)
+			# A blow timed off another that has to meet never comes out of a miss.
+			var timed: bool = strike.k.rules.fighters[0].moves.values().any(
+					func(move: Dictionary) -> bool: return String(move.get("rhythm", "")) == name)
+			t.ok(measure(view, strike, name, far, found) != (timed and far == AWAY),
+					"%s was measured %d off, or is timed and was not" % [name, far])
 	# Chest to chest, where a thrust has the least room.
-	measure(view, strike, "Stone Poke", CLOSE, found)
+	t.ok(measure(view, strike, "Stone Poke", CLOSE, found), "Stone Poke was played out close")
 	_held(t, found[0], Named.PAST, GOOD, "degrees past")
 	_held(t, found[1], Named.BEHIND, BACK * 100.0, "cm behind his back")
 	view.queue_free()
@@ -73,21 +77,24 @@ static func _held(t: RefCounted, found: Dictionary, named: Dictionary, good: flo
 
 
 ## Adds {"Strike|lands|Left": {tick: reading}} to found: degrees past, then
-## centimetres behind the back with the hand below the shoulder.
+## centimetres behind the back with the hand below the shoulder. False where no
+# draw of the strike was measured: none, or only a timed blow's lead-in.
 static func measure(view: Node, strike: RefCounted, name: String, far: int,
-		found: Array) -> void:
+		found: Array) -> bool:
 	var model: Node3D = view.model(0)
 	model.reset()
 	var draws: Array = ArmDraws.of(strike, name, far)
 	if draws.is_empty():
-		return
+		return false
 	var how: String = {HIT: "lands", AWAY: "misses", CLOSE: "close"}[far]
 	view.draw_between(draws[0][0], draws[0][0], 1.0)
+	var measured: int = 0
 	for draw: Array in draws:
 		view.draw_between(draw[0], draw[1], 1.0)
 		model.settle(1.0 / 60.0)
 		if not draw[3]:
 			continue
+		measured += 1
 		var rig: RefCounted = model.retarget.rig
 		var chest: Basis = rig.turned("UpperChest")
 		var back: Basis = chest.inverse()
@@ -111,3 +118,4 @@ static func measure(view: Node, strike: RefCounted, name: String, far: int,
 				if not found[i].has(key):
 					found[i][key] = {}
 				found[i][key][tick] = maxf(found[i][key].get(tick, 0.0), [past, behind][i])
+	return measured > 0
