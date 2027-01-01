@@ -8,14 +8,11 @@ import { pathToFileURL } from 'node:url';
 
 export const LIMITS = {normal: 3, reduced: 2.5};
 
-// Each holds only for its own scene and player, up to its ceiling, and with no
-// more changes in the whole scene than given, or than normal where none is given.
+// Each holds only for its own scene and player ({normal, reduced, name, who}), up
+// to its ceiling, and with no more changes in the whole scene than its changes,
+// or than normal where it has none; why says why. None is needed now.
 // Add none without asking.
-export const ACCEPTED = [{
-  normal: 'normal', reduced: 'reduced', name: 'ultimate far side', who: 'Eye of the Storm by player 2',
-  ceiling: 2, changes: 10,
-  why: "both figures equal main's and are under the limits, and the extra changes are at ticks 165 to 173",
-}];
+export const ACCEPTED = [];
 
 // flash_energy.gd and flash_final.gd, at the smallest area, which is the rule.
 const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d.]+) flashes\/s/;

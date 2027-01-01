@@ -76,21 +76,24 @@ test('the exception covers no other seat, fighter or scene', () => {
   assert.equal(compare(stroke('normal', '1.5'), stroke('reduced', '2.0'), OWN).problems.length, 1);
 });
 
-test('the list in use excuses no Final Stroke', () => {
-  const {problems} = compare(stroke('moon', '1.5'), stroke('moonred', '2.0'));
-  assert.equal(problems.length, 1);
+test('the list in use excuses nothing', () => {
+  assert.equal(compare(stroke('moon', '1.5'), stroke('moonred', '2.0')).problems.length, 1);
+  assert.equal(compare(landed('normal', '1.5', 8), landed('reduced', '2.0', 10)).problems.length, 1);
 });
 
-// The Ultimate's accepted case, told apart by what the log says landed.
+// An exception for an Ultimate, told apart by what the log says landed, that
+// allows more changes than normal.
+const STORM = [{normal: 'normal', reduced: 'reduced', name: 'ultimate far side',
+  who: 'Eye of the Storm by player 2', ceiling: 2, changes: 10, why: 'looked at'}];
 const landed = (mode, value, changes, ultimate = 'Eye of the Storm by player 2') =>
   `LANDED ultimate far side | ${ultimate}\n${mode} | ultimate far side | over 2.5% | as shown: ${changes} changes, ${value} flashes/s, widest 1.0%, at []`;
 const storm = (reduced, changes, ultimate, normal = '1.5') =>
-  compare(landed('normal', normal, 8, ultimate), landed('reduced', reduced, changes, ultimate));
+  compare(landed('normal', normal, 8, ultimate), landed('reduced', reduced, changes, ultimate), STORM);
 
 test("the Ultimate's accepted case passes with more changes than normal, up to ten", () => {
   const {problems, accepted} = storm('2.0', 10);
   assert.deepEqual(problems, []);
-  assert.match(accepted.join(), /165 to 173/);
+  assert.match(accepted.join(), /accepted, looked at/);
 });
 
 test("the Ultimate's accepted case fails past either bound", () => {
