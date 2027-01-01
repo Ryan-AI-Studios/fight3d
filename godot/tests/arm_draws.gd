@@ -19,7 +19,10 @@ static func _begin(strike: RefCounted, name: String, far: int) -> void:
 # either side, the attack tick, and whether it is the first to show that tick.
 # A timed second blow comes out of its first, whose draws lead in, none first.
 # far is how far off the other stands; too far to touch, the strike misses.
-static func of(strike: RefCounted, name: String, far: int = 16000) -> Array:
+# The second blow is pressed as the first lands, or, with press_from, every other
+# draw from that attack tick of the first, whether or not it lands.
+static func of(strike: RefCounted, name: String, far: int = 16000,
+		press_from: int = -1) -> Array:
 	var found: Array = []
 	var last: int = 0
 	var moves: Dictionary = strike.k.rules.fighters[0].moves
@@ -28,10 +31,15 @@ static func of(strike: RefCounted, name: String, far: int = 16000) -> Array:
 		if String(moves[other].get("rhythm", "")) == name:
 			from = other
 	_begin(strike, from, far)
+	var down: bool = false
 	for i: int in int(moves[from].total) + int(moves[name].total) + 120:
 		var older: Dictionary = strike.k.state.duplicate(true)
 		var again: bool = from != name and strike.k.fighter(0).attack == from \
 				and int(strike.k.fighter(0).hit) != 0 and int(strike.k.state.freeze) == 0
+		if press_from >= 0:
+			down = not down and from != name and strike.k.fighter(0).attack == from \
+					and int(strike.k.fighter(0).attack_tick) >= press_from
+			again = down
 		strike.k.hold(InputWord.VERTICAL if again else 0, 0)
 		var fighter: Dictionary = strike.k.fighter(0)
 		if fighter.attack == from and from != name:

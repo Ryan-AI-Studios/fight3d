@@ -7,6 +7,7 @@
 extends SceneTree
 
 const FlashCount := preload("res://tests/flash_count.gd")
+const Scene := preload("res://tests/flash_scene.gd")
 const Front := preload("res://modes/front.gd")
 const MatchMode := preload("res://modes/match_mode.gd")
 const Attacks := preload("res://sim/attacks.gd")
@@ -53,7 +54,7 @@ func _run(args: PackedStringArray) -> void:
 			["skipped at 1.5 s", 0, 90], ["skipped at 2.8 s", 0, 170],
 			["skipped on his back", 0, 250], ["let pass", 0, -2]]:
 		await _case(str(case[0]), int(case[1]), int(case[2]))
-	quit(1 if _failed else 0)
+	quit(1 if _failed or Scene.unseen else 0)
 
 
 func _case(label: String, winner: int, skip: int) -> void:
@@ -71,12 +72,7 @@ func _case(label: String, winner: int, skip: int) -> void:
 	_game.set_physics_process(false)
 	_words = [0, 0]
 	_game.input_source = func(player: int) -> int: return _words[player]
-	_game.hub_node.hub.joining = true
-	for key: int in [KEY_J, KEY_KP_1]:
-		var press := InputEventKey.new()
-		press.physical_keycode = key as Key
-		press.pressed = true
-		_game.hub_node.hub.handle(press)
+	Scene.join(_game.hub_node.hub)
 	while _game.effects.warming:
 		await process_frame
 	_game.effects.effects.set_reduced_flash(_mode in ["reduced", "moonred"])
@@ -146,7 +142,7 @@ func _tick(measured: bool) -> void:
 		_times.append((Time.get_ticks_usec() - started) / 1000.0)
 		_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
 		return
-	var values: PackedFloat32Array = FlashCount.luminances(root.get_texture().get_image())
+	var values: PackedFloat32Array = FlashCount.luminances(Scene.picture(self, _game.hud, _game.session.state))
 	for meter: RefCounted in _meters:
 		meter.add(values)
 

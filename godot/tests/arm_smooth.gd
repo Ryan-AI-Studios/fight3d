@@ -148,17 +148,19 @@ static func halfway(rows: Array, chests: Array, arm: int, time: int) -> void:
 # where halfway will not do: a path picked over several ticks.
 static func halfway_way(rows: Array, chests: Array, arm: int, time: int,
 		toward := Vector3.ZERO) -> void:
-	for row: int in range(1, chests.size() - 1):
-		if int(rows[row * ArmPlan.WIDE]) != time:
+	for row: int in chests.size():
+		# Halfway needs a tick either side; a way given does not.
+		if int(rows[row * ArmPlan.WIDE]) != time \
+				or toward == Vector3.ZERO and (row == 0 or row == chests.size() - 1):
 			continue
-		var ways: Array[Vector3] = []
-		for i: int in [row - 1, row + 1]:
-			var from: int = i * ArmPlan.WIDE + 5 + arm * 8
-			ways.append((chests[i] as Quaternion)
-					* Vector3(rows[from], rows[from + 1], rows[from + 2]).normalized())
-		var half: Vector3 = (chests[row] as Quaternion).inverse() * _round(ways[0], ways[1], 0.5)
-		if toward != Vector3.ZERO:
-			half = toward.normalized()
+		var half: Vector3 = toward.normalized()
+		if toward == Vector3.ZERO:
+			var ways: Array[Vector3] = []
+			for i: int in [row - 1, row + 1]:
+				var from: int = i * ArmPlan.WIDE + 5 + arm * 8
+				ways.append((chests[i] as Quaternion)
+						* Vector3(rows[from], rows[from + 1], rows[from + 2]).normalized())
+			half = (chests[row] as Quaternion).inverse() * _round(ways[0], ways[1], 0.5)
 		for k: int in 3:
 			rows[row * ArmPlan.WIDE + 5 + arm * 8 + k] = half[k]
 		return

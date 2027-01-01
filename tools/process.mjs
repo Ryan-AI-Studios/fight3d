@@ -2,7 +2,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 
 // Godot's console program starts the real editor as a child, so stop the whole tree.
-function stop(child) {
+export function stop(child) {
   if (process.platform !== 'win32') return child.kill('SIGKILL');
   try { execFileSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], {stdio: 'ignore'}); }
   catch { child.kill(); }

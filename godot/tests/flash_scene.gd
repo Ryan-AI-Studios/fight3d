@@ -6,6 +6,7 @@ extends SceneTree
 const Match := preload("res://sim/match.gd")
 const Attacks := preload("res://sim/attacks.gd")
 const InputWord := preload("res://sim/input_word.gd")
+const FinalScene := preload("res://view/final/final_scene.gd")
 
 ## Meters apart: where the search for a move's edge starts.
 const FAR: float = 6.0
@@ -15,6 +16,8 @@ var _mode: String = ""
 ## Who stands in the open scene, and whether a case has been counted in it.
 var _pair: Array[String] = []
 var _used: bool = false
+## Set when a picture was taken without the HUD: the tool then fails.
+static var unseen: bool = false
 
 
 # The word pressed on a tick, mirrored for the player on the right.
@@ -30,18 +33,52 @@ static func _word(presses: Array, tick: int, mirrored: bool) -> int:
 	return 0
 
 
+# What is counted is what a player sees in a match: the bars, names, clock and
+# round text, and the key line with F4. Both players are joined for it, so that no
+# notice asks them to, which nobody sees once a match is on.
+static func join(hub: Object) -> void:
+	hub.joining = true
+	for key: int in [KEY_J, KEY_KP_1]:
+		var press := InputEventKey.new()
+		press.physical_keycode = key as Key
+		press.pressed = true
+		hub.handle(press)
+
+
+# The picture to be counted.
+static func picture(tree: SceneTree, hud: Node, state: Dictionary) -> Image:
+	if not unseen and hud_missing(hud, state):
+		unseen = true
+		print("MISSED the HUD is not seen in a picture counted")
+	return tree.root.get_texture().get_image()
+
+
+# A HUD that is not seen makes the count another game's, unless the game itself
+# takes it away, as the Final Stroke's scene does.
+static func hud_missing(hud: Node, state: Dictionary) -> bool:
+	return not FinalScene.playing(state) and not hud_seen(hud)
+
+
+# Whether the health bars and the clock are seen.
+static func hud_seen(hud: Node) -> bool:
+	if not (hud is CanvasLayer and hud.is_inside_tree() and (hud as CanvasLayer).visible):
+		return false
+	var shown: Array = (hud.get("_fills") as Array) + [hud.get("_clock")]
+	return shown.all(func(item: CanvasItem) -> bool: return item.is_visible_in_tree())
+
+
 func _open(one: String, two: String) -> void:
 	_pair.assign([one, two])
 	_used = false
 	_scene = (load("res://modes/versus.tscn") as PackedScene).instantiate()
 	_scene.fighters.assign([one, two])
 	root.add_child(_scene)
+	join(_scene.hub_node.hub)
 	_scene.session.rules.combat.endless = 1
 	_scene.set_physics_process(false)
 	while _scene.effects.warming:
 		await process_frame
 	_scene.set_process(false)
-	_scene.hud.visible = false
 	_scene.effects.effects.set_reduced_flash(_mode == "reduced")
 	for i: int in 2:
 		var model: Node3D = _scene.view.model(i)
@@ -92,11 +129,8 @@ func _edge(name: String, by: int, own: Array) -> float:
 # none does.
 func _catch(name: String, by: int, gap: float, own: Array, slow: String) -> Array:
 	var rules: Dictionary = _scene.session.rules
-	var names: Array = [slow]
 	var theirs: Dictionary = rules.fighters[_fresh().fighters[1 - by].who].moves
-	names.append_array(theirs.keys().filter(func(other: String) -> bool:
-			return not theirs[other].kind in ["beam", "projectile"] and int(theirs[other].start) >= 18))
-	for other: String in names:
+	for other: String in _candidates(theirs, slow):
 		for begins: int in range(0, 50, 2):
 			var state: Dictionary = _placed(gap)
 			Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
@@ -112,6 +146,14 @@ func _catch(name: String, by: int, gap: float, own: Array, slow: String) -> Arra
 						return [other, begins]
 					break
 	return []
+
+
+# The moves a fighter may be caught in, the slow cut first where it is one of his.
+static func _candidates(theirs: Dictionary, slow: String) -> Array:
+	var names: Array = [slow] if theirs.has(slow) else []
+	names.append_array(theirs.keys().filter(func(other: String) -> bool:
+			return not theirs[other].kind in ["beam", "projectile"] and int(theirs[other].start) >= 18))
+	return names
 
 
 # The ticks of the changes, counted from the contact.

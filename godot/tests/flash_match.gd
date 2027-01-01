@@ -11,6 +11,7 @@ extends SceneTree
 
 const Busy := preload("res://tests/busy_match.gd")
 const FlashCount := preload("res://tests/flash_count.gd")
+const Scene := preload("res://tests/flash_scene.gd")
 
 ## A change of relative luminance this large counts, as flash guidelines have it.
 const CHANGE: float = 0.1
@@ -18,17 +19,21 @@ const CHANGE: float = 0.1
 ## a fortieth, as web guidance has it; the larger two tell how wide a change is.
 const AREAS: Array[float] = [0.2, 0.05, 0.025]
 const SIGNALS: Array[String] = ["as shown", "without effects", "added by effects"]
+## Flashes a second at most, as drawn.
+const LIMITS: Dictionary = {"full": 3.0, "reduced": 2.5}
+## To show how near the limit a match lies it is counted again with this share of
+## the area needed, and again with this share of the change in light needed.
+const MARGIN: float = 0.92
 
 
 func _initialize() -> void:
 	_run(OS.get_cmdline_user_args())
 
 
-func _grab() -> Image:
+func _grab(scene: Node) -> Image:
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var image: Image = root.get_texture().get_image()
-	return image
+	return Scene.picture(self, scene.hud, scene.session.state)
 
 
 ## The share of the picture whose luminance differs between the two.
@@ -57,6 +62,7 @@ func _run(args: PackedStringArray) -> void:
 	if args.size() > 2:
 		scene.fighters.assign(args[2].split(","))
 	root.add_child(scene)
+	Scene.join(scene.hub_node.hub)
 	# Straight into a fight that never ends, so that no round gets in the way.
 	scene.session.state.phase = "fight"
 	scene.session.rules.combat.endless = 1
@@ -78,6 +84,11 @@ func _run(args: PackedStringArray) -> void:
 	for area: float in AREAS:
 		meters.append([FlashCount.new(area), FlashCount.new(area), FlashCount.new(area, INF)])
 	var windows: Dictionary = FlashCount.windows()
+	var smaller := FlashCount.new(AREAS[-1] * MARGIN)
+	var smaller_windows: Dictionary = FlashCount.windows(FlashCount.CHANGE, MARGIN)
+	var fainter := FlashCount.new(AREAS[-1])
+	fainter.line = FlashCount.CHANGE * MARGIN
+	var fainter_windows: Dictionary = FlashCount.windows(fainter.line)
 	var most: float = 0.0
 	var counts: Dictionary = {}
 	for tick: int in ticks:
@@ -94,11 +105,10 @@ func _run(args: PackedStringArray) -> void:
 				model.call("settle", 1.0 / (60.0 * frames))
 			if frame < frames - 1:
 				await process_frame
-		scene.hud.visible = false
-		var with: Image = await _grab()
+		var with: Image = await _grab(scene)
 		scene.effects.effects.visible = false
 		scene.effects.effects.screen.visible = false
-		var without: Image = await _grab()
+		var without: Image = await _grab(scene)
 		scene.effects.effects.visible = true
 		scene.effects.effects.screen.visible = true
 		var shown: PackedFloat32Array = FlashCount.luminances(with)
@@ -113,6 +123,10 @@ func _run(args: PackedStringArray) -> void:
 			row[1].add(plain)
 			row[2].add(added)
 		FlashCount.add_to(windows, shown)
+		smaller.add(shown)
+		FlashCount.add_to(smaller_windows, shown)
+		fainter.add(shown)
+		FlashCount.add_to(fainter_windows, shown)
 	print("ticks %d, seed %d, frames drawn per tick %d, reduced flash %s, events %s" % [ticks,
 			seed_of_match, frames, args.has("reduced"), counts])
 	print("largest share of the picture the effects changed %.1f%%" % (most * 100.0))
@@ -127,4 +141,13 @@ func _run(args: PackedStringArray) -> void:
 	var worst: Dictionary = FlashCount.worst_window(windows)
 	print("worst window at %s, ticks %s; whole picture at %.1f%%, ticks %s" % [worst.at, worst.ticks,
 			AREAS[-1] * 100.0, FlashCount.worst_second((meters[-1][0] as RefCounted).changes)])
-	quit(0)
+	var limit: float = LIMITS["reduced" if args.has("reduced") else "full"]
+	print("windows at %.1f or over: %d, at %.1f or over: %d, of %d" % [limit,
+			FlashCount.at_or_over(windows, limit), limit - 0.5, FlashCount.at_or_over(windows, limit - 0.5),
+			(windows.each as Array).size()])
+	for margin: Array in [["%.0f percent of the area needed" % (MARGIN * 100.0), smaller, smaller_windows],
+			["a change counted from %.3f" % fainter.line, fainter, fainter_windows]]:
+		print("with %s: whole picture %.1f, worst window %.1f, windows at %.1f or over: %d" % [margin[0],
+				margin[1].flashes_in_a_second(), FlashCount.in_a_window(margin[2]), limit,
+				FlashCount.at_or_over(margin[2], limit)])
+	quit(1 if Scene.unseen else 0)

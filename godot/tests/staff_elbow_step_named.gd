@@ -24,6 +24,8 @@ const JOLTS: Dictionary = {
 		"Monkey Leap|lands|Right": {4: 10.2, 5: 9.8, 7: 9.7, 30: 19.4},
 		"Monkey Leap|misses|Left": {2: 9.2, 3: 11.7, 31: 10.1},
 		"Monkey Leap|misses|Right": {4: 10.2, 5: 9.8, 7: 9.7, 36: 12.2, 38: 11.4, 39: 13.4},
+		# Air Swing: real in a match. A path was drawn, looked at on 1 January 2027 and
+		# left: it was not plainly better.
 		"Air Swing|lands|Right": {2: 22.9},
 		"Air Swing|misses|Right": {2: 23.4},
 		"Mountain Fall|lands|Left": {4: 9.6},
