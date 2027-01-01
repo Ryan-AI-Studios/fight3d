@@ -15,6 +15,7 @@ const Art := preload("res://view/model/art.gd")
 ## In centimeters a tick.
 const JOLT: float = 9.0
 const STILL: float = 15.0
+## Room either side of a figure, so that one on a line does not come and go.
 const OVER: float = 0.5
 ## How far off the other stands, to be met and to be missed.
 const FARS: Dictionary = {"lands": 16000, "misses": 60000}
@@ -39,8 +40,10 @@ func run(t: RefCounted) -> void:
 				var key: String = "%s|%s|%s" % [name, how, arm]
 				var most: Dictionary = Named.JOLTS.get(key, {})
 				for tick: int in found[arm]:
-					var by: float = found[arm][tick]
-					t.ok(by <= float(most.get(tick, JOLT - OVER)) + OVER,
+					var by: float = found[arm][tick].x
+					var hand: float = found[arm][tick].y
+					var held: float = most[tick] + OVER if most.has(tick) else JOLT
+					t.ok(by < held or not most.has(tick) and hand >= STILL,
 							"%s elbow: %.1f cm farther than its hand at tick %d" % [key, by, tick])
 					seen.append("%s|%d" % [key, tick])
 	for key: String in Named.JOLTS:
@@ -50,8 +53,8 @@ func run(t: RefCounted) -> void:
 	MatchView.models = models
 
 
-# Per arm, the ticks its elbow jumps at and by how much more than its hand, in
-# centimeters.
+# Per arm, the ticks its elbow jumps at or nearly, each with how much farther
+# than its hand it goes and how far the hand goes, in centimeters.
 static func jolts(view: Node, draws: Array, name: String) -> Dictionary:
 	var model: Node3D = view.model(0)
 	model.reset()
@@ -68,7 +71,8 @@ static func jolts(view: Node, draws: Array, name: String) -> Dictionary:
 				var elbow: float = 100.0 * (now[0] as Vector3).distance_to(was[arm][0])
 				var hand: float = 100.0 * (now[1] as Vector3).distance_to(was[arm][1])
 				var tick: int = int(draw[2])
-				if elbow - hand >= JOLT and hand < STILL:
-					found[arm][tick] = maxf(elbow - hand, float(found[arm].get(tick, 0.0)))
+				if elbow - hand >= JOLT - OVER and hand < STILL + OVER \
+						and elbow - hand > (found[arm].get(tick, Vector2.ZERO) as Vector2).x:
+					found[arm][tick] = Vector2(elbow - hand, hand)
 			was[arm] = now
 	return found
