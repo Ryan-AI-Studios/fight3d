@@ -22,18 +22,18 @@ const BEYOND: float = 12.0
 const BLADE_TURN: float = 20.0
 ## Per planned strike, the most the second arm may be in the body, in centimeters.
 const DEPTH: Dictionary = {"Heaven Splitter": 2.0}
-## The twitches left, as "attack tick and arm": looked at on a sheet and either
+## The twitches left at each distance, as "attack tick and arm": looked at on a sheet and either
 ## read as a swing or left to stand. One that has gone is taken off.
 const KNOWN: Dictionary = {
 	# The loose left elbow goes out and round, over four ticks.
-	"Lee Side": ["7 L", "8 L", "9 L", "10 L"],
-	# 12 and 42 are the hand letting go; 46 and 47 are the arm on its way back to
-	# the hilt, spread from attack tick 43.
-	"Storm Lunge": ["12 L", "42 L", "46 L", "47 L"],
-	"Long Thrust": ["15 L", "15 R"],
-	"Second Wind": ["19 L"],
-	"Heel": ["22 R"],
-	"Ankle Tap": ["26 R"],
+	"Lee Side": {16000: ["7 L", "8 L", "9 L", "10 L"], 80000: ["7 L", "8 L", "9 L", "10 L"]},
+	# 12 and 42 are the hand letting go, near only; 46 is the arm on its way back
+	# to the hilt, spread from attack tick 43.
+	"Storm Lunge": {16000: ["12 L", "42 L", "46 L"], 80000: ["46 L"]},
+	"Long Thrust": {16000: ["15 L", "15 R"]},
+	"Second Wind": {16000: ["19 L"]},
+	"Heel": {16000: ["22 R"]},
+	"Ankle Tap": {16000: ["26 R"], 80000: ["26 R"]},
 }
 ## The most Falling Leaf's chest turns in one of ticks 8 to 14, in degrees, by how
 ## far off the other stands: his sword is overhead and he has no turn to make. A
@@ -65,10 +65,11 @@ func run(t: RefCounted) -> void:
 	view._clock = TickClock.new()
 	var model: Node3D = view.model(0)
 	for name: String in strike.moves:
-		var found: Dictionary = {}
 		var turned: float = 0.0
 		var sunk: float = 0.0
 		for far: int in [16000, 80000]:
+			# Each distance apart, or a known twitch near would hide a new one far.
+			var found: Dictionary = {}
 			model.reset()
 			var draws: Array = ArmDraws.of(strike, name, far)
 			view.draw_between(draws[0][0], draws[0][0], 1.0)
@@ -87,13 +88,14 @@ func run(t: RefCounted) -> void:
 					sunk = maxf(sunk, 100.0 * model.retarget.arms.sunk_arm())
 				last = now
 				pointed = way
-		var known: Array = KNOWN.get(name, [])
-		var fresh: Array = found.keys().filter(func(one: String) -> bool: return not known.has(one))
-		var gone: Array = known.filter(func(one: String) -> bool: return not found.has(one))
-		t.ok(fresh.is_empty(), "%s: no elbow jumps by itself but those known (tick and arm: %s)"
-				% [name, ", ".join(PackedStringArray(fresh))])
-		t.ok(gone.is_empty(), "%s: take these off the known twitches, they are gone: %s"
-				% [name, ", ".join(PackedStringArray(gone))])
+			var known: Array = KNOWN.get(name, {}).get(far, [])
+			var fresh: Array = found.keys().filter(
+					func(one: String) -> bool: return not known.has(one))
+			var gone: Array = known.filter(func(one: String) -> bool: return not found.has(one))
+			t.ok(fresh.is_empty(), "%s at %d: no elbow jumps by itself but those known (tick and arm: %s)"
+					% [name, far, ", ".join(PackedStringArray(fresh))])
+			t.ok(gone.is_empty(), "%s at %d: take these off the known twitches, they are gone: %s"
+					% [name, far, ", ".join(PackedStringArray(gone))])
 		if name == "Back Heel":
 			t.ok(turned <= BLADE_TURN, "%s: the blade turns %.0f degrees in a tick, %.0f at most"
 					% [name, turned, BLADE_TURN])

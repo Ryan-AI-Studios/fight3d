@@ -90,7 +90,12 @@ func _run() -> void:
 		text += "\t], \"%s\", %s],\n" % [TurnPlan.key(move,
 				float(strike.k.rules.fighters[0].height) / Units.METER), str(when)]
 		print(name)
-	FileAccess.open(INTO, FileAccess.WRITE).store_string(text + "}\n")
 	SwordPlan.finding = false
 	MatchView.models = models
+	var into := FileAccess.open(INTO, FileAccess.WRITE)
+	if into == null:
+		printerr("Cannot write %s: %s" % [INTO, error_string(FileAccess.get_open_error())])
+		quit(1)
+		return
+	into.store_string(text + "}\n")
 	quit()

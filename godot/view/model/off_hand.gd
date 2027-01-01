@@ -118,14 +118,24 @@ func _come_back(arms: Arms, palm: Vector3, way: Vector3, main: Basis, other: Bas
 		trunk: Basis, may_move: bool, length: float, regrip: float, floor_at: float) -> Vector3:
 	var grip: Vector3 = arms.hold(palm, way, main, other, behind, trunk, may_move, length)
 	var hilt: Vector3 = arms.rig.at("WeaponL")
+	# All the way back, the hand is the very one that holds.
+	if regrip >= 1.0:
+		_loose = 0.0
+		free = false
+		gap = arms.gap
+		return grip
+	var held: Quaternion = arms.rig.turned("LeftHand").get_rotation_quaternion()
 	var chest := Basis(trunk.get_rotation_quaternion().slerp(
 			arms.rig.turned("UpperChest").get_rotation_quaternion(), regrip))
 	arms.rig.turn("UpperChest", chest)
 	grip = arms.place(1, palm.lerp(grip, regrip), main, chest)
-	var hung: Vector3 = arms.rig.at("LeftUpperArm") + chest * Vector3(-0.06, -0.46, -0.2)
-	var to: Vector3 = hung.lerp(hilt, regrip)
+	var hip: Vector3 = arms.rig.at("LeftUpperArm") + chest * Vector3(-0.06, -0.46, -0.2)
+	var to: Vector3 = hip.lerp(hilt, regrip)
 	arms.place(0, to, Basis.IDENTITY, chest)
 	_out_of_trunk(arms, to, chest, floor_at)
+	# The wrist comes round on the way, not all at once as it takes the hilt.
+	var hung: Quaternion = arms.rig.turned("LeftHand").get_rotation_quaternion()
+	_laid(arms, arms.rig.at("WeaponL"), chest, Basis(hung.slerp(held, regrip)))
 	_loose = 1.0 - regrip
 	free = _loose > 0.0
 	gap = 0.0
@@ -180,10 +190,14 @@ static func _place(arms: Arms, palm: Vector3, chest: Basis, open: float) -> void
 	var wanted := _frame(Vector3(0.15, 1.0, 0.0).normalized(), Vector3.RIGHT)
 	var turn: Basis = wanted * rest.inverse()
 	var hung: Quaternion = rig.turned("LeftHand").get_rotation_quaternion()
-	var by := Basis(hung.slerp(turn.get_rotation_quaternion(), open))
-	# The wrist goes where the turned hand's palm comes out at the point.
+	_laid(arms, palm, chest, Basis(hung.slerp(turn.get_rotation_quaternion(), open)))
+
+
+# The free hand turned as by has it, its wrist where that puts the palm at the point.
+static func _laid(arms: Arms, palm: Vector3, chest: Basis, by: Basis) -> void:
+	var socket: Vector3 = arms.rig.rest("WeaponL") - arms.rig.rest("LeftHand")
 	arms.place(0, palm - by * socket + chest * socket, Basis.IDENTITY, chest)
-	rig.turn("LeftHand", by)
+	arms.rig.turn("LeftHand", by)
 
 
 static func _frame(along: Vector3, facing: Vector3) -> Basis:

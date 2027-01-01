@@ -112,6 +112,8 @@ func at(move: Dictionary, time: float, contact: Vector3, clock: float) -> void:
 	_contact = contact
 	var wanted: float = 0.0
 	one_handed = false
+	# A strike broken off leaves no hand on its way back.
+	regrip = 0.0
 	if contact != Vector3.INF:
 		var start: float = float(move.start) - 1.0
 		# Nothing steps forward at one who is behind.

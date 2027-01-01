@@ -29,12 +29,14 @@ static func at(name: String, time: float, move: Dictionary, arms: Vector2) -> Ar
 	var rows: Array = entry[1]
 	var count: int = rows.size() / WIDE
 	# The first row is for attack time 0.
-	var when: float = clampf(TurnPlan.retimed(time, move, entry[0]), 0.0, float(count - 1))
+	var timed: float = TurnPlan.retimed(time, move, entry[0])
+	var back: Array = entry[3]
+	# Asked of the time itself: held to the rows, one before them would pass for the first.
+	if timed <= float(back[0]) or timed >= float(back[2]):
+		return []
+	var when: float = clampf(timed, 0.0, float(count - 1))
 	var below: int = int(when)
 	var above: int = mini(below + 1, count - 1)
-	var back: Array = entry[3]
-	if when <= float(back[0]) or when >= float(back[2]):
-		return []
 	var share: float = 1.0 if when <= float(back[1]) \
 			else (float(back[2]) - when) / (float(back[2]) - float(back[1]))
 	var found: Array = []
