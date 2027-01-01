@@ -18,6 +18,11 @@ const CHANGE: float = 0.1
 ## a fortieth, as web guidance has it; the larger two tell how wide a change is.
 const AREAS: Array[float] = [0.2, 0.05, 0.025]
 const SIGNALS: Array[String] = ["as shown", "without effects", "added by effects"]
+## Flashes a second at most, as drawn.
+const LIMITS: Dictionary = {"full": 3.0, "reduced": 2.5}
+## The count is made once more with a change this much smaller counting, to show
+## how near the limit a match lies.
+const LOWER: float = FlashCount.CHANGE * 0.92
 
 
 func _initialize() -> void:
@@ -78,6 +83,9 @@ func _run(args: PackedStringArray) -> void:
 	for area: float in AREAS:
 		meters.append([FlashCount.new(area), FlashCount.new(area), FlashCount.new(area, INF)])
 	var windows: Dictionary = FlashCount.windows()
+	var lower := FlashCount.new(AREAS[-1])
+	lower.line = LOWER
+	var lower_windows: Dictionary = FlashCount.windows(LOWER)
 	var most: float = 0.0
 	var counts: Dictionary = {}
 	for tick: int in ticks:
@@ -94,7 +102,6 @@ func _run(args: PackedStringArray) -> void:
 				model.call("settle", 1.0 / (60.0 * frames))
 			if frame < frames - 1:
 				await process_frame
-		scene.hud.visible = false
 		var with: Image = await _grab()
 		scene.effects.effects.visible = false
 		scene.effects.effects.screen.visible = false
@@ -113,6 +120,8 @@ func _run(args: PackedStringArray) -> void:
 			row[1].add(plain)
 			row[2].add(added)
 		FlashCount.add_to(windows, shown)
+		lower.add(shown)
+		FlashCount.add_to(lower_windows, shown)
 	print("ticks %d, seed %d, frames drawn per tick %d, reduced flash %s, events %s" % [ticks,
 			seed_of_match, frames, args.has("reduced"), counts])
 	print("largest share of the picture the effects changed %.1f%%" % (most * 100.0))
@@ -127,4 +136,11 @@ func _run(args: PackedStringArray) -> void:
 	var worst: Dictionary = FlashCount.worst_window(windows)
 	print("worst window at %s, ticks %s; whole picture at %.1f%%, ticks %s" % [worst.at, worst.ticks,
 			AREAS[-1] * 100.0, FlashCount.worst_second((meters[-1][0] as RefCounted).changes)])
+	var limit: float = LIMITS["reduced" if args.has("reduced") else "full"]
+	print("windows at %.1f or over: %d, at %.1f or over: %d, of %d" % [limit,
+			FlashCount.at_or_over(windows, limit), limit - 0.5, FlashCount.at_or_over(windows, limit - 0.5),
+			(windows.each as Array).size()])
+	print("with a change counted from %.3f: whole picture %.1f, worst window %.1f, windows at %.1f or over: %d" % [
+			LOWER, lower.flashes_in_a_second(), FlashCount.in_a_window(lower_windows), limit,
+			FlashCount.at_or_over(lower_windows, limit)])
 	quit(0)

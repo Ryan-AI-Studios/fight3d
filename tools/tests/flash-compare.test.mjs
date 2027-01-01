@@ -141,3 +141,28 @@ test('a line cut off or with a count that is no number fails', () => {
     assert.notEqual(problems.length, 0, line);
   }
 });
+
+// flash_match.gd: the whole picture and the worst window.
+const match = (whole, window) =>
+  `over 2.5% of the picture, as shown: 9 opposing changes, most flashes in a second ${whole}, widest change 12.0%, next 2.40%\n`
+  + `inside any one window of (17, 13), as shown: most flashes in a second ${window}`;
+const held2 = (normal, reduced) => compare(match(...normal), match(...reduced)).problems;
+
+test('a match is read for its worst window, on each side against its limit', () => {
+  assert.equal(compare(match('2.0', '3.0'), match('1.0', '2.0')).cases, 2);
+  assert.match(held2(['2.0', '3.5'], ['1.0', '2.0']).join(), /worst window counts 3.5, over 3/);
+  assert.match(held2(['2.0', '3.0'], ['1.0', '3.0']).join(), /worst window counts 3, over 2.5/);
+});
+
+test('a reduced window above normal is a fault only if above the whole picture too', () => {
+  assert.deepEqual(held2(['2.5', '2.0'], ['1.0', '2.5']), []);
+  assert.match(held2(['1.5', '2.0'], ['1.0', '2.5']).join(), /worst window counts 2.5 with reduced/);
+  assert.match(held2(['2.0', '2.0'], ['2.5', '2.0']).join(), /as shown counts 2.5 with reduced/);
+});
+
+test('a match log with its window line missing or cut off fails', () => {
+  const [whole, window] = match('1.0', '1.0').split('\n');
+  for (const log of [whole, `${whole}\n${window.slice(0, -3)}`]) {
+    assert.notDeepEqual(compare(log, match('1.0', '1.0')).problems, []);
+  }
+});

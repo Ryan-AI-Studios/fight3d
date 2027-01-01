@@ -20,6 +20,8 @@ const WINDOW_SHARE: float = 0.0102
 ## Picture points from one window to the next.
 const WINDOW_STEP: int = 1
 
+## The change that counts. Lowered to show a margin.
+var line: float = CHANGE
 ## The ticks on which the picture changed one way, having last changed the other.
 var changes := PackedInt32Array()
 ## The largest share of the picture that changed the same way at once.
@@ -49,7 +51,8 @@ func _init(area: float, bright: float = BRIGHT) -> void:
 
 ## True if every frame is a sixtieth, as --fixed-fps 60 makes it. Otherwise what
 ## goes by the clock differs from run to run, and so does the count: says so and
-## ends the run.
+## ends the run. Every counting tool starts here, so here the log is told that
+## none hides the health bars and the text a player sees over the fight.
 static func steady(tree: SceneTree) -> bool:
 	# With vsync on, a 60 Hz screen would pass for the flag.
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -60,6 +63,7 @@ static func steady(tree: SceneTree) -> bool:
 			printerr("Run Godot with --fixed-fps 60 (before --): counts differ between runs without it.")
 			tree.quit(1)
 			return false
+	print("HUD: the health bars and the text over the fight are in every picture counted")
 	return true
 
 
@@ -86,14 +90,16 @@ static func luminances(image: Image) -> PackedFloat32Array:
 ## the same in every window, so that is worked out once, in "pixels", and each
 ## window keeps only its own changes: thousands of counters would take minutes
 ## where this takes seconds.
-static func windows() -> Dictionary:
+static func windows(changed: float = CHANGE) -> Dictionary:
 	var each: Array = []
 	for y: int in range(0, SMALL.y - WINDOW.y + 1, WINDOW_STEP):
 		for x: int in range(0, SMALL.x - WINDOW.x + 1, WINDOW_STEP):
 			each.append({"at": Vector2i(x, y), "way": 0, "changes": PackedInt32Array()})
 	var counter: GDScript = load("res://tests/flash_count.gd")
 	# No area is large enough for it: it only follows the pixels.
-	return {"pixels": counter.new(INF), "each": each}
+	var pixels: RefCounted = counter.new(INF)
+	pixels.line = changed
+	return {"pixels": pixels, "each": each}
 
 
 ## Counts one more picture in every window, as add does for the whole picture.
@@ -169,6 +175,12 @@ static func in_a_window(all: Dictionary) -> float:
 	return most
 
 
+## How many windows have that many flashes in some second, or more.
+static func at_or_over(all: Dictionary, figure: float) -> int:
+	return (all.each as Array).filter(func(one: Dictionary) -> bool:
+			return most_in_a_second(one.changes) >= figure).size()
+
+
 ## Where the window with the most flashes in a second lies, and the ticks of the
 ## changes in its worst second.
 static func worst_window(all: Dictionary) -> Dictionary:
@@ -221,9 +233,9 @@ func add(values: PackedFloat32Array) -> void:
 		var from: float = _extreme[i]
 		var way: int = _going[i]
 		var high: float = _high[i] if way == 0 else from
-		if value - from >= CHANGE and way != 1 and from < _bright:
+		if value - from >= line and way != 1 and from < _bright:
 			_turn(i, 1, value)
-		elif high - value >= CHANGE and way != -1 and value < _bright:
+		elif high - value >= line and way != -1 and value < _bright:
 			_turn(i, -1, value)
 		elif way == 0:
 			_extreme[i] = minf(from, value)

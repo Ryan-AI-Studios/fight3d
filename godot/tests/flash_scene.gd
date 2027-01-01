@@ -41,7 +41,6 @@ func _open(one: String, two: String) -> void:
 	while _scene.effects.warming:
 		await process_frame
 	_scene.set_process(false)
-	_scene.hud.visible = false
 	_scene.effects.effects.set_reduced_flash(_mode == "reduced")
 	for i: int in 2:
 		var model: Node3D = _scene.view.model(i)
@@ -92,11 +91,8 @@ func _edge(name: String, by: int, own: Array) -> float:
 # none does.
 func _catch(name: String, by: int, gap: float, own: Array, slow: String) -> Array:
 	var rules: Dictionary = _scene.session.rules
-	var names: Array = [slow]
 	var theirs: Dictionary = rules.fighters[_fresh().fighters[1 - by].who].moves
-	names.append_array(theirs.keys().filter(func(other: String) -> bool:
-			return not theirs[other].kind in ["beam", "projectile"] and int(theirs[other].start) >= 18))
-	for other: String in names:
+	for other: String in _candidates(theirs, slow):
 		for begins: int in range(0, 50, 2):
 			var state: Dictionary = _placed(gap)
 			Attacks.begin(state.fighters[by], state.fighters[1 - by], name, true)
@@ -112,6 +108,14 @@ func _catch(name: String, by: int, gap: float, own: Array, slow: String) -> Arra
 						return [other, begins]
 					break
 	return []
+
+
+# The moves a fighter may be caught in, the slow cut first where it is one of his.
+static func _candidates(theirs: Dictionary, slow: String) -> Array:
+	var names: Array = [slow] if theirs.has(slow) else []
+	names.append_array(theirs.keys().filter(func(other: String) -> bool:
+			return not theirs[other].kind in ["beam", "projectile"] and int(theirs[other].start) >= 18))
+	return names
 
 
 # The ticks of the changes, counted from the contact.

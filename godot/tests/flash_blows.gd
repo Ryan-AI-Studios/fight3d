@@ -44,9 +44,8 @@ const SCRIPTED: Array[Dictionary] = [
 ]
 
 var _folder: String = ""
-var _over: bool = false
-
-
+## A case was over its limit, or never landed.
+var _failed: bool = false
 
 func _initialize() -> void:
 	_run.call_deferred(OS.get_cmdline_user_args())
@@ -68,7 +67,7 @@ func _run(args: PackedStringArray) -> void:
 	for attacker: String in NAMES:
 		for seat: int in (1 if _folder != "" else 2):
 			await _seated(attacker, seat, wanted)
-	quit(1 if _over else 0)
+	quit(1 if _failed else 0)
 
 
 # One scene for each of the two seats the striker may sit in.
@@ -92,7 +91,7 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 			# Each version at its own edge: a held move may reach further.
 			var edge: float = _edge(name, seat, own)
 			if edge < 0.0:
-				print("MISSED %s never lands" % label)
+				_miss("%s never lands" % label)
 				continue
 			if _folder != "":
 				await _count(attacker, name, label + ("" if all else " counter"), "near", seat,
@@ -115,7 +114,7 @@ func _seated(attacker: String, seat: int, wanted: PackedStringArray) -> void:
 			continue
 		var ends: Array = Follow.find(_scene.session.rules, _placed(NEAR), seat, case[0], case[1])
 		if ends.is_empty():
-			print("MISSED %s never follows %s" % [case[1], case[0]])
+			_miss("%s never follows %s" % [case[1], case[0]])
 			continue
 		for end: Array in (ends if ends[0][2] != ends[1][2] else [ends[0]]):
 			await _count(attacker, case[0], "%s then %s at %d" % [case[0], case[1], end[2]], "near", seat,
@@ -164,10 +163,11 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		var forced: Dictionary = _scene.session.rules.fighters[state.fighters[by].who].moves[move_name]
 		total = int(forced.total) + (HELD if forced.has("long") else 0)
 		if countered:
-			var slow: String = SLOW[NAMES[1 - NAMES.find(attacker)]]
+			# The one who stands opposite, who in a mirror is the attacker himself.
+			var slow: String = SLOW[_pair[1 - by]]
 			caught = _catch(move_name, by, gap, own, slow)
 			if caught.is_empty():
-				print("MISSED %s cannot be met as a Counter Hit" % name)
+				_miss("%s cannot be met as a Counter Hit" % name)
 				return
 		Attacks.begin(state.fighters[by], state.fighters[1 - by], move_name, true)
 	if follow != null:
@@ -215,17 +215,23 @@ func _count(attacker: String, move_name: String, name: String, where: String, by
 		effects.visible = true
 		_scene.effects.effects.screen.visible = true
 	if countered and (not "counter" in kinds or struck.find("own") >= 0):
-		print("MISSED %s was not the Counter Hit: %s %s" % [name, kinds, struck])
+		_miss("%s was not the Counter Hit: %s %s" % [name, kinds, struck])
 	elif contact < 0:
-		print("MISSED %s %s at %.1f m" % [name, where, gap])
+		_miss("%s %s at %.1f m" % [name, where, gap])
 	if follow != null and not followed:
-		print("MISSED %s: nothing followed in the air" % name)
+		_miss("%s: nothing followed in the air" % name)
 	if _folder == "":
 		print("BLOW|%s|%s|%s|p%d|%.1f|%.1f|%.1f|%.1f|%s|%s|%s|%s|next %.2f" % [_mode, name, where, by + 1, gap,
 				shown.flashes_in_a_second(), plain.flashes_in_a_second(), shown.widest * 100.0,
 				",".join(kinds), _after(shown.changes, contact), _after(plain.changes, contact),
 				",".join(struck), shown.nearest() * 100.0])
 		if shown.flashes_in_a_second() > float(LIMITS[_mode]):
-			_over = true
+			_failed = true
 			print("OVER %s %s p%d: %.1f flashes a second" % [name, where, by + 1,
 					shown.flashes_in_a_second()])
+
+
+# A case that does not happen has not been counted.
+func _miss(what: String) -> void:
+	_failed = true
+	print("MISSED " + what)

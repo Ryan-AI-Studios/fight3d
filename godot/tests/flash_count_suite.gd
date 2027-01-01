@@ -3,6 +3,9 @@
 extends RefCounted
 
 const FlashCount := preload("res://tests/flash_count.gd")
+const Scene := preload("res://tests/flash_scene.gd")
+const Blows := preload("res://tests/flash_blows.gd")
+const Loader := preload("res://data/loader.gd")
 
 const PIXELS: int = 100
 
@@ -28,6 +31,9 @@ func run(t: RefCounted) -> void:
 	_shrunk(t)
 	_windowed(t)
 	_alike(t)
+	_margin(t)
+	_own_moves(t)
+	_hud_left_in(t)
 
 
 # What stays just under the area is told, what grows into a change is not.
@@ -161,6 +167,52 @@ func _alike(t: RefCounted) -> void:
 			wrong += 1
 	t.ok(counted > 100, "there is something to count: %d changes" % counted)
 	t.equal(wrong, 0, "windows that count otherwise than a counter of their own part")
+
+
+# A change a little under the line counts only with the line lowered, and the
+# windows at or over a figure are told apart by it.
+func _margin(t: RefCounted) -> void:
+	var as_is: Dictionary = FlashCount.windows()
+	var lowered: Dictionary = FlashCount.windows(FlashCount.CHANGE * 0.92)
+	for tick: int in 60:
+		var picture := PackedFloat32Array()
+		picture.resize(FlashCount.SMALL.x * FlashCount.SMALL.y)
+		for y: int in range(20, 30):
+			for x: int in range(40, 46):
+				picture[y * FlashCount.SMALL.x + x] = 0.095 if (tick / 10) % 2 == 1 else 0.0
+		FlashCount.add_to(as_is, picture)
+		FlashCount.add_to(lowered, picture)
+	t.equal([FlashCount.in_a_window(as_is), FlashCount.at_or_over(as_is, 0.5)], [0.0, 0],
+			"0.095 is no change")
+	var most: float = FlashCount.in_a_window(lowered)
+	var count: int = FlashCount.at_or_over(lowered, most)
+	t.ok(most == 2.5 and count > 0 and count < (lowered.each as Array).size()
+			and FlashCount.at_or_over(lowered, most + 0.5) == 0,
+			"with the line lower it is %.1f a second, in %d windows" % [most, count])
+
+
+# The slow move to be countered in is the opponent's own, in a mirror too.
+func _own_moves(t: RefCounted) -> void:
+	var book: Dictionary = {"Quick": {"kind": "vertical", "start": 8}, "Slow": {"kind": "vertical", "start": 20},
+			"Bolt": {"kind": "beam", "start": 30}}
+	t.equal(Scene._candidates(book, "Another's"), ["Slow"], "a move he does not have is not asked for")
+	t.equal(Scene._candidates(book, "Quick"), ["Quick", "Slow"], "his slow cut comes first")
+	var rules: Dictionary = Loader.load_rules(["itsuki", "shihou"]).rules
+	for i: int in 2:
+		var name: String = ["itsuki", "shihou"][i]
+		t.ok(rules.fighters[i].moves.has(Blows.SLOW[name]), "%s has his slow cut" % name)
+
+
+# A player sees the health bars and the text, so no counting tool hides them.
+func _hud_left_in(t: RefCounted) -> void:
+	var hiding: Array = []
+	var read: int = 0
+	for file: String in DirAccess.get_files_at("res://tests"):
+		if file.begins_with("flash_") and file.ends_with(".gd") and not file.ends_with("_suite.gd"):
+			read += 1
+			if FileAccess.get_file_as_string("res://tests/" + file).contains("hud.visible"):
+				hiding.append(file)
+	t.ok(read >= 6 and hiding.is_empty(), "no counting tool hides the HUD: %s of %d" % [hiding, read])
 
 
 # Two seconds of the first count pixels alternating, hold ticks at each level.

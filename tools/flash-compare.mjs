@@ -2,7 +2,9 @@
 //   node tools/flash-compare.mjs normal.log reduced.log [normal.log reduced.log ...]
 // The logs are what the counting tools under godot/tests print. No case may
 // count more with reduced flash, nor either side more than its own limit. A case
-// looked at and accepted is listed below, by name.
+// looked at and accepted is listed below, by name. A match is read for its worst
+// window too: there reduced above normal is a fault only if it is also above
+// normal's figure for the whole picture.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -19,9 +21,12 @@ export const ACCEPTED = [{normal: 'normal', reduced: 'reduced', name: 'ultimate 
 const ROW = /^(\w+) \| (.+?) \| over 2\.5%(?: \| as shown)?: (\d+) changes, ([\d.]+) flashes\/s/;
 // flash_match.gd.
 const MATCH = /^over 2\.5% of the picture, (as shown): (\d+) opposing changes, most flashes in a second ([\d.]+)/;
+const WINDOW = /^inside any one window of .+, as shown: most flashes in a second ([\d.]+)/;
+const WHOLE = 'as shown';
+const WORST = 'worst window';
 // What a line of one of those begins with: one that does not go on as it should
 // was cut off.
-const BEGUN = /^(\w+ \| .+? \| over 2\.5%( \| as shown)?:|over 2\.5% of the picture, as shown:)/;
+const BEGUN = /^(\w+ \| .+? \| over 2\.5%( \| as shown)?:|over 2\.5% of the picture, as shown:|inside any one window)/;
 // Every field of a line of flash_blows.gd.
 const BLOW_FIELDS = 14;
 const NUMBER = /^\d+(\.\d+)?$/;
@@ -45,8 +50,10 @@ export function counts(text) {
   for (const line of text.split(/\r?\n/)) {
     const row = ROW.exec(line);
     const match = MATCH.exec(line);
+    const window = WINDOW.exec(line);
     if (row) add(row[2], {mode: row[1], changes: Number(row[3]), rate: Number(row[4])});
-    else if (match) add(match[1], {changes: Number(match[2]), rate: Number(match[3])});
+    else if (match) add(match[1], {changes: Number(match[2]), rate: Number(match[3]), of: 'match'});
+    else if (window) add(WORST, {rate: Number(window[1])});
     else if (line.startsWith('BLOW|')) {
       // flash_blows.gd and flash_echo.gd: move, place, player, distance, count.
       const part = line.split('|');
@@ -61,6 +68,7 @@ export function counts(text) {
     } else if (/^(MISSED |WRONG\|)/.test(line)) missed.push(line);
     else if (BEGUN.test(line)) missed.push(`cut off or malformed: ${line}`);
   }
+  if (found.get(WHOLE)?.of === 'match' && !found.has(WORST)) missed.push('a match with no worst window');
   return {found, who, missed};
 }
 
@@ -90,7 +98,7 @@ export function compare(normalText, reducedText, exceptions = ACCEPTED) {
       problems.push(`${said}: its exception is no longer needed, take it out of ACCEPTED`);
     } else if (listed && value.rate <= listed.ceiling && value.changes <= (listed.changes ?? plain.changes)) {
       accepted.push(`${said}: accepted, ${listed.why}`);
-    } else if (value.rate > plain.rate) {
+    } else if (value.rate > plain.rate && !(name === WORST && value.rate <= normal.found.get(WHOLE)?.rate)) {
       problems.push(listed
         ? `${said}, ${value.changes} changes against ${plain.changes}: beyond its exception`
         : said);
