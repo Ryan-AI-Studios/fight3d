@@ -76,9 +76,33 @@ test('the exception covers no other seat, fighter or scene', () => {
   assert.equal(compare(stroke('normal', '1.5'), stroke('reduced', '2.0'), OWN).problems.length, 1);
 });
 
-test('the list in use excuses nothing', () => {
+test('the list in use excuses no other scene', () => {
   assert.equal(compare(stroke('moon', '1.5'), stroke('moonred', '2.0')).problems.length, 1);
   assert.equal(compare(landed('normal', '1.5', 8), landed('reduced', '2.0', 10)).problems.length, 1);
+});
+
+// The one case in the list in use.
+const mountain = (reduced, changes, ultimate = 'Five Finger Mountain by player 2', normal = '1.0') =>
+  compare(landed('normal', normal, 8, ultimate), landed('reduced', reduced, changes, ultimate));
+
+test("the list's accepted case passes at its ceiling with its number of changes", () => {
+  const {problems, accepted} = mountain('1.5', 6);
+  assert.deepEqual(problems, []);
+  assert.match(accepted.join(), /ultimate far side.*accepted/);
+});
+
+test("the list's accepted case fails past either bound", () => {
+  assert.match(mountain('2.0', 6).problems.join(), /beyond its exception/);
+  assert.match(mountain('1.5', 7).problems.join(), /beyond its exception/);
+});
+
+test("the list's exception fails once unneeded and covers no other", () => {
+  assert.match(mountain('1.0', 6).problems.join(), /no longer needed/);
+  for (const other of ['Eye of the Storm by player 2', 'Five Finger Mountain by player 1']) {
+    const {problems, accepted} = mountain('1.5', 6, other);
+    assert.equal(problems.length, 1);
+    assert.deepEqual(accepted, []);
+  }
 });
 
 // An exception for an Ultimate, told apart by what the log says landed, that

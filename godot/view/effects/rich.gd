@@ -60,7 +60,10 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0,
 		# his copy close counted it once more on a countered Mountain Fall.
 		_shape(hits, "rich", s, 0, Vector2.ONE * STAR, 2.0 * TICK, 0.0, hits.lean + seed, seed + 4.0, curl,
 				0.0, {"cool": COOL, "clean": 1.0, "core": 1.0})
-		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
+		# Smaller with reduced flash: at the calm size alone, its glow tipped one more
+		# change over on a countered Monkey Leap.
+		var calm: float = hits.CALM if hits.reduced else 1.0
+		_shape(hits, "back_rich", s, 4, Vector2.ONE * 3.0 * scale * calm, 12.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0,
 				set_back)
 		_shape(hits, "back_rich", s, 1, Vector2(2.2, 1.8) * scale, 13.0 * TICK, TICK, along, seed + 1.0, curl,
 				0.72, set_back.merged({"power": hits.heat * 0.3}))

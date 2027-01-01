@@ -1,12 +1,15 @@
 # The staff fighter's arms through a strike, as tests/make_arm_turns.gd worked
 # them out: where each palm is on the staff, how the hand is turned and which way
-# the elbow goes, on every tick. Nothing here is carried from draw to draw, so a
-# freeze, a rewind or a fraction of a tick all find the same pose.
+# the elbow goes, on every tick. Only the rear upper arm's roll is carried from
+# draw to draw, in roll_arm; the rest a freeze, a rewind or a fraction of a tick
+# all find the same.
 extends RefCounted
 
 const ArmTurns := preload("res://view/model/arm_turns.gd")
 const TurnPlan := preload("res://view/model/turn_plan.gd")
 const StrikeRoll := preload("res://view/model/strike_roll.gd")
+const Moves := preload("res://view/monkey/monkey_moves.gd")
+const ArmRoll := preload("res://view/monkey/arm_roll.gd")
 ## A row: the attack's time, then per hand its turn (x, y, z, w) and the elbow's
 ## way (x, y, z), both in the chest's space, and its place on the staff; last
 ## the hips' drop.
@@ -19,9 +22,14 @@ const WIDE: int = 18
 const GUARD_GRIP: Dictionary = {"Felled Tree": [0], "Mountain Fall": [0, 1], "Root and Branch": [0],
 		"Air Smash": [0], "Double Drop": [0], "Five Finger Mountain": [0]}
 
+## Strikes whose planned elbow is still held to the range, over these attack ticks
+## round the blow. The plan is made from the blow landing: missed, the hands end up
+## a little elsewhere. Nowhere else, where the rule would move elbows that are right.
+const RANGED: Dictionary = {"Other Way": Vector2(14.0, 18.0), "Mountain Fall": Vector2(26.0, 28.0)}
+
 ## The most the front hand turns in a tick, beyond the staff's own swing, in
 ## radians, where the guard's grip would have it snap round.
-const SLOW_HAND: Dictionary = {"Five Finger Mountain": 0.5, "Mountain Fall": 0.5}
+const SLOW_HAND: Dictionary = {"Five Finger Mountain": 0.48, "Mountain Fall": 0.5}
 
 ## Per strike: what it was worked out from, its rows, the timing it was made at.
 static var TURNS: Dictionary = ArmTurns.TURNS
@@ -32,6 +40,15 @@ var finding: bool = false
 var guard_hands: Array = []
 ## The front hand's most in a tick of the strike being solved.
 var slow: float = INF
+## A strike on the long staff's grip: the fists stay along the staff, the thumbs
+## as they were, and a hand turns only about it.
+var kept: bool = false
+## Where the rear upper arm is rolled to, as ArmRoll.at gives it.
+var roll := Vector2.ZERO
+## The strike being made, and the rear upper arm's roll as last drawn: [it, radians].
+var _name: String = ""
+var _rolled: Array = []
+var _time: float = 0.0
 ## What the last posing did, per hand: [turn, way, place].
 var shown: Array = [[], []]
 ## The chest's turn they were recorded against.
@@ -43,15 +60,23 @@ var _known: Dictionary = {}
 
 ## What a strike's rows depend on besides the model.
 static func key(name: String, move: Dictionary, height: float) -> String:
+	# A long staff's grip moves the hands without moving what the above sees.
+	var row: Dictionary = Moves.of(move)
 	return (TurnPlan.key(move, height) + str(StrikeRoll.FIRST.get(name))
-			+ str(StrikeRoll.ELBOWS.get(name))).md5_text()
+			+ str(StrikeRoll.ELBOWS.get(name)) + (str(row) if row.has("swung") else "")).md5_text()
 
 
 ## Finds the row for the attack's time, or none.
 func at(name: String, attack_time: float, move: Dictionary, height: float) -> void:
 	_row = []
-	guard_hands = GUARD_GRIP.get(name, []) if finding or not TURNS.has(name) else []
+	_name = name
+	_time = attack_time
+	roll = Vector2.ZERO if move.is_empty() else ArmRoll.at(name, attack_time, int(move.start))
+	# Held until a row is found: rows that no longer fit leave the strike as
+	# if it had none.
+	guard_hands = GUARD_GRIP.get(name, [])
 	slow = SLOW_HAND.get(name, INF)
+	kept = not move.is_empty() and Moves.of(move).has("swung")
 	if finding or move.is_empty() or not TURNS.has(name):
 		return
 	var named: Array = [name, height, move.hash(), TURNS[name][0]]
@@ -68,6 +93,7 @@ func at(name: String, attack_time: float, move: Dictionary, height: float) -> vo
 			var share: float = (time - float(rows[from])) / (float(rows[from + WIDE]) - float(rows[from]))
 			_row = between(rows.slice(from + 1, from + WIDE), rows.slice(from + WIDE + 1, from + WIDE * 2),
 					share)
+			guard_hands = []
 			return
 
 
@@ -82,6 +108,21 @@ static func between(first: Array, next: Array, share: float) -> Array:
 				lerpf(first[from + 7], next[from + 7], share)])
 	row.append(lerpf(first[16], next[16], share))
 	return row
+
+
+## True where the plan's elbow has the range laid over it.
+func ranged() -> bool:
+	var span: Vector2 = RANGED.get(_name, Vector2(1.0, 0.0))
+	return _time >= span.x and _time <= span.y
+
+
+## Rolls the rear upper arm after the arms are placed. passed is in ticks since
+## the last draw, or below zero where there was none.
+func roll_arm(rig: RefCounted, planned: bool, passed: float) -> void:
+	ArmRoll.apply(rig, roll if planned else Vector2.ZERO)
+	var last: float = _rolled[1] if passed >= 0.0 and not _rolled.is_empty() and _rolled[0] == _name \
+			else INF
+	_rolled = [_name, ArmRoll.held(rig, _name, last, passed)]
 
 
 func holds() -> bool:

@@ -11,6 +11,9 @@ const InputWord := preload("res://sim/input_word.gd")
 ## Degrees an elbow goes round its shoulder, and its upper arm turns, in a tick at most, from this long
 ## before the hit, once the staff has been raised.
 const ARC: float = 60.5
+## By name, for the rear arm alone: on the long staff's grip its upper arm turns
+## 70 the tick before the blow. It was 60 at most before that grip.
+const ARC_NAMED: Dictionary = {"Lazy Swing": 70.5}
 const RAISED: int = 11
 ## Who strikes whom, with which strikes.
 const CASES: Array = [["itsuki", "shihou", ["Straight Cut", "First Wind"]],
@@ -139,16 +142,19 @@ static func _strike(t: Check, strike: Strike, view: MatchView, name: String) -> 
 # fastest by more than a tick: the two may go together.
 static func _elbows(t: Check, name: String, arms: Array[Array], rolls: Array[Array],
 		chest: Array[float], hit: int) -> void:
-	var most: float = 0.0
+	# Front arm, then rear.
+	var most: Array[float] = [0.0, 0.0]
 	var fast: float = 0.0
 	var armed: int = hit
-	for turns: Array in rolls:
+	for arm: int in 2:
+		var turns: Array = rolls[arm]
 		for i: int in range(hit - RAISED + 1, turns.size()):
-			most = maxf(most, rad_to_deg((turns[i] as Quaternion).angle_to(turns[i - 1])))
-	for lines: Array in arms:
+			most[arm] = maxf(most[arm], rad_to_deg((turns[i] as Quaternion).angle_to(turns[i - 1])))
+	for arm: int in 2:
+		var lines: Array = arms[arm]
 		for i: int in range(hit - RAISED + 1, lines.size()):
 			var went: float = rad_to_deg((lines[i] as Vector3).angle_to(lines[i - 1]))
-			most = maxf(most, went)
+			most[arm] = maxf(most[arm], went)
 			if i > hit - SWING and i <= hit and went > fast:
 				fast = went
 				armed = i
@@ -158,7 +164,9 @@ static func _elbows(t: Check, name: String, arms: Array[Array], rolls: Array[Arr
 		if absf(chest[i] - chest[i - 1]) > turn:
 			turn = absf(chest[i] - chest[i - 1])
 			chested = i
-	t.ok(most <= ARC, "%s: an elbow goes %.0f degrees round in a tick" % [name, most])
+	t.ok(most[0] <= ARC, "%s: the front elbow goes %.0f degrees round in a tick" % [name, most[0]])
+	t.ok(most[1] <= float(ARC_NAMED.get(name, ARC)), "%s: the rear elbow goes %.0f degrees round in a tick"
+			% [name, most[1]])
 	t.ok(armed >= chested - 1, "%s: an arm is fastest %d ticks before the hit, the chest %d"
 			% [name, hit - armed, hit - chested])
 

@@ -71,7 +71,13 @@ static func at(move: Dictionary, time: float, height: float, base: Dictionary,
 	if row.has("wheel"):
 		swung = Travel.wheel(time, swung)
 	if row.has("tumble"):
-		swung = Travel.tumble(time, _ready_pose(), swung)
+		swung = Travel.tumble(time, _ready_pose(), swung, true)
+	# Where the staff would be out of a hand's reach, both hands come in to him:
+	# [from, to, by how much], in ticks from the blow, eased over three each side.
+	for pull: Array in row.get("pull", []):
+		var since: float = time + 1.0 - float(move.start)
+		var much: float = clampf(minf(since - pull[0] + 3.0, pull[1] + 3.0 - since) / 3.0, 0.0, 1.0)
+		swung.hand = (swung.hand as Vector3) + (pull[2] as Vector3) * much
 	return _out(swung, height)
 
 
@@ -107,6 +113,10 @@ static func _swing_at(move: Dictionary, row: Dictionary, time: float,
 				(time - start) / maxf(end - 1.0 - start, 1.0))
 	var last: Dictionary = _landed(move, row, target, 1.0)
 	var done: Dictionary = last.merged(row.get("done", {}), true)
+	# The hand goes with the hips where the blow stepped far in, not back to
+	# where the body no longer is.
+	if row.has("carried"):
+		done.hand = (done.hand as Vector3) + Vector3(float(last.get("drive", 0.0)), 0.0, 0.0)
 	var after: float = maxf(float(move.total) - end, 1.0)
 	var carried: float = clampf(after * 0.6, 1.0, THROUGH)
 	var through: float = clampf((time - end + 1.0) / carried, 0.0, 1.0)
@@ -150,17 +160,22 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	var hand: Vector3 = row.get("from", Vector3(0.42, 0.0, 0.08))
 	hand.y = clampf(mark.y + over, float(pose.hip) - 0.04 if move.height == "low" else float(pose.hip) + 0.1,
 			1.4)
+	# A long staff swung: the rear hand stays by his rear ribs, the elbow bent.
+	var swung: bool = row.has("swung")
+	if swung:
+		hand.y = minf(hand.y, float(pose.hip) + float(row.swung))
 	if move.kind == "horizontal":
 		var cover: float = Units.radians(float(move.cover))
 		round_to = clampf(round_to, -cover, cover) - 0.08 * creep
-		hand = Vector3(cos(round_to) * hand.x, hand.y, sin(round_to) * hand.x + 0.08)
+		hand = Vector3(cos(round_to) * hand.x, hand.y,
+				sin(round_to) * hand.x + (hand.z if swung else 0.08))
 		pose.yaw = float(pose.yaw) + 0.2 * creep
 		pose.twist = float(pose.twist) + 0.2 * creep
 	# A long sweep is struck with the rear elbow low, never up beside his face.
 	if int(move.get("grown", 0)) != 0 and move.kind == "horizontal":
 		hand.y = minf(hand.y, float(pose.hip) + 0.22)
 	# The low stab and the drops are struck with the staff beside the ribs.
-	if move.name in UNDER_ARM:
+	if move.name in UNDER_ARM and not swung:
 		hand = Vector3(hand.x, minf(hand.y, float(pose.hip) + 0.1), hand.z + 0.08)
 	var span: float = hand.distance_to(mark)
 	# A grown staff meets the blow that much further out.
@@ -169,11 +184,26 @@ static func _landed(move: Dictionary, row: Dictionary, target: Vector3,
 	# What the front end does not run out to, a longer step covers.
 	var further: float = float(row.get("lunge", 0.0)) + (MonkeyStaff.REAR if grown > 0.0 else 0.0)
 	var step: float = clampf(span - along, 0.0, STEP + further)
+	# A moved grip keeps the front end of the staff where it met the blow before:
+	# the end is found as from the old place of the hand, and the staff aimed there.
+	var meets := Vector3.INF
+	if swung and grown == 0.0:
+		var old: Dictionary = row.duplicate()
+		old.erase("swung")
+		old.from = row.get("was", Vector3(0.42, 0.0, 0.08))
+		var there: Dictionary = _landed(move, old, target, creep)
+		meets = (there.hand as Vector3) + (there.dir as Vector3) * (MonkeyPose.HALF - float(there.grip))
+		span = hand.distance_to(meets) - 0.05 + grown
+		along = clampf(span, NEAR, FAR + grown)
+		step = clampf(span - along, 0.0, STEP + further)
+		mark = meets
 	var flat := Vector3(mark.x - hand.x, 0.0, mark.z - hand.z)
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.RIGHT
 	hand += flat * step
 	var dir: Vector3 = (mark - hand).normalized() if mark.distance_to(hand) > 0.05 else flat
-	if move.kind == "horizontal":
+	if meets != Vector3.INF:
+		along = clampf(hand.distance_to(meets) - 0.05 + grown, NEAR, FAR + grown)
+	elif move.kind == "horizontal":
 		var level: float = sqrt(maxf(1.0 - dir.y * dir.y, 0.0))
 		dir = Vector3(cos(round_to) * level, dir.y, sin(round_to) * level)
 	pose.hand = hand

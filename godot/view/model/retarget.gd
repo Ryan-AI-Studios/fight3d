@@ -211,9 +211,11 @@ func _knee_way(i: int, joints: Dictionary) -> Vector3:
 func _leg(i: int, joints: Dictionary, floor_at: float) -> void:
 	var side: String = "Left" if i == 0 else "Right"
 	var foot: Basis = (joints.feet[i] as Basis).orthonormalized()
-	Reach.leg(rig, side, _ankle(i, joints, floor_at), _knee_way(i, joints), floor_at + KNEE,
+	var ankle: Vector3 = _ankle(i, joints, floor_at)
+	var pole: Vector3 = Reach.leg(rig, side, ankle, _knee_way(i, joints), floor_at + KNEE,
 			joints.has("kneels"))
-	Reach.foot(rig, side, foot, floor_at + KNEE, i, joints.get("heel", Vector3.ZERO))
+	Reach.foot(rig, side, foot, floor_at + KNEE, i, joints.get("heel", Vector3.ZERO),
+			ankle if joints.has("on_ball") else Vector3.INF, pole)
 
 
 func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, kicking: bool,
