@@ -116,14 +116,15 @@ static func fists(model: Node3D) -> Array:
 		return (rig.turned(side + "Hand") as Basis).inverse() * way)
 
 
-## Per hand, how far its fist's way is from the staff's, in degrees.
+## Per hand, how far its fist's way is from the staff's, in degrees, up to 180:
+## a fist turned end for end along the staff reads as that.
 static func twisted(model: Node3D, closed: Array) -> Array:
 	var way: Vector3 = (model.retarget.staff as Transform3D).basis.y.normalized()
 	var rig: RefCounted = model.retarget.rig
 	var out: Array = []
 	for i: int in 2:
 		var now: Vector3 = (rig.turned(["Left", "Right"][i] + "Hand") as Basis) * (closed[i] as Vector3)
-		out.append(rad_to_deg(acos(minf(absf(now.normalized().dot(way)), 1.0))))
+		out.append(rad_to_deg(acos(clampf(now.normalized().dot(way), -1.0, 1.0))))
 	return out
 
 

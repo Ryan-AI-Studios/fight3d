@@ -43,13 +43,33 @@ func run(t: RefCounted) -> void:
 	var found: Array = [{}, {}]
 	for name: String in ArmTurns.TURNS:
 		for far: int in [HIT, AWAY]:
-			measure(view, strike, name, far, found)
+			# A blow timed off another that has to meet never comes out of a miss.
+			var openers: Array = strike.k.rules.fighters[0].moves.keys().filter(
+					func(other: String) -> bool: return String(strike.k.rules.fighters[0].moves[other].get(
+							"rhythm", "")) == name)
+			if far == AWAY and not openers.is_empty():
+				_missed(t, strike, name, openers[0])
+			else:
+				t.ok(measure(view, strike, name, far, found), "%s was measured %d off" % [name, far])
 	# Chest to chest, where a thrust has the least room.
-	measure(view, strike, "Stone Poke", CLOSE, found)
+	t.ok(measure(view, strike, "Stone Poke", CLOSE, found), "Stone Poke was played out close")
 	_held(t, found[0], Named.PAST, GOOD, "degrees past")
 	_held(t, found[1], Named.BEHIND, BACK * 100.0, "cm behind his back")
 	view.queue_free()
 	MatchView.models = models
+
+
+# The opener was played past its live ticks and the timed blow never began.
+static func _missed(t: RefCounted, strike: RefCounted, name: String, opener: String) -> void:
+	var move: Dictionary = strike.k.rules.fighters[0].moves[opener]
+	var over: int = int(move.start) + int(move.live)
+	var through: bool = false
+	var came: bool = false
+	for draw: Array in ArmDraws.of(strike, name, AWAY):
+		through = through or draw[4] == opener and int(draw[2]) >= over
+		came = came or draw[4] == name
+	t.ok(through, "%s was seen through its miss" % opener)
+	t.ok(not came, "%s never came out of it" % name)
 
 
 static func _held(t: RefCounted, found: Dictionary, named: Dictionary, good: float,
@@ -73,21 +93,24 @@ static func _held(t: RefCounted, found: Dictionary, named: Dictionary, good: flo
 
 
 ## Adds {"Strike|lands|Left": {tick: reading}} to found: degrees past, then
-## centimetres behind the back with the hand below the shoulder.
+## centimetres behind the back with the hand below the shoulder. False where no
+# draw of the strike was measured: none, or only a timed blow's lead-in.
 static func measure(view: Node, strike: RefCounted, name: String, far: int,
-		found: Array) -> void:
+		found: Array) -> bool:
 	var model: Node3D = view.model(0)
 	model.reset()
 	var draws: Array = ArmDraws.of(strike, name, far)
 	if draws.is_empty():
-		return
+		return false
 	var how: String = {HIT: "lands", AWAY: "misses", CLOSE: "close"}[far]
 	view.draw_between(draws[0][0], draws[0][0], 1.0)
+	var measured: int = 0
 	for draw: Array in draws:
 		view.draw_between(draw[0], draw[1], 1.0)
 		model.settle(1.0 / 60.0)
 		if not draw[3]:
 			continue
+		measured += 1
 		var rig: RefCounted = model.retarget.rig
 		var chest: Basis = rig.turned("UpperChest")
 		var back: Basis = chest.inverse()
@@ -111,3 +134,4 @@ static func measure(view: Node, strike: RefCounted, name: String, far: int,
 				if not found[i].has(key):
 					found[i][key] = {}
 				found[i][key][tick] = maxf(found[i][key].get(tick, 0.0), [past, behind][i])
+	return measured > 0

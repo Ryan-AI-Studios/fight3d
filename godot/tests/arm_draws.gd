@@ -30,8 +30,8 @@ static func of(strike: RefCounted, name: String, far: int = 16000) -> Array:
 	_begin(strike, from, far)
 	for i: int in int(moves[from].total) + int(moves[name].total) + 120:
 		var older: Dictionary = strike.k.state.duplicate(true)
-		var again: bool = from != name and int(strike.k.fighter(0).hit) != 0 \
-				and int(strike.k.state.freeze) == 0
+		var again: bool = from != name and strike.k.fighter(0).attack == from \
+				and int(strike.k.fighter(0).hit) != 0 and int(strike.k.state.freeze) == 0
 		strike.k.hold(InputWord.VERTICAL if again else 0, 0)
 		var fighter: Dictionary = strike.k.fighter(0)
 		if fighter.attack == from and from != name:
