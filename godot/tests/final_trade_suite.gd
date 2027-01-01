@@ -89,6 +89,9 @@ static func _trade(winner: int, theirs: String, action: String) -> Kit:
 	var kit := Kit.new()
 	kit.setup(winner)
 	kit.state.fighters[winner].action = action
+	# One who is attacking has an attack: what a blow does asks it whether he ducks.
+	if action == "attack":
+		kit.state.fighters[winner].attack = "Straight Cut"
 	var contacts: Array = []
 	for attacker: int in 2:
 		var name: String = "Straight Cut" if attacker == winner else theirs
