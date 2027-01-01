@@ -1,7 +1,8 @@
 // Runs long jobs, such as the flash counts, in batches that can be taken up again:
 //   node tools/batches.mjs jobs.json out-folder [--free=5120]
 // jobs.json: {"command": [program and what every batch shares], "timeout": seconds,
-// "batches": {"name": [its own arguments]}}. "{godot}" as the program is the
+// "batches": {"name": [its own arguments], or
+// {"args": [...], "env": {variables for this batch alone}}}}. "{godot}" as the program is the
 // project's own Godot. Each batch writes out-folder/name.log, and name.done once it
 // ends with exit 0 and no script or shader error; a batch that is done is not run
 // again. One run at a time works in a folder, and a batch starts only with that
@@ -23,17 +24,21 @@ const alive = pid => {
   catch (error) { return error.code === 'EPERM'; }
 };
 
-// Takes the folder for this run, also from one that ended without letting go.
+// Takes the folder for this run, also from one that ended without letting go. The
+// lock also names the batch in hand: a program that outlived its run holds it.
 export function lock(folder) {
   const path = join(folder, 'lock');
   for (let again = false; ; again = true) {
     try {
       writeFileSync(path, String(process.pid), {flag: 'wx'});
-      return () => rmSync(path, {force: true});
+      const release = () => rmSync(path, {force: true});
+      release.batch = pid => writeFileSync(path, `${process.pid} ${pid}`);
+      return release;
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;
-      const holder = Number(readFileSync(path, 'utf8'));
-      if (again || !holder || alive(holder)) throw Error(`${path} is held by process ${holder || 'unknown'}`);
+      const holders = readFileSync(path, 'utf8').split(' ').map(Number);
+      const holder = holders.find(pid => pid && alive(pid));
+      if (again || !holders[0] || holder) throw Error(`${path} is held by process ${holder ?? 'unknown'}`);
       rmSync(path, {force: true});
     }
   }
@@ -50,10 +55,11 @@ function privateFolders() {
 }
 
 // One batch, its output straight into the log. The exit code, or why there is none.
-function start([program, ...args], log, env, timeout) {
+function start([program, ...args], log, env, timeout, started) {
   return new Promise(done => {
     const file = openSync(log, 'w');
     const child = spawn(program, args, {cwd: root, env, windowsHide: true, stdio: ['ignore', file, file]});
+    if (child.pid) started(child.pid);
     let late = false;
     const timer = setTimeout(() => { late = true; stop(child); }, timeout);
     const drop = () => stop(child);
@@ -90,7 +96,10 @@ export async function runBatches(jobs, folder, {free = 5120, available = () => f
         while (available() < free) await new Promise(next => setTimeout(next, wait));
       }
       const log = join(folder, name + '.log');
-      const code = await start([...command, ...jobs.batches[name]], log, env, (jobs.timeout ?? 5400) * 1000);
+      const one = jobs.batches[name];
+      const {args, env: own} = Array.isArray(one) ? {args: one} : one;
+      const code = await start([...command, ...args], log, {...env, ...own}, (jobs.timeout ?? 5400) * 1000,
+        release.batch);
       const errors = (readFileSync(log, 'utf8').match(ERRORS) ?? []).length;
       if (code === 0 && !errors) writeFileSync(done, '');
       else left.push(name);

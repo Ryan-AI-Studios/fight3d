@@ -57,3 +57,17 @@ test('jobs with no batches or a name that is no file name are refused', async ()
     await assert.rejects(runBatches(plan, folder(), quiet), /need a command and batches/);
   }
 });
+
+test('a batch has its own variables and no other batch sees them', async () => {
+  const out = folder();
+  const say = 'console.log(process.env.MIRRORED ?? "none")';
+  await runBatches(jobs({own: {args: [say], env: {MIRRORED: '1'}}, plain: [say]}), out, quiet);
+  assert.deepEqual(['own', 'plain'].map(name => readFileSync(join(out, name + '.log'), 'utf8').trim()), ['1', 'none']);
+});
+
+test('a batch that outlived its run still holds the folder', async () => {
+  const out = folder();
+  // The run is gone, the program it started, here this test's own process, is not.
+  writeFileSync(join(out, 'lock'), `999999999 ${process.pid}`);
+  await assert.rejects(runBatches(jobs({a: ['0']}), out, quiet), /is held by process/);
+});
