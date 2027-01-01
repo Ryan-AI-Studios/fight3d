@@ -177,6 +177,7 @@ func _aim(s: Spec) -> void:
 ## Only full-picture flashes are rationed: a contact is too small to count.
 func _set_heat(calm: bool = false) -> void:
 	hits.glare = not (reduced_flash or calm)
+	hits.reduced = reduced_flash
 	hits.heat = 0.35 if reduced_flash or calm else 1.0
 	beams.calm = reduced_flash
 
