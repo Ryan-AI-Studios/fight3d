@@ -98,7 +98,7 @@ static func _recall(memory: Dictionary, move: Dictionary, time: float, start: fl
 			if key != "close_chest" or not move.has("close"):
 				memory.erase(key)
 	memory.time = time
-	# Whether he was ducking as it came in: hit, he stands up at once.
+	# How far he was drawn low as it came in: the blow stays aimed there.
 	if time <= start or not memory.has("low"):
 		memory.low = move.struck.low
 	move.struck.low = memory.low
