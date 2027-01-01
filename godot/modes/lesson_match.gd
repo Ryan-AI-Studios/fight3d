@@ -213,7 +213,8 @@ func _menu_items() -> Array:
 		return items
 	return [["resume", "Resume"], ["moves", "Moves"], ["watch", "Show me"],
 		["restart", "Start this step again"], ["skip", "Skip this step"], ["previous", "Go back a step"],
-		["controls", "Controls"], ["sound", "Sound"], ["first", LEAVE]]
+		["controls", "Controls"], ["sound", "Sound"], ["picture", "Picture"],
+		["first", LEAVE]]
 
 
 func _following() -> String:
@@ -244,8 +245,8 @@ func _on_chosen(id: String, by: int) -> void:
 			show_controls()
 		"moves":
 			open_moves()
-		"sound":
-			open_sound()
+		"sound", "picture":
+			open_settings(id)
 		"first":
 			left.emit.call_deferred()
 

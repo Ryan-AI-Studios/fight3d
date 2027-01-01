@@ -9,6 +9,7 @@ signal clicked(id: String)
 var cursor: int = 0
 var _ids: Array[String] = []
 var _buttons: Array[Button] = []
+var _lines: Array[Label] = []
 var _title: Label
 var _note: Label
 var _column: VBoxContainer
@@ -21,7 +22,8 @@ func build(item_size: int = 44, title_size: int = 110) -> void:
 	theme = Styles.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 10)
+	# Closer in a long menu, which takes the smaller rows, so that it fits.
+	_column.add_theme_constant_override("separation", 8 if item_size < 34 else 10)
 	add_child(_column)
 	_title = _line(title_size if title_size > 0 else _size)
 	_title.visible = title_size > 0
@@ -36,12 +38,17 @@ func _line(size: int) -> Label:
 	return label
 
 
-## items holds [id, text] pairs. note is the line of help below them.
+## items holds [id, text] pairs, with a third part for a line under that choice.
+## note is the line of help below them all.
 func show_items(title: String, items: Array, note: String = "") -> void:
 	for button: Button in _buttons:
 		_column.remove_child(button)
 		button.queue_free()
+	for label: Label in _lines:
+		_column.remove_child(label)
+		label.queue_free()
 	_buttons.clear()
+	_lines.clear()
 	_ids.clear()
 	_title.text = title
 	_note.text = note
@@ -55,6 +62,11 @@ func show_items(title: String, items: Array, note: String = "") -> void:
 		_column.add_child(button)
 		_buttons.append(button)
 		_ids.append(item[0])
+		if item.size() > 2:
+			var under: Label = _line(28)
+			under.text = item[2]
+			under.add_theme_color_override("font_color", Styles.DIM)
+			_lines.append(under)
 	_column.move_child(_note, -1)
 	cursor = clampi(cursor, 0, _ids.size() - 1)
 	_paint()

@@ -12,6 +12,7 @@ const Books := preload("res://modes/lessons/books.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
 const Direct := preload("res://modes/direct.gd")
 const Picture := preload("res://view/picture.gd")
+const PictureScreen := preload("res://ui/picture_screen.gd")
 const Styles := preload("res://ui/styles.gd")
 const Volume := preload("res://view/sound/volume.gd")
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
@@ -26,7 +27,8 @@ const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backsp
 const SOUND_HELP: String = "Left and right to change the setting.  B or Backspace to go back."
 const MAIN: Array = [["two", "Two Players"], ["computer", "Against the Computer"],
 	["practice", "Free Practice"], ["lessons", "Lessons"], ["moves", "Moves"],
-	["sound", "Sound"], ["quit", "Quit"]]
+	["sound", "Sound"], ["picture", "Picture"],
+	["quit", "Quit"]]
 const PICK: Array = [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"], ["back", "Back"]]
 
 var menu: ListMenu
@@ -35,7 +37,7 @@ var running: MatchMode
 var _reader := MenuInput.new()
 var _layer: CanvasLayer
 var fighters := FighterPick.new()
-## "main", "computer", "sound", "pupils" or "lessons". Fighters are picked over two of them.
+## "main", "computer", "sound", "picture", "pupils" or "lessons". Fighters are picked over two of them.
 var _screen: String = "main"
 ## Whose Lessons are listed.
 var _pupil: String = "itsuki"
@@ -207,6 +209,8 @@ func choose(id: String, press: InputEvent = null) -> void:
 		"sound":
 			if Volume.NAMES.has(id):
 				_turn(id, 1)
+		"picture":
+			PictureScreen.turn(menu, picture, id, 1, true)
 		"computer":
 			_pick_fighters("computer", id)
 		"pupils":
@@ -223,6 +227,9 @@ func choose(id: String, press: InputEvent = null) -> void:
 					_show_moves(press)
 				"sound":
 					_show_sound()
+				"picture":
+					_screen = id
+					PictureScreen.show_on(menu, picture, "Picture", SOUND_HELP)
 				"quit":
 					get_tree().quit()
 				_:
@@ -268,8 +275,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		"down":
 			menu.move(1)
 		"left", "right":
+			var by: int = 1 if command == "right" else -1
 			if _screen == "sound" and Volume.NAMES.has(menu.current()):
-				_turn(menu.current(), 1 if command == "right" else -1, false)
+				_turn(menu.current(), by, false)
+			elif _screen == "picture":
+				PictureScreen.turn(menu, picture, menu.current(), by, false)
 		"accept":
 			choose(menu.current(), event)
 		"back", "stop":

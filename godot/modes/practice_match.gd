@@ -171,6 +171,7 @@ func _menu_items() -> Array:
 		var on: bool = view.debug.visible if id == "shapes" else show[id]
 		items.append([id, "%s:  %s" % [SHOWN[id], "shown" if on else "hidden"]])
 	items.append_array([["moves", "Moves"], ["controls", "Controls"], ["sound", "Sound"],
+		["picture", "Picture"],
 		["first", "Main menu"], ["resume", "Resume"]])
 	return items
 
@@ -209,8 +210,8 @@ func _on_chosen(id: String, by: int) -> void:
 				show_controls()
 			"moves":
 				open_moves()
-			"sound":
-				open_sound()
+			"sound", "picture":
+				open_settings(id)
 			"first":
 				left.emit.call_deferred()
 		return
