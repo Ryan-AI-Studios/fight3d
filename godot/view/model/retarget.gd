@@ -3,6 +3,7 @@
 # way and elbows hang down and out. The sword is one length, so a longer reach comes from the body.
 extends RefCounted
 
+const SwordPlan := preload("res://view/model/sword_plan.gd")
 const Rig := preload("res://view/model/rig.gd")
 const Reach := preload("res://view/model/reach.gd")
 const Arms := preload("res://view/model/arms.gd")
@@ -99,6 +100,7 @@ func state(action: String, action_time: float, move: Dictionary, time: float,
 	_step = OffHand.LET_GO if _time < 0.0 or time < _time - 1.0 else clampf(time - _time, 0.0, OffHand.LET_GO)
 	_time = time
 	arms.mind(action, action_time, move, _step)
+	arms.planned = SwordPlan.at(wrist.plan.attack, attack_time, move, wrist.plan.arms)
 	lying = Lying.amount(action, action_time)
 	_give = 0.0
 	if _attacking:
@@ -129,7 +131,7 @@ func apply(joints: Dictionary, floor_at: float) -> void:
 	if not kicking:
 		var socket: Vector3 = Rig.QUARTER.inverse() * (rig.rest("WeaponR") - rig.rest("RightHand"))
 		var wrist: Vector3 = palm - _hand(along) * socket
-		more = Reach.lean(rig, wrist, arms.gentle).slerp(Basis.IDENTITY, arms.firm)
+		more = Reach.lean(rig, wrist, arms.gentle, true).slerp(Basis.IDENTITY, arms.firm)
 		_trunk(joints, more, shift)
 		shift = _within_legs(joints, Reach.shift(rig, wrist), floor_at)
 		_trunk(joints, more, shift)
@@ -241,7 +243,8 @@ func _arms(joints: Dictionary, palm: Vector3, target: Vector3, floor_at: float, 
 	var other: Basis = _weapon(way) * MIRROR * held.inverse() * MIRROR
 	arms.room = minf(_give * 2.5, 1.0) if _attacking else 1.0
 	grip = off_hand.pose(arms, joints, palm, way, _hand(way), other, GRIP, trunk,
-			_kicking or LOOSE.has(_state) or lunge.one_handed, not _attacking, lying, floor_at, _step, LENGTH)
+			_kicking or LOOSE.has(_state) or lunge.one_handed and lunge.regrip <= 0.0, not _attacking,
+			lying, floor_at, _step, LENGTH, lunge.regrip)
 	way = arms.aimed
 	grip = wrist.pose(arms, grip, way, _hand(way), rig.turned("UpperChest"), _step, floor_at)
 	for attempt: int in 3 if kicking else 0:

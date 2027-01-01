@@ -75,6 +75,11 @@ static func key(move: Dictionary, height: float) -> String:
 	return (str(said) + StrikeRoll.said(String(move.get("name", "")))).md5_text()
 
 
+## The attack time now() was last told.
+func time() -> float:
+	return _time
+
+
 ## Tells the next now() the attack's time, the move or {} for none, and the height
 ## its poses are drawn at.
 func at(attack_time: float, move: Dictionary, height: float) -> void:

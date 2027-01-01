@@ -11,6 +11,10 @@ const HiltRoom := preload("res://view/model/hilt_room.gd")
 const SHRUG: float = 0.6
 ## The furthest the second hand turns round the hilt.
 const ROUND: float = 1.3
+## The strike's planned way out for the second arm, as sword_plan.gd has it, or []
+## to look for one; and what looking found, for making a plan.
+var planned: Array = []
+var found: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 ## A second hand left further than this from its place lets go.
 const ON_HILT: float = 0.019
 ## Which way each elbow bends unless swung, in the chest's space.
@@ -217,10 +221,18 @@ func _pole(i: int, wrist: Vector3, trunk: Basis, swing: float, toward: Vector3) 
 	var shoulder: Vector3 = rig.at(side + "UpperArm")
 	var outward: float = -1.0 if i == 0 else 1.0
 	var asked: float = rad_to_deg(swing)
-	if _clear and (i == 0 or (cutting and room > 0.0)):
+	var share: float = float(planned[6]) if _clear and not planned.is_empty() else 0.0
+	var as_planned: float = asked + float(planned[4 + i]) * (1.0 if i == 0 else room) if share > 0.0 else 0.0
+	if share >= 1.0:
+		asked = as_planned
+	elif _clear and (i == 0 or (cutting and room > 0.0)):
 		asked = lerpf(asked, elbows.cleared(elbows.posed(rig), shoulder, wrist, trunk, outward, asked,
 				rig.rest(side + "UpperArm").distance_to(rig.rest(side + "LowerArm")),
 				rig.rest(side + "LowerArm").distance_to(rig.rest(side + "Hand"))), 1.0 if i == 0 else room)
+	if share > 0.0 and share < 1.0:
+		asked = lerpf(asked, as_planned, share)
+	if _clear and planned.is_empty():
+		found[4 + i] = asked - rad_to_deg(swing)
 	var pole: Vector3 = SwordElbow.pole(shoulder, wrist, trunk, outward, asked)
 	if _share >= 1.0:
 		return pole

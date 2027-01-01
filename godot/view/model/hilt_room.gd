@@ -43,6 +43,9 @@ static func as_before(arms: Arms, best: Array, behind: float, chest: Basis) -> V
 static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, got: Vector3) -> Vector3:
 	if arms.elbows == null:
 		return got
+	var share: float = 0.0 if arms.planned.is_empty() else float(arms.planned[6])
+	if share >= 1.0:
+		return _as_planned(arms, best, behind, chest, Vector3.ZERO, 0.0, share)
 	var moved := Vector3.ZERO
 	var held: Vector3 = got
 	var furthest: float = SwordElbow.FURTHEST * arms.room
@@ -90,10 +93,27 @@ static func out_of_trunk(arms: Arms, best: Array, behind: float, chest: Basis, g
 		held = tried[0]
 		arms.gap = tried[1]
 		deep = now
+	var local: Vector3 = chest.inverse() * moved
+	arms.found = [local.x, local.y, local.z, turned, arms.found[4], arms.found[5]]
 	# A cut's answer is no answer for standing.
 	arms.kept = [moved, turned, deep, 0, start.distance_to(best[2] + moved)] \
 			if arms.room >= 1.0 and not arms.cutting else []
-	return held
+	return held if share <= 0.0 else _as_planned(arms, best, behind, chest, moved, turned, share)
+
+
+# The hilt out and the chest round as the plan has them, or that share of the way
+# from what looking found: none on a live tick, which the hilt's place is kept on.
+static func _as_planned(arms: Arms, best: Array, behind: float, chest: Basis, moved: Vector3,
+		turned: float, share: float) -> Vector3:
+	var p: Array = arms.planned
+	var round_to: Basis = Basis(Vector3.UP,
+			lerpf(turned, float(p[3]) * arms.room * (1.0 - arms.firm), share)) * chest
+	arms.rig.turn("UpperChest", round_to)
+	var tried: Array = _moved(arms, best, behind, round_to,
+			moved.lerp(chest * Vector3(p[0], p[1], p[2]) * arms.room, share))
+	arms.gap = tried[1]
+	arms.kept = []
+	return tried[0]
 
 
 # Both hands placed as hold() chose, the hilt moved by: where the main hand got
