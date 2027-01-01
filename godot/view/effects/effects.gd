@@ -6,6 +6,7 @@
 # duration?, length?, speed?, width?, target?}. Unknown kinds are ignored.
 extends Node3D
 
+const Arena := preload("res://view/effects/arena_mood.gd")
 const Look := preload("res://view/effects/look.gd")
 const Spec := preload("res://view/effects/spec.gd")
 const Layers := preload("res://view/effects/layers.gd")
@@ -64,6 +65,8 @@ func set_quality(level: int) -> void:
 
 func set_reduced_flash(on: bool) -> void:
 	reduced_flash = on
+	if is_inside_tree() and get_world_3d().environment != null:
+		Arena.calm(get_world_3d().environment, on)
 	screen.reduced = on
 	_set_heat()
 	# Someone turning this on needs it for what is on screen now.
