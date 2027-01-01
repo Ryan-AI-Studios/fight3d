@@ -6,6 +6,7 @@ extends "res://modes/versus.gd"
 const Router := preload("res://input/router.gd")
 const PauseMenu := preload("res://ui/practice_menu.gd")
 const SoundScreen := preload("res://ui/sound_screen.gd")
+const PictureScreen := preload("res://ui/picture_screen.gd")
 const MoveList := preload("res://ui/move_list.gd")
 const Sampler := preload("res://input/sampler.gd")
 const Codes := preload("res://input/codes.gd")
@@ -20,7 +21,7 @@ const SLOWED: int = 30
 signal left
 
 var solo: bool = false
-## The pause menu or the sound screen, while one is open.
+## The pause menu or a screen of settings, while one is open.
 var menu: PauseMenu
 ## Whether leaving would lose a match, so that it is asked for twice.
 var asks_before_leaving: bool = true
@@ -44,8 +45,7 @@ func _ready() -> void:
 
 
 # The first half second of an offer passes at half speed. Only the pace of the
-# ticks changes, never what one does; on a frame without one nothing is read, so
-# that no press is lost.
+# ticks changes; on a frame without one nothing is read, so no press is lost.
 func _physics_process(delta: float) -> void:
 	_slow_skipped = false
 	if _slow_left > 0 and not _is_waiting():
@@ -138,7 +138,7 @@ func _on_dismissed() -> void:
 
 func _menu_items() -> Array:
 	return [["resume", "Resume"], ["moves", "Moves"], ["controls", "Controls"],
-		["sound", "Sound"], ["first", "Main menu"]]
+		["sound", "Sound"], ["picture", "Picture"], ["first", "Main menu"]]
 
 
 func _ask_to_leave() -> void:
@@ -159,17 +159,17 @@ func _on_chosen(id: String, by: int) -> void:
 			show_controls()
 		"moves":
 			open_moves()
-		"sound":
-			open_sound()
+		"sound", "picture":
+			open_settings(id)
 		"first":
 			left.emit.call_deferred()
 
 
-func open_sound() -> void:
-	var screen := SoundScreen.new()
+func open_settings(id: String) -> void:
+	var screen: PauseMenu = SoundScreen.new() if id == "sound" else PictureScreen.new()
 	menu = screen
 	add_child(screen)
-	screen.open(hub_node.hub.folder)
+	screen.call("open", hub_node.hub.folder if id == "sound" else self)
 	screen.dismissed.connect(close_menu)
 
 
