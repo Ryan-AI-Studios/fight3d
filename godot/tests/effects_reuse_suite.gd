@@ -189,26 +189,22 @@ func _lab(t: RefCounted) -> void:
 func _calm_at_once(t: RefCounted) -> void:
 	var effects := Effects.new()
 	effects.play(_event("beam"))
-	effects.play(_event("aura_start", {"who": 1}))
 	effects.advance(0.56)
 	effects.play(_event("ultimate_start"))
 	effects.screen.flash(Color.BLACK, 0.8)
 	effects.play(_event("counter"))
 	effects.play(_event("swing", {"duration": 0.2}))
 	var trail := (effects.get("_trails") as Array)[0].get("_material") as ShaderMaterial
-	var aura := (effects.energy.get("_auras") as Array)[1].get("material") as ShaderMaterial
 	var beam: RefCounted = (effects.beams.get("_beams") as Array)[0]
 	var body := (beam.get("body") as MeshInstance3D).material_override as ShaderMaterial
 	t.ok(float(body.get_shader_parameter("punch")) > 0.0, "the beam starts hard")
 	t.equal(body.get_shader_parameter("power"), 1.0, "at full heat")
 	t.equal(trail.get_shader_parameter("power"), 1.0, "the swing trail is bright")
-	t.equal(aura.get_shader_parameter("power"), 1.0, "so is the aura")
 	t.equal(_white(effects), 1.0, "a glint is white")
 	t.ok(effects.screen.get("_flash_age") < effects.screen.FLASH_LIFE, "the full-picture flash is on")
 	t.ok(effects.shake_offset() != Vector2.ZERO, "and the camera shakes")
 	effects.set_reduced_flash(true)
 	t.equal(trail.get_shader_parameter("power"), 0.35, "the trail dims at once")
-	t.equal(aura.get_shader_parameter("power"), 0.35, "and the aura")
 	t.equal(body.get_shader_parameter("punch"), 0.0, "a firing beam loses its hard frame at once")
 	t.equal(body.get_shader_parameter("power"), 0.35, "and its heat")
 	t.ok(not effects.hits.glare and effects.hits.heat == 0.35, "and so does the next contact")

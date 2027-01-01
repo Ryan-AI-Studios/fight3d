@@ -148,7 +148,7 @@ func _set_back_of(s: Spec) -> void:
 ## the body is read again at once.
 func pierced(s: Spec) -> void:
 	_open_over(s, true)
-	_flash(s, 1.7, 0.08, s.color, lean)
+	Rich.pierced(self, s)
 	_sparks(s, s.color, 0.3, 1.25, lean, 0.42, 0.8)
 	_cut(s, s.color, 1.9, 0.09, lean, 0.1)
 	layers.flare(s.at, s.color, 1.6, 0.14)

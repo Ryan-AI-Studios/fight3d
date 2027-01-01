@@ -10,11 +10,11 @@ const LabActions := preload("res://view/effects/lab_actions.gd")
 const FightCamera := preload("res://view/fight_camera.gd")
 
 const HELP: String = "1 swing  2 light  3 heavy  4 block  5 counter  6 deflect  7 launch  8 knockdown  9 land\n" \
-		+ "0 charge  Q projectile  W beam  E aura  R ultimate  T worst moment  V level swing\n" \
+		+ "0 charge  W beam  E aura  R ultimate  T worst moment  V level swing\n" \
 		+ "S style  Z/X/C quality  F reduced flash  G glow  P slow motion  Space clear"
 const KEYS: Dictionary = {KEY_1: "swing", KEY_2: "light", KEY_3: "heavy", KEY_4: "block",
 		KEY_5: "counter", KEY_6: "deflect", KEY_7: "launch", KEY_8: "knockdown", KEY_9: "land",
-		KEY_0: "charge", KEY_Q: "projectile", KEY_W: "beam", KEY_E: "aura", KEY_R: "ultimate",
+		KEY_0: "charge", KEY_W: "beam", KEY_E: "aura", KEY_R: "ultimate",
 		KEY_T: "worst", KEY_V: "sweep"}
 
 ## Set false to step the scene by hand.

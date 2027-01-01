@@ -118,7 +118,8 @@ func _beam(t: Check) -> void:
 	var width: float = 0.0
 	for i: int in int(move.start) - 2:
 		_tick(0)
-		sizes.append(show._glows[0].mesh.get_aabb().get_longest_axis_size())
+		sizes.append(float((show._mists[0].material_override as ShaderMaterial) \
+				.get_shader_parameter("size")))
 		lanes.append(lane.visible)
 		if lane.visible:
 			width = lane.mesh.get_aabb().size.z

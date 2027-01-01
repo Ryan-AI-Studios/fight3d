@@ -101,6 +101,16 @@ static func heavy(hits: RefCounted, s: Spec, up: float = INF, size: float = 1.0,
 	_flare(hits, s, floor_light, 11.0 * TICK)
 
 
+## Struck by a beam: the soft halo and torn burst of a heavy hit, behind the one
+## struck and soon gone.
+static func pierced(hits: RefCounted, s: Spec) -> void:
+	var seed: float = hits._next_seed()
+	var set_back: Dictionary = Behind.set_back(s, hits.forward)
+	_shape(hits, "back_rich", s, 4, Vector2.ONE * 2.8, 8.0 * TICK, 0.0, 0.0, seed, 0.0, 0.0, set_back)
+	_shape(hits, "back_rich", s, 1, Vector2(2.4, 2.1), 7.0 * TICK, 0.0, hits.lean, seed + 1.0,
+			1.0 if s.style == Look.Style.DONGHUA else 0.0, 0.5, set_back)
+
+
 ## Counter Hit: the heavy burst at the blow's own size, so that a countered tap
 ## is still a tap, told apart by two pale cuts crossed through it in an X on screen, whichever way
 ## the blow goes: upright and level they read as a lens flare.
