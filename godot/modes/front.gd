@@ -10,7 +10,8 @@ const PracticeMatch := preload("res://modes/practice_match.gd")
 const LessonMatch := preload("res://modes/lesson_match.gd")
 const Books := preload("res://modes/lessons/books.gd")
 const Progress := preload("res://modes/lessons/progress.gd")
-const Levels := preload("res://modes/computer/levels.gd")
+const Direct := preload("res://modes/direct.gd")
+const Picture := preload("res://view/picture.gd")
 const Styles := preload("res://ui/styles.gd")
 const Volume := preload("res://view/sound/volume.gd")
 const SoundPlayer := preload("res://view/sound/sound_player.gd")
@@ -20,7 +21,7 @@ const Store := preload("res://input/store.gd")
 const Labels := preload("res://input/labels.gd")
 const Sampler := preload("res://input/sampler.gd")
 
-const MODES: Array[String] = ["two", "computer", "practice", "lesson"]
+const MODES: Array[String] = Direct.MODES
 const HELP: String = "Up and down to choose.  A or Enter to select.  B or Backspace to go back."
 const SOUND_HELP: String = "Left and right to change the setting.  B or Backspace to go back."
 const MAIN: Array = [["two", "Two Players"], ["computer", "Against the Computer"],
@@ -40,6 +41,9 @@ var _screen: String = "main"
 var _pupil: String = "itsuki"
 ## Where the volume is saved. Tests change it before adding the screen.
 var save_folder: String = "user://"
+## F3 and F4, kept from match to match. The game's own comes from its file; a
+## test that wants one gives it before adding the screen.
+var picture: Picture
 var volume: Dictionary
 ## Plays a blow when the volume changes, so that the change is heard.
 var sample: SoundPlayer
@@ -49,6 +53,7 @@ var moves: MoveList
 
 func _ready() -> void:
 	Input.set_ignore_joypad_on_unfocused_application(true)
+	picture = Picture.of(picture, self, save_folder)
 	_layer = CanvasLayer.new()
 	add_child(_layer)
 	var background := ColorRect.new()
@@ -69,27 +74,11 @@ func _ready() -> void:
 	_start_asked_for(OS.get_cmdline_user_args())
 
 
-# A direct way into each mode, for tests and pictures:
-# -- --mode=two|computer|practice|lesson [--level=easy|normal|hard]
-# [--fighters=itsuki,shihou] [--lesson=id]
+# Sent straight into a mode by the command line, see direct.gd.
 func _start_asked_for(args: PackedStringArray) -> void:
-	var mode: String = ""
-	var level: String = "normal"
-	var lesson: String = ""
-	for arg: String in args:
-		if arg.begins_with("--mode=") and MODES.has(arg.get_slice("=", 1)):
-			mode = arg.get_slice("=", 1)
-		elif arg.begins_with("--level=") and Levels.NAMES.has(arg.get_slice("=", 1)):
-			level = arg.get_slice("=", 1)
-		elif arg.begins_with("--fighters="):
-			var named: PackedStringArray = arg.get_slice("=", 1).split(",")
-			var known: Array = FighterPick.NAMES.map(func(item: Array) -> String: return item[0])
-			if named.size() == 2 and known.has(named[0]) and known.has(named[1]):
-				fighters.chosen.assign(named)
-		elif arg.begins_with("--lesson="):
-			lesson = arg.get_slice("=", 1)
-	if mode != "":
-		start(mode, lesson if mode == "lesson" else level)
+	var asked: Array = Direct.read(args, fighters, MODES)
+	if asked[0] != "":
+		start(asked[0], asked[1])
 
 
 ## press is what chose the mode; in a one-player mode its device is player 1.
@@ -113,6 +102,7 @@ func start(mode: String, level: String = "normal", press: InputEvent = null) -> 
 	if mode != "lesson":
 		running.fighters.assign(fighters.chosen)
 	running.left.connect(back)
+	running.picture = picture
 	_layer.visible = false
 	add_child(running)
 	running.join_first(press)

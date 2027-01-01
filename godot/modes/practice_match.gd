@@ -222,7 +222,7 @@ func _menu_note() -> String:
 
 
 func help_line() -> String:
-	return HELP_KEYS
+	return HELP_KEYS + "     " + Picture.flash_key(effects.effects.reduced_flash)
 
 
 ## Where a match shows who recovers first, the player's special moves are
