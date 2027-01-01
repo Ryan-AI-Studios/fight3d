@@ -124,7 +124,7 @@ func _throw(t: Check, name: String, who: int, what: String) -> void:
 			var facing: Vector3 = _scene.view.get("_camera").global_basis.z
 			if at < int(move.start):
 				gathered += 1
-				var charge: Vector3 = show._glows[who].mesh.get_aabb().get_center() - facing * 0.05
+				var charge: Vector3 = show._mists[who].position - facing * 0.05
 				light = maxf(light, charge.distance_to(now.palm))
 			var beam: bool = move.kind == "beam"
 			var fired: bool = at == int(move.start)

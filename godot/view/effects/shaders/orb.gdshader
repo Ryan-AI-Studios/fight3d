@@ -40,28 +40,25 @@ void fragment() {
 	vec4 n = texture(noise, vec2(angle / PI2 * 2.0 + seed + clock * 0.3, r * 0.9 - clock * 1.7));
 	vec4 flow = texture(noise, vec2(p.x * 0.6 + clock * 2.1, p.y * 1.7 + seed));
 	float lick = (n.r - 0.5) * 0.45 + (flow.g - 0.5) * behind * 0.9;
-	// The head stays crisp; the tail is what frays.
+	// No border: the ball thins out about its size.
 	float radius = 0.34 + lick * mix(1.0, 0.25 + back, stream);
 	float soft = max(fwidth(r), 0.004);
 	vec4 out_color = vec4(0.0);
-	float shell = 1.0 - smoothstep(radius - soft, radius + soft, r);
+	float blur = max(soft, radius * 0.22);
+	float shell = 1.0 - smoothstep(radius - blur, radius + blur, r);
 	if (style == 0) {
-		out_color = paint(out_color, vec3(0.004, 0.006, 0.025),
-				(1.0 - smoothstep(radius + 0.04 - soft, radius + 0.04 + soft, r)) * 0.9);
 		out_color = paint(out_color, color.rgb * (0.85 + 0.6 * power), shell);
-		float swirl = step(0.6, texture(noise, vec2(angle / PI2 + r * 1.5 - clock * 1.3, r)).g);
+		float swirl = smoothstep(0.52, 0.68, texture(noise, vec2(angle / PI2 + r * 1.5 - clock * 1.3, r)).g);
 		out_color = paint(out_color, mix(color.rgb, vec3(1.0), 0.5) * (0.9 + 0.5 * power), swirl * shell);
 	} else if (style == 1) {
 		float arm = sin(angle * 3.0 + r * 11.0 - clock * 14.0 + n.r * 3.0);
 		out_color = paint(out_color, color.rgb * mix(0.25, 1.2, smoothstep(-0.2, 0.6, arm)), shell * 0.92);
 		out_color = light_add(out_color, color.rgb * power * 1.4, shell * smoothstep(0.55, 1.0, arm));
 	} else {
-		float crack = step(0.62, texture(noise, vec2(angle / PI2 * 4.0 + floor(clock * 14.0) * 0.37, r * 0.5)).b);
-		out_color = paint(out_color, vec3(0.004, 0.002, 0.008),
-				1.0 - smoothstep(radius + 0.1 - soft, radius + 0.1 + soft, r - crack * 0.12));
+		float crack = smoothstep(0.55, 0.69, texture(noise, vec2(angle / PI2 * 4.0 + floor(clock * 14.0) * 0.37, r * 0.5)).b);
 		out_color = paint(out_color, color.rgb * (0.9 + power), shell * (0.4 + 0.6 * crack));
 	}
-	float core = 1.0 - smoothstep(0.19 - soft, 0.19 + soft, r - (n.r - 0.5) * 0.12);
+	float core = 1.0 - smoothstep(0.12, 0.26, r - (n.r - 0.5) * 0.12);
 	out_color = paint(out_color, vec3(1.0) * (1.15 + 0.6 * power), core);
 	out_color = light_add(out_color, color.rgb * power, exp(-max(r - radius, 0.0) * 6.0) * 0.28 * (1.0 - shell)
 			* (1.0 - smoothstep(0.7, 1.0, length(p))));
