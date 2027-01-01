@@ -83,9 +83,10 @@ static func press(rig: Rig, rest: RefCounted, part: float,
 					* rig.turned(bone).orthonormalized())
 
 
-## The ticks of the get-up over which the range lets the right arm go, and how
-## far, in degrees, it has it swung on the first of them. At once, the upper arm
-## turned 50 degrees in a tick.
+## The ticks of the get-up over which the range lets the right arm go. On the
+## first it is still out of range and brought in. From the next it is in range
+## and keeps a swing dying away to nothing on the last: two thirds of this many
+## degrees, then one third. At once, the upper arm turned 50 degrees in a tick.
 const LETS_GO := Vector2(11.0, 14.0)
 const SWUNG: float = 34.0
 

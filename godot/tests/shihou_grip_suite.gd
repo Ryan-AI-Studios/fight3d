@@ -73,7 +73,10 @@ func run(t: RefCounted) -> void:
 	var closed: Array = _fists(view, strike)
 	for name: String in BODY:
 		var move: Dictionary = strike.k.rules.fighters[0].moves[name]
-		_judge(t, name, _read(view, Tool._ticks(strike, name), name, int(move.start), slices, closed))
+		# A move out of a jump or off the Perch never comes after the guard
+		# picture its draws begin on, so its first tick is turned from none.
+		_judge(t, name, _read(view, Tool._ticks(strike, name), name, int(move.start), slices, closed,
+				move.direction not in ["air", "perch"]))
 	view.queue_free()
 	MatchView.models = models
 
@@ -92,14 +95,15 @@ static func _fists(view: Node, strike: RefCounted) -> Array:
 
 # The worst of each measure over the strike's ticks.
 static func _read(view: Node, draws: Array, name: String, start: int, slices: Array,
-		closed: Array) -> Dictionary:
+		closed: Array, guarded: bool) -> Dictionary:
 	var model: Node3D = view.model(0)
 	var found: Dictionary = {"wrist": 0.0, "palm": 0.0, "fist": 0.0, "roll": 0.0, "up": 0.0,
 			"turn_front": 0.0, "turn_rear": 0.0, "clear": INF, "deep": 0.0, "elbows": Vector2.ZERO,
 			"behind": Vector2.ZERO}
-	var last: Array = []
 	model.reset()
 	view.draw_between(draws[0][0], draws[0][0], 1.0)
+	# The first tick is turned to from the guard drawn before it.
+	var last: Array = Measure.hands(model) if guarded else []
 	for draw: Array in draws:
 		view.draw_between(draw[0], draw[1], 1.0)
 		# A second blow's first leads in: its last picture is turned from.
