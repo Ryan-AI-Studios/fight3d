@@ -36,6 +36,9 @@ const LIFT: float = 0.22
 const FOOT: Array = [[1.55, -0.016], [1.75, 0.03]]
 ## The depth for an air kick, which comes down past the slighter one's shoulder.
 const AIR_DEPTH: Array = [[1.55, 0.106], [1.75, 0.17]]
+## What is aimed at on one drawn low, in place of his chest: this high in meters,
+## by how tall he is. His collarbone, so that a blow comes in level.
+const LOW_CHEST: Array = [[1.55, 0.87], [1.75, 0.91]]
 ## How far short of the other a diving kick's soles keep until it lands, and the
 ## nearest to him that folded legs hold them.
 const SHORT: float = 0.25
@@ -43,20 +46,27 @@ const FOLDED: float = 0.15
 
 
 ## The move as a stand-in draws it, with who it is drawn against. seen may say
-## that the other is ducking ("low") and which blow this is ("blow").
+## how far the other is drawn low ("low", 0 to 1) and which blow this is
+## ("blow").
 static func told(move: Dictionary, fighter: Dictionary, rules: Dictionary,
 		seen: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = move.duplicate()
 	out.struck = {"height": float(rules.fighters[1 - int(fighter.who)].height) / Units.METER,
 			"tall": float(rules.fighters[int(fighter.who)].height) / Units.METER,
 			"radius": float(rules.movement.body_radius) / Units.METER,
-			"low": seen.get("low", false), "blow": seen.get("blow", [])}
+			"low": seen.get("low", 0.0), "blow": seen.get("blow", [])}
 	return out
 
 
 ## Where a kick that is carried to him takes the other to be: as he was when it
 ## hit, so that one knocked away does not pull the leg after him or let go of it.
 static func chest(memory: Dictionary, move: Dictionary, time: float, seen: Vector3) -> Vector3:
+	# One drawn low is aimed at where he is drawn, by a blow that can hit him
+	# there: a high one goes over him, and a low one is at his legs already.
+	if move.has("struck") and seen != Vector3.INF and move.height == "mid":
+		_recall(memory, move, time, float(move.start) - 1.0)
+		var height: float = move.struck.height
+		seen.y -= (height * CHEST - depth(height, LOW_CHEST)) * float(move.struck.low)
 	if (leaps(move) or dives(move) or slides(move) or cuts(move) or airs(move)) and seen != Vector3.INF:
 		# How far off he was going to be as it lands, as it looked when the blow
 		# began. One who walks away after that does not drag it after him.
@@ -84,9 +94,11 @@ static func _recall(memory: Dictionary, move: Dictionary, time: float, start: fl
 	if memory.get("blow") != blow or time < float(memory.time):
 		memory.blow = blow
 		for key: String in ["lands_at", "close_chest", "low"]:
-			memory.erase(key)
+			# A close strike's chest is its own, just put there by kept().
+			if key != "close_chest" or not move.has("close"):
+				memory.erase(key)
 	memory.time = time
-	# Whether he was ducking as it came in: hit, he stands up at once.
+	# How far he was drawn low as it came in: the blow stays aimed there.
 	if time <= start or not memory.has("low"):
 		memory.low = move.struck.low
 	move.struck.low = memory.low
@@ -109,8 +121,7 @@ static func airs(move: Dictionary) -> bool:
 ## How much farther an air kick is carried, given how far ahead its ankle comes
 ## by the usual step, in meters. seen is the chest.
 static func carried(move: Dictionary, seen: Vector3, ankle: float) -> float:
-	# Over one who ducks under it, it is carried no farther.
-	if not airs(move) or seen == Vector3.INF or move.struck.get("low", false):
+	if not airs(move) or seen == Vector3.INF:
 		return 0.0
 	var there := Vector3(minf(seen.x, float(move.get("lands_at", INF))), seen.y, seen.z)
 	return clampf(there.x - depth(move.struck.height, AIR_DEPTH) - depth(move.struck.tall, FOOT) - ankle, 0.0, AIRED) \

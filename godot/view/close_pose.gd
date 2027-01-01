@@ -10,6 +10,9 @@ const AttackPose := preload("res://view/attack_pose.gd")
 const SNAP: float = 5.0
 ## The most the hips go forward to reach, in meters.
 const MOST: float = 0.65
+## The lowest a jaw is taken to be under the usual, in meters: a shorter one's,
+## standing. One who ducks is no lower to this, or he would be sat down to.
+const LOWEST: float = -0.15
 ## How far ahead of him each strikes with his hips at home, in meters.
 const REACHED: Dictionary = {"elbow": 0.29, "pommel": 0.48, "knee": 0.445}
 
@@ -25,7 +28,7 @@ static func at(move: Dictionary, time: float, height: float, guard: Dictionary,
 			"balance": 0.0, "off_hand": guard.hand, "kneeup": 0.0, "toe": 0.0}, true)
 	var step: float = clampf(land.x - float(REACHED[move.close]) * scale, -0.12, MOST)
 	# A shorter or taller one's jaw is lower or higher.
-	var over: float = land.y - height * float(AttackPose.AIM[move.height])
+	var over: float = maxf(land.y - height * float(AttackPose.AIM[move.height]), LOWEST)
 	var keys: Array = _keys(String(move.close), ready, height, step, over)
 	var hit: float = float(move.start) - 1.0
 	var last: float = hit + float(move.live) - 1.0

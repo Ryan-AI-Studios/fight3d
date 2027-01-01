@@ -13,6 +13,7 @@ const Energy := preload("res://sim/energy.gd")
 const Ultimate := preload("res://sim/ultimate.gd")
 const Perch := preload("res://sim/perch.gd")
 const StoneEcho := preload("res://sim/stone_echo.gd")
+const Contact := preload("res://sim/contact.gd")
 
 
 static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: int,
@@ -20,7 +21,8 @@ static func apply(state: Dictionary, rules: Dictionary, contacts: Array, tick: i
 	var combat: Dictionary = rules.combat
 	# What each was doing and how high, before any of this tick's blows told.
 	var before: Array = state.fighters.map(func(fighter: Dictionary) -> Array:
-			return [fighter.action, int(fighter.y), Perch.is_up(fighter, rules), int(fighter.perch)])
+			return [fighter.action, int(fighter.y), Perch.is_up(fighter, rules), int(fighter.perch),
+					int(Contact.is_ducking(fighter, rules))])
 	for contact: Dictionary in contacts:
 		var attacker: Dictionary = state.fighters[contact.attacker]
 		var move: Dictionary = contact.move
@@ -219,6 +221,8 @@ static func _hit(rules: Dictionary, attacker: Dictionary, target: Dictionary, co
 		else:
 			_push(target, attacker, combat.close_push if move.direction == "close" \
 					else combat.stagger_push, combat.push_ticks)
+	# For drawing only, after all that clears it: he was hit while holding low.
+	target.struck_low = before[1 - index][4]
 
 
 static func _fall(attacker: Dictionary, target: Dictionary, combat: Dictionary) -> void:
